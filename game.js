@@ -5,7 +5,7 @@ export {MAX_SAVE_CHARACTERS} from './world-memory.js';
 import {buildDMPrompt} from './dm-context.js';
 import {getSceneAffordances,getSceneEntity,getActionBinding} from './world-affordances.js';
 import {parseActionPlan} from './action-plan.js';
-import {interactionContext,naturalActionPlan} from './action-runtime.js';
+import {interactionContext,naturalActionPlan,unavailableMethod,isBroadSurvey} from './action-runtime.js';
 export {actionPlanNeedsConfirmation,describeActionPlan} from './action-runtime.js';
 export const VERSION = 1;
 export const SCENES = {
@@ -338,6 +338,10 @@ function answerQuestion(s,t){
   if(/\b(cross|pass|keep|fortress)\b/.test(t))return s.flags.ogre==='guarding'?'You could cross once Gorren allows passage or you find a supported way past him. You have not moved.':'Your passage is open, but you remain at the bridge until you choose to cross.';
  }
  if(/\b(health|hp|hurt|injur)\b/.test(t))return 'Your health is '+s.hp+' out of '+s.maxHp+'. Asking does not change it.';
+ if(s.scene==='vault'&&/\b(beacon|power|claim|claimed|seal|sealed|restore|restored|undo|reverse|permanent|change my mind)\b/.test(t)){
+  if(s.flags.ending)return 'The beacon’s fate is already '+s.flags.ending+'. That decision remains in force when you leave or return; the mechanism cannot be switched to another ending by a new in-world action. You have not changed it by asking.';
+  return 'Choosing to claim, seal or restore the beacon decides its fate for this adventure. You cannot reverse that decision by operating the mechanism again. You can inspect it and its inscriptions before choosing; this question has not touched the beacon or selected an ending.';
+ }
  const context=actionContext(s),focus=context.entities.find(e=>e.id===context.focus),cover=context.entities.find(e=>e.id===context.coverId);
  if(/\b(peek|peer|raise|lift|head|hidden|hiding|cover|spotted|noticed|conceal)\b/.test(t)){
   return (cover?'You are '+context.posture+' behind '+cover.label.toLowerCase()+'. You can peek past its edge without leaving that cover, but exposing your head cannot guarantee that a watcher will not notice you.':
@@ -804,6 +808,8 @@ export function applyActionPlan(previous,input,proposal,options={}){
   if(plan.mode!=='attempt')return {...rejectedPlan(initial,raw,
     plan.mode==='clarify'?'I need a little more context for that action. '+freeformOutcome(initial,raw):
       'You have not committed an action. '+answerQuestion(initial,raw.toLowerCase())),plan};
+  const unavailable=unavailableMethod(initial,raw);
+  if(unavailable)return rejectedPlan(initial,raw,unavailable);
   // A harmless observation cannot be escalated into spending, travel or harm
   // even if a model supplies a well-formed but semantically wrong plan.
   const natural=naturalActionPlan(initial,raw,rawIntent.kind);
@@ -816,7 +822,23 @@ export function applyActionPlan(previous,input,proposal,options={}){
       outcomes.push('The remaining step cannot be carried out here: its target or action is no longer available after the earlier step.');
       break;
     }
-    const step={...requested,target:requested.target==='here'?`${s.scene}.scene`:requested.target};
+    let target=requested.target==='here'?`${s.scene}.scene`:requested.target;
+    // Public focus is an engine-owned reference, not a fact the neural model
+    // has to remember. Bind an explicit harmless pronoun when the model leaves
+    // its target generic; named objects and explicit broad surveys stay exact.
+    const reference=context.entities.find(e=>e.id===context.focus&&e.visible);
+    const groundedStep=natural?.steps.length===plan.steps.length?natural.steps[steps.length]:null;
+    const broadSurvey=isBroadSurvey(raw);
+    if(requested.target==='here'&&!broadSurvey&&groundedStep&&['observe','listen','peek'].includes(requested.capability)&&
+      ['observe','listen','peek'].includes(groundedStep.capability)&&groundedStep.target!=='here'&&
+      context.capabilities.some(c=>c.id===requested.capability&&c.targetIds.includes(groundedStep.target)))target=groundedStep.target;
+    if(requested.target==='here'&&target===`${s.scene}.scene`&&['observe','listen','peek'].includes(requested.capability)&&
+      /\b(it|him|her|them)\b|\b(?:that|this)(?=[?.!,]|\s+(?:is|was|means|does|again)\b|\s*$)/i.test(raw)&&
+      !broadSurvey&&
+      reference&&!['scene','environment','context','route','self'].includes(reference.kind)&&
+      context.capabilities.some(c=>c.id===requested.capability&&c.targetIds.includes(reference.id))&&
+      (!/\b(him|her)\b/i.test(raw)||['actor','body'].includes(reference.kind)))target=reference.id;
+    const step={...requested,target};
     const before=materialSnapshot(s);
     // Peeking sees public facts; it never manipulates an object. Only ordinary
     // examination/read bindings reveal an authored close-inspection discovery.
@@ -835,7 +857,7 @@ export function applyActionPlan(previous,input,proposal,options={}){
     const focused=getSceneEntity(s,step.target);
     if(['observe','listen','peek','talk','read','search'].includes(step.capability)&&focused&&
       !['self','scene','environment','context','route'].includes(focused.kind))s.flags.focusId=step.target;
-    outcomes.push(outcome);steps.push({...requested,succeeded,outcome});
+    outcomes.push(outcome);steps.push({...requested,...(target!==requested.target?{resolvedTarget:target}:{}),succeeded,outcome});
     if(!succeeded){
       if(steps.length<plan.steps.length)outcomes.push('The later steps wait because this attempt did not succeed.');
       break;
@@ -848,8 +870,8 @@ export function applyActionPlan(previous,input,proposal,options={}){
   s.turn=source.turn+1;s.history=source.history;s.memory=source.memory;
   const outcome=outcomes.join('\n\n');
   const kind=plan.steps.length===1&&['observe','peek','listen'].includes(plan.steps[0].capability)?'inspect':plan.steps.length>1?'plan':rawIntent.kind;
-  const intent={...rawIntent,kind,targetIds:steps.map(x=>x.target),clarification:undefined};
-  const resolvedAction=steps.map(x=>`${x.capability} ${x.target}`).join('; ');
+  const intent={...rawIntent,kind,targetIds:steps.map(x=>x.resolvedTarget||x.target),clarification:undefined};
+  const resolvedAction=steps.map(x=>`${x.capability} ${x.resolvedTarget||x.target}`).join('; ');
   const event=recordWorldEvent(s,before,intent,raw,outcome,{resolvedAction,interpretationSource:options.interpretationSource||'validated action plan'});
   s.history.push({role:'player',text:raw},{role:'narrator',text:outcome,canonical:outcome});s.history=s.history.slice(-60);
   return {state:s,outcome,previousScene:source.scene,action:raw,resolvedAction,freeform:false,intent,event,plan,steps,executedSteps:steps.length};
@@ -861,6 +883,11 @@ export function applyAction(previous,input,options={}){
   const raw=String(input||'').trim().slice(0,400);if(!raw)return null;
   const s=loadGame(previous);if(!s)throw new Error('Invalid game state');
   const intent=interpretIntent(s,raw);
+  const unavailable=nonExecutingKinds.has(intent.kind)?null:unavailableMethod(s,raw);
+  if(unavailable){
+    s.turn++;s.history.push({role:'player',text:raw},{role:'narrator',text:unavailable,canonical:unavailable});s.history=s.history.slice(-60);
+    return {state:s,outcome:unavailable,previousScene:previous.scene,action:raw,resolvedAction:raw,freeform:false,intent:{...intent,kind:'unsupported'},event:null,executedSteps:0};
+  }
   const plan=naturalActionPlan(s,raw,intent.kind);
   if(plan)return applyActionPlan(s,raw,plan,options);
   // Legacy mechanics are a bounded adapter for explicit authored verbs. A

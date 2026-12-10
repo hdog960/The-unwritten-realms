@@ -271,7 +271,7 @@ async function takeAction(raw,options={}) {
   // Free text gets a contextual action plan before the legacy adapter can
   // silently execute just one part. Authored suggestions and validated ordinary
   // perception/posture already have a complete deterministic interpretation.
-  const protectedIntent=['question','cancelled','statement','promise','conditional','memory','ambiguous'].includes(result.intent?.kind);
+  const protectedIntent=['question','cancelled','statement','promise','conditional','memory','ambiguous','unsupported'].includes(result.intent?.kind);
   const needsPCPlan=pcInfo&&!result.plan&&!protectedIntent&&!prompts(state).includes(action);
   if((result.freeform||needsPCPlan)&&ready&&!options.confirmedProposal){
     setAIStatus("Checking what you mean…");

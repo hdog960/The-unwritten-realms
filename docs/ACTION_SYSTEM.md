@@ -12,7 +12,7 @@ The repair replaces the interpretation boundary across all nine current location
 
 The catalog distinguishes possible attempts from successful outcomes. The route to the keep remains a known destination while Gorren blocks it; the engine responds with the actual obstacle. Likewise, naming a shot does not create a bow or an arrow. Dead and absent actors, a lowered slab, an empty reliquary and exhausted food retain their current state.
 
-`here` is a narrowly scoped relative target for observe/listen/peek. It means the surroundings at the moment a step executes. Named objects keep their original identity; a chain in a previous location cannot become a different object after travel.
+`here` is a narrowly scoped relative target for observe/listen/peek. It means the surroundings at the moment a step executes. If a model leaves a sensory target generic, the engine can bind an explicitly named public target or a standalone pronoun to established focus. An explicit survey of the surroundings takes precedence over focus, and a demonstrative such as "that ogre" cannot silently become the last inspected chain. Named objects keep their original identity; a chain in a previous location cannot become a different object after travel. The record includes the actual resolved target.
 
 ## Persistent interaction context
 
@@ -44,7 +44,9 @@ The output schema has complete, separate attempt and non-attempt variants. Each 
 
 The engine checks each step against the state produced by the previous one. It stops when an attempt fails or a target becomes unavailable. Earlier successful steps remain accurately recorded; the outcome does not pretend that nothing happened. A submission creates one turn, one history pair and at most one aggregate material event. Repeated take/eat steps cannot duplicate a unique item or consumed food. Confirmed dangerous-release rules still require the player's explicit acceptance of the disclosed risk.
 
-Harmless PC interpretations can execute immediately. A newly interpreted consequential plan is shown as concrete authored commands for confirmation before its effects are applied. Malformed, incomplete or failed PC interpretations leave the save unchanged and retain the user's message. This confirmation is an in-game intent check for consequences, not permission for development work.
+The source wording also constrains the method. Explicit requests for unimplemented supernatural abilities, such as conjuring a key or teleporting, cannot be replaced with forcing a hatch or ordinary travel. The current method check covers a bounded set of explicit ability verbs and common polite/first-person prefixes, checked against authored capabilities. It is not a general proof that every paraphrase preserves the requested method. Questions about exposing oneself from cover and reversing a beacon decision receive their actual current stakes without executing the hypothetical action.
+
+Harmless PC interpretations can execute immediately. A newly interpreted consequential plan, including novel model-selected travel, is shown as concrete authored commands for confirmation before its effects are applied. Malformed, incomplete or failed PC interpretations leave the save unchanged and retain the user's message. This confirmation is an in-game intent check for consequences, not permission for development work.
 
 The smaller browser 360M model retains its compact compatibility interpreter because the full catalog does not fit its 2,600-character prompt allowance. The deterministic action improvements are shared by both modes; the complete contextual model planner is the PC path.
 
@@ -67,6 +69,8 @@ The broader regressions caught and now guard against:
 The independent natural-action suite contains 102 cases spanning all nine scenes. It covers the reported sequence, saved context, ordinary action families, source-intent boundaries, sequencing, changed objects, physical gates and memory retrieval. It supplies plans directly when testing engine execution; that is deliberately separate from evaluating the model's ability to produce the right plan.
 
 The browser interaction test exercises the production app and PC HTTP host with explicit model doubles. Actual Qwen3.5 9B planning is evaluated separately with frozen source, raw outputs and declared semantic expectations. See [evaluation cases and acceptance criteria](NATURAL_ACTION_EVALUATION.md), [inference evidence](ai-evidence/README.md), and [release status](AI_RELEASE_STATUS.md).
+
+The frozen follow-up model run produced 10 valid plans from 10 requests; independent review still found only six of eight new cases useful and one of two repeated regressions correct. The model still missed the referent in the original peek sentence and substituted a physical method for conjuring. Later engine changes are verified by six deterministic replay tests using those recorded plans and by an independent [engine replay review](ai-evidence/action-plan-engine-replay.md). These replays establish the tested repairs without changing the frozen model results or claiming new inference success.
 
 There is no claim that arbitrary possible RPG actions are implemented. New objects, advanced combat, social simulation, equipment systems and the full branching campaign still need authored state and rules. Plans may use current public targets plus `here`; they cannot predict an undiscovered entity or an unseen destination object. A future interaction that requires new knowledge must first acquire that knowledge. This checkpoint is the reusable action boundary for expanding those systems.
 

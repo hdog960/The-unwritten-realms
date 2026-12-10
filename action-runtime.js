@@ -10,6 +10,20 @@ const normalize=value=>String(value).toLowerCase().replace(/[’‘]/g,"'").repl
   .replace(/\b(crouching|peeking|listening|looking|hiding)\b/g,word=>({crouching:'crouch',peeking:'peek',listening:'listen',looking:'look',hiding:'hide'}[word]));
 const escape=value=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const matches=(text,alias)=>new RegExp('\\b'+escape(normalize(alias))+'\\b').test(text);
+export const isBroadSurvey=input=>/\b(surroundings|around me|look around|peek around|whole (?:area|room|scene))\b/i.test(String(input));
+
+// Named supernatural methods need an actual character capability. A model may
+// not replace an unavailable power with a different physical operation. This
+// boundary is capability-based so later authored skills can enable the method.
+export function unavailableMethod(state,input){
+  const text=normalize(input),available=new Set(getSceneAffordances(state).capabilities.map(c=>c.id));
+  const method=text.match(/(?:^|[;,]|\b(?:and|then)\b)\s*(?:please\s+)?(?:i\s+)?(?:(?:will|try to|attempt to|want to|decide to|choose to|begin to|start to|am going to)\s+)?(?:(?:[a-z]+ly|please)\s+)?(conjure|summon|teleport|levitate|fly|cast (?:a |the |my )?spell|turn invisible)\b/);
+  if(!method)return null;
+  const family=method[1].startsWith('cast')?'cast':method[1]==='turn invisible'?'invisibility':method[1];
+  if(available.has(family))return null;
+  const label=({conjure:'conjuring',summon:'summoning',teleport:'teleportation',levitate:'levitation',fly:'flight',cast:'spellcasting'})[family]||family;
+  return 'Your character has no established '+label+' ability available here. The attempt does not create an item, move you, or substitute a different physical action.';
+}
 
 export function interactionContext(state){
   const context=getSceneAffordances(state);
@@ -66,7 +80,8 @@ function targetFor(context,capability,text){
     return named[0].entity.id;
   }
   if(/\b(behind me|behind us|back toward the (?:noise|sound)|snapp(?:ed|ing) (?:that |the )?branch)\b/.test(text)&&allowed.includes('crossroads.noise'))return 'crossroads.noise';
-  if(/\b(it|that|this|him|her|them|whatever|what it is)\b/.test(text)&&allowed.includes(context.focus))return context.focus;
+  if(isBroadSurvey(text)&&allowed.includes('here'))return 'here';
+  if(/\b(it|him|her|them|whatever)\b|\b(?:that|this)(?=[?.!,]|\s+(?:is|was|means|does|again)\b|\s*$)/.test(text)&&allowed.includes(context.focus))return context.focus;
   // Only genuinely general observations use the current surroundings. Unknown
   // named objects stay unresolved so they can never become invented canon.
   const remainder=text.replace(/\b(?:i|my|me|we|our|the|a|an|to|at|in|on|from|for|of|out|up|down|over|around|about|and|just|enough|see|what|is|there|please|take|have|get|trying|try|want|can|do|begin|start|once|more|again|back|away|very|as|far|possible|only|carefully|careful|cautiously|cautious|quickly|quietly|slowly|closely|close|briefly|gently|really|better|look|looking|inspect|examine|study|observe|check|scan|investigate|watch|survey|glance|gaze|peek|peer|peep|listen|hear|surroundings|surrounding|area|place|scene|cover|hiding|hidden|head|body|eyes|ear|ears|nearby|view|position|standing|crouched|prone|current|raise|lift|poke|stick|tilt|turn|without|leaving|moving)\b/g,'').replace(/[^a-z0-9]/g,'');

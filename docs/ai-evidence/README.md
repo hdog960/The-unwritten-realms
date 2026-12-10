@@ -2,11 +2,13 @@
 
 Research and execution date: **December 10, 2026**.
 
-This directory records actual local CPU model generations, not mocked model responses. No hosted inference API, API key, paid account or paid inference service was used. The model weights and the CPU runtime were downloaded from their publishers or the llama.cpp maintainers.
+This directory preserves actual local CPU model generations alongside source snapshots, independent reviews and explicitly labeled engine replays. The recorded generations are not mocked model responses. No hosted inference API, API key, paid account or paid inference service was used. The model weights and the CPU runtime were downloaded from their publishers or the llama.cpp maintainers.
 
 **A free local PC inference path now works through the real game bridge. No tested configuration has earned broad Dungeon Master qualification.** Five models completed the same 12-case diagnostic suite, and a stronger Qwen3.5-9B model completed six selected critical cases. All exposed material grounding problems. Separately, Qwen3.5-9B running in real Ollama with the production game context correctly explained the chain mechanism and recalled an open promise after save/reload with chat history erased. Its arrival narration still invented geometry, and its structured interpretation exposed a canonical-target mismatch. A required two-request retest demonstrated that explicit target IDs fixed that interpretation defect and explicit position facts fixed the east/west placement, while material narration mistakes remained. The successful requests prove a working local integration and two useful grounded answers, not a solved narrative-quality problem.
 
 A subsequent six-case trial of a same-model factual reviewer rejected all four bad drafts **and both grounded controls**. That reviewer is also unqualified: zero false accepts in this small set does not establish a useful gate when it accepts nothing. The remaining narration errors and demonstrated false rejections keep the DM release-quality gate blocked.
+
+Later action-planner experiments added a frozen 16-case baseline and a separate follow-up of eight new phrases plus two baseline regressions. Complete response schemas improved contract compliance, but a valid plan still substituted force for an unsupported magical action, and correctly classified questions could remain unanswered. Subsequent engine-only replays close four demonstrated application defects without changing those model outputs or scores. The [action-planner section](#contextual-action-planner-experiments) separates these results; production promotion remains on hold.
 
 These are tests of a particular backend, prompt, quantization and generation configuration. They do not establish an intrinsic ceiling for a model family, do not measure broad intelligence, and do not qualify Safari, WebGPU, WebLLM or any iPhone.
 
@@ -122,6 +124,47 @@ One execution interruption occurred after R01 completed while R02's first prompt
 
 The completed raw responses are in `ollama-narration-review.json`; detailed reading notes are in `narration-review-analysis.json`. The research agent and the root agent independently read all six source packets, drafts and verdicts and agreed on these findings. The known-bad and known-good labels remain developer expectations, not a blinded human panel. The same model generated and reviewed the original drafts, so its errors may be correlated. Observed CPU review latency was 24.0–59.2 seconds per completed request, with load/cache conditions differing. This adds an inference pass and is not a measurement of the user's Windows GPU performance.
 
+## Contextual action-planner experiments
+
+The v0.8.1 action work was evaluated through the actual loopback PC bridge and cached `qwen3.5:9b`, using separate frozen source snapshots. The [independent action set](../NATURAL_ACTION_EVALUATION.md) defines the broader behavioral goal. The baseline selected 16 cases across all nine authored scenes, including the reported hide/peek interaction after save/reload. The follow-up predeclared eight new phrases and repeated only P01 and P04 as clearly labeled regressions. No completed answer was replaced or retried until it passed.
+
+| Cohort | Requests | Successful transport | Strict plans | Predeclared checks passed | Independent response review |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Baseline | 16 | 15 | 12 | 9 | 8 correct, 1 useful equivalent, 7 failed |
+| Follow-up: new phrases | 8 | 8 | 8 | 7 | 6 useful/correct, 2 failed |
+| Follow-up: baseline regressions | 2 | 2 | 2 | 1 | 1 correct, 1 failed |
+
+These columns measure different properties. Successful transport supplies an answer; strict parsing checks its contract; predeclared assertions check selected intent and state requirements; independent reading also assesses whether the canonical response answers the player. The independent review is agent review, not a blinded human panel or a player acceptance test. The two repeated cases do not belong in the held-out denominator. The original five-model scores and all previous narration results above remain unchanged.
+
+### Baseline findings and the contract revision
+
+The baseline used temperature 0, seed 73, thinking disabled, an 8,192-token context and a 256-token output ceiling. The host still applied its prose-oriented presence penalty of 1.5 to structured requests. The schema combined shared parent properties with `anyOf` refinements. Actual decoder outputs violated the nonexecuting-mode rule, an exact capability/target pairing and the target enumeration. The strict parser rejected those responses before execution. This observed behavior motivated fully specified schema variants instead of reliance on shared parent constraints.
+
+The wrong-route response was a separate semantic failure: “I head toward the stone crossing” selected the available forest route. The original peek selected generic `here`, leaving the recorded sound uninvestigated. A conditional response included prohibited attack steps. The nonexistent-potion request invented an out-of-enumeration inventory target. One beacon question returned native Ollama `unexpected EOF`; it has no model answer and was not rerun. Conversely, the related slab-inspection target failed the narrow declared target check but produced a useful, accurate chain/hoist explanation, so independent review accepted it as an equivalent result for that turn.
+
+The follow-up used complete typed mode variants and exact capability/target groups, with presence penalty 0 and repetition penalty 1 for structured requests. General prompt guidance prioritized a relevant established referent over generic surroundings and required a route to match the requested destination. These changes were evaluated together; this experiment does not isolate their individual effects. The source files remained unchanged during each run, and the reports retain the actual native settings rather than only the requested configuration.
+
+### Follow-up findings and later engine replays
+
+All ten follow-up requests returned strict plans and stopped normally. New cases correctly handled an observed sound, an inspected-chain pronoun, two differently worded routes, a conditional defense and reported speech. The repeated stone-crossing case now selected the bridge. The repeated original peek still selected generic surroundings. The new request to conjure a key produced a valid but wrong `conceal`/`force` plan: applying it in the frozen evaluator cost 3 HP and entered the vault. A beacon-reversibility question was safely classified but left unanswered. Complete JSON constraints therefore improved the boundary without proving that the proposal preserved the player's meaning.
+
+The current engine was subsequently tested against four preserved raw responses: follow-up P01/F06/F07 and baseline P03. The [engine replay record](action-plan-engine-replay.md) verifies that the revised engine resolves the saved sound focus, blocks the unsupported substitute with zero executed steps and the entire state unchanged, answers that the beacon choice is irreversible, and explains cover exposure without inventing detection. The shared broad-survey behavior was also checked through ordinary and supplied-plan paths. **This is deterministic replay of unchanged model outputs, not new inference or rescoring.** It improves guarded gameplay while preserving the evidence that the model proposed or omitted the wrong thing.
+
+Both model experiments used the existing text-only local package and reported zero VRAM allocation. The baseline's request latencies totaled 435,374 ms; the ten follow-up requests totaled 277,061 ms, with successful follow-up calls taking 18.66–51.64 seconds under differing load/cache conditions. These CPU measurements are not the user's Windows GPU or iPhone performance, and the different cohorts are not a controlled speed comparison. Neither model nor narrator qualification is granted by these results. Changing structured sampling also does not retroactively qualify the previously tested factual reviewer; no new narration-review result is claimed.
+
+### Preserved action evidence
+
+| Artifact | Contents |
+| --- | --- |
+| [Baseline raw report](qwen35-9b-action-plans.2026-12-10.json) and [runtime log](qwen35-9b-action-plans.2026-12-10.log) | All 16 requests, raw responses/error, starting state, context, applied plans, settings, finish reasons, timings and source hashes |
+| [Baseline independent review](action-plan-semantic-review.md) | Case-by-case semantic and answer-usefulness findings |
+| [Follow-up raw report](qwen35-9b-action-plans.followup.2026-12-10.json) and [runtime log](qwen35-9b-action-plans.followup.2026-12-10.log) | Eight held-out cases and two separately identified regressions, with every output preserved |
+| [Follow-up independent review](action-plan-semantic-review-followup.md) | Separate assessments for new cases and regressions |
+| [Baseline source archive](action-plan-source-baseline.zip) and [follow-up source archive](action-plan-source-followup.zip) | The exact 14 hashed source files for each run, under `source-1/` and `source-2/`; no models, runtime binaries or pairing credentials |
+| [Later engine replay](action-plan-engine-replay.md) | New engine behavior using stored responses; no additional model calls or changed original scores |
+
+The baseline raw-report SHA-256 is `cde5383b01f8ac77807d6cf93083d0cb3f39b0c5ec5c159203dfc0bafbe39017`; the follow-up raw-report SHA-256 is `b319b3782b6266e9e05c4535a7589635e3950c3c1313589086cd7602da790d99`. Each archive's file contents were checked against its report's source hashes. Later engine fixes do not overwrite those evaluated source versions.
+
 ## Files and reproduction
 
 Each full-comparison model JSON contains the raw output, token usage, finish reason, latency, applied generation settings, lexical result, additional probe prompts/results, and semantic notes. Selected-case and integration reports are labeled separately. The old N01 is preserved where applicable. `semantic-reviews.json` gathers the reading notes, and `summary.json` indexes the completed experiments. `model-research.md` records primary-source model, license, compiled-library and token-budget findings.
@@ -160,10 +203,23 @@ node docs/ai-evidence/run-narration-review.mjs \
 
 This generates reviews of saved drafts only. `--resume=/absolute/path/to/an/interrupted-report.json` can continue an execution-interrupted run into a **new** output file; it refuses changed plan/reviewer/host hashes or a changed model digest and never reruns recorded cases. A fresh reproduction after source changes is a different experiment and should be labeled accordingly.
 
+For the action-planner runs, extract the corresponding source archive and verify its file hashes against the raw report. Use an already running local Ollama with the recorded model package and runtime. The exact baseline runner is inside `source-1/`; the follow-up runner is inside `source-2/`:
+
+```sh
+node source-1/docs/ai-evidence/run-action-plans.mjs \
+  --output=/absolute/path/outside/source-1/action-baseline.json
+
+node source-2/docs/ai-evidence/run-action-plans.mjs \
+  --suite=followup \
+  --output=/absolute/path/outside/source-2/action-followup.json
+```
+
+The runner creates and closes its own loopback-only game bridge, keeps pairing credentials in memory, records each raw native answer and applied state, and refuses to overwrite an evidence file. It neither downloads weights nor starts the Ollama process. In an environment with network namespaces isolated per command, keep Ollama and the runner in the same process session. The current repository runner supports both suites, but current engine files include later fixes: use the frozen archives when reproducing the recorded source configuration. Running a new build creates a new experiment; it does not revise the preserved baseline or follow-up.
+
 ## Product decision supported by this evidence
 
 Keep consequences, equipment ownership, physical objects, relationships, discoveries, promises and completed events in validated game state. Assemble a compact, relevant context for each model call. The model may interpret or describe, but its words must not be allowed to commit an unvalidated attack, invent an inventory transfer, expose private knowledge or overwrite the world.
 
-The existing 360M default has not earned a “qualified DM” label, and a newer model name has not earned one either. Candidate profiles should remain explicitly experimental until real outputs, long-session behavior and the target device pass. The benefit of the current work is a measurable route to that decision and a safer game around the model, not a claim that a tiny model has become a dependable game master merely by changing its prompt.
+The existing 360M default has not earned a “qualified DM” label, and a newer model name has not earned one either. Candidate profiles remain experimental until semantic fidelity, useful answers, grounded narration, long-session behavior and the target device have supporting evidence. The bounded planner and subsequent engine replays provide better controls and concrete fixes; they do not remove the demonstrated model and narration limitations. Production merge and deployment remain on hold.
 
-WebLLM's available compiled model IDs and upstream estimated VRAM are documented separately. Compiled-file availability proves that an artifact can be fetched; it does not prove quality, successful initialization on an iPhone or sustained mobile memory safety. The user-approved computer route now has a real local integration result and can be offered as an experimental path for stronger free weights. Its setup and target hardware still need direct verification. Explicit spatial context and canonical intent IDs now have a targeted real retest. The remaining quality work is reliable narration grounding and longer playthrough review; switching to 9B alone does not establish completion.
+WebLLM's available compiled model IDs and upstream estimated VRAM are documented separately. Compiled-file availability proves that an artifact can be fetched; it does not prove quality, successful initialization on an iPhone or sustained mobile memory safety. The user-approved computer route has real local integration evidence, and the user's screenshots demonstrate model download, Windows-host launch and phone gameplay. GPU allocation, Windows speed, sustained Safari stability and long-playthrough behavior remain unmeasured. Browser application checks run in the PR quality workflow; see [PR #11](https://github.com/hdog960/The-unwritten-realms/pull/11) for the current head and run result. A browser test with model doubles cannot establish live-model quality. Switching to 9B alone does not establish completion.

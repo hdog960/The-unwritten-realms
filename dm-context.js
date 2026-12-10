@@ -24,7 +24,7 @@ export function buildDMPrompt(result,knowledge,memory={},{profileId='smol360',om
     essential.interaction=knowledge.interaction;
     if(knowledge.physicalState)essential.physicalState=knowledge.physicalState;
     essential.availableTargets=knowledge.proposalTargets||{};
-    if(result.steps)essential.steps=result.steps.map(({capability,target,succeeded})=>({capability,target,succeeded}));
+    if(result.steps)essential.steps=result.steps.map(({capability,target,resolvedTarget,succeeded})=>({capability,target:resolvedTarget||target,succeeded}));
   }
   const base='World facts: '+JSON.stringify(essential)+'\nConfirmed outcome: '+result.outcome;
   let content=base;

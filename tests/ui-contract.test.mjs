@@ -37,6 +37,6 @@ test("automatic startup has interruption recovery, save-safe repair and worker w
  assert.match(worker,/@mlc-ai\/web-llm@0\.2\.89/);
  assert.match(html,/STARTUP-01:/);
  assert.match(html,/STARTUP-02:/);
- assert.match(html,/app-refresh=080/);
+ assert.match(html,/app-refresh=081/);
  assert.doesNotMatch(html,/localStorage\.(clear|removeItem)\(/);
 });
