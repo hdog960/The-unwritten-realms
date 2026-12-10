@@ -167,7 +167,21 @@ try {
     await p.locator("#action").fill("I squint at that rusty loop.");
     await p.locator("#submit").click();
     await p.locator("#action-proposal").waitFor({state:"visible"});
-    assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem("unwritten-realms-save-v1")).turn),1);
+    const pendingProposalState=await p.evaluate(()=>JSON.parse(localStorage.getItem("unwritten-realms-save-v1")));
+    assert.equal(pendingProposalState.turn,1);
+    assert.equal(pendingProposalState.flags.ogre,"guarding");
+    // Inspect the actual request sent by app.js. The mocked reply alone would
+    // still pass if production accidentally reverted to unrestricted target text.
+    const interpretationRequest=await p.evaluate(()=>[...window.__messages].reverse().find(message=>message.type==="generate"&&message.options?.responseFormat));
+    assert.ok(interpretationRequest,"The unfamiliar action must send an interpretation request");
+    assert.match(interpretationRequest.messages.at(-1).content,/I squint at that rusty loop\./);
+    assert.equal(interpretationRequest.options.responseFormat.type,"json_object");
+    const interpretationSchema=JSON.parse(interpretationRequest.options.responseFormat.schema);
+    const allowedTargets=interpretationSchema.properties?.target?.enum;
+    assert.ok(Array.isArray(allowedTargets),"Production interpretation must constrain target IDs");
+    assert.ok(allowedTargets.includes("chain"),"The visible chain must be an allowed target ID");
+    assert.ok(!allowedTargets.includes("the old bridge hoist's rusted iron chain"),"A descriptive phrase is not a canonical target ID");
+    assert.ok(!allowedTargets.includes("fortress"),"The blocked fortress route must not be offered as an allowed target");
     await p.locator("#confirm-proposal").click();
     await p.waitForFunction(()=>document.querySelector("#submit")?.disabled===false&&document.querySelector("#turn-text")?.textContent==="TURN 2");
     const proposed=await p.evaluate(()=>JSON.parse(localStorage.getItem("unwritten-realms-save-v1")));
@@ -212,6 +226,7 @@ try {
   // Exercise the real PC host + browser client protocol. Only the Ollama
   // computation is stubbed; this is connection/UI evidence, not model evidence.
   const pcRequests=[];
+  let pcReviewMode='accept';
   pcHost=createPCHost({port:0,root,fetchImpl:async(url,options={})=>{
     const endpoint=new URL(url).pathname;
     if(endpoint==='/api/tags')return Response.json({models:[{name:'qwen3.5:9b',digest:'browser-test-double-digest'}]});
@@ -219,7 +234,10 @@ try {
     if(endpoint==='/api/version')return Response.json({version:'test-double'});
     if(endpoint==='/api/chat'){
       const body=JSON.parse(options.body);pcRequests.push(body);
-      return Response.json({model:'qwen3.5:9b',done:true,done_reason:'stop',message:{role:'assistant',content:body.format?'{"kind":"inspect","target":"chain"}':'The iron chain is attached to the bridge hoist. It supports a heavy stone slab above the east landing.'},prompt_eval_count:120,eval_count:25,load_duration:1000000,total_duration:8000000});
+      const isReview=Boolean(body.format?.properties?.verdict);
+      const review=pcReviewMode==='reject'?'{"verdict":"reject","issues":[{"category":"physical_relation","quote":"The slab supports the chain"}]}':'{"verdict":"accept","issues":[]}';
+      const prose=pcReviewMode==='accept'?'The iron chain is attached to the bridge hoist. It supports a heavy stone slab above the east landing.':'The slab supports the chain, which hangs loosely over the far side of the bridge.';
+      return Response.json({model:'qwen3.5:9b',done:true,done_reason:isReview&&pcReviewMode==='truncated'?'length':'stop',message:{role:'assistant',content:isReview?review:body.format?'{"kind":"inspect","target":"chain"}':prose},prompt_eval_count:120,eval_count:25,load_duration:1000000,total_duration:8000000});
     }
     return Response.json({error:'Unexpected upstream endpoint'},404);
   }});
@@ -242,17 +260,32 @@ try {
     assert.equal(pcRequests.length,0,'Pairing/status does not generate or download a model');
     await p.locator('#action').fill('Approach the bridge');await p.locator('#submit').click();
     await p.waitForFunction(()=>document.querySelector('#ai-status')?.textContent.includes('Narration complete'));
-    assert.equal(pcRequests.length,1);
+    assert.equal(pcRequests.length,2,'A PC draft is reviewed before replacing the authored description');
     assert.equal(pcRequests[0].model,'qwen3.5:9b');assert.equal(pcRequests[0].think,false);
     assert.equal(pcRequests[0].options.num_predict,768);
+    assert.ok(pcRequests[1].format.properties.verdict);
     assert.match(await p.locator('.confirmed-result').last().innerText(),/chain/);
+    for(const mode of ['reject','truncated']){
+      pcReviewMode=mode;
+      const beforeReview=pcRequests.length;
+      await p.locator('#action').fill('Examine the chain');await p.locator('#submit').click();
+      await p.waitForFunction(()=>!document.querySelector('#submit')?.disabled);
+      assert.equal(pcRequests.length,beforeReview+2,'Each rejected draft is followed by its own review');
+      assert.ok(pcRequests.at(-1).format?.properties?.verdict);
+      assert.match(await p.locator('#ai-status').innerText(),/saved game result is shown/);
+      const last=await p.evaluate(()=>JSON.parse(localStorage.getItem('unwritten-realms-save-v1')).history.at(-1));
+      assert.equal(last.text,last.canonical,'Rejected or incomplete reviews must not publish a draft');
+      assert.ok(!last.text.includes('slab supports the chain'));
+    }
+    pcReviewMode='accept';
     const pcSave=await p.evaluate(()=>localStorage.getItem('unwritten-realms-save-v1'));
+    const requestsBeforeLab=pcRequests.length;
     await p.goto(pcOrigin+'/ai-lab.html',{waitUntil:'domcontentloaded'});
     await p.waitForFunction(()=>!!document.querySelector('#lab-profile option[value="pc"]'));
     await p.locator('#lab-profile').selectOption('pc');
     await p.locator('#lab-load').click();
     await p.waitForFunction(()=>document.querySelector('#lab-status')?.dataset.phase==='ready');
-    assert.equal(pcRequests.length,1,'The lab reuses pairing without generating during status checks');
+    assert.equal(pcRequests.length,requestsBeforeLab,'The lab reuses pairing without generating during status checks');
     await p.locator('#lab-run').click();
     await p.waitForFunction(()=>document.querySelector('#lab-status')?.textContent.includes('12 cases finished'));
     assert.equal(await p.locator('.case-result').count(),12);

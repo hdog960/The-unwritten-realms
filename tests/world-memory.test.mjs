@@ -192,3 +192,87 @@ test('a temporary distraction cannot survive leaving and revisiting the bridge',
  state=move(state,'Return to the road');state=move(state,'Approach the bridge');
  assert.equal(state.flags.ogreDistracted,false);
 });
+test('proposal targets expose unique exact IDs and only currently legal routes',()=>{
+ const guarded=bridge();const knowledge=sceneKnowledge(guarded);
+ assert.ok(knowledge.proposalTargets.inspect.includes('chain'));
+ assert.deepEqual(knowledge.proposalTargets.move,['crossroads']);
+ assert.deepEqual(knowledge.proposalTargets.talk,['ogre']);
+ for(const [kind,targets] of Object.entries(knowledge.proposalTargets)){
+  assert.equal(new Set(targets).size,targets.length);
+  for(const target of targets)assert.ok(canonicalActionForProposal(guarded,{kind,target}),kind+': '+target);
+ }
+ assert.ok(!knowledge.proposalTargets.inspect.includes('gorren'));
+ const paid=move(guarded,'Pay the ogre three crowns');assert.ok(sceneKnowledge(paid).proposalTargets.move.includes('fortress'));
+ const keep=move(paid,'Cross to the keep');assert.ok(!sceneKnowledge(keep).proposalTargets.move.includes('vault'));
+ const open=move(keep,'Force the hatch');const returned=move(open,'Return to the keep');
+ assert.ok(sceneKnowledge(returned).proposalTargets.move.includes('vault'));
+});
+test('dead and absent actors are omitted from proposed actor interactions',()=>{
+ for(const status of ['dead','fled']){
+  const state=bridge();state.flags.ogre=status;
+  const targets=sceneKnowledge(state).proposalTargets;
+  assert.deepEqual(targets.talk,[]);assert.ok(!targets.inspect.includes('ogre'));assert.ok(!targets.inspect.includes('gorren'));
+ }
+ assert.deepEqual(sceneKnowledge(newGame()).proposalTargets.talk,[]);
+ assert.deepEqual(sceneKnowledge(camp()).proposalTargets.talk,['mara']);
+});
+test('bridge approach is persisted from each actual entry route and survives reload',()=>{
+ let state=bridge();assert.equal(state.flags.bridgeApproach,'west');
+ assert.match(sceneKnowledge(state).playerPosition,/west approach/i);
+ state=move(state,'Pay the ogre three crowns');state=move(state,'Cross to the keep');state=move(state,'Return to the bridge');
+ assert.equal(state.flags.bridgeApproach,'east');
+ state=loadGame(JSON.stringify(state));assert.match(sceneKnowledge(state).playerPosition,/east side.*toll landing/i);
+ state=move(state,'Return to the road');state=move(state,'Approach the bridge');assert.equal(state.flags.bridgeApproach,'west');
+ const facts=sceneKnowledge(state).sceneFacts.join(' ');
+ assert.match(facts,/12.metre/);assert.match(facts,/parapet.*missing/);assert.match(facts,/west.*maintenance stair/);
+ assert.doesNotMatch(facts,/gap|beneath the slab/i);
+ const slipped=move(bridge(),'Sneak past the ogre');assert.equal(slipped.flags.bridgeApproach,'east');
+});
+test('legacy bridge entry position remains unknown rather than being guessed from prose',()=>{
+ const old=bridge();delete old.flags.bridgeApproach;
+ old.history.push({role:'narrator',text:'You stand below the eastern slab.'});
+ const loaded=loadGame(old);assert.equal(loaded.flags.bridgeApproach,'unknown');
+ assert.match(sceneKnowledge(loaded).playerPosition,/unknown|not preserve/i);
+ const invalid=structuredClone(loaded);invalid.flags.bridgeApproach='beneath-slab';assert.equal(loadGame(invalid),null);
+});
+test('bridge physical facts preserve support direction and gate unexamined peg details',()=>{
+ const state=bridge();const facts=sceneKnowledge(state).physicalState;
+ assert.equal(facts.chain.supports,'slab');assert.equal(facts.chain.tension,'loaded');
+ assert.equal(facts.slab.state,'suspended');assert.equal(facts.slab.location,'above east landing');
+ assert.equal(Object.hasOwn(facts.slab,'supports'),false);assert.equal(Object.hasOwn(facts,'peg'),false);
+ assert.deepEqual(facts.stair,{location:'west abutment',usable:true,damaged:true});
+ assert.equal(facts.gorren.alive,true);assert.equal(facts.gorren.present,true);
+ assert.equal(sceneKnowledge(move(state,'Inspect the hoist')).physicalState.peg.state,'split');
+ assert.equal(sceneKnowledge(newGame()).physicalState,null);
+});
+test('lowered and fallen slabs have distinct physical states without a suspended load',()=>{
+ let state=bridge();state.inventory.push('Rope');state=move(state,'Inspect the hoist');state=move(state,'Warn Gorren about the slab');
+ const lowered=sceneKnowledge(move(state,'Lower the slab using the hoist')).physicalState;
+ const fallen=sceneKnowledge(move(state,'Release the peg')).physicalState;
+ for(const facts of [lowered,fallen]){
+  assert.equal(facts.slab.location,'on east landing');assert.equal(facts.chain.tension,'slack');assert.equal(facts.chain.supports,null);
+  assert.equal(facts.gorren.alive,true);assert.equal(facts.gorren.position,'clear of slab footprint');assert.equal(facts.gorren.bodyLocation,null);
+ }
+ assert.equal(lowered.slab.state,'lowered');assert.equal(fallen.slab.state,'fallen');
+});
+test('death and the retained body remain explicit without a living actor in the narrator facts',()=>{
+ let state=bridge();state=move(state,'Inspect the hoist');state=move(state,'Throw a stone into the ravine');
+ state=move(state,'Release the peg');state=move(state,'Release the peg anyway');state=loadGame(JSON.stringify(state));
+ const knowledge=sceneKnowledge(state);assert.deepEqual(knowledge.actors,[]);
+ assert.equal(knowledge.physicalState.gorren.alive,false);assert.equal(knowledge.physicalState.gorren.present,false);
+ assert.equal(knowledge.physicalState.gorren.position,'beneath fallen slab');
+ assert.equal(knowledge.physicalState.gorren.bodyLocation,'beneath slab on east landing');
+ assert.equal(knowledge.physicalState.slab.state,'fallen');
+});
+test('passage agreement never implies that payment moved the player across the bridge',()=>{
+ const paid=move(bridge(),'Pay the ogre three crowns');const facts=sceneKnowledge(paid).physicalState;
+ assert.equal(facts.playerSide,'west');assert.deepEqual(facts.passage,{guardBlocks:false,agreement:'paid'});
+ assert.equal(facts.gorren.position,'clear of slab footprint');assert.equal(facts.slab.state,'suspended');
+});
+test('legacy physical uncertainty is preserved without guessing support, height or player side',()=>{
+ const state=bridge();delete state.memory;delete state.flags.bridgeSlab;delete state.flags.bridgePeg;delete state.flags.bridgeApproach;delete state.flags.ogrePosition;
+ const facts=sceneKnowledge(loadGame(state)).physicalState;
+ assert.equal(facts.playerSide,'unknown');assert.equal(facts.slab.state,'unknown');assert.equal(facts.slab.location,'unknown');
+ assert.equal(facts.chain.supports,'unknown');assert.equal(facts.chain.tension,'unknown');assert.equal(facts.gorren.position,'unknown');
+ assert.equal(Object.hasOwn(facts,'peg'),false);
+});

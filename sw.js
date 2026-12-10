@@ -1,6 +1,6 @@
 // Best-effort offline shell. Third-party model assets are not cached by this service worker.
 const CACHE = "unwritten-realms-shell-v16";
-const SHELL = ["./", "./index.html", "./app.js", "./app.js?v=080", "./game.js", "./narration.js", "./ai-safety.js", "./ai-attempt.js", "./mobile-llm.js", "./ai-worker.js", "./ai-worker.js?v=080", "./world-memory.js", "./dm-context.js", "./save-store.js", "./pc-client.js", "./ai-benchmark.js", "./ai-lab.html", "./ai-lab.js", "./ai-lab.css", "./manifest.webmanifest", "./icon.svg"];
+const SHELL = ["./", "./index.html", "./app.js", "./app.js?v=080", "./game.js", "./narration.js", "./ai-safety.js", "./ai-attempt.js", "./mobile-llm.js", "./ai-worker.js", "./ai-worker.js?v=080", "./world-memory.js", "./dm-context.js", "./dm-review.js", "./save-store.js", "./pc-client.js", "./ai-benchmark.js", "./ai-lab.html", "./ai-lab.js", "./ai-lab.css", "./manifest.webmanifest", "./icon.svg"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()).catch(() => {}));
 });

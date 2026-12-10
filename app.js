@@ -1,9 +1,10 @@
 import { newGame, loadGame, applyAction, promptFor, prompts, SCENES, questStatus, recap, visibleSceneDetails, sceneKnowledge, canonicalActionForProposal } from "./game.js";
 import { inspectNarration } from "./narration.js";
 import {detectInterruptedAttempt,beginAttempt,updateAttempt,endAttempt,suspendAttempt} from "./ai-attempt.js";
-import {buildInterpretationPrompt,parseInterpretation,INTERPRETATION_FORMAT} from "./dm-context.js";
+import {buildInterpretationPrompt,parseInterpretation,interpretationFormat} from "./dm-context.js";
 import {commitSave} from "./save-store.js";
 import {createPCClient,discoverPCHost} from "./pc-client.js";
+import {buildNarrationReviewPrompt,parseNarrationReview,REVIEW_OPTIONS} from "./dm-review.js";
 
 const STORE = "unwritten-realms-save-v1";
 const UNDO = "unwritten-realms-undo-v1";
@@ -269,7 +270,8 @@ async function takeAction(raw,options={}) {
   if(result.freeform&&ready&&!options.confirmedProposal){
     setAIStatus("Checking what you mean…");
     try{
-      const response=await generate(buildInterpretationPrompt(action,sceneKnowledge(state)),{maxTokens:90,temperature:0,responseFormat:INTERPRETATION_FORMAT});
+      const knowledge=sceneKnowledge(state);
+      const response=await generate(buildInterpretationPrompt(action,knowledge),{maxTokens:90,temperature:0,responseFormat:interpretationFormat(knowledge)});
       const proposal=canonicalActionForProposal(state,parseInterpretation(response.text));
       if(proposal){
         pendingProposal={...proposal,originalInput:action};
@@ -284,6 +286,9 @@ async function takeAction(raw,options={}) {
     }
   }
   if(!commitState(result.state,{undo:true})){setBusy(false);return;}
+  // The saved, authored result is visible while the PC drafts and checks prose.
+  // An unreviewed draft never replaces this entry, even briefly.
+  render();
   el("recap-result").textContent = "";
   el("story-message").textContent = "Your latest action is saved.";
   el("narrator-diagnostic").textContent = "";
@@ -293,16 +298,28 @@ async function takeAction(raw,options={}) {
     try {
       let response;
       const profileId=pcInfo?'pc':'smol360';
-      try{response=await generate(promptFor(result,{profileId}));}
+      let sourceMessages=promptFor(result,{profileId});
+      try{response=await generate(sourceMessages);}
       catch(error){
         if(!/context.*budget|budget.*context/i.test(error.message))throw error;
         // Token counts vary by tokenizer. Retry only after removing optional
         // retrieved records; the confirmed outcome and scene facts stay whole.
-        response=await generate(promptFor(result,{profileId,omitOptionalMemory:true}));
+        sourceMessages=promptFor(result,{profileId,omitOptionalMemory:true});
+        response=await generate(sourceMessages);
       }
       const narration=response.text;
       const checked = inspectNarration(narration);
-      const readable = checked.text;
+      let readable = checked.text;
+      let rejectionReason=checked.reason;
+      if(readable&&pcInfo){
+        setAIStatus("Checking the description against the recorded scene…");
+        const reviewResponse=await generate(buildNarrationReviewPrompt(sourceMessages,readable),REVIEW_OPTIONS);
+        const review=parseNarrationReview(reviewResponse.text);
+        if(reviewResponse.finishReason!=='stop'||!review.accepted){
+          readable=null;
+          rejectionReason=reviewResponse.finishReason!=='stop'?'incomplete scene check':review.reason;
+        }
+      }
       el("narrator-diagnostic").textContent = "";
       if (readable) {
         const narrated=structuredClone(state);
@@ -311,8 +328,8 @@ async function takeAction(raw,options={}) {
         if(commitState(narrated))setAIStatus("Narration complete. The recorded result remains beneath the description.");
         else setAIStatus("The action is saved. Extra narration could not be saved; the recorded result is shown.",true);
        } else {
-        el("narrator-diagnostic").textContent="Rejected ("+checked.reason+"): "+String(narration).slice(0,500);
-        setAIStatus("Narrator reply rejected ("+checked.reason+"). Your saved game result is shown.",true);
+        el("narrator-diagnostic").textContent="Draft withheld: "+rejectionReason;
+        setAIStatus("The description did not pass its checks. Your saved game result is shown.",true);
       }
     } catch (error) {
       setAIStatus("AI could not narrate this turn: " + error.message + ". Your action was saved; story-engine outcome shown.", true);

@@ -22,7 +22,7 @@ const DEFAULT_FLAGS = {
   reedsSearched: false, hunterMap: false, stewUsed: false, branchFound: false,
   spearCrafted: false, towerLore: false, vaultOpen: false, alignmentLearned: false,
   ending: null, bridgeSlab: 'suspended', bridgePeg: 'split', bridgeInspected: false, ogreWarned: false,
-  bridgeReleaseDisclosed: false, ogrePosition: 'landing'
+  bridgeReleaseDisclosed: false, ogrePosition: 'landing', bridgeApproach: 'unknown'
 };
 function addItem(s, name) {
   if (!s.inventory.includes(name)) s.inventory.push(name);
@@ -103,6 +103,7 @@ export function loadGame(raw) {
 }
 function location(s) { return SCENES[s.scene]?.name || SCENES.crossroads.name; }
 function go(s, scene, description) {
+  if(scene==='bridge'&&s.scene!=='bridge')s.flags.bridgeApproach=s.scene==='crossroads'?'west':s.scene==='fortress'?'east':'unknown';
   s.scene = scene;
   if (!s.visited.includes(scene)) s.visited.push(scene);
   return description;
@@ -193,9 +194,41 @@ export function interpretIntent(s,input){
  return record;
 }
 export function memoryFor(s,query,options){return retrieveWorldMemory(s,query,options);}
+function bridgePhysicalState(s){
+ if(s.scene!=='bridge')return null;
+ const slab=s.flags.bridgeSlab;const suspended=slab==='suspended';const down=['fallen','lowered'].includes(slab);
+ const dead=s.flags.ogre==='dead';const absent=s.flags.ogre==='fled';
+ const position=absent?'away from bridge':({landing:'east landing',clear:'clear of slab footprint',away:'away from bridge','under-debris':'beneath fallen slab',unknown:'unknown'})[s.flags.ogrePosition]||'unknown';
+ return {
+  playerSide:s.flags.bridgeApproach||'unknown',
+  passage:{guardBlocks:s.flags.ogre==='guarding',agreement:s.flags.ogre==='paid'?'paid':s.flags.ogre==='charmed'?'story accepted':null},
+  chain:{supports:suspended?'slab':down?null:'unknown',tension:suspended?'loaded':down?'slack':'unknown',location:'hoist over east landing'},
+  slab:{state:slab,location:suspended?'above east landing':down?'on east landing':'unknown'},
+  stair:{location:'west abutment',usable:true,damaged:true},
+  gorren:{alive:!dead,present:!dead&&!absent,position,bodyLocation:dead?(slab==='fallen'&&s.flags.ogrePosition==='under-debris'?'beneath slab on east landing':'unknown'):null},
+  ...(s.flags.bridgeInspected?{peg:{state:s.flags.bridgePeg}}:{})
+ };
+}
 export function sceneKnowledge(s){
+ const actors=presentActors(s);
+ const proposalTargets={
+  inspect:Object.keys(inspectTargets[s.scene]||{}).filter(target=>target!=='gorren'&&
+   (!['ogre','mara'].includes(target)||actors.includes(target))&&canonicalActionForProposal(s,{kind:'inspect',target})),
+  move:(neighboringRoutes[s.scene]||[]).filter(target=>canonicalActionForProposal(s,{kind:'move',target})),
+  talk:actors.filter(target=>canonicalActionForProposal(s,{kind:'talk',target}))
+ };
+ const playerPosition=s.scene!=='bridge'?location(s):s.flags.bridgeApproach==='west'?
+  'On the west approach, across the 12-metre span from the east landing and its hoist slab.':s.flags.bridgeApproach==='east'?
+  'On the east side at the toll landing; the Ashen Keep lies beyond this side and the Hollow Road is across the span to the west.':
+  'At the Broken Bridge; this older save did not preserve which approach you occupy. Your exact side is unknown.';
+ const sceneFacts=s.scene==='bridge'?[
+  'A 12-metre bridge deck connects the west approach to the east landing above the ravine.',
+  'One parapet is missing; the missing feature is a side wall of the bridge.',
+  'A damaged but usable maintenance stair climbs the west abutment to the hoist frame.',
+  s.flags.ogre==='guarding'?'Gorren controls passage at the east landing.':'Gorren is no longer blocking passage.'
+ ]:[];
  return {location:location(s),scene:s.scene,description:arriving(s),visible:visibleSceneDetails(s),exits:SCENES[s.scene].exits,
-  inventory:[...s.inventory],actors:presentActors(s).map(id=>({id,name:id==='mara'?'Mara':'Gorren',
+  playerPosition,sceneFacts,physicalState:bridgePhysicalState(s),proposalTargets,inventory:[...s.inventory],actors:actors.map(id=>({id,name:id==='mara'?'Mara':'Gorren',
    knownClaims:s.memory.testimony.filter(x=>x.audience.includes(id)).slice(-4).map(x=>({text:x.text,authority:'player-statement'}))}))};
 }
 const inspectTargets={
@@ -579,7 +612,7 @@ export function applyAction(previous, input, options={}) {
       if (has(t, /\b(story|joke|riddle|flatter|compliment)\b/)) { s.flags.ogre = "charmed"; outcome = "Your words catch the ogre by surprise. It laughs so hard the bridge shakes, then waves you through. 'FUNNY SMALL PERSON.'"; }
     }
   } else if (s.scene === "bridge" && s.flags.ogre === "guarding" && sneak) {
-    s.flags.ogre = "evaded";
+    s.flags.ogre = "evaded";s.flags.bridgeApproach='east';
     outcome = "You slip behind a fallen pillar while the ogre scratches its head. Inch by inch you edge past. When it finally looks down, you are safely on the far side.";
   } else if (s.scene === "bridge" && s.flags.ogre === "guarding" && fight) {
     s.flags.combatCount=(Number.isSafeInteger(s.flags.combatCount)?s.flags.combatCount:0)+1;

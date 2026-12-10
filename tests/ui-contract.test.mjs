@@ -15,7 +15,7 @@ test("offline shell and release version stay in sync",()=>{
  assert.match(html,/Prototype v0\.8\.0/);
  assert.match(html,/app\.js\?v=080/);
  assert.match(app,/ai-worker\.js\?v=080/);
- for(const name of ["index.html","app.js","game.js","narration.js","ai-safety.js","ai-worker.js","ai-attempt.js","mobile-llm.js","world-memory.js","dm-context.js","save-store.js","ai-benchmark.js","ai-lab.html","ai-lab.js","ai-lab.css","icon.svg"])assert.ok(sw.includes(name),name);
+ for(const name of ["index.html","app.js","game.js","narration.js","ai-safety.js","ai-worker.js","ai-attempt.js","mobile-llm.js","world-memory.js","dm-context.js","dm-review.js","save-store.js","ai-benchmark.js","ai-lab.html","ai-lab.js","ai-lab.css","icon.svg"])assert.ok(sw.includes(name),name);
  assert.doesNotMatch(sw,/cpu-360/);
  assert.equal(existsSync(new URL("../dist/cpu-360.js",import.meta.url)),false);
 });

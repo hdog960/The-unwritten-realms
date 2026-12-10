@@ -32,6 +32,8 @@ The model receives its DM role, relevant current facts, the resolved outcome and
 
 Generated prose cannot mutate inventory, health, locations or event records. The authoritative outcome remains visible beneath rewritten prose. The readability check catches formatting/repetition problems; it is **not** a semantic truth validator. Fluent factual errors are still a qualification risk, documented in the actual model evidence.
 
+PC narration now has a second, separate factual-review request before a draft can replace the authored text. The reviewer receives the exact facts used by the writer and a JSON-delimited draft. A rejection, uncertainty, incomplete response, malformed verdict, context overflow or connection failure keeps the authored result. There is one review attempt, without rewriting or rerolling until acceptance. The authored result appears immediately while drafting and review run. This is an additional rejection check, not proof: the same model can miss the same error twice. The browser 360M path does not claim an equivalent semantic check.
+
 An action is published only after its authoritative save succeeds. Quota errors leave the previous world intact. Unreadable saves are preserved for recovery instead of being overwritten. Schema-1 saves, export/restore, undo, the manifest and the existing Home Screen identity remain compatible. The serialized save has a 4 MiB character limit; consequential memory is not pruned to fit it. Export backups before clearing browser data or changing addresses.
 
 ## Qualification and evidence

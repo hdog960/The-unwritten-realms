@@ -9,7 +9,7 @@ const safeKey=value=>typeof value==='string'&&/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/.te
 const boundedText=(value,max)=>typeof value==='string'&&value.length<=max;
 const inventoryValid=value=>Array.isArray(value)&&value.length<=100&&value.every(x=>boundedText(x,160)&&x.length>0);
 const booleanFlags=new Set(['chapelRelic','campMet','bellHeard','reedsSearched','hunterMap','stewUsed','branchFound','spearCrafted','towerLore','vaultOpen','alignmentLearned','bridgeInspected','ogreWarned','ogreDistracted','towerSignal','bridgeReleaseDisclosed']);
-const enumFlags={ogre:['guarding','paid','charmed','evaded','fled','dead'],ogrePosition:['landing','clear','away','under-debris','unknown'],ending:[null,'restored','sealed','claimed'],bridgeSlab:['suspended','fallen','lowered','unknown'],bridgePeg:['split','released','repaired','unknown']};
+const enumFlags={ogre:['guarding','paid','charmed','evaded','fled','dead'],ogrePosition:['landing','clear','away','under-debris','unknown'],bridgeApproach:['west','east','unknown'],ending:[null,'restored','sealed','claimed'],bridgeSlab:['suspended','fallen','lowered','unknown'],bridgePeg:['split','released','repaired','unknown']};
 function flagValueValid(key,value){
  if(!safeKey(key))return false;
  if(booleanFlags.has(key))return typeof value==='boolean';

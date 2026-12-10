@@ -103,4 +103,10 @@ Test varied phrasings and follow-up conversations after the fixed suite. Include
 
 Select a model only after real inference, reviewed output, held-out scenarios and sustained physical-device testing support the choice. The minimum test loop includes initialization, several consecutive generations, interrupted generation, reload, cache reuse, offline launch after assets are available, recovery without save loss, and returning to a long-running adventure. Capture failures and declare the exact tested device and configuration.
 
+### PC narration review
+
+`dm-review.js` adds one structured review of a candidate against the exact source fact packet. Gameplay accepts only a complete, normally stopped `accept` verdict with an empty issues array. Rejection, uncertainty, malformed or contradictory JSON, missing facts, oversized context and network failure all retain the authored response. The review cannot mutate game state and does not rewrite the draft. The raw model lab remains unfiltered.
+
+This same-model review is an advisory rejection gate. Its parser tests establish fail-closed transport behavior, not semantic ability. The six frozen replay cases in `ai-evidence/narration-review-plan.json` include two retained false arrivals, two grounded answers and two independent factual mutations. Expected dispositions were recorded before inference and withheld from the model. A false acceptance of a material error remains a blocker for relying on the reviewer; do not tune and reroll this set until it passes. False rejection and uncertainty also matter because a gate that withholds every good answer would not provide useful AI narration.
+
 The cost requirement is no paid inference dependency. Download and execution of public model weights must also comply with the chosen model's license. This harness does not authorize paid services, upload private saves, or replace the user's default model automatically. The gameplay system must remain authoritative and retain an honest grounded response when generation is unavailable or rejected.

@@ -14,6 +14,24 @@ If Windows asks whether Node.js can accept connections, allow **Private networks
 
 The PC host does not ask for an Ollama account or use cloud model tags. Its only inference destination is the PC's loopback Ollama service. `Start-PC.cmd` sets `OLLAMA_NO_CLOUD=1` for programs it starts; **that does not change an Ollama app that was already running**. For an additional Ollama-wide local-only setting, set the Windows user environment variable `OLLAMA_NO_CLOUD` to `1`, fully quit Ollama, and reopen it. See [Ollama's local-only FAQ](https://docs.ollama.com/faq). No environment changes are required for this host's exact local model tags.
 
+## Windows laptop with a 16 GB RTX 3080
+
+For the supplied configuration—**Windows 11 Pro, Intel Core i7-11800H, 16 GB system RAM, and an NVIDIA RTX 3080 Laptop GPU reporting 16,177 MB of dedicated video memory**—the local **Qwen3.5 9B model at this host's 8,192-token context is a strong capacity fit candidate**. This is an inference assessment from the reported hardware and model size; installation, full GPU allocation and response speed have not been measured on that laptop.
+
+The separately reported **8,042 MB of shared graphics memory comes from system RAM**. It does not increase the card's dedicated VRAM to 24 GB. Windows reports these memory categories separately; see [Microsoft's graphics-memory definitions](https://learn.microsoft.com/en-us/windows-hardware/drivers/display/calculating-graphics-memory).
+
+[Ollama's Windows requirements](https://docs.ollama.com/windows) specify Windows 10 22H2 or newer and **NVIDIA driver 551.61 or newer**. Use this Windows-specific requirement; the general GPU page gives a less specific 550-series minimum. Ollama lists the RTX 3080 family among its supported compute-capability 8.6 GPUs in its [hardware table](https://docs.ollama.com/gpu). The native Windows installer supplies the runtime; no separate CUDA development toolkit is part of this setup.
+
+The [verified Q4_K_M package](https://ollama.com/library/qwen3.5:9b) is approximately **6.6 GB to download**, including a vision projector; the game uses text. Model weights, context cache and runtime buffers all consume memory, and other applications reduce free VRAM. The 16 GB dedicated GPU therefore provides a sensible starting margin, but the package's disk size is not a full working-memory measurement. Future package versions or selected backends can differ; the game records the actual model digest.
+
+After the first game response, run this read-only check in a PC terminal:
+
+```text
+ollama ps
+```
+
+Look for `qwen3.5:9b`, **`100% GPU`** under `PROCESSOR`, and **`8192`** under `CONTEXT`. Those fields verify the loaded allocation and context on that machine; a CPU/GPU split means some inference is using system memory. The host explicitly requests 8K, because Ollama's current automatic default for GPUs below 24 GiB is 4K. See the official [context and allocation guide](https://docs.ollama.com/context-length). Keep one game generation active at a time, as the host already enforces. Narrative accuracy remains a separate quality gate.
+
 ## If the model is too large for your PC
 
 The default is the local **Qwen3.5 9B** model. Its performance depends on your CPU, available RAM and GPU; this project has not qualified your hardware. A smaller **4B** model is an explicit alternative. Open a terminal in this folder and run:
@@ -31,6 +49,8 @@ If a download is interrupted, run the launcher again. If the PC address changes 
 Saves remain in the browser where you play. The PC host retains no story history or save files. A browser treats the PC address as a different site from the public game website, so **export your current save from the old game page and import it on the PC-hosted page**. A different PC IP address also creates a different browser site. Keep an exported backup before changing addresses or clearing browser data.
 
 The game uses the same grounded engine, persistent world memory and validation rules in both modes. A larger model is a candidate for better narration and understanding; it is not evidence that every action or world-bible rule is implemented. Use the game's AI Lab to evaluate the model on your actual PC. The first reply may include model-loading time; the report records that separately.
+
+In PC gameplay, the model drafts a response and then separately reviews its factual claims against the supplied scene and memory. The authored game result stays visible during both calls. If review rejects the draft, is uncertain, is incomplete or fails, that authored result remains. A second model call adds latency and can still miss an error; it is not a factual guarantee. The AI Lab deliberately exports raw candidate responses without applying this review so failures remain inspectable.
 
 ## Command-line options
 
