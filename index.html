@@ -35,6 +35,7 @@
     .chapter{margin-top:18px;border:1px solid #595042;border-radius:17px;background:linear-gradient(150deg,#23242a,#151a22 42%,#11171f);box-shadow:0 18px 55px #0008;overflow:hidden}
     .chapter-head{padding:22px 22px 17px;border-bottom:1px solid #6558403d;background:radial-gradient(ellipse at top right,#65543b35,transparent 70%)}
     .chapter-head .location{display:flex;justify-content:space-between;gap:8px;align-items:center}.location h2{font-size:26px;font-weight:normal;margin:6px 0 2px}
+    .scene-details{font:13px/1.5 system-ui,sans-serif;color:var(--muted);margin:10px 0 0}
     .location small{font:600 10px system-ui,sans-serif;text-transform:uppercase;letter-spacing:.16em;color:var(--muted)}
     .turn{font:600 11px system-ui,sans-serif;color:var(--muted);border:1px solid #7f745445;border-radius:30px;padding:7px 9px}
     .story{min-height:280px;max-height:50vh;overflow:auto;overscroll-behavior:contain;padding:6px 22px 14px;scroll-behavior:smooth}
@@ -98,7 +99,7 @@
     <div class="stat gold"><label>CROWNS</label><strong id="gold-text">12</strong></div>
   </section>
   <section class="chapter" aria-label="Adventure">
-    <div class="chapter-head"><div class="location"><div><small>Current location</small><h2 id="location">The Hollow Road</h2></div><span class="turn" id="turn-text">TURN 0</span></div></div>
+    <div class="chapter-head"><div class="location"><div><small>Current location</small><h2 id="location">The Hollow Road</h2></div><span class="turn" id="turn-text">TURN 0</span></div><p id="scene-details" class="scene-details" hidden></p></div>
     <div id="story" class="story" role="log" aria-live="polite" aria-relevant="additions"></div>
     <form id="action-form" class="input-area">
       <div class="question">What do you do?</div>

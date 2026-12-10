@@ -111,11 +111,19 @@ function go(s, scene, description) {
   if (!s.visited.includes(scene)) s.visited.push(scene);
   return description;
 }
+// Visible, state-dependent scene facts are shared by narration and the UI.
+const BRIDGE_CHAIN = Object.freeze({
+  visible: "A rusted chain hangs above the ogre, holding a heavy slab of loose masonry.",
+  examined: "A well-aimed strike might dislodge the slab. The ogre still guards the bridge."
+});
+export function visibleSceneDetails(s) {
+  return s.scene === "bridge" && s.flags.ogre === "guarding" ? BRIDGE_CHAIN.visible : "";
+}
 function arriving(s) {
   switch (s.scene) {
     case "crossroads": return "The Hollow Road waits beneath dripping boughs. Mist curls left into the valley; a broken bridge lies right; black pines stand ahead.";
     case "valley": return "Cold mist slides over a valley of pale stones. A bell tolls from a half-sunken chapel. Something moves in the reeds.";
-    case "bridge": return s.flags.ogre === "guarding" ? "A huge moss-backed ogre bars the old bridge. Its iron-bound club scrapes the stones. Beyond it stands the Ashen Keep." : "The broken bridge spans a roaring ravine. The road to the Ashen Keep lies open.";
+    case "bridge": return s.flags.ogre === "guarding" ? "A huge moss-backed ogre bars the old bridge. Its iron-bound club scrapes the stones. " + visibleSceneDetails(s) + " Beyond it stands the Ashen Keep." : "The broken bridge spans a roaring ravine. The road to the Ashen Keep lies open.";
     case "forest": return "The Thornwood smells of rain and pine sap. Faint smoke rises from a hunter's camp, and strange tracks cross the path.";
     case "chapel": return "Water laps against the chapel pews. A silver reliquary glitters beneath a collapsed altar; its door hangs open.";
     case "fortress": return "A ruined throne room opens beneath cracked banners. Pale light leaks from a staircase spiraling into the dark.";
@@ -350,7 +358,7 @@ export function applyAction(previous, input) {
     s.flags.ogre = "fled";
     outcome = "Your shot strikes the rusted chain. A slab of masonry crashes onto the bridge, scattering sparks. The ogre bellows, drops its club, and flees down the ravine. The way is clear.";
   } else if (s.scene === "bridge" && s.flags.ogre === "guarding" && gaze && has(t, /\b(chain|overhead|support|rope)\b/)) {
-    outcome = "You examine the rusted chain above the ogre. It holds a heavy slab of loose masonry; a well-aimed strike might dislodge it. The ogre still guards the bridge.";
+    outcome = "You examine the chain. " + BRIDGE_CHAIN.visible + " " + BRIDGE_CHAIN.examined;
   } else if (s.scene === "bridge" && s.flags.ogre === "guarding" && talk) {
     if (has(t, /\b(pay|bribe|coin|gold|crowns|toll|offer)\b/) && s.gold >= 3) {
       s.gold -= 3; s.flags.ogre = "paid";
@@ -421,6 +429,6 @@ export function promptFor(result) {
     : "Describe the confirmed outcome, keeping its facts. Answer the player's actual action.";
   return [
     {role:"system",content:guide},
-    {role:"user",content:"Place: "+location(s)+"\nPlayer action: "+result.action+"\nConfirmed outcome: "+result.outcome+"\n"+instruction}
+    {role:"user",content:"Place: "+location(s)+"\nVisible surroundings: "+arriving(s)+"\nPlayer action: "+result.action+"\nConfirmed outcome: "+result.outcome+"\n"+instruction}
   ];
 }

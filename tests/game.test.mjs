@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { newGame, loadGame, applyAction, prompts, promptFor } from "../game.js";
+import { newGame, loadGame, applyAction, prompts, promptFor, visibleSceneDetails } from "../game.js";
 
 const act = (s, words) => applyAction(s, words).state;
 test("new save starts with stable stats and story", () => {
@@ -120,4 +120,21 @@ test("examining the overhead chain reveals relevant detail without changing worl
  assert.equal(r.state.gold,s.gold);
  assert.equal(r.state.scene,"bridge");
  assert.match(promptFor(r)[1].content,/I observe the chain over its head/);
+});
+
+test("bridge arrival, current scene facts, inspection and AI prompt agree on chain",()=>{
+ const entered=applyAction(newGame(),"I approach the bridge");
+ const facts=visibleSceneDetails(entered.state);
+ assert.match(facts,/chain hangs above the ogre/);
+ assert.ok(entered.outcome.includes(facts));
+ assert.ok(prompts(entered.state).some(x=>x.includes("chain")));
+ const existing=loadGame(JSON.stringify(entered.state));
+ assert.equal(visibleSceneDetails(existing),facts);
+ const inspected=applyAction(existing,"I observe the chain over its head");
+ assert.ok(inspected.outcome.includes(facts));
+ assert.ok(promptFor(inspected)[1].content.includes(facts));
+ const escaped=applyAction(inspected.state,"I shoot the chain above the ogre");
+ assert.equal(escaped.state.flags.ogre,"fled");
+ assert.equal(visibleSceneDetails(escaped.state),"");
+ assert.ok(!prompts(escaped.state).some(x=>x.includes("chain")));
 });

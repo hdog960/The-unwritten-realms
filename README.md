@@ -23,3 +23,5 @@ Prior release history is available in Git history.
 ## v0.7.1 — Physical iPhone feedback
 
 Creator screenshots show v0.7 running on the iPhone and reaching the generated-reply readability gate, but not usable narration on the displayed turn. The exact rejected model output was not recorded. This candidate retains the same 360M model and GPU memory profile, simplifies prompts, preserves complete sentences before a truncated ending, adds local rejected-output diagnostics, and makes inspecting the overhead chain return relevant game facts. Physical retesting is required; these changes do not certify narration quality.
+
+Bridge grounding: the overhead chain is an explicit state-dependent scene fact, visible outside AI prose even for existing saves, included on arrival and in model context, and shared with inspection. This fixes the demonstrated inconsistency, not a comprehensive audit of all scenes or arbitrary free-form interpretation.

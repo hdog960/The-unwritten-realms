@@ -43,6 +43,7 @@ try {
   await page.locator("#action").fill("I sneak toward the bridge");
   await page.locator("#submit").click();
   assert.match(await page.locator("#location").innerText(),/Broken Bridge/);
+  assert.match(await page.locator("#scene-details").innerText(),/chain hangs above the ogre/);
   assert.match(await page.locator("#turn-text").innerText(),/TURN 1/);
   await page.locator("#action").fill("I tell the ogre a funny story");
   await page.locator("#submit").click();
@@ -138,6 +139,7 @@ try {
     await p.locator("#submit").click();
     await p.waitForFunction(()=>document.querySelector("#ai-status")?.textContent.includes("Narration complete"));
     assert.equal(await p.evaluate(()=>window.__messages.filter(x=>x.type==="generate").length),1);
+    assert.match(await p.locator("#scene-details").innerText(),/chain hangs above the ogre/);
     assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem("unwritten-realms-save-v1")).turn),1);
     await p.reload({waitUntil:"domcontentloaded"});
     await p.waitForFunction(()=>document.querySelector("#mode-label")?.textContent==="AI narrator ready");

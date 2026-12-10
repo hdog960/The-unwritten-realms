@@ -1,4 +1,4 @@
-import { newGame, loadGame, applyAction, promptFor, prompts, SCENES, questStatus, recap } from "./game.js";
+import { newGame, loadGame, applyAction, promptFor, prompts, SCENES, questStatus, recap, visibleSceneDetails } from "./game.js";
 import { inspectNarration } from "./narration.js";
 import {detectInterruptedAttempt,beginAttempt,updateAttempt,endAttempt,suspendAttempt} from "./ai-attempt.js";
 
@@ -54,6 +54,9 @@ function render() {
   el("hp-fill").style.width = (100 * state.hp / state.maxHp) + "%";
   el("gold-text").textContent = state.gold;
   el("location").textContent = SCENES[state.scene].name;
+  const details=visibleSceneDetails(state);
+  el("scene-details").textContent=details;
+  el("scene-details").hidden=!details;
   el("scene-short").textContent = state.scene === "crossroads" ? "Hollow Road" : SCENES[state.scene].name.replace(/^The /, "");
   el("turn-text").textContent = "TURN " + state.turn;
   el("chapter-label").textContent = state.flags.ending ? "Chapter I · The ending" : state.scene === "vault" ? "Chapter I · The third moon" : "Chapter I · The Hollow Road";
