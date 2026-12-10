@@ -289,7 +289,7 @@ async function takeAction(raw,options={}) {
   el("narrator-diagnostic").textContent = "";
   el("action").value = "";
   if (ready) {
-    setAIStatus("Your device is narrating the consequences…");
+    setAIStatus(pcInfo?"Your PC is narrating the consequences…":"Your device is narrating the consequences…");
     try {
       let response;
       const profileId=pcInfo?'pc':'smol360';
