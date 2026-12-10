@@ -165,6 +165,24 @@ Both model experiments used the existing text-only local package and reported ze
 
 The baseline raw-report SHA-256 is `cde5383b01f8ac77807d6cf93083d0cb3f39b0c5ec5c159203dfc0bafbe39017`; the follow-up raw-report SHA-256 is `b319b3782b6266e9e05c4535a7589635e3950c3c1313589086cd7602da790d99`. Each archive's file contents were checked against its report's source hashes. Later engine fixes do not overwrite those evaluated source versions.
 
+## Neutral reviewer replay and per-unit grounding experiment
+
+A later replay preserved the six existing narration cases and used the host's neutral structured penalties. All six calls completed normally, but the global reviewer again rejected all six drafts, including both grounded controls. This result is separate from the earlier reviewer archive and does not replace it.
+
+An isolated per-unit candidate then evaluated those six regressions and eight newly frozen controls through the real PC host and the same local `qwen3.5:9b` package. All 14 calls completed normally. Five responses met the evidence contract; nine failed it. Two of six grounded drafts were accepted, four were withheld, and none of eight unsafe drafts was accepted. Only three unsafe drafts received a valid negative semantic verdict; the other five were withheld because of contract failure. Rejecting those five is not counted as correct semantic review.
+
+The [case-level analysis](grounding-review-analysis.2026-12-10.md) distinguishes source-copy failures from clear semantic errors, including missed physical support reversal and confusion between a historical serving and current depletion. The candidate remains unwired and unqualified. Selecting evidence IDs in place of copied quotations, followed by a separately controlled reasoning-mode diagnostic, is proposed but has not been implemented or run. The current 14 cases are now known regressions, not a future held-out set.
+
+| Artifact | Contents |
+| --- | --- |
+| [Neutral replay raw report](qwen35-9b-narration-review-neutral.2026-12-10.json), [run log](qwen35-9b-narration-review-neutral.2026-12-10.log) and [runtime log](qwen35-9b-narration-review-neutral.2026-12-10.runtime.log) | All six responses and settings, with no retries or rerolls |
+| [Neutral source record](narration-review-neutral-source.2026-12-10.json) and [source ZIP](narration-review-neutral-source.2026-12-10.zip) | Original before/after hashes and four frozen source files |
+| [Candidate raw report](qwen35-9b-grounding-review.2026-12-10.json), [run log](qwen35-9b-grounding-review.2026-12-10.log) and [runtime log](qwen35-9b-grounding-review.2026-12-10.runtime.log) | All 14 prompts, drafts, source ledgers, schemas, raw responses, labels and latencies |
+| [Candidate source ZIP](grounding-review-source.2026-12-10.zip) | Five frozen files, retaining the evaluated 8192-token context and 6000-character prompt limits |
+| [Checkpoint manifest](narration-review-checkpoint.2026-12-10.manifest.json) | Artifact/source hashes, model/runtime identity, timestamps, privacy checks and explicit no-rerun declarations |
+
+Both raw reports and run logs are byte-identical copies. Each archived runtime log omits only the startup environment dump, which contained private proxy-network addresses; all subsequent runtime bytes are preserved. The manifest records original and archived hashes separately. The prior narration evidence is unchanged. The baseline's 320-token output ceiling and candidate's 768-token ceiling, along with their different prompts and contracts, prevent interpreting these as a single-variable quality comparison.
+
 ## Files and reproduction
 
 Each full-comparison model JSON contains the raw output, token usage, finish reason, latency, applied generation settings, lexical result, additional probe prompts/results, and semantic notes. Selected-case and integration reports are labeled separately. The old N01 is preserved where applicable. `semantic-reviews.json` gathers the reading notes, and `summary.json` indexes the completed experiments. `model-research.md` records primary-source model, license, compiled-library and token-budget findings.

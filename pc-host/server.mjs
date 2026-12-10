@@ -6,11 +6,11 @@ import {networkInterfaces} from 'node:os';
 import {isIP} from 'node:net';
 import {randomBytes,timingSafeEqual} from 'node:crypto';
 
-export const PC_LIMITS=Object.freeze({contextTokens:8192,maxOutputTokens:768,maxPromptChars:6000,templateReserve:512,maxRequestBytes:32768});
+export const PC_LIMITS=Object.freeze({contextTokens:12288,maxOutputTokens:768,maxPromptChars:8000,templateReserve:512,maxRequestBytes:32768});
 export const PC_MODELS=Object.freeze(['qwen3.5:9b','qwen3.5:4b']);
 const OLLAMA='http://127.0.0.1:11434';
 const repositoryRoot=fileURLToPath(new URL('../',import.meta.url));
-const assets=new Set(['index.html','app.js','game.js','action-runtime.js','action-plan.js','world-affordances.js','world-memory.js','save-store.js','dm-context.js','dm-review.js','narration.js','ai-safety.js','ai-attempt.js','mobile-llm.js','ai-worker.js','ai-benchmark.js','ai-lab.js','ai-lab.html','ai-lab.css','pc-client.js','sw.js','manifest.webmanifest','icon.svg']);
+const assets=new Set(['index.html','app.js','game.js','action-runtime.js','action-plan.js','action-contracts.js','request-scope.js','world-affordances.js','world-memory.js','save-store.js','dm-context.js','dm-review.js','narration.js','ai-safety.js','ai-attempt.js','mobile-llm.js','ai-worker.js','ai-benchmark.js','ai-lab.js','ai-lab.html','ai-lab.css','pc-client.js','sw.js','manifest.webmanifest','icon.svg']);
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json; charset=utf-8'};
 const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&Object.getPrototypeOf(x)===Object.prototype;
 const exactKeys=(value,allowed)=>plain(value)&&Object.keys(value).every(key=>allowed.includes(key));

@@ -19,8 +19,8 @@ You do not need to reinstall Node.js or Ollama, and the existing model download 
 1. Export a backup from the game if you want a separate copy of your adventure.
 2. In the old **The Unwritten Realms — PC host** window, press **Ctrl+C** to stop that copy.
 3. Extract the complete new development ZIP into a new folder. Keep its files together; do not launch the old shortcut.
-4. Double-click **Start-PC.cmd** in the new folder. Leave Ollama running as before.
-5. Open or refresh the printed PC network address in Safari, and enter the new pairing code. The footer and narrator status should identify **v0.8.1**.
+4. Open the new game folder, then its **pc-host** folder, and double-click **Start-PC.cmd** there. Leave Ollama running as before.
+5. Open or refresh the printed PC network address in Safari, and enter the new pairing code. The footer and narrator status should identify **v0.8.2**.
 
 Using the same PC address and port keeps the same browser save origin. If the network address changes, import your exported save at the new address. The public GitHub Pages shortcut is a separate game address and does not become the PC development build merely because the host is running.
 
@@ -28,7 +28,7 @@ The PC host does not ask for an Ollama account or use cloud model tags. Its only
 
 ## Windows laptop with a 16 GB RTX 3080
 
-For the supplied configuration—**Windows 11 Pro, Intel Core i7-11800H, 16 GB system RAM, and an NVIDIA RTX 3080 Laptop GPU reporting 16,177 MB of dedicated video memory**—the local **Qwen3.5 9B model at this host's 8,192-token context is a strong capacity fit candidate**. The user’s launcher and phone screenshots show a completed model download, a running PC host and PC-build gameplay. Full GPU allocation, sustained response speed and thermal behavior have not been measured on that laptop.
+For the supplied configuration—**Windows 11 Pro, Intel Core i7-11800H, 16 GB system RAM, and an NVIDIA RTX 3080 Laptop GPU reporting 16,177 MB of dedicated video memory**—the local **Qwen3.5 9B model is the current capacity candidate**. The host now requests 12,288 context tokens so required action descriptions and current equipment fit together; that allocation has not yet been measured on this laptop. The user’s launcher and phone screenshots show a completed model download, a running PC host and PC-build gameplay. Full GPU allocation, sustained response speed and thermal behavior have not been measured on that laptop.
 
 The separately reported **8,042 MB of shared graphics memory comes from system RAM**. It does not increase the card's dedicated VRAM to 24 GB. Windows reports these memory categories separately; see [Microsoft's graphics-memory definitions](https://learn.microsoft.com/en-us/windows-hardware/drivers/display/calculating-graphics-memory).
 
@@ -42,7 +42,7 @@ After the first game response, run this read-only check in a PC terminal:
 ollama ps
 ```
 
-Look for `qwen3.5:9b`, **`100% GPU`** under `PROCESSOR`, and **`8192`** under `CONTEXT`. Those fields verify the loaded allocation and context on that machine; a CPU/GPU split means some inference is using system memory. The host explicitly requests 8K, because Ollama's current automatic default for GPUs below 24 GiB is 4K. See the official [context and allocation guide](https://docs.ollama.com/context-length). Keep one game generation active at a time, as the host already enforces. Narrative accuracy remains a separate quality gate.
+Look for `qwen3.5:9b`, **`100% GPU`** under `PROCESSOR`, and **`12288`** under `CONTEXT`. Those fields verify the loaded allocation and context on that machine; a CPU/GPU split means some inference is using system memory. The host explicitly requests 12K, because Ollama's current automatic default for GPUs below 24 GiB is 4K. See the official [context and allocation guide](https://docs.ollama.com/context-length). Keep one game generation active at a time, as the host already enforces. Narrative accuracy remains a separate quality gate.
 
 ## If the model is too large for your PC
 

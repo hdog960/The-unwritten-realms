@@ -35,7 +35,7 @@ const LABELS = {
   lower: 'Lower with the existing hoist', repair: 'Replace the retaining peg', release: 'Release the retaining peg',
   tell_story: 'Tell a story', sneak: 'Try to slip past Gorren', craft: 'Make an ash-wood spear',
   climb: 'Climb a pine', light: 'Light the signal lantern', pray: 'Pray at the altar',
-  force: 'Force the hatch', restore: 'Restore the beacon', seal: 'Seal the beacon',
+  open: 'Open the hatch with its key', force: 'Force the hatch', restore: 'Restore the beacon', seal: 'Seal the beacon',
   claim: 'Claim the beacon', rest: 'Rest and tend wounds'
 };
 const PERCEPTION = ['observe','listen','peek'];
@@ -194,7 +194,7 @@ function sceneEntities(scene, flags) {
     ];
     case 'fortress': return [
       e('throne','Ruined throne','object',['throne','seat'], 'A ruined throne stands beneath cracked banners; writing is carved into its arm.', ['search','read']),
-      e('hatch','Moon-locked hatch','object',['hatch','lock','door','keyhole'], flags.vaultOpen ? 'The hatch is already open; the existing stair descends to the vault.' : 'A hatch beneath the throne has a crescent-moon lock. It may be opened with the silver charm or forced at a cost.', ['force']),
+      e('hatch','Moon-locked hatch','object',['hatch','lock','door','keyhole'], flags.vaultOpen ? 'The hatch is already open; the existing stair descends to the vault.' : 'The hatch beneath the throne is closed and locked with a crescent-moon lock. It may be opened with the silver charm or forced at a cost.', ['open','force']),
       e('stair','Descending spiral stair','object',['stair','stairs','staircase','steps'], 'Pale light rises from the spiral stair beneath the keep. The hatch controls access.'),
       e('banners','Cracked banners','object',['banner','banners'], 'Old cracked banners hang over the ruined throne room.'),
       e('cover','Cover beside the throne','cover',['cover','throne','seat'], 'The bulk of the ruined throne offers local obstruction. Taking cover does not change whether the hatch is open.', ['conceal'])
@@ -242,7 +242,7 @@ export function getSceneAffordances(state) {
       id:`route.${destination}`,label:LOCATIONS[destination],kind:'route',aliases:[...ROUTE_ALIASES[destination]],
       description:`An established route leads toward ${LOCATIONS[destination]}. `+
         (scene==='bridge'&&destination==='fortress'&&flags.ogre==='guarding'?'Gorren still blocks passage; approaching does not grant access.':
-         scene==='fortress'&&destination==='vault'&&!flags.vaultOpen&&!flags.chapelRelic?'The hatch is locked; travel cannot silently force it.':''),
+         scene==='fortress'&&destination==='vault'&&!flags.vaultOpen&&!(state.inventory||[]).includes('Silver moon charm')?'The hatch is locked; travel cannot silently force it.':''),
       capabilities:[...PERCEPTION,'move'],visible:true,destination
     })),
     ...unique(Array.isArray(state.inventory)?state.inventory.filter(name=>typeof name==='string'):[]).map(name=>({
@@ -270,9 +270,8 @@ export function getSceneEntity(state,target) {
 
 // These are constant authored commands, never model text. Presence in the
 // catalog is a possible attempt, not permission to bypass inventory/quest gates.
-export function getActionBinding(state,capability,target) {
+function bindingFor(state,capability,target,catalog) {
   if(typeof capability!=='string'||typeof target!=='string')return null;
-  const catalog=getSceneAffordances(state);
   if(!catalog.capabilities.some(item=>item.id===capability&&item.targetIds.includes(target)))return null;
   const scene=catalog.scene;
   let command=null,kind='action',risk='consequence';
@@ -292,7 +291,7 @@ export function getActionBinding(state,capability,target) {
     'lower:bridge.slab':'Lower the slab using the hoist', 'repair:bridge.peg':'Repair the retaining peg',
     'release:bridge.peg':'Release the peg', 'craft:inventory.sturdy_branch':'Craft a spear',
     'climb:forest.pines':'Climb a pine', 'light:tower.lantern':'Light the signal lantern',
-    'pray:chapel.altar':'Pray at the altar', 'force:fortress.hatch':'Force the hatch',
+    'pray:chapel.altar':'Pray at the altar', 'open:fortress.hatch':'Open the hatch', 'force:fortress.hatch':'Force the hatch',
     'restore:vault.beacon':'Restore the moon beacon', 'seal:vault.beacon':'Seal the moon beacon',
     'claim:vault.beacon':'Claim the moon beacon', 'rest:self':'Rest'
   };
@@ -316,5 +315,185 @@ export function getActionBinding(state,capability,target) {
   if(['pay','tell_story'].includes(capability))kind='talk';
   if(['attack','shoot','release','force','claim'].includes(capability))risk='harm';
   else if(['forest.tracks','fortress.throne'].includes(target)&&['observe','read','search'].includes(capability))risk='none';
-  return {command,kind,risk,capability,target};
+  return {command,kind,risk,capability,target,contract:contractFor(state,capability,target,command)};
+}
+
+// These contracts describe existing authored operations. Their private effect
+// records are engine metadata, not model-written patches. Only explicit public
+// summaries are exported to the planner; undiscovered rewards stay private.
+function contractFor(state,capability,target,command){
+  const flags=state.flags||{},inventory=state.inventory||[];
+  const contract={method:{id:capability,description:command,toolIds:[]},amount:null,
+    movement:{mode:'stay',destination:null},effects:[],prerequisites:[],confirmation:command+'; remain here'};
+  const method=(id,description,tools=[])=>{contract.method={id,description,toolIds:tools};};
+  const effect=(value,publicText)=>contract.effects.push({...value,...(publicText?{publicText}:{})});
+  const need=(value,publicText)=>contract.prerequisites.push({...value,...(publicText?{publicText}:{})});
+  const item=(name,publicText=name)=>need({type:'inventory',item:name},'Carry '+publicText);
+  const setFlag=(key,value,publicText)=>effect({type:'flag',key,value},publicText);
+  const present=id=>need({type:'present_actor',id},'Actor must be present');
+  const carriedMatching=pattern=>inventory.filter(name=>pattern.test(name)).map(inventoryTargetId);
+
+  if(capability==='move'){
+    const destination=target.slice(6);method('walk_route','Walk the established route to '+LOCATIONS[destination]);
+    contract.movement={mode:'travel',destination};
+    effect({type:'scene',destination},'Travel to '+LOCATIONS[destination]);
+    effect({type:'local_context',posture:'standing',coverId:null,focusId:null});
+    if(state.scene==='bridge'&&destination==='fortress')need({type:'passage',actor:'bridge.ogre'},'Gorren must allow passage or already be bypassed');
+    if(state.scene==='fortress'&&destination==='vault'){
+      need({type:'any',conditions:[{type:'flag',key:'vaultOpen',value:true},{type:'inventory',item:'Silver moon charm'}]},'Hatch must be open, or use the carried silver charm as its key');
+      if(!flags.vaultOpen&&inventory.includes('Silver moon charm')){
+        contract.method.toolIds=['inventory.silver_moon_charm'];
+        contract.method.description+='; use the silver charm to open the lock';
+        setFlag('vaultOpen',true,'Open the lock with the silver charm');
+      }
+    }
+    contract.confirmation=contract.method.description;return contract;
+  }
+  if(capability==='open'){
+    method('unlock_with_charm','Open the hatch with the silver moon charm',['inventory.silver_moon_charm']);
+    if(!flags.vaultOpen){item('Silver moon charm');setFlag('vaultOpen',true,'Open the hatch without descending');}
+    contract.confirmation=flags.vaultOpen?'The hatch is already open; remain in the throne room':
+      'Unlock the hatch with the silver moon charm; keep the charm and remain in the throne room';
+    return contract;
+  }
+  if(capability==='force'){
+    method('sword_hilt_force','Break the hatch lock with the sword hilt',['inventory.rusty_sword']);
+    item('Rusty sword');
+    need({type:'flag',key:'vaultOpen',value:false},'Only a closed hatch needs forcing');
+    if(!flags.vaultOpen){effect({type:'health',delta:-3,floor:1},'Lose up to 3 health, stopping at 1');setFlag('vaultOpen',true,'Open the hatch');}
+    contract.confirmation=flags.vaultOpen?'The hatch is already open; no force or injury is needed':
+      'Break the lock with your sword hilt; lose up to 3 health; remain in the throne room';
+    return contract;
+  }
+  if(capability==='pay'){
+    method('toll_payment','Pay Gorren the complete three-crown toll');contract.amount={value:3,unit:'crowns'};
+    present('bridge.ogre');need({type:'resource',key:'gold',minimum:3},'Have at least 3 crowns');
+    effect({type:'resource',key:'gold',delta:-3},'Spend 3 crowns');setFlag('ogre','paid','Gain permission to cross');setFlag('ogrePosition','clear');
+    contract.confirmation='Pay Gorren 3 crowns for passage; remain at the bridge';return contract;
+  }
+  if(capability==='distract'){
+    method('stone_throw','Throw a nearby stone into the ravine to distract Gorren');present('bridge.ogre');
+    need({type:'flag',key:'ogre',value:'guarding'},'Gorren must still guard the bridge');
+    setFlag('ogreDistracted',true,'Draw Gorren’s attention toward the ravine');
+    contract.confirmation='Throw a stone into the ravine to distract Gorren; remain at the bridge';return contract;
+  }
+  if(capability==='warn'){
+    method('spoken_warning','Point out the suspended slab and warn Gorren to move clear');present('bridge.ogre');
+    need({type:'flag',key:'bridgeSlab',value:'suspended'},'The slab must still be suspended');
+    setFlag('ogreWarned',true);setFlag('ogrePosition','clear','Gorren moves clear of the slab footprint');setFlag('ogreDistracted',false);
+  }else if(capability==='sneak'){
+    method('slip_past_guard','Slip past Gorren to the far side of the same bridge');present('bridge.ogre');
+    contract.movement={mode:'local',destination:null};
+    setFlag('ogre','evaded','Bypass Gorren');setFlag('bridgeApproach','east','Reach the east side of the bridge');
+    contract.confirmation='Slip past Gorren to the east side of the bridge; do not enter the keep';
+  }else if(capability==='lower'){
+    method('controlled_hoist','Use the existing hoist and a control rope to lower the slab',['bridge.hoist',...carriedMatching(/\brope\b/i)]);
+    need({type:'inventory_kind',kind:'rope'},'Carry a control rope');
+    need({type:'flag',key:'bridgeInspected',value:true},'Inspect the hoist first');
+    need({type:'flag',key:'bridgeSlab',value:'suspended'},'The slab must be suspended');
+    need({type:'clear_landing'},'The landing must be clear of people');
+    setFlag('bridgeSlab','lowered','Lower the slab onto the landing with the hoist bearing its weight');setFlag('bridgePeg','released');
+  }else if(capability==='repair'){
+    method('carve_replacement_peg','Carve a replacement peg from the sturdy branch using the sword',['inventory.sturdy_branch','inventory.rusty_sword']);
+    item('Sturdy branch');item('Rusty sword');need({type:'unloaded_hoist'},'Lower the slab before replacing the peg');
+    effect({type:'inventory',item:'Sturdy branch',delta:-1},'Use up the sturdy branch');setFlag('bridgePeg','repaired','Fit a sound replacement retaining peg');
+  }else if(capability==='release'||capability==='shoot'&&target==='bridge.peg'){
+    const shooting=capability==='shoot';
+    method(shooting?'bow_shot':'hand_release',shooting?'Shoot the inspected split retaining peg with a bow and arrow':'Pull the inspected retaining peg from the brake',shooting?carriedMatching(/\bbow\b|^(?:iron |wooden |hunting )?arrow$/i):[]);
+    need({type:'flag',key:'bridgeInspected',value:true},'Inspect the brake first');
+    need({type:'flag',key:'bridgeSlab',value:'suspended'},'The slab must be suspended');
+    if(shooting){need({type:'inventory_kind',kind:'bow'},'Carry a bow');need({type:'inventory_kind',kind:'arrow'},'Carry a usable arrow');need({type:'flag',key:'bridgePeg',value:'split'},'The inspected peg must still be split');effect({type:'inventory_kind',kind:'arrow',delta:-1},'Spend one arrow if a shot is made');}
+    need({type:'acknowledged_hazard',hazard:'falling_slab'},'Explicitly accept the disclosed danger if Gorren remains underneath');
+    setFlag('bridgeSlab','fallen','Drop the slab onto the east landing');setFlag('bridgePeg','released');
+    effect({type:'hazard',hazard:'falling_slab',actor:'bridge.ogre'},'May kill a person in the load footprint');
+    contract.confirmation=contract.method.description+'; drop the slab onto the landing, risking anyone beneath it';
+  }else if(capability==='shoot'||capability==='attack'){
+    const shooting=capability==='shoot';
+    method(shooting?'bow_shot':'sword_strike',shooting?'Shoot one arrow from a carried bow':'Strike Gorren with the sword',shooting?carriedMatching(/\bbow\b|^(?:iron |wooden |hunting )?arrow$/i):['inventory.rusty_sword']);
+    if(shooting){need({type:'inventory_kind',kind:'bow'},'Carry a bow');need({type:'inventory_kind',kind:'arrow'},'Carry a usable arrow');}
+    else item('Rusty sword');
+    if(target==='bridge.chain'){
+      need({type:'material_limit',kind:'iron_links'},'An ordinary arrow cannot cut the sound iron links');
+      contract.confirmation='Attempt a bow shot at the iron chain; ordinary arrows cannot cut it, so no shot is spent';
+    }else{
+      present('bridge.ogre');if(shooting)effect({type:'inventory_kind',kind:'arrow',delta:-1},'Spend one arrow');
+      effect({type:'health',delta:-(4+(((flags.combatCount||0)+1)%4)),floor:1},'Risk injury in the exchange');
+      setFlag('ogre','fled','Drive Gorren away if the authored attack resolves');setFlag('ogrePosition','away');
+      effect({type:'counter',key:'combatCount',delta:1});
+      contract.confirmation=contract.method.description+'; risk injury from his return attack';
+    }
+  }else if(capability==='take'){
+    const branch=target==='forest.branch',name=branch?'Sturdy branch':'Silver moon charm';
+    method('take_item','Take the existing '+name.toLowerCase());contract.amount={value:1,unit:'item'};
+    need({type:'available_target',target},'The item must still be available');effect({type:'inventory',item:name,delta:1},'Add the item to your pack');
+    setFlag(branch?'branchFound':'chapelRelic',true);
+  }else if(capability==='craft'){
+    method('carve_spear','Sharpen the sturdy branch into a spear with the sword',['inventory.sturdy_branch','inventory.rusty_sword']);
+    item('Sturdy branch');item('Rusty sword');
+    effect({type:'inventory',item:'Sturdy branch',delta:-1},'Use up the sturdy branch');effect({type:'inventory',item:'Ash-wood spear',delta:1},'Create one ash-wood spear');setFlag('spearCrafted',true);
+  }else if(capability==='eat'){
+    const stew=target==='camp.stew';method('eat_food',stew?'Eat the remaining serving of Mara’s stew':'Eat the carried dried rations');
+    contract.amount={value:1,unit:stew?'serving':'ration'};
+    if(stew){need({type:'flag',key:'stewUsed',value:false},'A serving must remain');setFlag('stewUsed',true,'Use up the serving');}
+    else{item('Dried rations');effect({type:'inventory',item:'Dried rations',delta:-1},'Use up the carried rations');}
+    effect({type:'health',delta:stew?8:5,ceiling:'maxHp'},'Recover up to '+(stew?8:5)+' health');
+  }else if(capability==='rest'){
+    method('tend_wounds','Pause and tend existing wounds');effect({type:'health',delta:5,ceiling:'maxHp'},'Recover up to 5 health without consuming food');
+  }else if(capability==='talk'||capability==='tell_story'){
+    present(target);method(capability==='talk'?'conversation':'tell_story',capability==='talk'?'Begin a conversation with the present person':'Tell Gorren a story to seek passage');
+    effect({type:'speech',recipient:target},'Speak to the present person');
+    if(capability==='tell_story')setFlag('ogre','charmed','Gorren may accept the story as passage payment');
+    else if(target==='camp.mara'){
+      setFlag('campMet',true);
+      if(!flags.hunterMap){setFlag('hunterMap',true);effect({type:'inventory',item:'Charcoal star map',delta:1});}
+    }
+  }else if(capability==='search'){
+    method('search_local','Search '+(target==='valley.reeds'?'among the visible reeds':'the visible throne')+' for clues');
+    effect({type:'discovery',target},'May reveal finds through searching');
+    if(target==='valley.reeds'&&!flags.reedsSearched){setFlag('reedsSearched',true);effect({type:'resource',key:'gold',delta:3});}
+  }else if(capability==='climb'){
+    method('climb_pine','Climb the existing pine to survey nearby landmarks');contract.movement={mode:'local',destination:null};
+    effect({type:'viewpoint',target:'forest.pines'},'Gain a higher view of the nearby camp and tower');
+  }else if(capability==='light'){
+    method('light_lantern','Ignite the existing signal lantern');setFlag('towerSignal',true,'Light the signal lantern');
+  }else if(capability==='pray'){
+    method('pray_at_altar','Kneel and pray at the existing altar');setFlag('bellHeard',true,'Hear the authored response at the altar');
+  }else if(['restore','seal','claim'].includes(capability)){
+    method(capability+'_beacon',({restore:'Fit the silver charm and align the rings',seal:'Close the stone rings around the beacon',claim:'Take a shard from the beacon’s heart'})[capability],capability==='restore'?['inventory.silver_moon_charm']:[]);
+    need({type:'flag',key:'ending',value:null},'No ending must already be chosen');
+    if(capability==='restore'){
+      item('Silver moon charm');need({type:'known_alignment'},'Learn the ring alignment from an established source');
+    }
+    setFlag('ending',({restore:'restored',seal:'sealed',claim:'claimed'})[capability],'Commit the beacon’s fate for this adventure');
+    if(capability==='claim')effect({type:'inventory',item:'Dark moon shard',delta:1});
+    contract.confirmation=contract.method.description+'; commit this ending, with no in-world reversal';
+  }else{
+    method(capability==='listen'?'listen':capability==='read'?'read':'examine',command);
+    effect({type:'knowledge',target},'Learn only the authored information this examination makes available');
+    if(target==='crossroads.noise')setFlag('noiseInvestigated',true);
+    if(target.startsWith('bridge.'))setFlag('bridgeInspected',true);
+    if(target==='tower.chart')setFlag('towerLore',true);
+    if(['vault.inscriptions','vault.rings'].includes(target))setFlag('alignmentLearned',true);
+    if(target==='chapel.bell'||capability==='listen'&&state.scene==='crossroads')setFlag('bellHeard',true);
+  }
+  // Generic confirmations use the concrete method, not a broad capability name.
+  if(contract.confirmation===command+'; remain here')contract.confirmation=contract.method.description+'; remain here';
+  return contract;
+}
+
+export function getActionBinding(state,capability,target){
+  return bindingFor(state,capability,target,getSceneAffordances(state));
+}
+
+export function actionContracts(state){
+  const catalog=getSceneAffordances(state),operations=[];
+  for(const capability of catalog.capabilities)for(const target of capability.targetIds){
+    const binding=bindingFor(state,capability.id,target,catalog);if(!binding)continue;
+    const c=binding.contract;
+    operations.push({capability:capability.id,target,method:c.method.description,tools:[...c.method.toolIds],
+      ...(c.amount?{amount:{...c.amount}}:{}),...(c.movement.mode==='travel'?{destination:c.movement.destination}:{}),
+      effects:c.effects.flatMap(e=>e.publicText?[e.publicText]:[]),requires:c.prerequisites.flatMap(p=>p.publicText?[p.publicText]:[]),
+      confirm:c.confirmation});
+  }
+  return operations;
 }

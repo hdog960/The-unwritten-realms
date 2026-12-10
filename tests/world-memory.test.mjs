@@ -204,7 +204,8 @@ test('proposal targets expose unique exact IDs and only currently legal routes',
  assert.ok(!knowledge.proposalTargets.inspect.includes('gorren'));
  const paid=move(guarded,'Pay the ogre three crowns');assert.ok(sceneKnowledge(paid).proposalTargets.move.includes('fortress'));
  const keep=move(paid,'Cross to the keep');assert.ok(!sceneKnowledge(keep).proposalTargets.move.includes('vault'));
- const open=move(keep,'Force the hatch');const returned=move(open,'Return to the keep');
+ const open=move(keep,'Force the hatch');assert.equal(open.scene,'fortress');
+ const entered=move(open,'Descend to the vault');const returned=move(entered,'Return to the keep');
  assert.ok(sceneKnowledge(returned).proposalTargets.move.includes('vault'));
 });
 test('dead and absent actors are omitted from proposed actor interactions',()=>{

@@ -1,7 +1,7 @@
 // Shared interaction context and a fast path for ordinary perception/posture.
 // Unfamiliar language is interpreted by the structured planner, using this same
 // catalog. Neither path accepts model-written state or invented scene entities.
-import {getSceneAffordances,getActionBinding} from './world-affordances.js';
+import {getSceneAffordances,getActionBinding,actionContracts} from './world-affordances.js';
 
 const PERCEPTION=new Set(['observe','listen','peek']);
 const POSTURE=new Set(['conceal','stand','crouch','lie_down']);
@@ -11,6 +11,26 @@ const normalize=value=>String(value).toLowerCase().replace(/[’‘]/g,"'").repl
 const escape=value=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const matches=(text,alias)=>new RegExp('\\b'+escape(normalize(alias))+'\\b').test(text);
 export const isBroadSurvey=input=>/\b(surroundings|around me|look around|peek around|whole (?:area|room|scene))\b/i.test(String(input));
+
+// Scope independently phrased requests before classifying the complete turn.
+// Quoted punctuation belongs to speech, and a trailing "but stay here" or
+// "without using ..." remains a constraint on its own action.
+export function splitActionClauses(input){
+  const raw=String(input),masked=raw.split('');let quote=null;
+  for(let i=0;i<raw.length;i++){
+    const c=raw[i],apostrophe=(c==="'"||c==='’')&&/[\p{L}\p{N}]/u.test(raw[i-1]||'')&&/[\p{L}\p{N}]/u.test(raw[i+1]||'');
+    if(quote){masked[i]=' ';if(c===quote||quote==='“'&&c==='”'||quote==='‘'&&c==='’')quote=null;continue;}
+    if(c==='"'||c==='“'||c==='‘'||c==="'"&&!apostrophe){quote=c;masked[i]=' ';}
+  }
+  const starts='(?:i|we|if|unless|please|look|listen|peek|peer|inspect|examine|observe|read|go|walk|move|enter|return|leave|descend|take|pay|attack|shoot|force|open|hide|crouch|stand)\\b';
+  const separator=new RegExp(';\\s*(?='+starts+')|(?<=[.!?])\\s+(?='+starts+')|\\s+(?:but|and then|then)\\s+(?=(?:i|we)\\b)','gi');
+  const boundaries=[...masked.join('').matchAll(separator)];
+  if(!boundaries.length)return [raw.trim()];
+  const clauses=[];let from=0;
+  for(const match of boundaries){const text=raw.slice(from,match.index).trim();if(text)clauses.push(text);from=match.index+match[0].length;}
+  const last=raw.slice(from).trim();if(last)clauses.push(last);
+  return clauses;
+}
 
 // Named supernatural methods need an actual character capability. A model may
 // not replace an unavailable power with a different physical operation. This
@@ -36,7 +56,7 @@ export function interactionContext(state){
       recent.push({action:action.text,outcome:outcome.canonical});
   }
   const records=recent.length?recent:(state.memory?.events||[]).map(e=>({action:e.action,outcome:e.outcome}));
-  return {...context,posture:state.flags.posture||'standing',
+  return {...context,operations:actionContracts(state),posture:state.flags.posture||'standing',
     coverId:publicIds.has(state.flags.coverId)?state.flags.coverId:null,
     focus:publicIds.has(state.flags.focusId)?state.flags.focusId:context.focus,
     recent:records.slice(-4)};
@@ -84,7 +104,7 @@ function targetFor(context,capability,text){
   if(/\b(it|him|her|them|whatever)\b|\b(?:that|this)(?=[?.!,]|\s+(?:is|was|means|does|again)\b|\s*$)/.test(text)&&allowed.includes(context.focus))return context.focus;
   // Only genuinely general observations use the current surroundings. Unknown
   // named objects stay unresolved so they can never become invented canon.
-  const remainder=text.replace(/\b(?:i|my|me|we|our|the|a|an|to|at|in|on|from|for|of|out|up|down|over|around|about|and|just|enough|see|what|is|there|please|take|have|get|trying|try|want|can|do|begin|start|once|more|again|back|away|very|as|far|possible|only|carefully|careful|cautiously|cautious|quickly|quietly|slowly|closely|close|briefly|gently|really|better|look|looking|inspect|examine|study|observe|check|scan|investigate|watch|survey|glance|gaze|peek|peer|peep|listen|hear|surroundings|surrounding|area|place|scene|cover|hiding|hidden|head|body|eyes|ear|ears|nearby|view|position|standing|crouched|prone|current|raise|lift|poke|stick|tilt|turn|without|leaving|moving)\b/g,'').replace(/[^a-z0-9]/g,'');
+  const remainder=text.replace(/\b(?:now|right now|at this moment)\b/g,'').replace(/\b(?:i|my|me|we|our|the|a|an|to|at|in|on|from|for|of|out|up|down|over|around|about|and|just|enough|see|what|is|there|please|take|have|get|trying|try|want|can|do|begin|start|once|more|again|back|away|very|as|far|possible|only|carefully|careful|cautiously|cautious|quickly|quietly|slowly|closely|close|briefly|gently|really|better|look|looking|inspect|examine|study|observe|check|scan|investigate|watch|survey|glance|gaze|peek|peer|peep|listen|hear|surroundings|surrounding|area|place|scene|cover|hiding|hidden|head|body|eyes|ear|ears|nearby|view|position|standing|crouched|prone|current|raise|lift|poke|stick|tilt|turn|without|leaving|moving)\b/g,'').replace(/[^a-z0-9]/g,'');
   if(remainder)return null;
   if(capability==='peek'&&!/\b(around|surroundings|area|scene)\b/.test(text)&&allowed.includes(context.focus))return context.focus;
   return allowed.includes('here')?'here':allowed.includes(`${context.scene}.scene`)?`${context.scene}.scene`:null;
@@ -99,8 +119,12 @@ export function naturalActionPlan(state,input,guardedKind){
   if(!chunks.length||chunks.length>4)return null;
   const context=interactionContext(state),steps=[];
   for(const chunk of chunks){
-    const capability=capabilityFor(chunk);if(!capability)return null;
-    const target=targetFor(context,capability,chunk);if(!target)return null;
+    // A negative qualifier names what must not be done or examined. Keep it
+    // in the original request for execution checks, but don't use its nouns
+    // as the positive observation target.
+    const positive=chunk.replace(/\s+(?:without\b|[,;]?\s*not\b|but\s+not\b)[\s\S]*$/,'').trim();
+    const capability=capabilityFor(positive);if(!capability)return null;
+    const target=targetFor(context,capability,positive);if(!target)return null;
     steps.push({capability,target});
     if(PERCEPTION.has(capability)&&target!=='here'&&!target.endsWith('.scene')&&!target.endsWith('.environment'))context.focus=target;
   }
@@ -119,7 +143,7 @@ export function describeActionPlan(state,plan){
   return plan.steps.map(step=>{
     const target=context.entities.find(e=>e.id===step.target);
     const binding=getActionBinding(state,step.capability,step.target);
-    if(binding)return binding.command+(target?.kind==='route'?' ('+target.label+')':'');
+    if(binding)return binding.contract.confirmation;
     const capability=context.capabilities.find(c=>c.id===step.capability);
     return (capability?.label||step.capability.replace(/_/g,' '))+' — '+(target?.label||step.target);
   }).join('; then ');

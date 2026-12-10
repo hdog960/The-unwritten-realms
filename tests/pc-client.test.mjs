@@ -27,7 +27,7 @@ test('pairing and generation use only same-origin endpoints and keep the token o
  assert.equal(requests[2].options.headers.Authorization,'Bearer '+token);
  assert.equal(JSON.parse(requests[2].options.body).maxTokens,400);
  assert.equal([...store.values.keys()].some(k=>k.includes('save')),false);
- assert.equal(PC_PROMPT_PROFILE.maxPromptChars,6000);
+ assert.equal(PC_PROMPT_PROFILE.maxPromptChars,8000);
 });
 test('expired PC sessions are cleared and never silently fall back to a different model',async()=>{
  const store=memory();let paired=false;

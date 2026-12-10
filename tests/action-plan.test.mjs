@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ACTION_PLAN_MODES,ACTION_PLAN_LIMITS,actionPlanFormat,buildActionPlanPrompt,parseActionPlan} from '../action-plan.js';
+import {newGame,applyAction,actionContext} from '../game.js';
+import {AFFORDANCE_SCENES} from '../world-affordances.js';
 
 const entity=(id,label,description,extra={})=>({id,label,description,visible:true,...extra});
 const capability=(id,...targetIds)=>({id,targetIds});
@@ -236,13 +238,84 @@ test('PC and browser ceilings retain complete essential facts or fail without tr
   assert.equal(payload(browser).current_public_facts.description,c.description);
   const long={...c,description:'ESSENTIAL BEGIN '+'a'.repeat(3500)+' ESSENTIAL END'};
   const pc=buildActionPlanPrompt('Peek',long);
-  assert.ok(size(pc)<=6000);
+  assert.ok(size(pc)<=ACTION_PLAN_LIMITS.pcPromptChars);
   assert.equal(payload(pc).current_public_facts.description,long.description);
   assert.throws(()=>buildActionPlanPrompt('Peek',long,{profileId:'smol360'}),error=>error.code==='ACTION_CONTEXT_TOO_LARGE');
   assert.throws(()=>buildActionPlanPrompt('Peek',{...c,description:'x'.repeat(7000)}),/No facts were truncated/);
-  assert.throws(()=>buildActionPlanPrompt('Peek',c,{maxPromptChars:6001}),/budget/);
-  assert.throws(()=>buildActionPlanPrompt('Peek',c,{profileId:'smol360',maxPromptChars:2601}),/budget/);
+  assert.throws(()=>buildActionPlanPrompt('Peek',c,{maxPromptChars:ACTION_PLAN_LIMITS.pcPromptChars+1}),/budget/);
+  assert.throws(()=>buildActionPlanPrompt('Peek',c,{profileId:'smol360',maxPromptChars:ACTION_PLAN_LIMITS.browserPromptChars+1}),/budget/);
   assert.deepEqual(c,original);
+});
+
+const expeditionGear=['Hunting bow','Arrow','Rope','Sturdy branch','Silver moon charm','Charcoal star map','Dark moon shard'];
+const detailedRequest='I examine the mechanism from my present position, considering its visible condition and the tools I actually carry. I do not move, spend money, release any load, use an unowned tool, attack anyone, or assume that an unanswered question permits an action. '.padEnd(400,' ');
+function assertRequiredFacts(prompt,c,raw){
+  const data=payload(prompt),facts=data.current_public_facts;
+  assert.equal(data.player_message,raw);
+  assert.equal(facts.description,c.description);
+  assert.equal(facts.posture,c.posture);
+  assert.equal(facts.coverId,c.coverId);
+  assert.equal(facts.focus,c.focus);
+  assert.deepEqual(facts.entities.map(([id])=>id),c.entities.filter(e=>e.visible!==false).map(e=>e.id));
+  for(const [id,label,description] of facts.entities){
+    const original=c.entities.find(entity=>entity.id===id);
+    assert.equal(label,original.label);
+    if(description==='See scene description.')assert.ok(c.description.includes(original.description),id);
+    else assert.equal(description,original.description,id);
+  }
+  const pairs=new Set(facts.allowed.flatMap(group=>group.capabilities.flatMap(capability=>group.targets.map(target=>capability+'|'+target))));
+  const expected=new Set(c.capabilities.flatMap(capability=>capability.targetIds.map(target=>capability.id+'|'+target)));
+  assert.deepEqual(pairs,expected);
+  for(const operation of c.operations){
+    if(['observe','listen','read'].includes(operation.capability)||operation.capability==='move'&&!operation.tools?.length)continue;
+    assert.ok(facts.operations.some(([capability,targets,meaning])=>capability===operation.capability&&targets.includes(operation.target)&&meaning===operation.confirm),operation.capability+' '+operation.target);
+  }
+}
+
+test('all playable scenes retain exact public pairs and methods with expedition gear and a 400-character request',()=>{
+  assert.equal(detailedRequest.length,400);
+  assert.equal(ACTION_PLAN_LIMITS.pcPromptChars,8000);
+  for(const scene of AFFORDANCE_SCENES){
+    const state=newGame();state.scene=scene;state.flags.bridgeInspected=true;state.inventory.push(...expeditionGear);
+    const c=actionContext(state),prompt=buildActionPlanPrompt(detailedRequest,c);
+    assert.ok(size(prompt)<=ACTION_PLAN_LIMITS.pcPromptChars,scene);
+    assertRequiredFacts(prompt,c,detailedRequest);
+    assert.ok(actionPlanFormat(c).schema.length<=ACTION_PLAN_LIMITS.maxSchemaChars,scene);
+  }
+});
+
+test('a fully equipped inspected bridge preserves a useful whole canonical record when it fits',()=>{
+  let state=applyAction(newGame(),'Approach the bridge').state;
+  state=applyAction(state,'Inspect the hoist').state;state.inventory.push(...expeditionGear);
+  state.flags.posture='crouched';state.flags.coverId='bridge.cover';state.flags.focusId='bridge.peg';
+  const c=actionContext(state);
+  c.recent=[{action:'I stay at the bridge.',outcome:'You remain at the Broken Bridge; no items or crowns change hands.'}];
+  const prompt=buildActionPlanPrompt(detailedRequest,c);
+  assertRequiredFacts(prompt,c,detailedRequest);
+  assert.deepEqual(payload(prompt).recent_canonical,c.recent);
+  assert.ok(size(prompt)<=ACTION_PLAN_LIMITS.pcPromptChars);
+  assert.throws(()=>buildActionPlanPrompt(detailedRequest,c,{maxPromptChars:6000}),error=>error.code==='ACTION_CONTEXT_TOO_LARGE');
+  const oversized={...c,description:c.description+' Required unusual local facts: '+'x'.repeat(1000)};
+  assert.throws(()=>buildActionPlanPrompt(detailedRequest,oversized),error=>error.code==='ACTION_CONTEXT_TOO_LARGE');
+});
+
+test('bridge position, actor and load changes retain their complete public facts within the PC ceiling',()=>{
+  let base=applyAction(newGame(),'Approach the bridge').state;
+  base=applyAction(base,'Inspect the hoist').state;base.inventory.push(...expeditionGear);
+  base.flags.posture='crouched';base.flags.coverId='bridge.cover';base.flags.focusId='bridge.peg';
+  const paths=[
+    [],['Warn Gorren about the slab'],['Pay the ogre three crowns'],
+    ['Warn Gorren about the slab','Lower the slab with the hoist'],
+    ['Warn Gorren about the slab','Lower the slab with the hoist','Repair the retaining peg'],
+    ['Attack the ogre with my sword'],
+    ['Throw a stone into the ravine','Release the peg','Release the peg anyway']
+  ];
+  for(const path of paths){
+    const state=path.reduce((s,input)=>applyAction(s,input).state,structuredClone(base));
+    const c=actionContext(state),prompt=buildActionPlanPrompt(detailedRequest,c);
+    assert.ok(size(prompt)<=ACTION_PLAN_LIMITS.pcPromptChars,path.join(' → '));
+    assertRequiredFacts(prompt,c,detailedRequest);
+  }
 });
 
 test('invalid essential context is not silently stripped or converted into invented facts',()=>{

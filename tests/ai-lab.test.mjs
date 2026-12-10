@@ -75,7 +75,7 @@ test('replacing a pending load terminates it and ignores its late ready message'
   current.emit({type: 'ready', model: getModelProfile(candidateId).modelId, profileId: candidateId, runtime: WEBLLM_VERSION});
   await Promise.all([rejected, next]);
   assert.equal(f.controller.snapshot().ready.profileId, candidateId);
-  assert.equal(current.url, './ai-worker.js?v=081');
+  assert.equal(current.url, './ai-worker.js?v=082');
   assert.deepEqual(current.options, {type: 'module'});
   assert.deepEqual(current.messages[0], {type: 'init', profileId: candidateId});
   f.controller.dispose();

@@ -48,7 +48,7 @@ test("the moon quest can be completed by gathering the charm and reading vault i
 test("the beacon can be sealed without the relic after forcing the hatch", () => {
   let game = follow([
     "I head right toward the bridge", "I tell the ogre a funny story", "I cross to the keep",
-    "I force the hatch beneath the throne", "I seal the beacon"
+    "I force the hatch beneath the throne", "I descend to the vault", "I seal the beacon"
   ]);
   assert.equal(game.scene, "vault");
   assert.equal(game.flags.ending, "sealed");

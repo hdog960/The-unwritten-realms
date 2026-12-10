@@ -19,9 +19,22 @@ PR #11 contains a working free local-inference path and substantial engine fixes
 
 The new PC review is still an unsuccessful experiment for quality selection. It is retained in the development branch with the raw failures, not endorsed as a reliable discriminator.
 
+## v0.8.2 continuation
+
+The continuation addresses failures found across the action system: fixed methods and quantities that were hidden behind broad action names, opening that also traveled, whole-paragraph constraints applied to the wrong substep, discarded non-action answers, lost conversation topics, and inventory prerequisites represented only by old discovery flags.
+
+Typed contracts now describe authored methods and their actual tools, quantities, costs and movement. Scope validation ties each step to the immediate source instruction. Valid nonexecuting answers save normally; interpreted speech retains its present audience as testimony. The action planner receives complete public operation meanings within an 8,000-character allowance, and the PC host requests 12,288 context tokens with the same explicit byte/output/template overflow guard. This does not change model weights or introduce a paid service.
+
+Two more real-model review experiments remain unsuccessful:
+
+- **Current structured-settings replay:** six historical drafts, one call each; all six were rejected, including both correct controls. Removing repetition penalties did not solve factual review.
+- **Sentence/evidence candidate:** fourteen fixed cases, no retries, all normal completions. Only five reviews met the evidence contract. Two of six grounded controls were accepted; four were withheld. Three of eight faulty drafts received valid negative judgments; five were withheld because the review contract failed. No faulty draft was accepted, but material semantic label errors remain inside rejected responses. This candidate is experimental and is not wired into the game.
+
+Evidence-format completion, sentence-level factual judgment, useful action completion and guarded fallback remain separate measurements. **The integrated v0.8.2 source passes 440 Node tests with zero failures**, including the new methods, quantities, per-step source scope, persistent speech and inventory-atomicity regressions. The actual browser/host/model run uses ten frozen scenarios and eighteen submitted turns. Its raw results and independent assessment must be recorded before making any new model-quality claim.
+
 ## Evidence and its limits
 
-The earlier v0.8 checkpoint passed 206 Node tests. The latest local v0.8.1 candidate passes **358 Node tests with zero failures**, including the expanded natural-action, schema, persistence and host checks. The static asset build is included in that test command. The browser test runs separately in the PR quality workflow; see [PR #11](https://github.com/hdog960/The-unwritten-realms/pull/11) for the current head and run result. The Node result alone does not establish a browser pass.
+The earlier v0.8 checkpoint passed 206 Node tests. The published v0.8.1 development checkpoint passed **358 Node tests with zero failures**, including the expanded natural-action, schema, persistence and host checks. The static asset build is included in that test command. The browser test runs separately in the PR quality workflow; see [PR #11](https://github.com/hdog960/The-unwritten-realms/pull/11) for the current head and run result. The Node result alone does not establish a browser pass.
 
 The browser test uses real application and HTTP-host code but explicit doubles for model computation. Its coverage includes pairing, saved state, the two-call drafting/review path, rejected and incomplete review behavior, proposal confirmation, offline behavior and lab export. A pass establishes those application contracts; it does not establish model intelligence or physical iPhone compatibility.
 
@@ -47,7 +60,7 @@ The [baseline raw report](ai-evidence/qwen35-9b-action-plans.2026-12-10.json), [
 
 ## Supplied hardware
 
-The supplied laptop has Windows 11 Pro, an i7-11800H, 16 GB of system RAM and an RTX 3080 Laptop GPU with approximately 16 GB of dedicated VRAM. This is a sensible capacity candidate for the 9B model at the host's 8,192-token context. The separate shared graphics-memory figure is system RAM, not additional dedicated VRAM.
+The supplied laptop has Windows 11 Pro, an i7-11800H, 16 GB of system RAM and an RTX 3080 Laptop GPU with approximately 16 GB of dedicated VRAM. This is a sensible capacity candidate for the 9B model at the earlier 8,192-token context; the v0.8.2 host now requests 12,288 tokens to keep required action facts whole, and this allocation still needs measurement on that laptop. The separate shared graphics-memory figure is system RAM, not additional dedicated VRAM.
 
 The user supplied screenshots showing a successful model download, a running Windows host and subsequent phone gameplay in the PC build. That is real setup evidence and exposed the hide/peek action failure addressed in v0.8.1. GPU allocation, measured Windows speed, sustained Safari stability and thermal behavior remain unmeasured. See [PC setup and hardware verification](../pc-host/README.md). Running `ollama ps` after a game request can verify the actual GPU allocation and loaded context. CPU timings from this workspace must not be presented as laptop performance.
 

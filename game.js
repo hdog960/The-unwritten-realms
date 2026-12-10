@@ -5,7 +5,9 @@ export {MAX_SAVE_CHARACTERS} from './world-memory.js';
 import {buildDMPrompt} from './dm-context.js';
 import {getSceneAffordances,getSceneEntity,getActionBinding} from './world-affordances.js';
 import {parseActionPlan} from './action-plan.js';
-import {interactionContext,naturalActionPlan,unavailableMethod,isBroadSurvey} from './action-runtime.js';
+import {validateActionRequest} from './action-contracts.js';
+import {bindActionSources} from './request-scope.js';
+import {interactionContext,naturalActionPlan,unavailableMethod,isBroadSurvey,splitActionClauses} from './action-runtime.js';
 export {actionPlanNeedsConfirmation,describeActionPlan} from './action-runtime.js';
 export const VERSION = 1;
 export const SCENES = {
@@ -111,7 +113,8 @@ export function loadGame(raw) {
   } catch { return null; }
 }
 function location(s) { return SCENES[s.scene]?.name || SCENES.crossroads.name; }
-function go(s, scene, description) {
+function go(s, scene, description,sourceText) {
+  if(sourceText){const conflict=requestConflict(s,sourceText,'move','route.'+scene);if(conflict)return conflict;}
   if(scene==='bridge'&&s.scene!=='bridge')s.flags.bridgeApproach=s.scene==='crossroads'?'west':s.scene==='fortress'?'east':'unknown';
   if(scene!==s.scene){s.flags.posture='standing';s.flags.coverId=null;s.flags.focusId=null;}
   s.scene = scene;
@@ -173,6 +176,14 @@ function audienceFor(s,t){
 export function interpretIntent(s,input){
  let normalized=normalizedInput(input);
  const record={kind:'action',normalized,targetIds:mentionedEntities(normalized),question:false,clarification:null};
+ const clauses=splitActionClauses(input);
+ if(clauses.length>1){
+  const scoped=clauses.map(text=>({text,intent:interpretIntent(s,text)}));
+  const immediate=scoped.filter(part=>!['cancelled','conditional','question','statement','promise','memory','ambiguous'].includes(part.intent.kind));
+  if(immediate.length&&scoped.some(part=>['cancelled','conditional'].includes(part.intent.kind))&&
+    scoped.every(part=>!['question','statement','promise','memory','ambiguous'].includes(part.intent.kind)))
+   return {...record,kind:'compound',scoped,clarification:'Your immediate instruction and the separate refused or conditional instruction are distinct. Only actions requested now may be carried out.'};
+ }
  if(/\b(what did i|when did i|did i|have i|do you remember|remind me|recall|my promise|my promises)\b/.test(normalized)||
    (/\b(promise|promised|commitment)\b/.test(normalized)&&/\b(ask|what|remember|yesterday|earlier)\b/.test(normalized)))return {...record,kind:'memory',question:true};
  if(/^(?:(?:i|we)\s+)?(?:(?:am|are)\s+)?(?:don't|do not|never|refuse to|avoid|won't|will not|not)\b/.test(normalized))return {...record,kind:'cancelled'};
@@ -182,7 +193,7 @@ export function interpretIntent(s,input){
  }
  normalized=normalized.replace(/(?:[,;]\s*|\s+(?:and|but)\s+)(?:(?:i|we)\s+)?(?:don't|do not|won't|will not|not)\b.*$/,'').trim();
  record.normalized=normalized;record.targetIds=mentionedEntities(normalized);
- if(/^(?:can|could|would|should|may|might|is|are|do|does|where|what|why|how|will)\b/.test(normalized))return {...record,kind:'question',question:true};
+ if(/^(?:can|could|would|should|may|might|is|are|do|does|where|what|why|how|will|explain|describe|tell me)\b/.test(normalized))return {...record,kind:'question',question:true};
  if(/^(?:i\s+)?(?:tell|say|claim (?:that|to)|report|admit|lie(?!\s+(?:down|flat|prone)\b))\b/.test(normalized)&&
    (/["“]/.test(normalized)||!(/\b(story|joke|riddle|tale)\b/.test(normalized)&&! /\b(?:that |i |we )(?:have |had |will |already )?(?:killed|kill|shot|shoot|stole|steal|bought|own|destroyed|destroy|paid|pay|found|have|am|was|hid|hide|offer)\b/.test(normalized))))
   return {...record,kind:'statement',audience:audienceFor(s,normalized)};
@@ -276,7 +287,7 @@ export function canonicalActionForProposal(s,proposal){
  }
  if(kind==='move'&&neighboringRoutes[s.scene]?.includes(target)){
   if(target==='fortress'&&s.flags.ogre==='guarding')return null;
-  if(target==='vault'&&!s.flags.vaultOpen&&!s.flags.chapelRelic)return null;
+  if(target==='vault'&&!s.flags.vaultOpen&&!s.inventory.includes('Silver moon charm'))return null;
   const commands={crossroads:'Walk to the Hollow Road',valley:'Walk to the valley',bridge:'Approach the bridge',forest:'Walk to the forest',camp:'Follow the smoke to camp',tower:'Follow the tracks to the tower',chapel:'Enter the chapel',fortress:'Cross to the keep',vault:'Descend to the vault'};
   return {command:commands[target],kind,target,consequential:true};
  }
@@ -350,14 +361,52 @@ function answerQuestion(s,t){
  }
  if(/\b(it|that|this|sound|noise)\b/.test(t)&&focus&&!['scene','environment','self'].includes(focus.kind))
   return 'What you currently know about '+focus.label.toLowerCase()+': '+focus.description+' Asking has not changed its state or your position.';
- return 'You are asking about a possibility; nothing has been carried out. '+arriving(s)+' Name the object or method you want to understand, and I can check it against the established scene.';
+ const named=context.entities.filter(entity=>entity.visible&&!['self','scene','context','environment','route'].includes(entity.kind)&&
+  entity.aliases?.some(alias=>new RegExp('\\b'+alias.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i').test(t)));
+ const known=named.length?[...new Set(named.map(entity=>entity.description))].join(' '):context.description;
+ const unknown=/\b(why|cause|caused|reason|who built|when was|how long)\b/.test(t)?' The cause or history you are asking about is not established by what you currently know.':
+  ' That is what you can establish from the current scene; any further detail is not yet known.';
+ return known+unknown+' Asking has not changed the situation.';
 }
-function resolveIntent(s,intent){
+function requestConflict(state,input,capability,target){
+ const check=validateActionRequest(state,input,{mode:'attempt',steps:[{capability,target}]});
+ return check.allowed?null:check.reason;
+}
+// NPC knowledge is authored and scoped to the present speaker. Dialogue keeps
+// the player's actual subject; it is not a disguised inventory/action command.
+// These topic records use only lore already established in the authored scene.
+const DIALOGUE_TOPICS={
+ mara:[
+  {terms:/\b(bell|ringing|tolling|lights?|glow(?:ing)?)\b/,reply:()=>"Mara lowers her voice. 'The keep’s lights began glowing when the bell started ringing. I know they happened together; I cannot tell you what set them off.'"},
+  {terms:/\b(moons?|curse|lock)\b/,reply:()=>"Mara says, 'The third moon is a lock, not a curse. The chapel’s charm and the tower’s alignment can help you understand the machine beneath the keep.'"},
+  {terms:/\b(chapel|charm|relic|reliquary|amulet)\b/,reply:()=>"Mara says, 'A silver charm from the chapel can help you understand the machine beneath the keep. The tower holds the alignment that goes with it.'"},
+  {terms:/\b(tower|alignment|stars?|chart)\b/,reply:()=>"Mara says, 'The tower has the alignment. A silver charm from the chapel and that knowledge can help you understand the machine beneath the keep.'"},
+  {terms:/\b(stew|soup|food|pot|hungry)\b/,reply:s=>s.flags.stewUsed?"Mara glances at the pot. 'It’s empty now. You’re welcome to stay by the fire.'":"Mara gestures toward the pot. 'There is stew if you want a bowl.' You have asked about it; you have not eaten or recovered health."},
+  {terms:/\b(keep|fortress|machine|beacon)\b/,reply:()=>"Mara says, 'The keep has been empty for a century. Its windows have begun to glow again. The chapel’s charm and the tower’s alignment can help you understand the machine beneath it.'"},
+  {terms:/\b(map|directions|routes?)\b/,reply:s=>s.flags.hunterMap?"Mara points out the keep, chapel and tower on the charcoal map she gave you. Asking does not create another copy.":"Mara has a charcoal map showing the keep, chapel and tower. She can introduce you to those landmarks; this question has not transferred the map."}
+ ],
+ ogre:[
+  {terms:/\b(toll|crowns?|coins?|pay(?:ment|ing)?|cross|passage|story|stories)\b/,reply:s=>s.flags.ogre==='paid'?"Gorren taps the crowns he already accepted. 'PAID. YOU CAN PASS.' No further payment is taken.":s.flags.ogre==='charmed'?"Gorren chuckles at the story you told. 'YOU CAN PASS.' He asks for no coins.":"Gorren grips his club. 'THREE SHINY CROWNS OR GOOD STORY.' Talking about the toll does not pay it."},
+  {terms:/\b(chain|slab|hoist|overhead|load)\b/,reply:s=>"You draw Gorren’s attention to the hoist. "+visibleSceneDetails(s)+" You have asked about it; neither the mechanism nor Gorren’s position has changed."}
+ ]
+};
+function topicDialogue(s,sourceText){
+ const t=normalizedInput(sourceText);
+ if(!/\b(?:ask|talk|speak|discuss|question|inquire|enquire)\b/.test(t))return null;
+ const actor=audienceFor(s,t)[0];if(!actor)return null;
+ // A greeting may use the existing introduction. A named topic gets its own
+ // answer, including an explicit knowledge limit instead of unrelated gifts.
+ if(!/\b(about|regarding|concerning|whether|why|what|who|where|when|how|if)\b/.test(t))return null;
+ const topic=DIALOGUE_TOPICS[actor]?.find(entry=>entry.terms.test(t));
+ if(actor==='mara')s.flags.campMet=true;
+ return topic?topic.reply(s):(actor==='mara'?'Mara':'Gorren')+' has no reliable information to give you about that subject. Your question has not changed the world or transferred anything.';
+}
+function resolveIntent(s,intent,sourceText=intent.normalized){
  const t=intent.normalized;
  if(intent.kind==='cancelled')return 'You choose not to do that. No movement, attack or spending is committed. You remain at '+location(s)+'.';
  if(intent.clarification)return intent.clarification;
  if(intent.kind==='memory')return memoryFor(s,t).summary;
- if(intent.kind==='question')return answerQuestion(s,t);
+ if(intent.kind==='question')return topicDialogue(s,sourceText)||answerQuestion(s,t);
  if(['statement','promise'].includes(intent.kind)){
   if(!intent.audience?.length)return 'The person you addressed is not present to hear you. Your words have not been delivered, and their content has not become a world event.';
   const audience=intent.audience.map(x=>x==='mara'?'Mara':'Gorren').join(' and ');
@@ -370,6 +419,7 @@ function resolveIntent(s,intent){
   if(/\bto\s+(?:go|walk|cross|return|leave|attack|shoot|take|give|release|lower|repair|kill)\b/.test(t))
    return 'You have made a request. No one has yet agreed to perform it, and no movement, transfer or physical action has occurred.';
  }
+ if(intent.kind==='talk'){const dialogue=topicDialogue(s,sourceText);if(dialogue)return dialogue;}
  if(intent.kind==='talk'&&/\b(offer|bribe)\b/.test(t)&&! /\b(crowns?|coins?|gold|money|toll)\b/.test(t))
   return s.scene==='bridge'&&presentActors(s).includes('ogre')?'Gorren hears your offer, but the terms and quantity are not agreed. He still asks for three crowns or a good story. You keep your money and belongings.':'You have proposed an offer. No item or money changes hands before a specific exchange is agreed.';
  if(/\b(give|lend|hand)\b/.test(t)||(/\breturn\b/.test(t)&&/\b(map|sword|rope|rations?|charm|item)\b/.test(t)))
@@ -392,6 +442,8 @@ function resolveIntent(s,intent){
   s.flags.ogreWarned=true;s.flags.ogrePosition='clear';s.flags.ogreDistracted=false;return 'You point out the suspended slab and warn Gorren. He steps clear of its fall zone. The chain and brake remain attached; no load has been released.';
  }
  if(/\b(shoot|fire an? (?:arrow|bolt)|fire (?:my |the )?(?:bow|crossbow))\b/.test(t)){
+  const target=/\bpeg\b/.test(t)?'bridge.peg':/\b(chain|hoist|slab|overhead)\b/.test(t)?'bridge.chain':'bridge.ogre';
+  const conflict=requestConflict(s,sourceText,'shoot',target);if(conflict)return conflict;
   const gear=rangedEquipment(s);
   if(!gear.bow)return 'You do not carry a bow for that shot. No weapon, arrow, injury or victory has been created.';
   if(gear.arrowIndex<0)return 'You have a bow but no usable arrow. Nothing is fired, and the target is unchanged.';
@@ -402,10 +454,15 @@ function resolveIntent(s,intent){
    if(s.flags.bridgePeg!=='split')return 'The retaining peg is no longer split. Your earlier repair persists, so the old weak-point shot is unavailable.';
    return releaseBridgeSlab(s,t,gear.arrowIndex);
   }
-  if(s.scene==='bridge'&&/\b(ogre|gorren)\b/.test(t)&&s.flags.ogre==='guarding')s.inventory.splice(gear.arrowIndex,1);
-  else return 'No present, supported target has been resolved for that shot. Your arrow remains in your pack.';
+  // Expenditure belongs to the completed attack below. Validating again after
+  // consuming the final arrow would turn a valid tool into a missing one and
+  // leave a rejected attack with an already changed inventory.
+  if(!(s.scene==='bridge'&&/\b(ogre|gorren)\b/.test(t)&&s.flags.ogre==='guarding'))
+   return 'No present, supported target has been resolved for that shot. Your arrow remains in your pack.';
  }
  if(s.scene==='bridge'&&/\b(lower|release|repair|fix|replace)\b/.test(t)&&/\b(slab|hoist|brake|peg|chain)\b/.test(t)){
+  const capability=/\brelease\b/.test(t)&&/\bpeg\b/.test(t)?'release':/\b(lower|release)\b/.test(t)?'lower':'repair';
+  const conflict=requestConflict(s,sourceText,capability,capability==='lower'?'bridge.hoist':'bridge.peg');if(conflict)return conflict;
   if(s.flags.bridgeSlab==='unknown')return 'The older save did not preserve the load position, so it is unsafe to invent a hoist operation. '+visibleSceneDetails(s);
   if(/\b(lower|release)\b/.test(t)){
    if(s.flags.bridgeSlab!=='suspended')return 'The slab is already down. '+visibleSceneDetails(s);
@@ -425,7 +482,7 @@ function resolveIntent(s,intent){
 }
 
 function resolveSpecial(s, t, context) {
-  const { movement, gaze, talk, fight, sneak } = context;
+  const { movement, gaze, talk, fight, sneak, sourceText=t } = context;
   // Negated orders must never be mistaken for positive commands.
   if (/^(?:(?:i|we)\s+)?(?:don't|do not|never|refuse to|avoid)\b/.test(t))
     return "You decide not to do that. Nothing changes. You remain at " + location(s) + ".";
@@ -447,7 +504,7 @@ function resolveSpecial(s, t, context) {
     };
     for (const route of routes[s.scene] || []) {
       if (route.match.test(t)) {
-        return go(s, route.next, "You travel to " + SCENES[route.next].name + ". " + look({ ...s, scene: route.next }));
+        return go(s, route.next, "You travel to " + SCENES[route.next].name + ". " + look({ ...s, scene: route.next }),sourceText);
       }
     }
   }
@@ -458,7 +515,7 @@ function resolveSpecial(s, t, context) {
   if (s.scene === "forest") {
     if (/\b(track|footprint|trail of prints|follow the tracks|watchtower|starwatch|tower)\b/.test(t) && (gaze || movement)) {
       if (movement || /\bfollow\b/.test(t)) {
-        return go(s, "tower", "You follow boot prints through the trees to an old lookout tower. " + look({ ...s, scene:"tower" }));
+        return go(s, "tower", "You follow boot prints through the trees to an old lookout tower. " + look({ ...s, scene:"tower" }),sourceText);
       }
       return "The tracks belong to a lone traveler. They lead uphill to a stone watchtower above the pines.";
     }
@@ -469,6 +526,7 @@ function resolveSpecial(s, t, context) {
       return "You find a fallen ash branch, straight and strong. You add it to your pack. You could sharpen it into a spear.";
     }
     if (/\b(spear|weapon|sharpen)\b/.test(t) && /\b(craft|make|carve|fashion|build|sharpen)\b/.test(t)) {
+      const conflict=requestConflict(s,sourceText,'craft','inventory.sturdy_branch');if(conflict)return conflict;
       if (s.flags.spearCrafted) return "Your ash-wood spear is already finished.";
       if (!s.inventory.includes("Sturdy branch")) return "You need a straight branch before you can make a spear. Fallen wood lies along the forest trail.";
       if (!s.inventory.includes("Rusty sword")) return "You need a cutting tool to sharpen the branch. Your pack has no suitable blade, so the branch remains unchanged.";
@@ -521,6 +579,7 @@ function resolveSpecial(s, t, context) {
   }
   if (s.scene === "bridge" && s.flags.ogre === "guarding") {
     if (/\b(stone|rock|pebble)\b/.test(t) && /\b(throw|toss|hurl|lob)\b/.test(t)) {
+      const conflict=requestConflict(s,sourceText,'distract','bridge.ravine');if(conflict)return conflict;
       s.flags.ogreDistracted = true;
       return "You throw a stone into the ravine. The ogre turns toward the splash, leaving a momentary gap beside the broken parapet. You could slip past it.";
     }
@@ -532,16 +591,21 @@ function resolveSpecial(s, t, context) {
   if (s.scene === "fortress") {
     if (/\b(stairs?|hatch|below|downstairs|vault|undercroft|cellar)\b/.test(t) &&
         (movement || /\b(open|unlock|force|break|kick|descend|push)\b/.test(t))) {
-      if (s.flags.vaultOpen || s.flags.chapelRelic) {
-        const entrance=s.flags.vaultOpen?"The hatch remains open. You descend the existing stair beneath the keep. ":"You fit the silver charm into the hatch's moon-shaped keyhole. Its lock releases. You descend beneath the keep. ";
+      const descend=movement||/\bdescend\b/.test(t);
+      const forcing=/\b(force|break|kick|smash)\b/.test(t);
+      const conflict=requestConflict(s,sourceText,descend?'move':forcing?'force':'open',descend?'route.vault':'fortress.hatch');if(conflict)return conflict;
+      if (s.flags.vaultOpen || !forcing&&s.inventory.includes('Silver moon charm')) {
+        const entrance=s.flags.vaultOpen?'The hatch remains open.':"You fit the silver charm into the hatch's moon-shaped keyhole. Its lock releases.";
         s.flags.vaultOpen = true;
-        return go(s,"vault",entrance + look({ ...s,scene:"vault" }));
+        return descend?go(s,'vault',entrance+' You descend the existing stair beneath the keep. '+look({...s,scene:'vault'}),sourceText):
+          entrance+' The stairs are accessible. You remain in the throne room above them.';
       }
-      if (/\b(force|break|kick|smash)\b/.test(t)) {
+      if (forcing) {
+        const conflict=requestConflict(s,sourceText,'force','fortress.hatch');if(conflict)return conflict;
         if(!s.inventory.includes('Rusty sword'))return 'The hatch remains locked. This method needs the sword hilt as a striking tool, and you do not carry that sword.';
-        s.hp = Math.max(1,s.hp-3);
+        const damage=Math.min(3,Math.max(0,s.hp-1));s.hp-=damage;
         s.flags.vaultOpen = true;
-        return go(s,"vault","You break the old lock with your sword hilt, bruising your shoulder for 3 damage. A stairway leads down into the Moon Vault. " + look({ ...s,scene:"vault" }));
+        return 'You break the old lock with your sword hilt, bruising your shoulder for '+damage+' damage. The hatch opens onto a stairway leading down into the Moon Vault. You remain in the throne room; descending is a separate action.';
       }
       return "You find a sealed hatch beneath the throne. Its lock is shaped like a crescent moon. A silver charm might open it, or you could force it at some risk.";
     }
@@ -566,11 +630,12 @@ function resolveSpecial(s, t, context) {
       return "You pull a shard from the beacon's heart. The entire vault falls dark. A cold star now glimmers in your hand. You keep the shard, but the bell can be heard far across the land.";
     }
     if (/\b(restore|light|ignite|activate|awaken|repair|fix|align|save|turn on)\b/.test(t) && /\b(beacon|moon|rings?|light|machine|device|mechanism)\b/.test(t)) {
-      if (!s.flags.chapelRelic) return "The beacon has an empty lens. You need the silver moon charm from the flooded chapel to focus its light.";
+      const conflict=requestConflict(s,sourceText,'restore','vault.beacon');if(conflict)return conflict;
+      if (!s.inventory.includes('Silver moon charm')) return "The beacon has an empty lens. You need the silver moon charm from the flooded chapel in your pack to focus its light.";
       if (!s.flags.alignmentLearned && !s.flags.towerLore && !s.flags.hunterMap)
         return "The silver charm fits the lens, but the stone rings turn out of order. Read the vault's inscriptions or find an old sky chart to learn the alignment.";
       s.flags.ending = "restored";
-      return "You set the silver charm into the lens and turn the rings toward the third moon. Silver light spreads through the vault. The bell stops, the black pool clears, and dawn finally reaches the valley. You restored the moon beacon.";
+      return "You set the silver charm into the lens and turn the rings toward the third moon. Silver light spreads through the vault. The bell stops, the black pool clears, and dawn finally reaches the valley. You lift the charm from the settled mechanism and return it to your pack. You restored the moon beacon.";
     }
   }
   if (/\b(listen|smell|touch|feel)\b/.test(t) && !movement) {
@@ -593,6 +658,7 @@ function resolveSpecial(s, t, context) {
 function applyLegacyAction(previous, input, options={}) {
   const resolvedInput=String(input||'').trim().slice(0,400);
   const raw = String(options.originalInput ?? resolvedInput).trim().slice(0, 400);
+  const constraintInput=String(options.constraintInput??raw).trim().slice(0,400);
   if (!raw) return null;
   const s = loadGame(JSON.stringify(previous));
   if (!s) throw new Error("Invalid game state");
@@ -613,8 +679,8 @@ function applyLegacyAction(previous, input, options={}) {
   const talk = intent.kind==='talk';
   const sneak = has(t, /\b(sneak|hide|creep|slip|distract|duck|crawl)\b/);
   const rest = has(t, /\b(rest|sleep|heal|eat|bandage)\b/);
-  const interpreted=resolveIntent(s,intent);
-  const special = interpreted!==null?interpreted:resolveSpecial(s,t,{ movement,gaze,talk,fight,sneak,rest });
+  const interpreted=resolveIntent(s,intent,constraintInput);
+  const special = interpreted!==null?interpreted:resolveSpecial(s,t,{ movement,gaze,talk,fight,sneak,rest,sourceText:constraintInput });
   if (special !== null) {
     outcome = special;
   } else if (has(t, /\b(inventory|backpack|equipment|my items|bag)\b/)) {
@@ -624,29 +690,33 @@ function applyLegacyAction(previous, input, options={}) {
   } else if (back) {
     const parent = { valley: "crossroads", bridge: "crossroads", forest: "crossroads", chapel: "valley", fortress: "bridge", camp: "forest", tower: "forest", vault: "fortress" };
     outcome = s.scene === "crossroads" ? "You glance back down the dark road you came from. Its tracks have already vanished into rain." :
-      go(s, parent[s.scene], "You retrace your steps. " + arriving({ ...s, scene: parent[s.scene] }));
+      go(s, parent[s.scene], "You retrace your steps. " + arriving({ ...s, scene: parent[s.scene] }),constraintInput);
   } else if (s.scene === "crossroads" && movement && (has(t, /\b(left|valley|bell|mist)\b/) || has(t, /\b(downhill)\b/))) {
-    outcome = go(s, "valley", "You descend the left-hand trail. " + arriving({ ...s, scene: "valley" }));
+    outcome = go(s, "valley", "You descend the left-hand trail. " + arriving({ ...s, scene: "valley" }),constraintInput);
   } else if (s.scene === "crossroads" && movement && has(t, /\b(right|bridge|keep|fortress|ogre)\b/)) {
-    outcome = go(s, "bridge", "You approach the bridge. " + arriving({ ...s, scene: "bridge" }));
+    outcome = go(s, "bridge", "You approach the bridge. " + arriving({ ...s, scene: "bridge" }),constraintInput);
   } else if (s.scene === "crossroads" && movement && has(t, /\b(forest|woods|pines|trail|trees|straight|ahead)\b/)) {
-    outcome = go(s, "forest", "You follow the narrow woodland trail. " + arriving({ ...s, scene: "forest" }));
+    outcome = go(s, "forest", "You follow the narrow woodland trail. " + arriving({ ...s, scene: "forest" }),constraintInput);
   } else if (s.scene === "valley" && has(t, /\b(chapel|church|bell tower|bell)\b/) && (movement || has(t, /\b(enter)\b/))) {
-    outcome = go(s, "chapel", "You push through the chapel's broken doorway. " + arriving({ ...s, scene: "chapel" }));
+    outcome = go(s, "chapel", "You push through the chapel's broken doorway. " + arriving({ ...s, scene: "chapel" }),constraintInput);
   } else if (s.scene === "forest" && has(t, /\b(camp|smoke|hunter|fire)\b/) && movement) {
-    outcome = go(s, "camp", "Following the smoke, you find a little clearing. " + arriving({ ...s, scene: "camp" }));
+    outcome = go(s, "camp", "Following the smoke, you find a little clearing. " + arriving({ ...s, scene: "camp" }),constraintInput);
   } else if (s.scene === "bridge" && has(t, /\b(fortress|keep|cross|other side|far side)\b/) && movement) {
     if (s.flags.ogre === "guarding") {
       outcome = "The ogre plants its club across your way. 'TOLL,' it growls. You'll need to persuade it, pay it, fight it, or find another way around.";
-    } else outcome = go(s, "fortress", "You cross the creaking stone span. " + arriving({ ...s, scene: "fortress" }));
+    } else outcome = go(s, "fortress", "You cross the creaking stone span. " + arriving({ ...s, scene: "fortress" }),constraintInput);
   } else if (s.scene === "bridge" && (has(t, /\b(chain|overhead|above|support|rope|peg|hoist)\b/) && fight)) {
     outcome = "The hoist is a loaded mechanism. A generic strike cannot safely resolve its material, reach and load. Examine the chain, brake and retaining peg before choosing a supported method; nothing has fallen.";
   } else if (s.scene === "bridge" && s.flags.ogre === "guarding" && gaze && has(t, /\b(chain|overhead|support|rope)\b/)) {
     outcome = "You examine the chain. " + BRIDGE_CHAIN.visible + " " + BRIDGE_CHAIN.examined;
   } else if (s.scene === "bridge" && s.flags.ogre === "guarding" && talk) {
     if (has(t, /\b(pay|bribe|offer)\b/) && s.gold >= 3) {
-      s.gold -= 3; s.flags.ogre = "paid";s.flags.ogrePosition='clear';
-      outcome = "You toss three crowns onto the stones. The ogre counts them with an enormous finger, then steps aside. 'GOOD SMALL PERSON.' The bridge is yours.";
+      const conflict=requestConflict(s,constraintInput,'pay','bridge.ogre');
+      if(conflict)outcome=conflict;
+      else{
+        s.gold -= 3; s.flags.ogre = "paid";s.flags.ogrePosition='clear';
+        outcome = "You toss three crowns onto the stones. The ogre counts them with an enormous finger, then steps aside. 'GOOD SMALL PERSON.' The bridge is yours.";
+      }
     } else {
       outcome = "The ogre squints at you. 'THREE SHINY CROWNS OR GOOD STORY,' it says. It seems willing to talk, though its club remains ready.";
       if (has(t, /\b(story|joke|riddle|flatter|compliment)\b/)) { s.flags.ogre = "charmed"; outcome = "Your words catch the ogre by surprise. It laughs so hard the bridge shakes, then waves you through. 'FUNNY SMALL PERSON.'"; }
@@ -655,14 +725,21 @@ function applyLegacyAction(previous, input, options={}) {
     s.flags.ogre = "evaded";s.flags.bridgeApproach='east';
     outcome = "You slip behind a fallen pillar while the ogre scratches its head. Inch by inch you edge past. When it finally looks down, you are safely on the far side.";
   } else if (s.scene === "bridge" && s.flags.ogre === "guarding" && fight) {
+    const ranged = /\b(shoot|fire|throw|hurl|toss)\b/.test(t);
+    const conflict=requestConflict(s,constraintInput,ranged?'shoot':'attack','bridge.ogre');
+    if(conflict)outcome=conflict;
+    else if(ranged&&!/\b(shoot|fire)\b/.test(t))outcome='Throwing that object at Gorren needs its own resolution. You have not fired a bow or injured him with a substituted attack.';
+    else if(!ranged&&!s.inventory.includes('Rusty sword'))outcome='You do not carry the sword needed for this strike. No weapon or injury has been created; another fighting method needs its own resolution.';
+    else{
+    if(ranged){const gear=rangedEquipment(s);s.inventory.splice(gear.arrowIndex,1);}
     s.flags.combatCount=(Number.isSafeInteger(s.flags.combatCount)?s.flags.combatCount:0)+1;
-    const damage = 4 + (s.flags.combatCount % 4);
+    const damage = Math.min(4+(s.flags.combatCount%4),Math.max(0,s.hp-1));
     s.hp = Math.max(1, s.hp - damage);
     s.flags.ogre = "fled";s.flags.ogrePosition='away';
-    const ranged = /\b(shoot|fire|throw|hurl|toss)\b/.test(t);
     outcome = ranged
       ? "Your hurried attack grazes the ogre's shoulder. It hurls a stone at you for " + damage + " damage, then retreats into the ravine. The bridge is open."
       : "You rush the ogre, blade flashing in the rain. Your strike grazes its arm, but its wild swing bruises you for " + damage + " damage. Startled by your ferocity, it retreats into the ravine. The bridge is open.";
+    }
   } else if (s.scene === "chapel" && has(t, /\b(relic|reliquary|altar|silver|treasure|amulet)\b/) && has(t, /\b(take|grab|pick|collect|steal|loot|open)\b/)) {
     if (s.flags.chapelRelic) outcome = "The reliquary stands empty. You already secured its silver moon charm.";
     else { s.flags.chapelRelic = true; s.inventory.push("Silver moon charm"); outcome = "You lift a silver moon charm from the altar. It is cold as winter water. Somewhere high above, the tolling bell falls silent. The charm is now in your pack."; }
@@ -716,6 +793,24 @@ function applyLegacyAction(previous, input, options={}) {
 export const actionContext=interactionContext;
 const nonExecutingKinds=new Set(['question','cancelled','statement','promise','conditional','memory','ambiguous']);
 const sensoryCapabilities=new Set(['observe','listen','peek','read','conceal','stand','crouch','lie_down']);
+function immediateInput(intent,raw){
+  return intent.scoped?intent.scoped.filter(part=>!nonExecutingKinds.has(part.intent.kind)).map(part=>part.text).join('; '):raw;
+}
+
+function recordNonExecutingPlan(previous,raw,plan){
+  if(plan.mode==='clarify')return {...rejectedPlan(previous,raw,'I need a little more context for that action. '+freeformOutcome(previous,raw)),plan};
+  const state=loadGame(previous),before=materialSnapshot(state);
+  const kind=plan.mode==='cancel'?'cancelled':plan.mode;
+  const outcome=kind==='question'?answerQuestion(state,normalizedInput(raw)):
+    kind==='conditional'?'You describe a conditional intention. You have not carried out its future action or changed your position.':
+    kind==='cancelled'?'You choose not to act on that proposal. Your position, possessions and the scene are unchanged.':
+    'Your words are recorded as a statement, not proof that the described events happened. No physical action has been carried out.';
+  const intent={kind,normalized:normalizedInput(raw),question:kind==='question',targetIds:mentionedEntities(raw),
+    audience:kind==='statement'?audienceFor(state,normalizedInput(raw)):[]};
+  state.turn++;const event=recordWorldEvent(state,before,intent,raw,outcome,{interpretationSource:'validated non-executing plan'});
+  state.history.push({role:'player',text:raw},{role:'narrator',text:outcome,canonical:outcome});state.history=state.history.slice(-60);
+  return {state,action:raw,resolvedAction:raw,previousScene:previous.scene,outcome,freeform:false,intent,event,plan,steps:[],executedSteps:0};
+}
 
 function rejectedPlan(previous,raw,outcome){
   return {state:loadGame(previous),action:raw,resolvedAction:raw,previousScene:previous.scene,
@@ -780,7 +875,7 @@ function authoredStepSucceeded(before,after,step){
     case 'sneak':return after.flags.ogre==='evaded';
     case 'craft':return after.flags.spearCrafted===true;
     case 'light':return after.flags.towerSignal===true;
-    case 'force':return after.flags.vaultOpen===true;
+    case 'force':case 'open':return after.flags.vaultOpen===true;
     case 'restore':return after.flags.ending==='restored';
     case 'seal':return after.flags.ending==='sealed';
     case 'claim':return after.flags.ending==='claimed';
@@ -799,20 +894,21 @@ export function applyActionPlan(previous,input,proposal,options={}){
   const plan=parseActionPlan(encoded,{context:actionContext(initial)});
   if(!plan)return rejectedPlan(initial,raw);
   const rawIntent=interpretIntent(initial,raw);
+  const immediate=immediateInput(rawIntent,raw);
   if(nonExecutingKinds.has(rawIntent.kind)||
-    /^(?:i\s+)?(?:am not|am only|am just|refuse|considering|imagine|suppose)\b/i.test(raw)||
-    /^(?:i\s+)?(?:ask|tell|say|promise)\b/i.test(raw)&&plan.steps.some(x=>!['talk','tell_story'].includes(x.capability))){
+    /^(?:i\s+)?(?:am not|am only|am just|refuse|considering|imagine|suppose)\b/i.test(immediate)||
+    /^(?:i\s+)?(?:ask|tell|say|promise)\b/i.test(immediate)&&plan.steps.some(x=>!['talk','tell_story'].includes(x.capability))){
     const result=applyLegacyAction(initial,raw);
     return {...result,executedSteps:0,steps:[],plan};
   }
-  if(plan.mode!=='attempt')return {...rejectedPlan(initial,raw,
-    plan.mode==='clarify'?'I need a little more context for that action. '+freeformOutcome(initial,raw):
-      'You have not committed an action. '+answerQuestion(initial,raw.toLowerCase())),plan};
-  const unavailable=unavailableMethod(initial,raw);
+  if(plan.mode!=='attempt')return recordNonExecutingPlan(initial,raw,plan);
+  const scope=bindActionSources(initial,raw,rawIntent,plan,{classify:interpretIntent});
+  if(!scope.allowed)return rejectedPlan(initial,raw,scope.reason);
+  const unavailable=unavailableMethod(initial,immediate);
   if(unavailable)return rejectedPlan(initial,raw,unavailable);
   // A harmless observation cannot be escalated into spending, travel or harm
   // even if a model supplies a well-formed but semantically wrong plan.
-  const natural=naturalActionPlan(initial,raw,rawIntent.kind);
+  const natural=naturalActionPlan(initial,immediate,rawIntent.kind);
   if((rawIntent.kind==='inspect'||natural&&natural.steps.every(x=>sensoryCapabilities.has(x.capability)))&&
     plan.steps.some(x=>!sensoryCapabilities.has(x.capability)))return rejectedPlan(initial,raw,'You asked to observe or change posture. That interpretation would do more than you asked, so nothing has been carried out.');
   let s=initial;const outcomes=[],steps=[];
@@ -822,6 +918,9 @@ export function applyActionPlan(previous,input,proposal,options={}){
       outcomes.push('The remaining step cannot be carried out here: its target or action is no longer available after the earlier step.');
       break;
     }
+    const stepSource=scope.sources[steps.length];
+    const agreement=validateActionRequest(s,stepSource,{mode:'attempt',steps:[requested]});
+    if(!agreement.allowed){outcomes.push(agreement.reason);break;}
     let target=requested.target==='here'?`${s.scene}.scene`:requested.target;
     // Public focus is an engine-owned reference, not a fact the neural model
     // has to remember. Bind an explicit harmless pronoun when the model leaves
@@ -849,7 +948,7 @@ export function applyActionPlan(previous,input,proposal,options={}){
       // dangerous-release disclosure; the model cannot append this consent.
       const command=binding.command+(['release','shoot'].includes(step.capability)&&step.target==='bridge.peg'&&
         s.flags.bridgeReleaseDisclosed&&/\b(anyway|confirm|despite|accept the risk)\b/i.test(raw)?' anyway':'');
-      const result=applyLegacyAction(s,command);
+      const result=applyLegacyAction(s,command,{originalInput:raw,constraintInput:stepSource});
       s=result.state;outcome=result.outcome;
       succeeded=!result.freeform&&authoredStepSucceeded(before,s,step);
     }else outcome=genericStep(s,step);
@@ -857,7 +956,7 @@ export function applyActionPlan(previous,input,proposal,options={}){
     const focused=getSceneEntity(s,step.target);
     if(['observe','listen','peek','talk','read','search'].includes(step.capability)&&focused&&
       !['self','scene','environment','context','route'].includes(focused.kind))s.flags.focusId=step.target;
-    outcomes.push(outcome);steps.push({...requested,...(target!==requested.target?{resolvedTarget:target}:{}),succeeded,outcome});
+    outcomes.push(outcome);steps.push({...requested,...(target!==requested.target?{resolvedTarget:target}:{}),source:stepSource,succeeded,outcome});
     if(!succeeded){
       if(steps.length<plan.steps.length)outcomes.push('The later steps wait because this attempt did not succeed.');
       break;
@@ -868,6 +967,7 @@ export function applyActionPlan(previous,input,proposal,options={}){
   // simulations never leak duplicate history or multiple event turn numbers.
   const source=loadGame(previous),before=materialSnapshot(source);
   s.turn=source.turn+1;s.history=source.history;s.memory=source.memory;
+  if(rawIntent.scoped?.some(part=>part.intent.kind==='conditional'))outcomes.push('You have not performed the separate conditional action; this turn resolves only what you requested now.');
   const outcome=outcomes.join('\n\n');
   const kind=plan.steps.length===1&&['observe','peek','listen'].includes(plan.steps[0].capability)?'inspect':plan.steps.length>1?'plan':rawIntent.kind;
   const intent={...rawIntent,kind,targetIds:steps.map(x=>x.resolvedTarget||x.target),clarification:undefined};
@@ -883,12 +983,13 @@ export function applyAction(previous,input,options={}){
   const raw=String(input||'').trim().slice(0,400);if(!raw)return null;
   const s=loadGame(previous);if(!s)throw new Error('Invalid game state');
   const intent=interpretIntent(s,raw);
-  const unavailable=nonExecutingKinds.has(intent.kind)?null:unavailableMethod(s,raw);
+  const immediate=immediateInput(intent,raw);
+  const unavailable=nonExecutingKinds.has(intent.kind)?null:unavailableMethod(s,immediate);
   if(unavailable){
     s.turn++;s.history.push({role:'player',text:raw},{role:'narrator',text:unavailable,canonical:unavailable});s.history=s.history.slice(-60);
     return {state:s,outcome:unavailable,previousScene:previous.scene,action:raw,resolvedAction:raw,freeform:false,intent:{...intent,kind:'unsupported'},event:null,executedSteps:0};
   }
-  const plan=naturalActionPlan(s,raw,intent.kind);
+  const plan=naturalActionPlan(s,immediate,intent.kind);
   if(plan)return applyActionPlan(s,raw,plan,options);
   // Legacy mechanics are a bounded adapter for explicit authored verbs. A
   // phrase merely containing an object or action word cannot execute it. The

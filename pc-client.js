@@ -1,6 +1,6 @@
 // The phone talks only to the PC that serves this page. It never forwards a
 // player-supplied server URL or exposes Ollama directly to the browser.
-export const PC_PROMPT_PROFILE=Object.freeze({id:'pc',name:'PC Dungeon Master',contextTokens:8192,maxOutputTokens:768,maxPromptChars:6000,status:'PC candidate; requires review'});
+export const PC_PROMPT_PROFILE=Object.freeze({id:'pc',name:'PC Dungeon Master',contextTokens:12288,maxOutputTokens:768,maxPromptChars:8000,status:'PC candidate; requires review'});
 const TOKEN_KEY='unwritten-realms-pc-session-v1';
 const localModel=id=>typeof id==='string'&&/^qwen3\.5:(?:4|9)b$/.test(id);
 const session=()=>{try{return globalThis.sessionStorage;}catch{return null;}};

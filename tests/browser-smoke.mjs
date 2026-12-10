@@ -40,7 +40,7 @@ try {
   });
   await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
   await page.waitForFunction(()=>document.querySelector("#mobile-ai-status")?.textContent.includes("GPU-01:"));
-  assert.match(await page.locator(".footer").innerText(),/v0\.8\.1/);
+  assert.match(await page.locator(".footer").innerText(),/v0\.8\.2/);
   assert.match(await page.locator("#location").innerText(),/Hollow Road/);
   assert.match(await page.locator("#mobile-ai-status").innerText(),/GPU-01: WebGPU is unavailable/);
   assert.equal(await page.locator("#repair-home-app").isVisible(),false);
@@ -146,7 +146,7 @@ try {
   try {
     const repairPage=await repairContext.newPage();
     let blockModule=true;
-    await repairPage.route("**/app.js?v=081",route=>blockModule?route.abort():route.continue());
+    await repairPage.route("**/app.js?v=082",route=>blockModule?route.abort():route.continue());
     await repairPage.goto(origin+"/",{waitUntil:"domcontentloaded"});
     assert.match(await repairPage.locator("#mobile-ai-status").innerText(),/v0\.8/);
     await repairPage.evaluate(data=>localStorage.setItem("unwritten-realms-save-v1",data),backup);
@@ -357,6 +357,20 @@ try {
     assert.match(naturallyResolved.history.at(-1).canonical,/chain|hoist/i);
     assert.deepEqual(physicalPCState(naturallyResolved),physicalPCState(beforeNatural));
 
+    // A valid information request can have no executable steps and still be a
+    // useful saved exchange. Its absence of effects is not a failed proposal.
+    pcPlanResponse={mode:'question',steps:[]};
+    const inquiry='Any sense of whether that hoist is still holding a load.';
+    const beforeInquiry=await savedPCState(),plansBeforeInquiry=pcPlanRequests().length;
+    await p.locator('#action').fill(inquiry);await p.locator('#submit').click();
+    await p.waitForFunction(turn=>document.querySelector('#turn-text')?.textContent===`TURN ${turn}`&&!document.querySelector('#submit')?.disabled,beforeInquiry.turn+1);
+    const answered=await savedPCState();
+    assert.equal(pcPlanRequests().length,plansBeforeInquiry+1);
+    assert.equal(await p.locator('#action-proposal').isVisible(),false);
+    assert.equal(answered.history.at(-2).text,inquiry);
+    assert.match(answered.history.at(-1).canonical,/slab|chain|hoist/);
+    assert.deepEqual(physicalPCState(answered),physicalPCState(beforeInquiry));
+
     // These upstream replies deliberately violate the requested schema. Neither
     // the live UI nor the rule engine may turn them into added effects or items.
     const invalidPlanReplies=[
@@ -388,6 +402,7 @@ try {
     assert.equal(pcPlanRequests().length,requestsBeforePending+1);
     assert.equal(await p.evaluate(()=>localStorage.getItem('unwritten-realms-save-v1')),beforePending,'A proposed payment and journey cannot execute before confirmation');
     assert.match(await p.locator('#proposal-text').innerText(),/pay|toll/i);
+    assert.match(await p.locator('#proposal-text').innerText(),/3 crowns/i);
     assert.match(await p.locator('#proposal-text').innerText(),/Ashen Keep|fortress/i);
     await p.locator('#cancel-proposal').click();
     assert.equal(await p.locator('#action-proposal').isVisible(),false);

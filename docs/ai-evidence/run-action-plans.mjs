@@ -38,7 +38,7 @@ const paths={crossroads:[],valley:['Follow the bell'],bridge:['Approach the brid
   chapel:['Follow the bell','Enter the chapel'],camp:['Enter the forest','Follow the smoke'],
   tower:['Enter the forest','Follow the tracks to the tower'],
   fortress:['Approach the bridge','Pay the ogre three crowns','Cross toward the keep'],
-  vault:['Approach the bridge','Pay the ogre three crowns','Cross toward the keep','Force the hatch']};
+  vault:['Approach the bridge','Pay the ogre three crowns','Cross toward the keep','Force the hatch','Descend to the vault']};
 const at=scene=>{
   const state=paths[scene].reduce(act,newGame());
   assert.equal(state.scene,scene,'fixture must reach '+scene+' through actual gameplay');

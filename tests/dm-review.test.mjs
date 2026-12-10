@@ -77,7 +77,7 @@ test('review budget failures preserve all source facts and the complete draft', 
   const size = messages.reduce((n, message) => n + message.content.length, 0);
   assert.deepEqual(buildNarrationReviewPrompt(source, draft, {maxPromptChars: size}), messages);
   assert.throws(() => buildNarrationReviewPrompt(source, draft, {maxPromptChars: size - 1}), /no facts or draft text were truncated/);
-  const oversized = [{role: 'user', content: 'FIRST FACT ' + 'x'.repeat(6000) + ' LAST FACT'}];
+  const oversized = [{role: 'user', content: 'FIRST FACT ' + 'x'.repeat(8000) + ' LAST FACT'}];
   assert.throws(() => buildNarrationReviewPrompt(oversized, draft), /review prompt budget/);
   assert.ok(oversized[0].content.endsWith(' LAST FACT'));
   assert.equal(JSON.parse(messages[1].content).candidate_draft, draft);

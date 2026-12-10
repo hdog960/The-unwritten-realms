@@ -50,7 +50,7 @@ test('PC retrieval leaves room to review a detailed draft without slicing requir
  const records=Array.from({length:8},(_,i)=>({id:i,text:'WHOLE-'+i+' '+('recorded detail '.repeat(40))+' END-'+i}));
  const prompt=buildDMPrompt(result,knowledge,{events:records},{profileId:'pc'});
  const review=buildNarrationReviewPrompt(prompt,'A'.repeat(1400)+'.');
- assert.ok(review.reduce((n,m)=>n+m.content.length,0)<=6000);
+ assert.ok(review.reduce((n,m)=>n+m.content.length,0)<=8000);
  assert.match(prompt[1].content,/"chain":\{"supports":"slab","tension":"loaded"/);
  assert.match(prompt[1].content,/"stair":\{"location":"west abutment","usable":true/);
  assert.ok(prompt[1].content.includes('Confirmed outcome: '+result.outcome));

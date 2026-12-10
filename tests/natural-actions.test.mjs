@@ -15,7 +15,7 @@ const paths={
  camp:['Enter the forest','Follow the smoke'],
  tower:['Enter the forest','Follow the tracks to the tower'],
  fortress:['Approach the bridge','Pay the ogre three crowns','Cross toward the keep'],
- vault:['Approach the bridge','Pay the ogre three crowns','Cross toward the keep','Force the hatch']
+ vault:['Approach the bridge','Pay the ogre three crowns','Cross toward the keep','Force the hatch','Descend to the vault']
 };
 const at=scene=>{
  const state=paths[scene].reduce(act,newGame());
@@ -247,11 +247,19 @@ test('a scene item that was consumed cannot be consumed again by a later step',(
  assert.equal(result.state.inventory.filter(item=>/stew/i.test(item)).length,0);
 });
 
-test('a duplicated take step cannot duplicate a unique object',()=>{
+test('an added take step is rejected rather than inferred from reaching again',()=>{
  const state=at('chapel');
  const result=applyActionPlan(state,'I take the charm and reach for it again',plan(step('take','chapel.charm'),step('take','chapel.charm')));
+ assert.equal(result.executedSteps,0);
+ assert.deepEqual(result.state,state);
+});
+
+test('two explicit take requests cannot duplicate a unique object',()=>{
+ const state=at('chapel');
+ const result=applyActionPlan(state,'I take the charm; I take the charm again',plan(step('take','chapel.charm'),step('take','chapel.charm')));
  assert.equal(result.state.inventory.filter(item=>item==='Silver moon charm').length,1);
  assert.equal(result.state.flags.chapelRelic,true);
+ assert.equal(result.executedSteps,1);
 });
 
 test('an absent item named by player or model never appears in inventory',()=>{
