@@ -6,7 +6,7 @@ A free text RPG, independent of Mythwrought.
 
 [Play the public browser edition](https://hdog960.github.io/The-unwritten-realms/) · [Set up the PC development build](pc-host/README.md)
 
-## v0.8 development — Grounded Dungeon Master foundation
+## v0.8.1 development — Contextual actions and grounded Dungeon Master foundation
 
 This development branch addresses the missing bridge-chain response, accidental keyword actions, lost conversational obligations, short narration, and the lack of real model-quality evidence. **Production promotion is on hold because the narration quality gate has not passed.** See [the release status and next qualification steps](docs/AI_RELEASE_STATUS.md). The complete World Bible has not been implemented and no tested model is a fully qualified Dungeon Master. The playable proving ground still contains nine locations and the existing moon-beacon quest.
 
@@ -24,7 +24,9 @@ World events, explicit promises and witnessed player statements are saved separa
 
 The bridge chain, peg, brake and slab retain their distinct state after negotiation, departure, reload, repair or release. Inspection describes their current state. Shots require owned equipment and ammunition; an ordinary arrow cannot sever sound iron links. Questions, negations, reported speech and conditional plans cannot directly commit embedded attacks or payments. Unsafe fictional actions remain possible when their specific danger has been disclosed and deliberately accepted.
 
-The engine still supports a limited set of authored affordances. Complex unsupported plans stay unresolved; model-proposed movement, conversation or inspection requires player confirmation before commitment. The complete Bible combat, skills, geography and branching campaign are future implementation work.
+The nine scenes now share a public entity and action catalog. Posture, cover, focus and the opening noise survive saving and reloading. Observation, listening and posture changes work across the current world. The PC interpreter can propose up to four ordered steps; the engine revalidates each one, retains successful earlier steps, and stops on physical obstacles or unavailable targets. Harmless interpreted actions can proceed immediately. Newly interpreted consequential plans show concrete commands for confirmation. Questions, quotations, imagined actions and refusals do not commit their embedded effects.
+
+See [the action architecture and its limits](docs/ACTION_SYSTEM.md). The engine still has a bounded set of authored interactions. The complete Bible combat, skills, geography and branching campaign are future implementation work.
 
 ### Narration and saves
 

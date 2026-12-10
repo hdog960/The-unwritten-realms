@@ -20,8 +20,11 @@ export function buildDMPrompt(result,knowledge,memory={},{profileId='smol360',om
   // The PC has room for redundant, explicit physical relationships. These make
   // causal direction and changed object states available to its prose reviewer.
   if(profileId==='pc'){
+    essential.description=knowledge.description;
+    essential.interaction=knowledge.interaction;
     if(knowledge.physicalState)essential.physicalState=knowledge.physicalState;
     essential.availableTargets=knowledge.proposalTargets||{};
+    if(result.steps)essential.steps=result.steps.map(({capability,target,succeeded})=>({capability,target,succeeded}));
   }
   const base='World facts: '+JSON.stringify(essential)+'\nConfirmed outcome: '+result.outcome;
   let content=base;

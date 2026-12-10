@@ -163,7 +163,7 @@
   </section>
   <section id="panel-map" class="panel" hidden><h3>Explored places</h3><div id="map-info"></div></section>
   <section id="panel-help" class="panel" hidden><h3>How it works</h3><p>Type what you want to try. Explore the roads, chapel, forest, watchtower and keep. Investigate clues and choose what to do about the moon beacon. Important choices stay in your journal.</p><p>Questions, plans and actions are treated separately. When the narrator suggests an interpretation of an unfamiliar action, you confirm it before it happens. Unsupported plans remain unresolved. The current proving ground has nine locations; the complete world is still in development.</p><p>Consequences, promises and witnessed statements remain in the save after older chat entries leave the display. The narrator describes recorded outcomes; it cannot directly change items, health or world events. If it is unavailable, the adventure continues with authored game text.</p><p>On the public site, the default narrator runs on this device. Opening the game from the PC launcher uses that PC's local model instead. PC mode needs the PC running and reachable on your private network; it does not connect through the public site's HTTPS address.</p><p>Your adventure autosaves in this browser. If a save fails, that change is paused. Export a backup before clearing browser data or changing the game's address. Offline access is best effort after an online first visit; AI model caches can be evicted by Safari.</p></section>
-  <p class="footer">THE UNWRITTEN REALMS · Prototype v0.8.0 · Free to play · No API keys</p>
+  <p class="footer">THE UNWRITTEN REALMS · Prototype v0.8.1 · Free to play · No API keys</p>
 </main>
 <script>
 (function(){
@@ -171,12 +171,12 @@
  var repair=document.getElementById("repair-home-app");
  var button=document.getElementById("load-ai-mobile");
  var ready=false;
- function failed(message){if(ready)return;status.textContent="v0.8.0 · "+message;repair.hidden=false;}
+ function failed(message){if(ready)return;status.textContent="v0.8.1 · "+message;repair.hidden=false;}
  window.__unwrittenBoot={
-  connected:function(){ready=true;repair.hidden=true;status.textContent="v0.8.0 controls connected. Preparing your narrator…";},
+  connected:function(){ready=true;repair.hidden=true;status.textContent="v0.8.1 controls connected. Preparing your narrator…";},
   failed:failed
  };
- status.textContent="v0.8.0 startup controller active. Loading game controls…";
+ status.textContent="v0.8.1 startup controller active. Loading game controls…";
  button.addEventListener("click",function(event){
   if(ready)return;
   event.preventDefault();event.stopImmediatePropagation();
@@ -190,7 +190,7 @@
  });
  repair.addEventListener("click",async function(){
   repair.disabled=true;
-  status.textContent="v0.8.0 · Repairing app shell without touching saved adventures…";
+  status.textContent="v0.8.1 · Repairing app shell without touching saved adventures…";
   var home=new URL("./",location.href);
   try {
    if("serviceWorker" in navigator){
@@ -204,12 +204,12 @@
     var keys=await caches.keys();
     for(var j=0;j<keys.length;j++)if(keys[j].indexOf("unwritten-realms-shell-")===0)await caches.delete(keys[j]);
    }
-  }catch(error){status.textContent="v0.8.0 · Repair note: "+String(error.message||error).slice(0,140)+"; refreshing game code…";}
+  }catch(error){status.textContent="v0.8.1 · Repair note: "+String(error.message||error).slice(0,140)+"; refreshing game code…";}
   location.replace(home.href+"?app-refresh=080");
  });
  setTimeout(function(){if(!ready)failed("STARTUP-02: Game module never completed loading. Tap Repair game code below.");},6000);
 })();
 </script>
-<script type="module" src="./app.js?v=080"></script>
+<script type="module" src="./app.js?v=081"></script>
 </body>
 </html>

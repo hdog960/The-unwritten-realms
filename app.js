@@ -1,10 +1,11 @@
-import { newGame, loadGame, applyAction, promptFor, prompts, SCENES, questStatus, recap, visibleSceneDetails, sceneKnowledge, canonicalActionForProposal } from "./game.js";
+import { newGame, loadGame, applyAction, applyActionPlan, actionContext, actionPlanNeedsConfirmation, describeActionPlan, promptFor, prompts, SCENES, questStatus, recap, visibleSceneDetails, sceneKnowledge, canonicalActionForProposal } from "./game.js";
 import { inspectNarration } from "./narration.js";
 import {detectInterruptedAttempt,beginAttempt,updateAttempt,endAttempt,suspendAttempt} from "./ai-attempt.js";
 import {buildInterpretationPrompt,parseInterpretation,interpretationFormat} from "./dm-context.js";
 import {commitSave} from "./save-store.js";
 import {createPCClient,discoverPCHost} from "./pc-client.js";
 import {buildNarrationReviewPrompt,parseNarrationReview,REVIEW_OPTIONS} from "./dm-review.js";
+import {buildActionPlanPrompt,parseActionPlan,actionPlanFormat} from "./action-plan.js";
 
 const STORE = "unwritten-realms-save-v1";
 const UNDO = "unwritten-realms-undo-v1";
@@ -34,7 +35,7 @@ let requestId = 0;
 let pcInfo=null,checkingHost=true,pageActive=true,discoveryEpoch=0,pcConnectionEpoch=0;
 const pcClient=createPCClient();
 const aiAttemptStore=storage;
-const AI_BUILD="v0.8.0";
+const AI_BUILD="v0.8.1";
 let retryAllowed=true;
 let loadWatchdog = null;
 const LOAD_STALL_MS = 120000;
@@ -174,7 +175,7 @@ function startAI(){
   armLoadWatchdog();
   setAIStatus("Preparing your 360M narrator… First use downloads model files; later launches reuse the browser cache.");
   try{
-    worker=new Worker("./ai-worker.js?v=080",{type:"module"});
+    worker=new Worker("./ai-worker.js?v=081",{type:"module"});
     const activeWorker=worker;
     worker.onmessageerror=()=>{if(worker===activeWorker)disableAI("WORKER-02: Narrator message failed. Your adventure is saved.");};
     worker.onerror=event=>{if(worker===activeWorker)disableAI("WORKER-03: "+String(event?.message||"Narrator worker failed").slice(0,150));};
@@ -267,24 +268,55 @@ async function takeAction(raw,options={}) {
   catch (error) { setAIStatus("Game action error: " + error.message, true); return; }
   if (!result) return;
   setBusy(true);
-  if(result.freeform&&ready&&!options.confirmedProposal){
+  // Free text gets a contextual action plan before the legacy adapter can
+  // silently execute just one part. Authored suggestions and validated ordinary
+  // perception/posture already have a complete deterministic interpretation.
+  const protectedIntent=['question','cancelled','statement','promise','conditional','memory','ambiguous'].includes(result.intent?.kind);
+  const needsPCPlan=pcInfo&&!result.plan&&!protectedIntent&&!prompts(state).includes(action);
+  if((result.freeform||needsPCPlan)&&ready&&!options.confirmedProposal){
     setAIStatus("Checking what you mean…");
     try{
-      const knowledge=sceneKnowledge(state);
-      const response=await generate(buildInterpretationPrompt(action,knowledge),{maxTokens:90,temperature:0,responseFormat:interpretationFormat(knowledge)});
-      const proposal=canonicalActionForProposal(state,parseInterpretation(response.text));
-      if(proposal){
-        pendingProposal={...proposal,originalInput:action};
-        el("proposal-text").textContent="Did you mean: “"+proposal.command+"”? Your original words have not changed the world.";
-        el("action-proposal").hidden=false;
-        setBusy(false);
-        setAIStatus("Confirm the intended action, or describe it another way.");
-        return;
+      if(pcInfo){
+        const context=actionContext(state);
+        const response=await generate(buildActionPlanPrompt(action,context),{maxTokens:260,temperature:0,responseFormat:actionPlanFormat(context)});
+        const plan=response.finishReason==='stop'?parseActionPlan(response.text,{context}):null;
+        const planned=plan?applyActionPlan(state,action,plan,{interpretationSource:'PC contextual action plan'}):null;
+        if(!planned||planned.freeform||!planned.executedSteps){
+          el('story-message').textContent=planned?.outcome||'The action interpretation was incomplete or did not fit the current scene. Nothing was carried out; your message is still in the box.';
+          setAIStatus('No action was committed. You can adjust your message or try again.',true);
+          setBusy(false);return;
+        }
+        if(actionPlanNeedsConfirmation(state,plan)){
+          pendingProposal={plan,originalInput:action,command:describeActionPlan(state,plan)};
+          el('proposal-text').textContent='I understand this as: '+pendingProposal.command+'. Confirm to attempt these steps in order. Nothing has happened yet.';
+          el('action-proposal').hidden=false;setBusy(false);
+          setAIStatus('Confirm the interpreted action, or describe it another way.');return;
+        }
+        result=planned;
+      }else{
+        // Keep the small browser model's bounded compatibility interpreter;
+        // the complete nine-scene planner packet needs the PC context budget.
+        const knowledge=sceneKnowledge(state);
+        const response=await generate(buildInterpretationPrompt(action,knowledge),{maxTokens:90,temperature:0,responseFormat:interpretationFormat(knowledge)});
+        const proposal=canonicalActionForProposal(state,parseInterpretation(response.text));
+        if(proposal){
+          pendingProposal={...proposal,originalInput:action};
+          el("proposal-text").textContent="Did you mean: “"+proposal.command+"”? Your original words have not changed the world.";
+          el("action-proposal").hidden=false;
+          setBusy(false);
+          setAIStatus("Confirm the intended action, or describe it another way.");
+          return;
+        }
       }
     }catch(error){
       el("narrator-diagnostic").textContent="Interpretation unavailable: "+error.message;
+      if(pcInfo){
+        el('story-message').textContent='The PC could not finish interpreting this message. No action was carried out; your message is still in the box.';
+        setAIStatus('Action interpretation unavailable: '+error.message,true);setBusy(false);return;
+      }
     }
   }
+  if(!pageActive){setBusy(false);return;}
   if(!commitState(result.state,{undo:true})){setBusy(false);return;}
   // The saved, authored result is visible while the PC drafts and checks prose.
   // An unreviewed draft never replaces this entry, even briefly.
@@ -341,7 +373,8 @@ async function takeAction(raw,options={}) {
 el("confirm-proposal").addEventListener("click",()=>{
   if(busy||!pendingProposal)return;
   const proposal=pendingProposal;
-  takeAction(proposal.command,{originalInput:proposal.originalInput,interpretationSource:"model proposal confirmed by player",confirmedProposal:true});
+  takeAction(proposal.plan?proposal.originalInput:proposal.command,{originalInput:proposal.originalInput,
+    ...(proposal.plan?{plan:proposal.plan}:{}),interpretationSource:"model proposal confirmed by player",confirmedProposal:true});
 });
 el("cancel-proposal").addEventListener("click",()=>{clearProposal();setAIStatus("Nothing was carried out. Describe your intended action when ready.");el("action").focus();});
 el("pc-pair-form").addEventListener("submit",event=>{event.preventDefault();connectPC();});

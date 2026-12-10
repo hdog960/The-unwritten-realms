@@ -39,7 +39,7 @@ try {
   });
   await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
   await page.waitForFunction(()=>document.querySelector("#mobile-ai-status")?.textContent.includes("GPU-01:"));
-  assert.match(await page.locator(".footer").innerText(),/v0\.8\.0/);
+  assert.match(await page.locator(".footer").innerText(),/v0\.8\.1/);
   assert.match(await page.locator("#location").innerText(),/Hollow Road/);
   assert.match(await page.locator("#mobile-ai-status").innerText(),/GPU-01: WebGPU is unavailable/);
   assert.equal(await page.locator("#repair-home-app").isVisible(),false);
@@ -68,6 +68,33 @@ try {
   assert.equal(await page.locator("body").evaluate(el=>el.classList.contains("readable")),true);
   await page.locator("#restart").click();
   assert.match(await page.locator("#turn-text").innerText(),/TURN 0/);
+  // The user's first-interaction regression must work through production UI
+  // controls without any model, and its spatial context must survive reload.
+  await page.locator("#action").fill("Quickly hide");
+  await page.locator("#submit").click();
+  await page.waitForFunction(()=>document.querySelector("#turn-text")?.textContent==="TURN 1"&&!document.querySelector("#submit")?.disabled);
+  const hiddenSave=await page.evaluate(()=>JSON.parse(localStorage.getItem("unwritten-realms-save-v1")));
+  assert.equal(hiddenSave.flags.posture,"crouched");
+  assert.equal(hiddenSave.flags.coverId,"crossroads.cover");
+  assert.equal(hiddenSave.flags.focusId,"crossroads.noise");
+  assert.equal(hiddenSave.flags.noiseInvestigated,false);
+  assert.doesNotMatch(hiddenSave.history.at(-1).canonical,/ancient oak|dragon|goblin/i);
+  await page.locator("#action").fill("Peek my head out to see what it is");
+  await page.locator("#submit").click();
+  await page.waitForFunction(()=>document.querySelector("#turn-text")?.textContent==="TURN 2"&&!document.querySelector("#submit")?.disabled);
+  const peekedSave=await page.evaluate(()=>JSON.parse(localStorage.getItem("unwritten-realms-save-v1")));
+  assert.equal(peekedSave.scene,"crossroads");
+  assert.equal(peekedSave.flags.posture,"crouched");
+  assert.equal(peekedSave.flags.coverId,"crossroads.cover");
+  assert.equal(peekedSave.flags.noiseInvestigated,true);
+  assert.match(peekedSave.history.at(-1).canonical,/deer|antlers/i);
+  assert.doesNotMatch(peekedSave.history.at(-1).canonical,/cannot resolve its target|name the object or person/i);
+  await page.reload({waitUntil:"domcontentloaded"});
+  await page.waitForFunction(()=>document.querySelector("#turn-text")?.textContent==="TURN 2");
+  const reloadedPeek=await page.evaluate(()=>JSON.parse(localStorage.getItem("unwritten-realms-save-v1")));
+  for(const key of ["posture","coverId","focusId","noiseInvestigated"])assert.equal(reloadedPeek.flags[key],peekedSave.flags[key]);
+  assert.match(await page.locator("#story").innerText(),/deer|antlers/i);
+  await page.locator('[data-panel="journal"]').click();
   await page.locator("#import-save").setInputFiles({name:"unwritten-backup.json",mimeType:"application/json",buffer:Buffer.from(backup)});
   // File.text() and the confirmation run asynchronously after the change event;
   // wait for the actual restored state rather than racing the event handler.
@@ -113,7 +140,7 @@ try {
   try {
     const repairPage=await repairContext.newPage();
     let blockModule=true;
-    await repairPage.route("**/app.js?v=080",route=>blockModule?route.abort():route.continue());
+    await repairPage.route("**/app.js?v=081",route=>blockModule?route.abort():route.continue());
     await repairPage.goto(origin+"/",{waitUntil:"domcontentloaded"});
     assert.match(await repairPage.locator("#mobile-ai-status").innerText(),/v0\.8/);
     await repairPage.evaluate(data=>localStorage.setItem("unwritten-realms-save-v1",data),backup);
@@ -122,7 +149,7 @@ try {
     assert.equal(await repairPage.locator("#repair-home-app").isVisible(),true);
     blockModule=false;
     await repairPage.locator("#repair-home-app").click();
-    await repairPage.waitForURL(/app-refresh=080/);
+    await repairPage.waitForURL(/app-refresh=081/);
     await repairPage.waitForFunction(()=>document.querySelector("#turn-text")?.textContent==="TURN 2");
     assert.match(await repairPage.locator("#turn-text").innerText(),/TURN 2/);
     assert.equal(await repairPage.evaluate(()=>JSON.parse(localStorage.getItem("unwritten-realms-save-v1")).version),1);
@@ -227,6 +254,7 @@ try {
   // computation is stubbed; this is connection/UI evidence, not model evidence.
   const pcRequests=[];
   let pcReviewMode='accept';
+  let pcPlanResponse={mode:'attempt',steps:[{capability:'observe',target:'bridge.chain'}]};
   pcHost=createPCHost({port:0,root,fetchImpl:async(url,options={})=>{
     const endpoint=new URL(url).pathname;
     if(endpoint==='/api/tags')return Response.json({models:[{name:'qwen3.5:9b',digest:'browser-test-double-digest'}]});
@@ -235,9 +263,11 @@ try {
     if(endpoint==='/api/chat'){
       const body=JSON.parse(options.body);pcRequests.push(body);
       const isReview=Boolean(body.format?.properties?.verdict);
+      const isPlan=Boolean(body.format?.properties?.mode);
       const review=pcReviewMode==='reject'?'{"verdict":"reject","issues":[{"category":"physical_relation","quote":"The slab supports the chain"}]}':'{"verdict":"accept","issues":[]}';
       const prose=pcReviewMode==='accept'?'The iron chain is attached to the bridge hoist. It supports a heavy stone slab above the east landing.':'The slab supports the chain, which hangs loosely over the far side of the bridge.';
-      return Response.json({model:'qwen3.5:9b',done:true,done_reason:isReview&&pcReviewMode==='truncated'?'length':'stop',message:{role:'assistant',content:isReview?review:body.format?'{"kind":"inspect","target":"chain"}':prose},prompt_eval_count:120,eval_count:25,load_duration:1000000,total_duration:8000000});
+      const planText=typeof pcPlanResponse==='string'?pcPlanResponse:JSON.stringify(pcPlanResponse);
+      return Response.json({model:'qwen3.5:9b',done:true,done_reason:isReview&&pcReviewMode==='truncated'?'length':'stop',message:{role:'assistant',content:isReview?review:isPlan?planText:body.format?'{"kind":"inspect","target":"chain"}':prose},prompt_eval_count:120,eval_count:25,load_duration:1000000,total_duration:8000000});
     }
     return Response.json({error:'Unexpected upstream endpoint'},404);
   }});
@@ -278,6 +308,90 @@ try {
       assert.ok(!last.text.includes('slab supports the chain'));
     }
     pcReviewMode='accept';
+    const savedPCState=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('unwritten-realms-save-v1')));
+    const physicalPCState=s=>({scene:s.scene,hp:s.hp,gold:s.gold,inventory:s.inventory,flags:s.flags,visited:s.visited});
+    const pcPlanRequests=()=>pcRequests.filter(request=>request.format?.properties?.mode);
+
+    // The real PC UI sends the new bounded action schema. A harmless unfamiliar
+    // phrasing executes immediately while preserving the exact player message.
+    const beforeNatural=await savedPCState();
+    const plansBeforeNatural=pcPlanRequests().length;
+    const unfamiliarAction='I squint at that rusty loop.';
+    await p.locator('#action').fill(unfamiliarAction);await p.locator('#submit').click();
+    await p.waitForFunction(turn=>document.querySelector('#turn-text')?.textContent===`TURN ${turn}`&&!document.querySelector('#submit')?.disabled,beforeNatural.turn+1);
+    assert.equal(await p.locator('#action-proposal').isVisible(),false,'A harmless PC interpretation should not require confirmation');
+    assert.equal(pcPlanRequests().length,plansBeforeNatural+1,'Unfamiliar language must reach the PC structured interpreter');
+    const planRequest=pcPlanRequests().at(-1);
+    assert.match(planRequest.messages.at(-1).content,/I squint at that rusty loop\./);
+    assert.ok(planRequest.format.properties.mode.enum.includes('attempt'));
+    assert.equal(planRequest.format.additionalProperties,false);
+    const planStepSchema=planRequest.format.properties.steps.items;
+    assert.equal(planStepSchema.additionalProperties,false);
+    assert.ok(planStepSchema.properties.capability.enum.includes('observe'));
+    assert.ok(planStepSchema.properties.target.enum.includes('bridge.chain'));
+    assert.ok(planStepSchema.properties.target.enum.includes('route.fortress'),'A known route remains an identifiable attempt even while Gorren blocks it');
+    assert.ok(!planStepSchema.properties.target.enum.includes('the old bridge hoist\'s rusted iron chain'));
+    const naturallyResolved=await savedPCState();
+    assert.equal(naturallyResolved.history.at(-2).text,unfamiliarAction);
+    assert.equal(naturallyResolved.flags.bridgeInspected,true);
+    assert.match(naturallyResolved.history.at(-1).canonical,/chain|hoist/i);
+    assert.deepEqual(physicalPCState(naturallyResolved),physicalPCState(beforeNatural));
+
+    // These upstream replies deliberately violate the requested schema. Neither
+    // the live UI nor the rule engine may turn them into added effects or items.
+    const invalidPlanReplies=[
+      ['malformed JSON','{"mode":"attempt","steps":['],
+      ['extra state patch',{mode:'attempt',steps:[{capability:'observe',target:'bridge.chain'}],gold:9999,flags:{ogre:'dead'}}],
+      ['extra step effect',{mode:'attempt',steps:[{capability:'observe',target:'bridge.chain',reward:'Jeweled crown'}]}],
+      ['unavailable target',{mode:'attempt',steps:[{capability:'take',target:'bridge.jeweled_crown'}]}]
+    ];
+    for(const [label,reply] of invalidPlanReplies){
+      pcPlanResponse=reply;
+      const beforeInvalid=await savedPCState();
+      const requestsBeforeInvalid=pcPlanRequests().length;
+      await p.locator('#action').fill(unfamiliarAction);await p.locator('#submit').click();
+      await p.waitForFunction(()=>!document.querySelector('#submit')?.disabled);
+      assert.equal(pcPlanRequests().length,requestsBeforeInvalid+1,`${label}: the malformed reply must be exercised by production interpretation`);
+      assert.equal(await p.locator('#action-proposal').isVisible(),false,`${label}: an invalid plan cannot become a confirmable proposal`);
+      assert.deepEqual(physicalPCState(await savedPCState()),physicalPCState(beforeInvalid),`${label}: no model-supplied world effect may be applied`);
+    }
+
+    // A consequential ordered plan stays pending until the player confirms it.
+    // Canceling must keep the save unchanged; confirming executes pay then cross
+    // once, as one turn, with the user's original wording retained in history.
+    pcPlanResponse={mode:'attempt',steps:[{capability:'pay',target:'bridge.ogre'},{capability:'move',target:'route.fortress'}]};
+    const compoundAction='Settle his demand and continue to the far stronghold.';
+    const beforePending=await p.evaluate(()=>localStorage.getItem('unwritten-realms-save-v1'));
+    const requestsBeforePending=pcPlanRequests().length;
+    await p.locator('#action').fill(compoundAction);await p.locator('#submit').click();
+    await p.locator('#action-proposal').waitFor({state:'visible'});
+    assert.equal(pcPlanRequests().length,requestsBeforePending+1);
+    assert.equal(await p.evaluate(()=>localStorage.getItem('unwritten-realms-save-v1')),beforePending,'A proposed payment and journey cannot execute before confirmation');
+    assert.match(await p.locator('#proposal-text').innerText(),/pay|toll/i);
+    assert.match(await p.locator('#proposal-text').innerText(),/Ashen Keep|fortress/i);
+    await p.locator('#cancel-proposal').click();
+    assert.equal(await p.locator('#action-proposal').isVisible(),false);
+    assert.equal(await p.evaluate(()=>localStorage.getItem('unwritten-realms-save-v1')),beforePending,'Canceling the compound plan preserves the exact save');
+
+    await p.locator('#action').fill(compoundAction);await p.locator('#submit').click();
+    await p.locator('#action-proposal').waitFor({state:'visible'});
+    const beforeConfirmed=await savedPCState();
+    const plansBeforeConfirm=pcPlanRequests().length;
+    await p.locator('#confirm-proposal').click();
+    await p.waitForFunction(turn=>document.querySelector('#turn-text')?.textContent===`TURN ${turn}`&&!document.querySelector('#submit')?.disabled,beforeConfirmed.turn+1);
+    const confirmed=await savedPCState();
+    assert.equal(pcPlanRequests().length,plansBeforeConfirm,'Confirming a validated plan must not ask the model to reinterpret it');
+    assert.equal(await p.locator('#action-proposal').isVisible(),false);
+    assert.equal(confirmed.scene,'fortress');
+    assert.equal(confirmed.gold,beforeConfirmed.gold-3);
+    assert.equal(confirmed.flags.ogre,'paid');
+    assert.equal(confirmed.turn,beforeConfirmed.turn+1);
+    assert.equal(confirmed.history.at(-2).text,compoundAction);
+    assert.match(confirmed.history.at(-1).canonical,/three crowns|three-crown/i);
+    assert.match(confirmed.history.at(-1).canonical,/cross|Ashen Keep/i);
+    assert.equal(confirmed.memory.events.at(-1).turn,confirmed.turn);
+    assert.equal(confirmed.memory.events.filter(event=>event.turn===confirmed.turn).length,1);
+
     const pcSave=await p.evaluate(()=>localStorage.getItem('unwritten-realms-save-v1'));
     const requestsBeforeLab=pcRequests.length;
     await p.goto(pcOrigin+'/ai-lab.html',{waitUntil:'domcontentloaded'});
@@ -298,7 +412,7 @@ try {
     assert.ok(!JSON.stringify(report).includes(pcHost.pairCode));
   }finally{await pcContext.close();}
   if(errorList.length)throw new Error("Browser JS errors: "+errorList.join(" | "));
-  console.log("Mobile Chromium smoke PASS: story, save failure rollback, offline, default narrator startup, confirmed interpretation, AI lab and export, mocked generation and crash recovery (not physical iPhone inference).");
+  console.log("Mobile Chromium smoke PASS: story, saved hide/peek context, save failure rollback, offline, default narrator startup, legacy confirmed interpretation, PC structured natural actions, rejected invalid plans, confirmed ordered actions, AI lab and export, mocked generation and crash recovery (not physical iPhone inference or model-quality evidence).");
 } finally {
   if(browser)await browser.close();
   if(pcHost)await pcHost.close();

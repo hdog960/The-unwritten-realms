@@ -1,0 +1,111 @@
+// Shared interaction context and a fast path for ordinary perception/posture.
+// Unfamiliar language is interpreted by the structured planner, using this same
+// catalog. Neither path accepts model-written state or invented scene entities.
+import {getSceneAffordances,getActionBinding} from './world-affordances.js';
+
+const PERCEPTION=new Set(['observe','listen','peek']);
+const POSTURE=new Set(['conceal','stand','crouch','lie_down']);
+const GUARDED=new Set(['question','cancelled','statement','promise','conditional','memory','ambiguous']);
+const normalize=value=>String(value).toLowerCase().replace(/[’‘]/g,"'").replace(/\bobseve\b/g,'observe').replace(/\bexmaine\b/g,'examine')
+  .replace(/\b(crouching|peeking|listening|looking|hiding)\b/g,word=>({crouching:'crouch',peeking:'peek',listening:'listen',looking:'look',hiding:'hide'}[word]));
+const escape=value=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const matches=(text,alias)=>new RegExp('\\b'+escape(normalize(alias))+'\\b').test(text);
+
+export function interactionContext(state){
+  const context=getSceneAffordances(state);
+  const publicIds=new Set(context.entities.filter(e=>e.visible).map(e=>e.id));
+  const recent=[];
+  // A polished narration is never evidence, even when it is the last message.
+  for(let i=0;i<(state.history||[]).length-1;i++){
+    const action=state.history[i],outcome=state.history[i+1];
+    if(action.role==='player'&&outcome.role==='narrator'&&typeof outcome.canonical==='string')
+      recent.push({action:action.text,outcome:outcome.canonical});
+  }
+  const records=recent.length?recent:(state.memory?.events||[]).map(e=>({action:e.action,outcome:e.outcome}));
+  return {...context,posture:state.flags.posture||'standing',
+    coverId:publicIds.has(state.flags.coverId)?state.flags.coverId:null,
+    focus:publicIds.has(state.flags.focusId)?state.flags.focusId:context.focus,
+    recent:records.slice(-4)};
+}
+
+function capabilityFor(text){
+  // An observation of a dangerous object must not become an attempt to use it.
+  const actions=text.replace(/\btake\s+(?:some\s+)?cover\b/g,'hide').replace(/\btake (?:a |another |one more )?look\b/g,'look').replace(/\blower myself\b/g,'crouch');
+  if(/\b(attack|strike|shoot|kill|take|grab|pay|release|lower|repair|force|eat|destroy|steal)\b/.test(actions))return null;
+  if(/\b(hide|conceal|take cover|seek cover|get out of sight|stay hidden|remain hidden|keep hidden|duck (?:down|behind)|dive (?:behind|for cover))\b|\bcrawl\b.*\bbehind\b/.test(text))return 'conceal';
+  if(!/\bstand still\b/.test(text)&&/\b(stand|straighten|rise to my feet|get (?:back )?to my feet)\b/.test(text))return 'stand';
+  if(/\b(lie|lay)\s+(?:myself\s+)?(?:down|flat|prone)\b|\b(flatten myself|get flat|go prone)\b/.test(text))return 'lie_down';
+  if(/\b(crouch|squat|kneel|get down|lower myself)\b/.test(text))return 'crouch';
+  if(/\b(peek|peer|peep)\b|\b(?:poke|stick|raise|lift|tilt|turn)\s+(?:my|the)\s+head\b/.test(text))return 'peek';
+  if(/\b(listen|hear|cock (?:my|an) ear)\b/.test(text))return 'listen';
+  if(/\b(look|inspect|examine|study|observe|check|scan|investigate|watch|survey|glance|gaze)\b/.test(text))return 'observe';
+  return null;
+}
+
+function targetFor(context,capability,text){
+  const allowed=context.capabilities.find(c=>c.id===capability)?.targetIds||[];
+  if(['stand','crouch','lie_down'].includes(capability))return allowed.includes('self')?'self':null;
+  const candidates=context.entities.filter(e=>e.visible&&allowed.includes(e.id));
+  if(capability==='conceal'){
+    // Cover is local and physical; taking cover does not move to another scene.
+    if(/\b(toward|towards|into|to)\b.*\b(bridge|valley|camp|tower|fortress|chapel|vault|forest)\b/.test(text))return null;
+    if(/\b(?:hide|conceal)\s+(?:my|the|a|an)\s+(?!body\b|head\b|face\b|self\b)\w+/.test(text))return null;
+    const covers=candidates.filter(e=>e.kind==='cover');
+    const named=covers.find(e=>e.aliases?.some(a=>matches(text,a)));
+    if(/\b(behind|under|inside|within)\b/.test(text)&&!named)return null;
+    return named?.id||covers[0]?.id||null;
+  }
+  const named=candidates.filter(e=>!['self','context','scene','environment','cover','route'].includes(e.kind))
+    .map(e=>({entity:e,length:Math.max(0,...(e.aliases||[]).filter(a=>matches(text,a)).map(a=>a.length))}))
+    .filter(x=>x.length>0).sort((a,b)=>b.length-a.length);
+  if(named.length){
+    if(named[0].entity.kind==='item'&&/\b(?:ogre|gorren|mara|hunter)'s\b/.test(text))return null;
+    // A longer, exact alias wins; equally specific distinct objects require the
+    // planner to preserve the player's intended targets instead of guessing.
+    if(named.length>1&&named[0].length===named[1].length&&named[0].entity.id!==named[1].entity.id)return null;
+    return named[0].entity.id;
+  }
+  if(/\b(behind me|behind us|back toward the (?:noise|sound)|snapp(?:ed|ing) (?:that |the )?branch)\b/.test(text)&&allowed.includes('crossroads.noise'))return 'crossroads.noise';
+  if(/\b(it|that|this|him|her|them|whatever|what it is)\b/.test(text)&&allowed.includes(context.focus))return context.focus;
+  // Only genuinely general observations use the current surroundings. Unknown
+  // named objects stay unresolved so they can never become invented canon.
+  const remainder=text.replace(/\b(?:i|my|me|we|our|the|a|an|to|at|in|on|from|for|of|out|up|down|over|around|about|and|just|enough|see|what|is|there|please|take|have|get|trying|try|want|can|do|begin|start|once|more|again|back|away|very|as|far|possible|only|carefully|careful|cautiously|cautious|quickly|quietly|slowly|closely|close|briefly|gently|really|better|look|looking|inspect|examine|study|observe|check|scan|investigate|watch|survey|glance|gaze|peek|peer|peep|listen|hear|surroundings|surrounding|area|place|scene|cover|hiding|hidden|head|body|eyes|ear|ears|nearby|view|position|standing|crouched|prone|current|raise|lift|poke|stick|tilt|turn|without|leaving|moving)\b/g,'').replace(/[^a-z0-9]/g,'');
+  if(remainder)return null;
+  if(capability==='peek'&&!/\b(around|surroundings|area|scene)\b/.test(text)&&allowed.includes(context.focus))return context.focus;
+  return allowed.includes('here')?'here':allowed.includes(`${context.scene}.scene`)?`${context.scene}.scene`:null;
+}
+
+export function naturalActionPlan(state,input,guardedKind){
+  if(GUARDED.has(guardedKind))return null;
+  const text=normalize(input).trim();
+  // A conditional or quotation cannot be promoted to an order by splitting it.
+  if(/\b(if|unless|would|might|could|consider|imagine)\b|["“”]/.test(text))return null;
+  const chunks=text.split(/\s*;\s*|\s+then\s+|\s+(?:and|while)\s+(?=(?:i\s+)?(?:carefully\s+|quietly\s+|slowly\s+)?(?:look|listen|peek|peer|inspect|examine|observe|glance|stand|crouch|hide|lie|lay|raise|lift|turn|poke|stick)\b)/).map(s=>s.trim()).filter(Boolean);
+  if(!chunks.length||chunks.length>4)return null;
+  const context=interactionContext(state),steps=[];
+  for(const chunk of chunks){
+    const capability=capabilityFor(chunk);if(!capability)return null;
+    const target=targetFor(context,capability,chunk);if(!target)return null;
+    steps.push({capability,target});
+    if(PERCEPTION.has(capability)&&target!=='here'&&!target.endsWith('.scene')&&!target.endsWith('.environment'))context.focus=target;
+  }
+  return {mode:'attempt',steps};
+}
+
+export function actionPlanNeedsConfirmation(state,plan){
+  return plan?.mode==='attempt'&&plan.steps.some(step=>{
+    if(PERCEPTION.has(step.capability)||POSTURE.has(step.capability)||['talk','read'].includes(step.capability))return false;
+    return getActionBinding(state,step.capability,step.target)?.risk!=='none';
+  });
+}
+
+export function describeActionPlan(state,plan){
+  const context=getSceneAffordances(state);
+  return plan.steps.map(step=>{
+    const target=context.entities.find(e=>e.id===step.target);
+    const binding=getActionBinding(state,step.capability,step.target);
+    if(binding)return binding.command+(target?.kind==='route'?' ('+target.label+')':'');
+    const capability=context.capabilities.find(c=>c.id===step.capability);
+    return (capability?.label||step.capability.replace(/_/g,' '))+' — '+(target?.label||step.target);
+  }).join('; then ');
+}

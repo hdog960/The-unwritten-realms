@@ -3,6 +3,10 @@
 import {createWorldMemory,validateWorldMemory,validateFlags,validateMaterialSnapshot,materialSnapshot,recordWorldEvent,retrieveWorldMemory,mentionedEntities,MAX_SAVE_CHARACTERS} from './world-memory.js';
 export {MAX_SAVE_CHARACTERS} from './world-memory.js';
 import {buildDMPrompt} from './dm-context.js';
+import {getSceneAffordances,getSceneEntity,getActionBinding} from './world-affordances.js';
+import {parseActionPlan} from './action-plan.js';
+import {interactionContext,naturalActionPlan} from './action-runtime.js';
+export {actionPlanNeedsConfirmation,describeActionPlan} from './action-runtime.js';
 export const VERSION = 1;
 export const SCENES = {
   crossroads: { name: "The Hollow Road", exits: "the misty valley, the old bridge, a forest trail" },
@@ -22,7 +26,8 @@ const DEFAULT_FLAGS = {
   reedsSearched: false, hunterMap: false, stewUsed: false, branchFound: false,
   spearCrafted: false, towerLore: false, vaultOpen: false, alignmentLearned: false,
   ending: null, bridgeSlab: 'suspended', bridgePeg: 'split', bridgeInspected: false, ogreWarned: false,
-  bridgeReleaseDisclosed: false, ogrePosition: 'landing', bridgeApproach: 'unknown'
+  bridgeReleaseDisclosed: false, ogrePosition: 'landing', bridgeApproach: 'unknown',
+  posture: 'standing', coverId: null, focusId: null, noiseInvestigated: false
 };
 function addItem(s, name) {
   if (!s.inventory.includes(name)) s.inventory.push(name);
@@ -48,12 +53,16 @@ export function recap(s) {
   return "You are at " + place + ". " + discoveries + " " + recent + " Next: " + questStatus(s);
 }
 function freeformOutcome(s, text) {
-  return "Your plan has not been carried out yet. I cannot resolve its target or method from the established situation. Name the object or person you want to affect and the first step you intend. You remain at " + location(s) + ". " + visibleSceneDetails(s);
+  const context=actionContext(s);
+  const subjects=context.entities.filter(e=>e.visible&&['actor','object','sound','cover'].includes(e.kind)).slice(0,5).map(e=>e.label.toLowerCase());
+  return "That particular interaction has not been carried out yet. You remain at "+location(s)+". "+
+    (subjects.length?"Within reach or view: "+subjects.join(', ')+". ":'')+
+    "You can observe your surroundings, listen, change your position or follow a known route. For another interaction, tell me what you are trying to achieve; I will check it against the current scene.";
 }
 export function newGame() {
   const state={ version: VERSION, turn: 0, scene: "crossroads", hp: 30, maxHp: 30, gold: 12,
     inventory: ["Rusty sword", "Travel cloak", "Dried rations"],
-    flags: { ...DEFAULT_FLAGS },
+    flags: { ...DEFAULT_FLAGS, focusId: 'crossroads.noise' },
     visited: ["crossroads"],
     journal: ["You reached the Hollow Road and heard a bell from the mist."],
     history: [{ role: "narrator", text: opening }] };
@@ -104,6 +113,7 @@ export function loadGame(raw) {
 function location(s) { return SCENES[s.scene]?.name || SCENES.crossroads.name; }
 function go(s, scene, description) {
   if(scene==='bridge'&&s.scene!=='bridge')s.flags.bridgeApproach=s.scene==='crossroads'?'west':s.scene==='fortress'?'east':'unknown';
+  if(scene!==s.scene){s.flags.posture='standing';s.flags.coverId=null;s.flags.focusId=null;}
   s.scene = scene;
   if (!s.visited.includes(scene)) s.visited.push(scene);
   return description;
@@ -166,20 +176,25 @@ export function interpretIntent(s,input){
  if(/\b(what did i|when did i|did i|have i|do you remember|remind me|recall|my promise|my promises)\b/.test(normalized)||
    (/\b(promise|promised|commitment)\b/.test(normalized)&&/\b(ask|what|remember|yesterday|earlier)\b/.test(normalized)))return {...record,kind:'memory',question:true};
  if(/^(?:(?:i|we)\s+)?(?:(?:am|are)\s+)?(?:don't|do not|never|refuse to|avoid|won't|will not|not)\b/.test(normalized))return {...record,kind:'cancelled'};
+ if(/^(?:i|we)\s+(?:decide|choose|intend|want|mean|plan|prefer)\s+not\b/.test(normalized))return {...record,kind:'cancelled'};
  if(/^(?:without|not)\b[^,;]+[,;]/.test(normalized)){
   normalized=normalized.replace(/^(?:without|not)\b[^,;]+[,;]\s*/,'');
  }
  normalized=normalized.replace(/(?:[,;]\s*|\s+(?:and|but)\s+)(?:(?:i|we)\s+)?(?:don't|do not|won't|will not|not)\b.*$/,'').trim();
  record.normalized=normalized;record.targetIds=mentionedEntities(normalized);
  if(/^(?:can|could|would|should|may|might|is|are|do|does|where|what|why|how|will)\b/.test(normalized))return {...record,kind:'question',question:true};
- if(/^(?:i\s+)?(?:tell|say|claim (?:that|to)|report|admit|lie)\b/.test(normalized)&&
+ if(/^(?:i\s+)?(?:tell|say|claim (?:that|to)|report|admit|lie(?!\s+(?:down|flat|prone)\b))\b/.test(normalized)&&
    (/["“]/.test(normalized)||!(/\b(story|joke|riddle|tale)\b/.test(normalized)&&! /\b(?:that |i |we )(?:have |had |will |already )?(?:killed|kill|shot|shoot|stole|steal|bought|own|destroyed|destroy|paid|pay|found|have|am|was|hid|hide|offer)\b/.test(normalized))))
   return {...record,kind:'statement',audience:audienceFor(s,normalized)};
  if(/\?$/.test(normalized)||/\bask\b.*\b(if|whether|can|could|would|should|how)\b/.test(normalized)||
-  /\b(wonder|consider|thinking about|plan to|maybe|perhaps|might|could|would)\b/.test(normalized))return {...record,kind:'question',question:true};
+  /\b(wonder|wondering|consider|considering|contemplate|contemplating|imagine|imagining|pretend|pretending|suppose|thinking about|think about|plan to|planning to|was going to|maybe|perhaps|might|could|would)\b/.test(normalized))return {...record,kind:'question',question:true};
+ if(/["“”]/.test(normalized)&&! /^(?:i\s+)?(?:look|inspect|examine|observe|peek|peer|listen|go|walk|move|head|take|attack|strike|shoot|pay|eat|lower|release|repair|hide|crouch|stand|tell|say|ask|speak|talk)\b/.test(normalized))
+  return {...record,kind:'question',question:true};
  if(/^(?:(?:i|we)\s+)?(?:promise|pledge|swear)\b/.test(normalized))return {...record,kind:'promise',audience:audienceFor(s,normalized)};
- if(/\b(if|unless)\b/.test(normalized))return {...record,kind:'conditional',clarification:'Your condition has not occurred. Name the action you want to take now; no attack or movement has been committed.'};
- if(/\b(then|while|simultaneously)\b|;|\band\s+(?:i\s+)?(?:go|walk|move|cross|enter|return|leave|take|collect|pay|shoot|fire|attack|strike|kill|lower|release|repair|tie|eat|steal|destroy)\b/.test(normalized))return {...record,kind:'compound',clarification:'Your plan has multiple steps. Which step should happen first? Nothing has been spent or moved yet.'};
+ if(/\b(if|unless)\b/.test(normalized)&&! /\b(?:look|peek|peer|inspect|check|observe)\b.*\b(?:to see|to check) if\b/.test(normalized))return {...record,kind:'conditional',clarification:'Your condition has not occurred. Name the action you want to take now; no attack or movement has been committed.'};
+ if(/^(?:i\s+)?(?:pay|eat|consume|take|grab|attack|shoot|release|lower|repair|force|claim|seal|restore)\b.*\band\b/.test(normalized))
+  return {...record,kind:'compound',clarification:'This action combines a consequential step with another instruction. The steps must be understood together before any part is committed.'};
+ if(/\b(then|while|simultaneously)\b|;|\band\s+(?:i\s+)?(?:go|walk|move|cross|enter|return|leave|take|collect|pay|shoot|fire|attack|strike|kill|lower|release|repair|tie|eat|steal|destroy|look|inspect|examine|observe|peek|peer|listen|stand|crouch|hide|lie|read)\b/.test(normalized))return {...record,kind:'compound',clarification:'This action has several steps that need to be resolved in order. Nothing has been spent or moved yet.'};
  // Speech is classified before its quoted/requested physical verbs. An NPC
  // request is not authority to execute that action as the player.
  if(/^(?:(?:i|we)\s+)?(?:ask|talk|speak|discuss|negotiate|bargain|greet)\b/.test(normalized))return {...record,kind:'talk'};
@@ -189,7 +204,7 @@ export function interpretIntent(s,input){
   if(s.scene==='bridge'&&/\b(above|overhead)\b/.test(normalized))record.targetIds=[...new Set([...record.targetIds.filter(id=>id!=='ogre'),'chain','hoist','slab'])];
   return {...record,kind:'inspect'};
  }
- if(/\b(go|walk|head|travel|move|follow|approach|cross|enter|return|leave|descend|climb|visit|sneak)\b/.test(normalized))return {...record,kind:'move'};
+ if(/\b(go|walk|travel|move|follow|approach|cross|enter|return|leave|descend|climb|visit|sneak)\b|\bhead\s+(?:to|toward|towards|for|into|back|down|up|out|right|left|straight)\b/.test(normalized)&&! /\b(?:my|your|the|its|his|her) head\b/.test(normalized))return {...record,kind:'move'};
  if(/\b(talk|speak|ask|say|tell|negotiate|bargain|bribe|pay|offer|greet)\b/.test(normalized))return {...record,kind:'talk'};
  return record;
 }
@@ -211,6 +226,9 @@ function bridgePhysicalState(s){
 }
 export function sceneKnowledge(s){
  const actors=presentActors(s);
+ const context=actionContext(s);
+ const focus=context.entities.find(e=>e.id===context.focus);
+ const cover=context.entities.find(e=>e.id===context.coverId);
  const proposalTargets={
   inspect:Object.keys(inspectTargets[s.scene]||{}).filter(target=>target!=='gorren'&&
    (!['ogre','mara'].includes(target)||actors.includes(target))&&canonicalActionForProposal(s,{kind:'inspect',target})),
@@ -228,7 +246,10 @@ export function sceneKnowledge(s){
   s.flags.ogre==='guarding'?'Gorren controls passage at the east landing.':'Gorren is no longer blocking passage.'
  ]:[];
  return {location:location(s),scene:s.scene,description:arriving(s),visible:visibleSceneDetails(s),exits:SCENES[s.scene].exits,
-  playerPosition,sceneFacts,physicalState:bridgePhysicalState(s),proposalTargets,inventory:[...s.inventory],actors:actors.map(id=>({id,name:id==='mara'?'Mara':'Gorren',
+  playerPosition,sceneFacts,physicalState:bridgePhysicalState(s),proposalTargets,
+  interaction:{posture:context.posture,cover:cover?{id:cover.id,label:cover.label,description:cover.description}:null,
+    focus:focus?{id:focus.id,label:focus.label,description:focus.description}:null},
+  inventory:[...s.inventory],actors:actors.map(id=>({id,name:id==='mara'?'Mara':'Gorren',
    knownClaims:s.memory.testimony.filter(x=>x.audience.includes(id)).slice(-4).map(x=>({text:x.text,authority:'player-statement'}))}))};
 }
 const inspectTargets={
@@ -317,6 +338,14 @@ function answerQuestion(s,t){
   if(/\b(cross|pass|keep|fortress)\b/.test(t))return s.flags.ogre==='guarding'?'You could cross once Gorren allows passage or you find a supported way past him. You have not moved.':'Your passage is open, but you remain at the bridge until you choose to cross.';
  }
  if(/\b(health|hp|hurt|injur)\b/.test(t))return 'Your health is '+s.hp+' out of '+s.maxHp+'. Asking does not change it.';
+ const context=actionContext(s),focus=context.entities.find(e=>e.id===context.focus),cover=context.entities.find(e=>e.id===context.coverId);
+ if(/\b(peek|peer|raise|lift|head|hidden|hiding|cover|spotted|noticed|conceal)\b/.test(t)){
+  return (cover?'You are '+context.posture+' behind '+cover.label.toLowerCase()+'. You can peek past its edge without leaving that cover, but exposing your head cannot guarantee that a watcher will not notice you.':
+    'You can lower your posture or use the cover described in this scene. Being behind cover does not guarantee that a watcher loses sight of you.')+
+    (focus&&focus.kind==='sound'?' '+focus.description:'')+' This is an answer about the attempt; you have not changed position.';
+ }
+ if(/\b(it|that|this|sound|noise)\b/.test(t)&&focus&&!['scene','environment','self'].includes(focus.kind))
+  return 'What you currently know about '+focus.label.toLowerCase()+': '+focus.description+' Asking has not changed its state or your position.';
  return 'You are asking about a possibility; nothing has been carried out. '+arriving(s)+' Name the object or method you want to understand, and I can check it against the established scene.';
 }
 function resolveIntent(s,intent){
@@ -346,6 +375,12 @@ function resolveIntent(s,intent){
   if(s.scene==='valley'&&/\b(reeds|water|marsh|pond|pool|mud)\b/.test(t))return s.flags.reedsSearched?'You see the reeds and the cracked clay bowl you already searched. The bowl is empty; you take nothing.':'Reeds crowd the shallow water beside the path. You have looked over them without reaching into the growth or taking anything. You can search them if you want a closer examination.';
   if(s.scene==='camp'&&/\b(mara|hunter|stew|pot)\b/.test(t))return 'You observe Mara beside the campfire. '+(s.flags.stewUsed?'The stew pot has been emptied.':'A pot of stew rests beside her.')+' Observation alone does not take food or begin a bargain.';
   if(s.scene==='chapel'&&/\b(altar|relic|reliquary|charm)\b/.test(t))return arriving(s);
+ }
+ if(/\b(eat|consume|chew)\b/.test(t)&&/\b(ration|rations)\b/.test(t)){
+  const index=s.inventory.indexOf('Dried rations');
+  if(index<0)return 'You have no dried rations left in your pack. You have not eaten or recovered health.';
+  const gain=Math.min(5,s.maxHp-s.hp);s.inventory.splice(index,1);s.hp+=gain;
+  return 'You eat your dried rations and recover '+gain+' health. The ration is used up and removed from your pack.';
  }
  if(s.scene==='bridge'&&/\b(warn|warning)\b/.test(t)&&/\b(ogre|gorren|slab|hoist|chain)\b/.test(t)){
   if(!presentActors(s).includes('ogre'))return 'Gorren is no longer here to hear your warning. '+visibleSceneDetails(s);
@@ -432,6 +467,7 @@ function resolveSpecial(s, t, context) {
     if (/\b(spear|weapon|sharpen)\b/.test(t) && /\b(craft|make|carve|fashion|build|sharpen)\b/.test(t)) {
       if (s.flags.spearCrafted) return "Your ash-wood spear is already finished.";
       if (!s.inventory.includes("Sturdy branch")) return "You need a straight branch before you can make a spear. Fallen wood lies along the forest trail.";
+      if (!s.inventory.includes("Rusty sword")) return "You need a cutting tool to sharpen the branch. Your pack has no suitable blade, so the branch remains unchanged.";
       s.inventory = s.inventory.filter(x=>x!=="Sturdy branch");
       addItem(s,"Ash-wood spear");
       s.flags.spearCrafted = true;
@@ -459,7 +495,7 @@ function resolveSpecial(s, t, context) {
       s.hp += healed;
       return "Mara serves a bowl of thick stew. You recover " + healed + " health. She says the old keep's lights began glowing when the bell started ringing.";
     }
-    if (talk || /\b(mara|hunter|map|moon|keep|rumor)\b/.test(t)) {
+    if (talk) {
       s.flags.campMet = true;
       if (!s.flags.hunterMap) {
         s.flags.hunterMap = true;
@@ -498,6 +534,7 @@ function resolveSpecial(s, t, context) {
         return go(s,"vault",entrance + look({ ...s,scene:"vault" }));
       }
       if (/\b(force|break|kick|smash)\b/.test(t)) {
+        if(!s.inventory.includes('Rusty sword'))return 'The hatch remains locked. This method needs the sword hilt as a striking tool, and you do not carry that sword.';
         s.hp = Math.max(1,s.hp-3);
         s.flags.vaultOpen = true;
         return go(s,"vault","You break the old lock with your sword hilt, bruising your shoulder for 3 damage. A stairway leads down into the Moon Vault. " + look({ ...s,scene:"vault" }));
@@ -532,7 +569,6 @@ function resolveSpecial(s, t, context) {
       return "You set the silver charm into the lens and turn the rings toward the third moon. Silver light spreads through the vault. The bell stops, the black pool clears, and dawn finally reaches the valley. You restored the moon beacon.";
     }
   }
-  if (/\b(hide|crouch|duck)\b/.test(t) && sneak) return "You lower yourself behind nearby cover and listen. For now, nothing notices you. " + look(s);
   if (/\b(listen|smell|touch|feel)\b/.test(t) && !movement) {
     const sensed = {
       crossroads: "Damp bark and distant rain surround you. The bell rings again, three deliberate notes.",
@@ -550,7 +586,7 @@ function resolveSpecial(s, t, context) {
   return null;
 }
 
-export function applyAction(previous, input, options={}) {
+function applyLegacyAction(previous, input, options={}) {
   const resolvedInput=String(input||'').trim().slice(0,400);
   const raw = String(options.originalInput ?? resolvedInput).trim().slice(0, 400);
   if (!raw) return null;
@@ -562,10 +598,10 @@ export function applyAction(previous, input, options={}) {
   const prior = s.scene;
   s.turn++;
   let outcome = "";
-  let freeform = false;
+  let freeform = intent.kind==='compound';
   const physicalIntent=['action','move'].includes(intent.kind);
   const back = physicalIntent&&has(t, /\b(back|return|leave|retreat|go home|turn around)\b/);
-  const movement = physicalIntent&&has(t, /\b(go|walk|head|travel|move|follow|approach|cross|enter|return|leave|descend|take the path|explore|run|climb|visit|sneak|creep|slip|wander|venture|stroll|hike|step|make my way)\b/);
+  const movement = physicalIntent&&has(t, /\b(go|walk|travel|move|follow|approach|cross|enter|return|leave|descend|take the path|explore|run|climb|visit|sneak|creep|slip|wander|venture|stroll|hike|step|make my way)\b|\bhead\s+(?:to|toward|towards|for|into|back|down|up|out|right|left|straight)\b/)&&! /\b(?:my|your|the|its|his|her) head\b/.test(t);
   const gaze = ['inspect','action'].includes(intent.kind)&&has(t, /\b(look|inspect|search|examine|study|listen|observe|investigate|check|scan)\b/);
   const fight = physicalIntent&&(has(t, /\b(attack|fight|strike|stab|slash|shoot|swing|kill|hit|charge|lunge)\b/) ||
     (has(t, /\b(throw|toss|hurl)\b/) && has(t, /\b(ogre|enemy|monster)\b/) && has(t, /\b(at|toward|towards)\b/)) ||
@@ -629,7 +665,7 @@ export function applyAction(previous, input, options={}) {
   } else if (s.scene === "camp" && talk) {
     s.flags.campMet = true;
     outcome = "The hunter studies you by firelight. 'The keep has been empty for a century,' she says. 'So why have its windows begun to glow?' She offers you a bowl of stew.";
-  } else if (s.scene === "valley" && has(t, /\b(reeds|water|marsh|pond|pool|mud)\b/)) {
+  } else if (s.scene === "valley" && has(t, /\b(reeds|water|marsh|pond|pool|mud)\b/) && has(t,/\b(search|rummage|sift|part|reach into)\b/)) {
     outcome = "You part the reeds and uncover three old crowns in a cracked clay bowl. The mist briefly forms the shape of a woman before drifting apart.";
     if (!s.flags.reedsSearched) { s.gold += 3; s.flags.reedsSearched = true; }
     else outcome = "You search the reeds again, but find only wet stones and the empty clay bowl.";
@@ -640,13 +676,15 @@ export function applyAction(previous, input, options={}) {
     outcome = "The hunter shares her warm stew. You recover " + healed + " health. Her eyes never leave the dark treeline.";
   } else if (s.scene === "chapel" && gaze) {
     outcome = arriving(s);
-  } else if (s.scene === "crossroads" && has(t, /\b(branch|noise|behind|something|followed)\b/)) {
-    outcome = "You turn slowly. A pair of pale eyes watches from the ferns. A deer with antlers braided in ivy steps into the road, then vanishes between the trees without a sound.";
+  } else if (s.scene === "crossroads" && gaze && has(t, /\b(branch|noise|behind|something|followed)\b/)) {
+    outcome = s.flags.noiseInvestigated ? "You look back toward the ferns. The ivy-antlered deer already departed into the trees. Nothing new is visible where the branch snapped." :
+      "You turn slowly. A pair of pale eyes watches from the ferns. A deer with antlers braided in ivy steps into the road, then vanishes between the trees without a sound.";
+    s.flags.noiseInvestigated=true;
   } else if (has(t, /\b(map|where am i|directions)\b/)) {
     outcome = "You are at " + location(s) + ". Known routes lead toward " + SCENES[s.scene].exits + ".";
   } else if (rest) {
     const gain = Math.min(5, s.maxHp - s.hp); s.hp += gain;
-    outcome = gain ? "You pause, eat a little dried ration, and tend your wounds. You recover " + gain + " health. The world does not stop moving around you." : "You take a moment to catch your breath. You are already at full health.";
+    outcome = gain ? "You pause and tend your wounds. You recover " + gain + " health. The world does not stop moving around you." : "You take a moment to catch your breath. You are already at full health.";
   } else if (gaze) {
     outcome = arriving(s);
   } else {
@@ -669,6 +707,178 @@ export function applyAction(previous, input, options={}) {
   s.history.push({ role: "player", text: raw }, { role: "narrator", text: outcome, canonical: outcome });
   s.history = s.history.slice(-60);
   return { state: s, outcome, previousScene: prior, action: raw, resolvedAction:resolvedInput, freeform, intent, event };
+}
+
+export const actionContext=interactionContext;
+const nonExecutingKinds=new Set(['question','cancelled','statement','promise','conditional','memory','ambiguous']);
+const sensoryCapabilities=new Set(['observe','listen','peek','read','conceal','stand','crouch','lie_down']);
+
+function rejectedPlan(previous,raw,outcome){
+  return {state:loadGame(previous),action:raw,resolvedAction:raw,previousScene:previous.scene,
+    outcome:outcome||'That interpretation does not match an available action and target in this scene. Nothing has been carried out.',
+    freeform:true,intent:{kind:'ambiguous',normalized:raw.toLowerCase(),targetIds:[]},event:null,executedSteps:0,steps:[],planRejected:true};
+}
+
+function genericStep(s,step){
+  const context=actionContext(s),target=step.target==='here'?`${s.scene}.scene`:step.target;
+  const entity=getSceneEntity(s,target);
+  if(!entity?.visible)return null;
+  const cover=context.entities.find(e=>e.id===s.flags.coverId&&e.kind==='cover');
+  if(step.capability==='conceal'){
+    if(entity.kind!=='cover')return null;
+    s.flags.posture='crouched';s.flags.coverId=entity.id;
+    return 'You crouch behind '+entity.label.toLowerCase()+'. '+entity.description+
+      ' You can look past its edge, listen, or stand again. Your attention remains on '+
+      (context.entities.find(e=>e.id===context.focus)?.label.toLowerCase()||'your surroundings')+'.';
+  }
+  if(step.capability==='stand'){
+    s.flags.posture='standing';s.flags.coverId=null;
+    return 'You stand upright'+(cover?' and step out from '+cover.label.toLowerCase():'')+'. '+context.description;
+  }
+  if(step.capability==='crouch'||step.capability==='lie_down'){
+    s.flags.posture=step.capability==='crouch'?'crouched':'prone';
+    return (step.capability==='crouch'?'You lower yourself into a crouch.':'You lie flat at your current position.')+
+      (cover?' You stay beside '+cover.label.toLowerCase()+'.':' This changes your posture; it does not establish that anyone has lost sight of you.')+' '+context.description;
+  }
+  if(step.capability==='listen'){
+    if(target==='crossroads.noise')return s.flags.noiseInvestigated?
+      'You listen toward the ferns where the deer departed. No further branch snap or new creature is established there. The distant bell remains audible from the valley.':
+      'You hold still and listen toward the branch snap behind you. Its source remains unseen; the sound alone does not tell you what made it. The distant bell rings from the valley.';
+    const environment=context.entities.find(e=>e.kind==='environment');
+    return 'You pause to listen'+(cover?' from your cover':'')+'. '+(entity.kind==='sound'?entity.description:environment?.description||context.description);
+  }
+  if(step.capability==='observe'||step.capability==='peek'){
+    const prefix=step.capability==='peek'?(cover?'You ease your head past the edge of your cover without leaving it. ':'You angle your head for a careful look from your current position. '):'You take a careful look. ';
+    if(target==='crossroads.noise'){
+      const discovered=s.flags.noiseInvestigated;
+      s.flags.noiseInvestigated=true;
+      return prefix+(discovered?'The ivy-antlered deer has already gone into the trees. The ferns where it appeared are quiet; no new creature is visible.':
+        'A pair of pale eyes watches from the ferns behind you. A deer with antlers braided in ivy steps into the road, then vanishes between the trees. That was the source of the snapping branch.');
+    }
+    return prefix+entity.description;
+  }
+  return null;
+}
+
+function authoredStepSucceeded(before,after,step){
+  switch(step.capability){
+    case 'move':return after.scene===step.target.slice(6);
+    case 'take':return after.inventory.length>before.inventory.length;
+    case 'eat':return after.flags.stewUsed!==before.flags.stewUsed||after.inventory.length<before.inventory.length;
+    case 'pay':return after.flags.ogre==='paid';
+    case 'warn':return after.flags.ogrePosition==='clear';
+    case 'distract':return after.flags.ogreDistracted===true;
+    case 'shoot':case 'attack':return after.flags.ogre!==before.flags.ogre||after.flags.bridgeSlab!==before.flags.bridgeSlab;
+    case 'lower':return after.flags.bridgeSlab==='lowered';
+    case 'repair':return after.flags.bridgePeg==='repaired';
+    case 'release':return after.flags.bridgeSlab==='fallen';
+    case 'tell_story':return after.flags.ogre==='charmed';
+    case 'sneak':return after.flags.ogre==='evaded';
+    case 'craft':return after.flags.spearCrafted===true;
+    case 'light':return after.flags.towerSignal===true;
+    case 'force':return after.flags.vaultOpen===true;
+    case 'restore':return after.flags.ending==='restored';
+    case 'seal':return after.flags.ending==='sealed';
+    case 'claim':return after.flags.ending==='claimed';
+    default:return true;
+  }
+}
+
+export function applyActionPlan(previous,input,proposal,options={}){
+  const raw=String(options.originalInput??input??'').trim().slice(0,400);
+  const initial=loadGame(previous);if(!initial)throw new Error('Invalid game state');
+  if(!raw)return null;
+  // Syntactic validity and capability/target membership are checked before any
+  // simulation. Unknown targets or extra model fields cannot alter the save.
+  let encoded;
+  try{encoded=typeof proposal==='string'?proposal:JSON.stringify(proposal);}catch{return rejectedPlan(initial,raw);}
+  const plan=parseActionPlan(encoded,{context:actionContext(initial)});
+  if(!plan)return rejectedPlan(initial,raw);
+  const rawIntent=interpretIntent(initial,raw);
+  if(nonExecutingKinds.has(rawIntent.kind)||
+    /^(?:i\s+)?(?:am not|am only|am just|refuse|considering|imagine|suppose)\b/i.test(raw)||
+    /^(?:i\s+)?(?:ask|tell|say|promise)\b/i.test(raw)&&plan.steps.some(x=>!['talk','tell_story'].includes(x.capability))){
+    const result=applyLegacyAction(initial,raw);
+    return {...result,executedSteps:0,steps:[],plan};
+  }
+  if(plan.mode!=='attempt')return {...rejectedPlan(initial,raw,
+    plan.mode==='clarify'?'I need a little more context for that action. '+freeformOutcome(initial,raw):
+      'You have not committed an action. '+answerQuestion(initial,raw.toLowerCase())),plan};
+  // A harmless observation cannot be escalated into spending, travel or harm
+  // even if a model supplies a well-formed but semantically wrong plan.
+  const natural=naturalActionPlan(initial,raw,rawIntent.kind);
+  if((rawIntent.kind==='inspect'||natural&&natural.steps.every(x=>sensoryCapabilities.has(x.capability)))&&
+    plan.steps.some(x=>!sensoryCapabilities.has(x.capability)))return rejectedPlan(initial,raw,'You asked to observe or change posture. That interpretation would do more than you asked, so nothing has been carried out.');
+  let s=initial;const outcomes=[],steps=[];
+  for(const requested of plan.steps){
+    const context=actionContext(s);
+    if(!context.capabilities.some(c=>c.id===requested.capability&&c.targetIds.includes(requested.target))){
+      outcomes.push('The remaining step cannot be carried out here: its target or action is no longer available after the earlier step.');
+      break;
+    }
+    const step={...requested,target:requested.target==='here'?`${s.scene}.scene`:requested.target};
+    const before=materialSnapshot(s);
+    // Peeking sees public facts; it never manipulates an object. Only ordinary
+    // examination/read bindings reveal an authored close-inspection discovery.
+    const binding=step.capability==='peek'?null:getActionBinding(s,step.capability,step.target);
+    let outcome,succeeded=true;
+    if(binding){
+      // Only the player's own explicit acceptance can cross the authored
+      // dangerous-release disclosure; the model cannot append this consent.
+      const command=binding.command+(['release','shoot'].includes(step.capability)&&step.target==='bridge.peg'&&
+        s.flags.bridgeReleaseDisclosed&&/\b(anyway|confirm|despite|accept the risk)\b/i.test(raw)?' anyway':'');
+      const result=applyLegacyAction(s,command);
+      s=result.state;outcome=result.outcome;
+      succeeded=!result.freeform&&authoredStepSucceeded(before,s,step);
+    }else outcome=genericStep(s,step);
+    if(!outcome){outcomes.push('That interaction has no established resolution yet. No effect has been invented for it.');break;}
+    const focused=getSceneEntity(s,step.target);
+    if(['observe','listen','peek','talk','read','search'].includes(step.capability)&&focused&&
+      !['self','scene','environment','context','route'].includes(focused.kind))s.flags.focusId=step.target;
+    outcomes.push(outcome);steps.push({...requested,succeeded,outcome});
+    if(!succeeded){
+      if(steps.length<plan.steps.length)outcomes.push('The later steps wait because this attempt did not succeed.');
+      break;
+    }
+  }
+  if(!steps.length)return rejectedPlan(initial,raw,outcomes.join('\n\n'));
+  // One player submission is one turn and one canonical history pair. Substep
+  // simulations never leak duplicate history or multiple event turn numbers.
+  const source=loadGame(previous),before=materialSnapshot(source);
+  s.turn=source.turn+1;s.history=source.history;s.memory=source.memory;
+  const outcome=outcomes.join('\n\n');
+  const kind=plan.steps.length===1&&['observe','peek','listen'].includes(plan.steps[0].capability)?'inspect':plan.steps.length>1?'plan':rawIntent.kind;
+  const intent={...rawIntent,kind,targetIds:steps.map(x=>x.target),clarification:undefined};
+  const resolvedAction=steps.map(x=>`${x.capability} ${x.target}`).join('; ');
+  const event=recordWorldEvent(s,before,intent,raw,outcome,{resolvedAction,interpretationSource:options.interpretationSource||'validated action plan'});
+  s.history.push({role:'player',text:raw},{role:'narrator',text:outcome,canonical:outcome});s.history=s.history.slice(-60);
+  return {state:s,outcome,previousScene:source.scene,action:raw,resolvedAction,freeform:false,intent,event,plan,steps,executedSteps:steps.length};
+}
+
+export function applyAction(previous,input,options={}){
+  if(options.plan)return applyActionPlan(previous,input,options.plan,options);
+  if(options.originalInput&&options.interpretationSource)return applyLegacyAction(previous,input,options);
+  const raw=String(input||'').trim().slice(0,400);if(!raw)return null;
+  const s=loadGame(previous);if(!s)throw new Error('Invalid game state');
+  const intent=interpretIntent(s,raw);
+  const plan=naturalActionPlan(s,raw,intent.kind);
+  if(plan)return applyActionPlan(s,raw,plan,options);
+  // Legacy mechanics are a bounded adapter for explicit authored verbs. A
+  // phrase merely containing an object or action word cannot execute it. The
+  // language planner gets unusual phrasing instead of a false success.
+  let command=intent.normalized.replace(/^please\s+/,'').replace(/^(?:i|we)\s+/,'')
+    .replace(/^(?:want to|try to|attempt to|decide to|choose to|will)\s+/,'')
+    .replace(/^(?:(?:[a-z]+ly|just)\s+){1,3}/,'');
+  const explicit=/^(?:look|inspect|examine|search|study|observe|listen|check|scan|investigate|read|go|walk|head|travel|move|follow|approach|cross|enter|return|leave|descend|climb|visit|sneak|creep|slip|wander|venture|stroll|hike|step|make|explore|run|talk|speak|ask|say|tell|negotiate|bargain|bribe|pay|offer|greet|warn|shoot|fire|attack|fight|strike|stab|slash|swing|kill|hit|charge|lunge|throw|toss|hurl|lob|lower|release|repair|fix|replace|take|grab|pick|collect|steal|loot|open|unlock|force|break|kick|push|smash|gather|find|craft|carve|fashion|build|sharpen|light|ignite|signal|kindle|start|pray|kneel|whisper|sing|seal|close|silence|contain|disable|claim|destroy|shatter|restore|activate|awaken|align|save|rest|sleep|heal|eat|drink|bandage|hide|crouch|duck|stand|lie|smell|touch|feel|inventory|backpack|equipment|status|health|map|directions|quest|objective|mission|journal|recap|help|review)\b/.test(command);
+  const canonicalInspection=Object.values(inspectTargets[s.scene]||{}).some(x=>normalizedInput(x)===intent.normalized)||
+    s.scene==='bridge'&&/^examine the chain and hoist$/.test(intent.normalized);
+  if((['action','move','talk'].includes(intent.kind)&&!explicit)||intent.kind==='inspect'&&!canonicalInspection||
+    /\b(?:hide|conceal)\b/.test(intent.normalized)&&!nonExecutingKinds.has(intent.kind)){
+    const outcome=freeformOutcome(s,raw);s.turn++;
+    s.history.push({role:'player',text:raw},{role:'narrator',text:outcome,canonical:outcome});s.history=s.history.slice(-60);
+    return {state:s,outcome,previousScene:previous.scene,action:raw,resolvedAction:raw,freeform:true,intent,event:null,executedSteps:0};
+  }
+  return applyLegacyAction(s,raw,options);
 }
 export function promptFor(result,options={}) {
   return buildDMPrompt(result,sceneKnowledge(result.state),memoryFor(result.state,result.action),options);

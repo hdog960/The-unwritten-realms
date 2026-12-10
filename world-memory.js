@@ -8,12 +8,14 @@ const sceneIds=new Set(['crossroads','valley','bridge','forest','chapel','fortre
 const safeKey=value=>typeof value==='string'&&/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/.test(value)&&!['constructor','prototype','__proto__'].includes(value);
 const boundedText=(value,max)=>typeof value==='string'&&value.length<=max;
 const inventoryValid=value=>Array.isArray(value)&&value.length<=100&&value.every(x=>boundedText(x,160)&&x.length>0);
-const booleanFlags=new Set(['chapelRelic','campMet','bellHeard','reedsSearched','hunterMap','stewUsed','branchFound','spearCrafted','towerLore','vaultOpen','alignmentLearned','bridgeInspected','ogreWarned','ogreDistracted','towerSignal','bridgeReleaseDisclosed']);
-const enumFlags={ogre:['guarding','paid','charmed','evaded','fled','dead'],ogrePosition:['landing','clear','away','under-debris','unknown'],bridgeApproach:['west','east','unknown'],ending:[null,'restored','sealed','claimed'],bridgeSlab:['suspended','fallen','lowered','unknown'],bridgePeg:['split','released','repaired','unknown']};
+const booleanFlags=new Set(['chapelRelic','campMet','bellHeard','reedsSearched','hunterMap','stewUsed','branchFound','spearCrafted','towerLore','vaultOpen','alignmentLearned','bridgeInspected','ogreWarned','ogreDistracted','towerSignal','bridgeReleaseDisclosed','noiseInvestigated']);
+const enumFlags={ogre:['guarding','paid','charmed','evaded','fled','dead'],ogrePosition:['landing','clear','away','under-debris','unknown'],bridgeApproach:['west','east','unknown'],ending:[null,'restored','sealed','claimed'],bridgeSlab:['suspended','fallen','lowered','unknown'],bridgePeg:['split','released','repaired','unknown'],posture:['standing','crouched','prone']};
+const safeEntity=value=>typeof value==='string'&&/^[a-zA-Z][a-zA-Z0-9_.-]{0,95}$/.test(value)&&!['constructor','prototype','__proto__'].includes(value);
 function flagValueValid(key,value){
  if(!safeKey(key))return false;
  if(booleanFlags.has(key))return typeof value==='boolean';
  if(Object.hasOwn(enumFlags,key))return enumFlags[key].includes(value);
+ if(['coverId','focusId'].includes(key))return value===null||safeEntity(value);
  if(key==='combatCount')return Number.isSafeInteger(value)&&value>=0;
  return value===null||typeof value==='boolean'||boundedText(value,256)||(Number.isSafeInteger(value)&&Math.abs(value)<=1000000);
 }
@@ -61,7 +63,7 @@ export function validateWorldMemory(memory,{maxTurn=Number.MAX_SAFE_INTEGER}={})
   if(!plain(event)||event.id!==lastId+1||event.id>=memory.nextId||
    !Number.isSafeInteger(event.turn)||event.turn<=lastTurn||event.turn>maxTurn||!['world-change','statement','promise'].includes(event.kind)||
    !sceneIds.has(event.scene)||!boundedText(event.action,400)||!boundedText(event.outcome,4096)||
-   !Array.isArray(event.entities)||event.entities.length>32||event.entities.some(x=>!safeKey(x))||!Array.isArray(event.changes)||event.changes.length>132)return false;
+   !Array.isArray(event.entities)||event.entities.length>32||event.entities.some(x=>!safeEntity(x))||!Array.isArray(event.changes)||event.changes.length>132)return false;
   if(Object.hasOwn(event,'resolvedAction')&&!boundedText(event.resolvedAction,400))return false;
   if(Object.hasOwn(event,'interpretationSource')&&!boundedText(event.interpretationSource,128))return false;
   const fields=new Set();
@@ -117,7 +119,12 @@ export function retrieveWorldMemory(state,query='',{limit=6}={}){
  // mechanical relationship without pretending the retaining peg is a chain.
  if(ids.some(id=>assembly.includes(id)))ids.push(...assembly.filter(id=>!ids.includes(id)));
  const cap=Math.max(1,Math.min(12,Math.floor(limit)||6));
- const matches=e=>!ids.length||e.entities.some(id=>ids.includes(id));
+ // Scoped action targets retain location identity, while older memory queries
+ // and saved events use canonical short names. Match both without rewriting
+ // history or losing a consequential pronoun action such as "I release it".
+ const shortId=id=>id.includes('.')?id.slice(id.lastIndexOf('.')+1):id;
+ const matches=e=>!ids.length||e.entities.some(id=>ids.includes(id)||ids.includes(shortId(id))||
+   ['chart','charcoal_star_map'].includes(shortId(id))&&ids.includes('star-chart'));
  const matchingEvents=memory.events.filter(matches);
  const eventIds=new Set(matchingEvents.map(e=>e.id));
  const commitments=memory.commitments.filter(c=>eventIds.has(c.eventId));

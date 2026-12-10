@@ -12,11 +12,23 @@ Your Windows PC runs the language model. Your phone runs the same game and sends
 
 If Windows asks whether Node.js can accept connections, allow **Private networks** for your own Wi-Fi. The launcher does not change firewall settings or configure your router. A guest Wi-Fi network may prevent devices from reaching one another.
 
+## Updating an already working PC host
+
+You do not need to reinstall Node.js or Ollama, and the existing model download is reused.
+
+1. Export a backup from the game if you want a separate copy of your adventure.
+2. In the old **The Unwritten Realms — PC host** window, press **Ctrl+C** to stop that copy.
+3. Extract the complete new development ZIP into a new folder. Keep its files together; do not launch the old shortcut.
+4. Double-click **Start-PC.cmd** in the new folder. Leave Ollama running as before.
+5. Open or refresh the printed PC network address in Safari, and enter the new pairing code. The footer and narrator status should identify **v0.8.1**.
+
+Using the same PC address and port keeps the same browser save origin. If the network address changes, import your exported save at the new address. The public GitHub Pages shortcut is a separate game address and does not become the PC development build merely because the host is running.
+
 The PC host does not ask for an Ollama account or use cloud model tags. Its only inference destination is the PC's loopback Ollama service. `Start-PC.cmd` sets `OLLAMA_NO_CLOUD=1` for programs it starts; **that does not change an Ollama app that was already running**. For an additional Ollama-wide local-only setting, set the Windows user environment variable `OLLAMA_NO_CLOUD` to `1`, fully quit Ollama, and reopen it. See [Ollama's local-only FAQ](https://docs.ollama.com/faq). No environment changes are required for this host's exact local model tags.
 
 ## Windows laptop with a 16 GB RTX 3080
 
-For the supplied configuration—**Windows 11 Pro, Intel Core i7-11800H, 16 GB system RAM, and an NVIDIA RTX 3080 Laptop GPU reporting 16,177 MB of dedicated video memory**—the local **Qwen3.5 9B model at this host's 8,192-token context is a strong capacity fit candidate**. This is an inference assessment from the reported hardware and model size; installation, full GPU allocation and response speed have not been measured on that laptop.
+For the supplied configuration—**Windows 11 Pro, Intel Core i7-11800H, 16 GB system RAM, and an NVIDIA RTX 3080 Laptop GPU reporting 16,177 MB of dedicated video memory**—the local **Qwen3.5 9B model at this host's 8,192-token context is a strong capacity fit candidate**. The user’s launcher and phone screenshots show a completed model download, a running PC host and PC-build gameplay. Full GPU allocation, sustained response speed and thermal behavior have not been measured on that laptop.
 
 The separately reported **8,042 MB of shared graphics memory comes from system RAM**. It does not increase the card's dedicated VRAM to 24 GB. Windows reports these memory categories separately; see [Microsoft's graphics-memory definitions](https://learn.microsoft.com/en-us/windows-hardware/drivers/display/calculating-graphics-memory).
 
@@ -50,7 +62,7 @@ Saves remain in the browser where you play. The PC host retains no story history
 
 The game uses the same grounded engine, persistent world memory and validation rules in both modes. A larger model is a candidate for better narration and understanding; it is not evidence that every action or world-bible rule is implemented. Use the game's AI Lab to evaluate the model on your actual PC. The first reply may include model-loading time; the report records that separately.
 
-In PC gameplay, the model drafts a response and then separately reviews its factual claims against the supplied scene and memory. The authored game result stays visible during both calls. If review rejects the draft, is uncertain, is incomplete or fails, that authored result remains. A second model call adds latency and can still miss an error; it is not a factual guarantee. The AI Lab deliberately exports raw candidate responses without applying this review so failures remain inspectable.
+In PC gameplay, unfamiliar typed actions first use a structured interpretation of the public scene, saved posture, cover, focus and recent canonical outcomes. Harmless interpretations can resolve immediately; newly interpreted travel or other consequential steps are shown for confirmation. Malformed or incomplete interpretations leave the save unchanged. The model then drafts a response and separately reviews its factual claims against the supplied scene and memory. The authored game result stays visible during both narration calls. If review rejects the draft, is uncertain, is incomplete or fails, that authored result remains. A second model call adds latency and can still miss an error; it is not a factual guarantee. The AI Lab deliberately exports raw candidate responses without applying this review so failures remain inspectable.
 
 ## Command-line options
 
