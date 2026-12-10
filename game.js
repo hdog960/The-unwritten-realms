@@ -349,6 +349,8 @@ export function applyAction(previous, input) {
   } else if (s.scene === "bridge" && s.flags.ogre === "guarding" && (has(t, /\b(chain|overhead|above|support|rope)\b/) && fight)) {
     s.flags.ogre = "fled";
     outcome = "Your shot strikes the rusted chain. A slab of masonry crashes onto the bridge, scattering sparks. The ogre bellows, drops its club, and flees down the ravine. The way is clear.";
+  } else if (s.scene === "bridge" && s.flags.ogre === "guarding" && gaze && has(t, /\b(chain|overhead|support|rope)\b/)) {
+    outcome = "You examine the rusted chain above the ogre. It holds a heavy slab of loose masonry; a well-aimed strike might dislodge it. The ogre still guards the bridge.";
   } else if (s.scene === "bridge" && s.flags.ogre === "guarding" && talk) {
     if (has(t, /\b(pay|bribe|coin|gold|crowns|toll|offer)\b/) && s.gold >= 3) {
       s.gold -= 3; s.flags.ogre = "paid";
@@ -411,34 +413,14 @@ export function applyAction(previous, input) {
   s.history = s.history.slice(-60);
   return { state: s, outcome, previousScene: prior, action: raw, freeform };
 }
-export function promptFor(result, style = "normal") {
-  const s = result.state;
-  const recent = s.history.slice(-8, -2).filter(m => m.role === "narrator")
-    .map(m => m.text).join(" ").slice(-450);
-  if (style === "clear") {
-    const rules = "You tell an adventure in simple English. Write exactly two short sentences using you or your. Say what the player does and what happens next. No poems, long words, lists, or invented rewards.";
-    const action = result.action.replace(/\s+/g, " ").slice(0, 180);
-    const consequence = result.freeform
-      ? "The attempt has no recorded change to the player's items, location or health. Give a small plausible reaction in place."
-      : result.outcome.slice(0, 380);
-    return [
-      { role: "system", content: rules },
-      { role: "user", content: "Location: " + location(s) + "\nAction: " + action + "\nResult: " + consequence + "\nAnswer in two simple sentences:" }
-    ];
-  }
-  const guide = "You narrate a fantasy text RPG. Reply in plain English using 2 or 3 short, complete sentences in second person (you/your). Describe concrete actions and their immediate consequences. Avoid flowery language, metaphors, repetition, lists, dialogue tags, and filler. Stay in the current scene. No markdown.";
-  const constraint = "Never change health, crowns, items, creatures defeated, or location unless the confirmed outcome says so.";
-  const instruction = result.freeform
-    ? "The rules do not recognize this action. Describe a believable small response to the attempt in this scene. Do not award items, wounds, victories or travel. Players may type ANY action."
-    : "Retell the confirmed outcome in clearer, simpler language. Do not alter any of its facts or results.";
+export function promptFor(result) {
+  const s=result.state;
+  const guide="You are the narrator of a fantasy adventure. Write one or two short sentences in plain English, addressing the player as you. Describe what happens in response to their action. Never change health, crowns, items, location or defeated creatures beyond the confirmed outcome. No lists, labels or extra commentary.";
+  const instruction=result.freeform
+    ? "Respond directly to the attempt with a small believable reaction. No unconfirmed rewards, injuries, victories or travel. Players may type ANY action."
+    : "Describe the confirmed outcome, keeping its facts. Answer the player's actual action.";
   return [
-    { role: "system", content: guide + " " + constraint },
-    { role: "user", content:
-      "Place: " + location(s) + ". Nearby: " + arriving(s) +
-      (recent ? "\nEarlier: " + recent : "") +
-      "\nPlayer action: " + result.action +
-      "\n" + instruction +
-      "\nConfirmed outcome: " + result.outcome +
-      "\nNarrate clearly:" }
+    {role:"system",content:guide},
+    {role:"user",content:"Place: "+location(s)+"\nPlayer action: "+result.action+"\nConfirmed outcome: "+result.outcome+"\n"+instruction}
   ];
 }

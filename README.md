@@ -19,3 +19,7 @@ The release candidate retains the previously implemented 1024 context, 128 prefi
 Run npm test (builds the exact Pages artifact and runs Node tests). The PR quality workflow also runs real Chromium mobile-sized interaction tests against dist, with mocked GPU worker handoff. Those checks do not execute physical iPhone inference.
 
 Prior release history is available in Git history.
+
+## v0.7.1 — Physical iPhone feedback
+
+Creator screenshots show v0.7 running on the iPhone and reaching the generated-reply readability gate, but not usable narration on the displayed turn. The exact rejected model output was not recorded. This candidate retains the same 360M model and GPU memory profile, simplifies prompts, preserves complete sentences before a truncated ending, adds local rejected-output diagnostics, and makes inspecting the overhead chain return relevant game facts. Physical retesting is required; these changes do not certify narration quality.

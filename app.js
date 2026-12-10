@@ -1,5 +1,5 @@
 import { newGame, loadGame, applyAction, promptFor, prompts, SCENES, questStatus, recap } from "./game.js";
-import { cleanNarration } from "./narration.js";
+import { inspectNarration } from "./narration.js";
 import {detectInterruptedAttempt,beginAttempt,updateAttempt,endAttempt,suspendAttempt} from "./ai-attempt.js";
 
 const STORE = "unwritten-realms-save-v1";
@@ -22,7 +22,7 @@ let loading = false;
 let busy = false;
 let requestId = 0;
 const aiAttemptStore=window.localStorage;
-const AI_BUILD="v0.7";
+const AI_BUILD="v0.7.1";
 let retryAllowed=true;
 let loadWatchdog = null;
 const LOAD_STALL_MS = 120000;
@@ -134,7 +134,7 @@ function startAI(){
   armLoadWatchdog();
   setAIStatus("Preparing your 360M narrator… First use downloads model files; later launches reuse the browser cache.");
   try{
-    worker=new Worker("./ai-worker.js?v=070",{type:"module"});
+    worker=new Worker("./ai-worker.js?v=071",{type:"module"});
     const activeWorker=worker;
     worker.onmessageerror=()=>{if(worker===activeWorker)disableAI("WORKER-02: Narrator message failed. Your adventure is saved.");};
     worker.onerror=event=>{if(worker===activeWorker)disableAI("WORKER-03: "+String(event?.message||"Narrator worker failed").slice(0,150));};
@@ -194,19 +194,25 @@ async function takeAction(raw) {
   persist();
   el("recap-result").textContent = "";
   el("story-message").textContent = "Your latest action is saved.";
+  el("narrator-diagnostic").textContent = "";
   el("action").value = "";
   setBusy(true);
   if (ready) {
     setAIStatus("Your device is narrating the consequences…");
     try {
       const narration = await generate(promptFor(result));
-      const readable = cleanNarration(narration);
+      const checked = inspectNarration(narration);
+      const readable = checked.text;
+      el("narrator-diagnostic").textContent = "";
       if (readable) {
         const last = state.history[state.history.length - 1];
         if (last && last.role === "narrator") last.text = readable;
         persist();
         setAIStatus("Narration complete. The story remains saved on your device.");
-      } else setAIStatus("The AI response was unclear. Kept the original, readable game-engine result instead.", true);
+       } else {
+        el("narrator-diagnostic").textContent="Rejected ("+checked.reason+"): "+String(narration).slice(0,500);
+        setAIStatus("Narrator reply rejected ("+checked.reason+"). Your saved game result is shown.",true);
+      }
     } catch (error) {
       setAIStatus("AI could not narrate this turn: " + error.message + ". Your action was saved; story-engine outcome shown.", true);
     }

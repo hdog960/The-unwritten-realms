@@ -109,3 +109,15 @@ test("plain language narrator prompt stays short and anchored", () => {
   assert.ok(prompt[1].content.includes("Confirmed outcome:"));
   assert.ok(prompt[1].content.includes("Broken Bridge"));
 });
+
+test("examining the overhead chain reveals relevant detail without changing world state",()=>{
+ const s=act(newGame(),"I approach the bridge");
+ const r=applyAction(s,"I observe the chain over its head");
+ assert.match(r.outcome,/rusted chain/);
+ assert.match(r.outcome,/masonry/);
+ assert.equal(r.state.flags.ogre,"guarding");
+ assert.equal(r.state.hp,s.hp);
+ assert.equal(r.state.gold,s.gold);
+ assert.equal(r.state.scene,"bridge");
+ assert.match(promptFor(r)[1].content,/I observe the chain over its head/);
+});

@@ -11,10 +11,10 @@ test("all app element IDs exist and retired controls are absent",()=>{
 });
 test("offline shell and release version stay in sync",()=>{
  const sw=file("sw.js"),html=file("index.html"),app=file("app.js");
- assert.match(sw,/unwritten-realms-shell-v14/);
+ assert.match(sw,/unwritten-realms-shell-v15/);
  assert.match(html,/Prototype v0\.7/);
- assert.match(html,/app\.js\?v=070/);
- assert.match(app,/ai-worker\.js\?v=070/);
+ assert.match(html,/app\.js\?v=071/);
+ assert.match(app,/ai-worker\.js\?v=071/);
  for(const name of ["index.html","app.js","game.js","narration.js","ai-safety.js","ai-worker.js","ai-attempt.js","mobile-llm.js","icon.svg"])assert.ok(sw.includes(name),name);
  assert.doesNotMatch(sw,/cpu-360/);
  assert.equal(existsSync(new URL("../dist/cpu-360.js",import.meta.url)),false);
@@ -37,6 +37,6 @@ test("automatic startup has interruption recovery, save-safe repair and worker w
  assert.match(worker,/@mlc-ai\/web-llm@0\.2\.89/);
  assert.match(html,/STARTUP-01:/);
  assert.match(html,/STARTUP-02:/);
- assert.match(html,/app-refresh=070/);
+ assert.match(html,/app-refresh=071/);
  assert.doesNotMatch(html,/localStorage\.(clear|removeItem)\(/);
 });

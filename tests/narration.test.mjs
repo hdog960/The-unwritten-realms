@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cleanNarration } from "../narration.js";
+import { cleanNarration, inspectNarration } from "../narration.js";
 
 test("accepts readable second-person fantasy narration", () => {
   const text = "You duck beneath the fallen branches. Rain runs down the stone bridge as the ogre raises its club. You notice a loose chain hanging above its head.";
@@ -27,4 +27,11 @@ test("accepts a few sentences without more than four", () => {
   const clean = cleanNarration(text);
   assert.ok(clean);
   assert.ok(!clean.includes("walls begin"));
+});
+
+test("recovers a complete sentence when generation ends mid-sentence",()=>{
+ assert.equal(cleanNarration("You notice the rusted chain above the ogre. The old stones begin to"),"You notice the rusted chain above the ogre.");
+ assert.equal(cleanNarration("You spot a rusted overhead chain."),"You spot a rusted overhead chain.");
+ assert.equal(inspectNarration("You walk.").reason,"too short");
+ assert.equal(inspectNarration("The story continues but you cannot tell what happens next").reason,"no complete sentence");
 });
