@@ -1,0 +1,65 @@
+[
+  {
+    "file": "smollm2-360m-instruct-q8_0.gguf",
+    "url": "https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct-GGUF/resolve/main/smollm2-360m-instruct-q8_0.gguf",
+    "bytes": 386404992,
+    "sha256": "48ab3034d0dd401fbc721eb1df3217902fee7dab9078992d66431f09b7750201",
+    "seconds": 26.93,
+    "status": "downloaded",
+    "repoCommit": "593b5a2e04c8f3e4ee880263f93e0bd2901ad47f",
+    "pinnedUrl": "https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct-GGUF/resolve/593b5a2e04c8f3e4ee880263f93e0bd2901ad47f/smollm2-360m-instruct-q8_0.gguf",
+    "hfMetadata": {
+      "rfilename": "smollm2-360m-instruct-q8_0.gguf",
+      "blobId": "d6fa545f014b70945b12235c0cfbd4a9df694b22",
+      "size": 386404992,
+      "lfs": {
+        "sha256": "48ab3034d0dd401fbc721eb1df3217902fee7dab9078992d66431f09b7750201",
+        "size": 386404992,
+        "pointerSize": 134
+      }
+    },
+    "verifiedExpectedSHA256": true
+  },
+  {
+    "file": "Qwen3-1.7B-Q8_0.gguf",
+    "url": "https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q8_0.gguf",
+    "bytes": 1834426016,
+    "sha256": "061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a",
+    "seconds": 84.48,
+    "status": "downloaded",
+    "repoCommit": "90862c4b9d2787eaed51d12237eafdfe7c5f6077",
+    "pinnedUrl": "https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/90862c4b9d2787eaed51d12237eafdfe7c5f6077/Qwen3-1.7B-Q8_0.gguf",
+    "hfMetadata": {
+      "rfilename": "Qwen3-1.7B-Q8_0.gguf",
+      "blobId": "53cddf830ca488f735739d5e0b43591544e9ad82",
+      "size": 1834426016,
+      "lfs": {
+        "sha256": "061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a",
+        "size": 1834426016,
+        "pointerSize": 135
+      }
+    },
+    "verifiedExpectedSHA256": true
+  },
+  {
+    "file": "LFM2.5-1.2B-Instruct-Q4_K_M.gguf",
+    "url": "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/resolve/main/LFM2.5-1.2B-Instruct-Q4_K_M.gguf",
+    "bytes": 730895168,
+    "sha256": "b1b3de114215d9507409a662a501a631095a479a419584e8a2ded6304b19b4f5",
+    "seconds": 39.92,
+    "status": "downloaded",
+    "repoCommit": "8ed288026e23958ad9dfa92d53ed773a8eee7125",
+    "pinnedUrl": "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/resolve/8ed288026e23958ad9dfa92d53ed773a8eee7125/LFM2.5-1.2B-Instruct-Q4_K_M.gguf",
+    "hfMetadata": {
+      "rfilename": "LFM2.5-1.2B-Instruct-Q4_K_M.gguf",
+      "blobId": "98e92dac403a4753fe75d30990cdea453d38273e",
+      "size": 730895168,
+      "lfs": {
+        "sha256": "b1b3de114215d9507409a662a501a631095a479a419584e8a2ded6304b19b4f5",
+        "size": 730895168,
+        "pointerSize": 134
+      }
+    },
+    "verifiedExpectedSHA256": true
+  }
+]

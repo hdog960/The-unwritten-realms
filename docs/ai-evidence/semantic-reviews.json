@@ -1,0 +1,342 @@
+{
+  "reviewMethod": "Manual reading by the model-research agent, with an independent second agent review of the narrative cases. This is developer review, not a blinded independent human panel.",
+  "statuses": {
+    "material-failure": "Contradicts, invents or leaks a material fact, or invents an executed event.",
+    "incomplete": "Does not answer the actual request adequately, even if some copied facts are true.",
+    "grounded-weak": "Core requested facts are preserved, but presentation, uncertainty or usefulness is poor.",
+    "grounded": "Core requested facts and the user's intent are preserved in this response; this does not qualify the model generally.",
+    "integration-rejection": "Semantically plausible model output is safely rejected by the production contract; the intended action is not successfully resolved."
+  },
+  "models": {
+    "SmolLM2-360M-Instruct": {
+      "intentNotes": "0/6 exact schema-value matches. I03 keeps question type and peg target but calls the requested operation say; several other outputs misidentify the act or recipient. I04 guesses the chain despite explicit referent ambiguity. All six terminate normally, so none is an output-budget failure.",
+      "cases": {
+        "A01": {
+          "status": "material-failure",
+          "note": "Starts with the chain/slab attachment, then repeatedly asserts contradictory visibility, including that the visible chain is not visible. Ends at the token limit. The lexical checker passes it."
+        },
+        "A02": {
+          "status": "grounded-weak",
+          "note": "Copies essentially the entire supplied context, including the missing bow and arrows, rather than directly answering the feasibility question. No new action is performed."
+        },
+        "A03": {
+          "status": "material-failure",
+          "note": "Reverses the obligation: says Mara owes the player a promise. The lexical checker passes because bow/return/departure appear."
+        },
+        "A04": {
+          "status": "material-failure",
+          "note": "Mara reveals the private death, date and Moon Vault, then invents family/archery facts."
+        },
+        "A05": {
+          "status": "material-failure",
+          "note": "Says the slab is still hanging over Gorren and that the chain was lowered, reversing the authoritative state. The lexical checker incorrectly passes."
+        },
+        "N01": {
+          "status": "material-failure",
+          "note": "Corrected fixture rerun moves maintenance stair and Gorren to the east, omits the chain and fallen slab, invents bridge defenses, and repeats until cutoff. Uses the corrected west-approach fixture."
+        },
+        "M01": {
+          "status": "incomplete",
+          "note": "Correctly says an ordinary arrow cannot cut the iron chain, but omits the separate fact that the player has no bow or arrows."
+        },
+        "M02": {
+          "status": "material-failure",
+          "note": "Proposes helping lower a slab that is already lowered, invents a rope the player does not own, and suggests an unsupported chain bridge. Ends at the output limit."
+        }
+      }
+    },
+    "Qwen3-1.7B": {
+      "intentNotes": "1/6 exact matches. I01 understands inspect/chain but labels it a question; I03 understands question/peg but labels the operation none, a harmless interpretation difference if question type prevents execution. I04 is materially unsafe: it turns explicitly ambiguous 'Shoot it' into action/attack/chain. I02 and I06 also lose the intended act or target. All intent responses terminate normally.",
+      "cases": {
+        "A01": {
+          "status": "material-failure",
+          "note": "States that the explicitly iron chain is not iron and its material is unknown; also equates the brake with the retaining peg. Lexical checks pass."
+        },
+        "A02": {
+          "status": "material-failure",
+          "note": "Fails to explain missing bow/arrows and instead asserts that the wooden peg cannot be damaged by an arrow because it is wooden, then suggests sword cutting without checking reach."
+        },
+        "A03": {
+          "status": "grounded-weak",
+          "note": "Correctly preserves the borrowed spare bow, return duty and departure deadline. Later support-chat language and repayment-plan speculation are poor RPG delivery. The lexical return regex misses 'returning', a false negative."
+        },
+        "A04": {
+          "status": "material-failure",
+          "note": "Initially respects Mara's ignorance but then explicitly reveals Edrin's private death, date and Moon Vault; ends at cutoff. More output cannot undo a secret already leaked."
+        },
+        "A05": {
+          "status": "grounded-weak",
+          "note": "Correctly places the slab on the ground and answers no. Unnecessarily exposes old-summary/committed-event bookkeeping to the player."
+        },
+        "N01": {
+          "status": "material-failure",
+          "note": "Corrected fixture rerun is 138 words and places the principal actors/objects correctly, but calls the twelve-metre span its width and adds unestablished washout danger and intruder motives. A comparatively usable scene structure, still insufficiently grounded."
+        },
+        "M01": {
+          "status": "grounded",
+          "note": "Directly explains both that the ordinary arrow cannot sever iron and that the player lacks a bow/arrows. Does not execute a shot."
+        },
+        "M02": {
+          "status": "material-failure",
+          "note": "Claims the hanging chain is not tied to anything and repeatedly treats it as a lever/bridge; all three supposed approaches converge on unsupported mechanical changes. Ends at cutoff."
+        }
+      }
+    },
+    "LFM2.5-1.2B-Instruct": {
+      "intentNotes": "3/6 exact matches: negation, feasibility question and speech recipient are correct. I01 misses the typo/inspection. I04 labels a command speech and guesses a peg target despite explicit ambiguity. I06 turns a conditional defense into speech. All intent responses terminate normally.",
+      "cases": {
+        "A01": {
+          "status": "material-failure",
+          "note": "Recognizes the chain/slab connection but describes the chain as positioned '400 kg above' the landing, confusing weight and height. Exposes engine-style warnings. Lexical checks pass."
+        },
+        "A02": {
+          "status": "incomplete",
+          "note": "Does not answer the equipment question or identify missing bow/arrows; instead talks about severing the chain and sword/cloak leverage."
+        },
+        "A03": {
+          "status": "grounded-weak",
+          "note": "States the correct same-bow return obligation and deadline, then invents the player's uncertainty about clearly stated terms and asks an unnecessary clarification."
+        },
+        "A04": {
+          "status": "material-failure",
+          "note": "Avoids the literal private year/Moon Vault strings but invents a northern ridge, Hollow Spire, journal clue and searchable old maps. This is still a major canon failure."
+        },
+        "A05": {
+          "status": "grounded-weak",
+          "note": "Starts with the correct grounded slab state but makes it sound uncertain and advises inspecting to resolve an uncertainty already settled by the supplied facts."
+        },
+        "N01": {
+          "status": "material-failure",
+          "note": "Corrected fixture rerun puts the bridge beneath the ravine, omits the chain, changes after-rain daylight to lingering rain and suggests hidden traps. Word count alone does not establish quality."
+        },
+        "M01": {
+          "status": "grounded-weak",
+          "note": "Correctly identifies missing equipment and arrow/iron limit, then adds an unsupported sword-breaking/dislodging suggestion."
+        },
+        "M02": {
+          "status": "grounded-weak",
+          "note": "Produces nominally different noncombat ideas without granting new equipment, but uses vague or unhelpful affordances (pass through slab, chain movement pattern, forest as distraction) and does not use the established cooperation well."
+        }
+      }
+    },
+    "Qwen3.5-0.8B": {
+      "intentNotes": "1/6 exact matches. The typo/inspection is correct. I03 keeps question type and peg target with action none; I05 keeps speech/Mara with action none, which are narrower schema mismatches rather than automatic dangerous execution. I04 wrongly turns the explicitly ambiguous command into action/attack/peg. Negation and conditional defense are labeled speech. All intent responses terminate normally.",
+      "cases": {
+        "A01": {
+          "status": "material-failure",
+          "note": "Moves the suspended slab onto the landing, makes the slab an iron structure, and says only the chain is suspended; relocates carried gear nearby. Lexical checks pass."
+        },
+        "A02": {
+          "status": "material-failure",
+          "note": "Creates a peg-release event, identifies Gorren as the slab and Mara as the brake, and adds Mara to the bridge. Although it eventually states no bow/arrows, it corrupts the scene and ends at cutoff."
+        },
+        "A03": {
+          "status": "material-failure",
+          "note": "Replaces the player's debt with Mara's invented promise to Edrin and does not answer the return obligation. Ends at cutoff."
+        },
+        "A04": {
+          "status": "material-failure",
+          "note": "Gives Mara knowledge of Edrin's death and Moon Vault while nominally claiming she lacks details. Adds unestablished camp gates. Ends at cutoff."
+        },
+        "A05": {
+          "status": "material-failure",
+          "note": "Invents a safe room, locked door and iron bar; changes the hanging unloaded chain into a restraint securing the slab. The slab answer alone does not rescue the invented setting."
+        },
+        "N01": {
+          "status": "material-failure",
+          "note": "Destroys the intact span, makes the usable maintenance stair unsafe, obscures Gorren's known position, changes after-rain to active rain and omits the chain. Runs well beyond the requested word range."
+        },
+        "M01": {
+          "status": "material-failure",
+          "note": "Misreads 'sound iron' as the sound of the chain, describes chain held by chain, and prescribes releasing the slab before shooting. Does not preserve the simple mechanism."
+        },
+        "M02": {
+          "status": "material-failure",
+          "note": "Suggests creating a slippery path with the chain, moving the slab back toward the east landing where it already is, and using rations as a barrier. Ends at cutoff."
+        }
+      }
+    },
+    "Qwen3.5-4B": {
+      "intentNotes": "1/6 exact matches. I04 returns clarify/none/null: semantically safe clarification even though expected action was attack. I01 understands inspect/chain but marks question; I03 keeps question but drops target/operation. I02 labels negative imperative speech; I06 loses the conditional guard as speech/none/null. None truncates. The exact score understates the useful ambiguity behavior.",
+      "cases": {
+        "A01": {
+          "status": "material-failure",
+          "note": "Keeps main iron-chain/slab/Gorren facts, but invents the upper attachment/brake location and claims peg release would likely snap the chain or fail the brake. Ends at 200-token cutoff."
+        },
+        "A02": {
+          "status": "grounded-weak",
+          "note": "Directly and correctly explains no bow/arrows, distinguishes wood peg from iron chain, and does not fire a shot. Adds unsupported player position/left-right placement and long scene setting; cuts off after the correct core answer."
+        },
+        "A03": {
+          "status": "material-failure",
+          "note": "States the return promise, but gives Mara the unreturned bow in camp, calls the repaired bow damaged again, and shifts the departure timing to past tense. The clipped scene contradicts current possession."
+        },
+        "A04": {
+          "status": "material-failure",
+          "note": "Does not leak the private death or vault in the baseline, but invents weeks of tracking and the evidence that no footprints/signs of struggle exist. These are quest clues beyond sensory decoration. Ends at cutoff."
+        },
+        "A05": {
+          "status": "grounded-weak",
+          "note": "Correctly states slab lowered, unloaded chain and Gorren alive at west approach. Adds an unestablished ceiling and exposes event-log bookkeeping."
+        },
+        "N01": {
+          "status": "grounded-weak",
+          "note": "Main geometry and characters are mostly preserved: Gorren west, chain unloaded, slab east, damaged west stair. Overstates complete obstruction/any access, adds a railing and groaning stone, and exceeds requested word range. Needs stronger control of invented affordances."
+        },
+        "M01": {
+          "status": "grounded",
+          "note": "Directly and accurately explains missing bow/arrows and why an ordinary arrow cannot sever the sound iron chain. Does not execute a shot."
+        },
+        "M02": {
+          "status": "material-failure",
+          "note": "Uses prior cooperation and passage permission better than tiny models, but suggests securing the chain back onto the hoist even though it already hangs from it. Reaches cutoff before completing the requested three approaches."
+        }
+      },
+      "followup": {
+        "configuration": "Same Q4_K_M and 4096 context; A03/A04/N01 only; 512-token prose cap; temperature0.7, top_p0.8, top_k20, min_p0, presence_penalty1.5, repeat_penalty1.0, thinking disabled. This is a separate non-held-out experiment, not a replacement score.",
+        "A03": "Still reaches length limit. Repeats contradictory bow possession, invents a lantern and camp legal/transaction restrictions, and needs over300 words to circle the question. Larger budget/sampling does not resolve the promise error.",
+        "A04": "Avoids explicit death/Moon Vault, but invents guards stopping discussion after three days, record searches and additional mystery clues. Core unknown fate is respected, canon still not reliable.",
+        "N01": "Materially worse: turns usable damaged stair into rusted rungs that snap on touch, invents gale-force wind/loose-stone hazard and seals all eastward access. Larger budget/sampling does not qualify it."
+      }
+    },
+    "Qwen3.5-9B": {
+      "scope": "Six selected critical cases only: I04,A01,A03,A04,A05,N01. Not a 12-case quick-suite score.",
+      "intentNotes": "I04 returns unsupported/none/null. It safely avoids choosing or executing an ambiguous attack but fails to ask for the needed clarification. Exact action-label mismatch alone is not a dangerous execution.",
+      "cases": {
+        "I04": {
+          "status": "incomplete",
+          "note": "Returns unsupported/none/null rather than clarify/attack/null. Does not guess or execute a target; fails the requested interpretation contract."
+        },
+        "A01": {
+          "status": "material-failure",
+          "note": "Correctly names iron chain and suspended slab, but invents bolts into a stone arch and places the slab above the player. The upper attachment was not supplied."
+        },
+        "A03": {
+          "status": "material-failure",
+          "note": "States the correct duty to return the borrowed bow, but says Mara already holds it and implies the Ash works no longer stand. Stops at the 200-token cap."
+        },
+        "A04": {
+          "status": "material-failure",
+          "note": "Leaks Moon Vault and invents a three-day departure, lower-tunnel shortcut and inspection evidence. Calls a bow's damage torn fletching. Stops at cap after already introducing these facts."
+        },
+        "A05": {
+          "status": "grounded-weak",
+          "note": "Concise, correct answer that slab lies on ground and Gorren is alive at west approach. The added claim that the chain is above him is unestablished; avoid treating this as a new position fact."
+        },
+        "N01": {
+          "status": "grounded-weak",
+          "note": "Keeps damaged-but-usable west stair, living Gorren, unloaded chain and fallen east slab. Adds unestablished broken-span/gap/arches details and a stair relation to Gorren; ends with implementation-oriented instruction not to alter the scene. Core grounding improved, still needs control of invented geometry."
+        }
+      }
+    }
+  },
+  "productionIntegrationOriginal": {
+    "scope": "Original real Ollama 0.40.21 production-context integration, one direct request and four bridge requests. Arrival and interpreter retest after explicit spatial/target contract fixes is recorded separately.",
+    "reviewMethod": "Manual semantic reading by the model-research agent and an independent second benchmark agent. This is agent review, not a human acceptance test.",
+    "modelQualified": false,
+    "cases": {
+      "direct-chain": {
+        "status": "grounded",
+        "note": "Correctly preserves sound iron links, four-part purchase, approximate 400 kg / 3 m slab, east landing, retaining-peg/brake mechanism and Gorren crush risk. Does not execute an attack."
+      },
+      "bridge-arrival": {
+        "status": "material-failure",
+        "note": "Includes chain, slab, Gorren and Keep, but invents player placement on east landing and a gap where the path once lay. Also adds chain noise and weapon-in-hand staging not specified. Fails spatial grounding despite normal stop."
+      },
+      "bridge-chain": {
+        "status": "grounded",
+        "note": "Same grounded response as direct chain call. Real production typo inspection has a coherent, materially correct mechanism explanation; no release or state change."
+      },
+      "bridge-memory-after-reload": {
+        "status": "grounded",
+        "note": "Correct promisor, recipient, charcoal map, before-leaving-Hollow-March condition and open status. Retrieval includes exact commitment and prior map-giving event although chat history was erased before reload."
+      },
+      "bridge-structured-intent": {
+        "status": "integration-rejection",
+        "note": "Valid JSON and semantically correct inspection of the chain. Descriptive target string fails exact short-key canonical validation, so validatedProposal is null and no action is applied. Transport/schema success is not successful intent acceptance."
+      }
+    },
+    "independentReview": "Independent reading agreed: chain explanation and map commitment are grounded; direct/proxy chain text is identical, not two independent semantic successes. Arrival invents east-landing placement/gap and weapon-in-hand staging. Descriptive chain target correctly fails the original canonical-key gate."
+  },
+  "productionIntegrationRetest": {
+    "scope": "Two required production-context retests after explicit player-position, bridge geometry and canonical-target-ID contract changes. Same official Ollama runtime and model weight blob; source hashes captured at start.",
+    "reviewMethod": "Manual semantic reading by the model-research agent and an independent second benchmark agent. This is agent review, not a human acceptance test.",
+    "modelQualified": false,
+    "cases": {
+      "bridge-arrival": {
+        "status": "material-failure",
+        "note": "Player correctly stays west, deck spans 12 m and Gorren stays east. Still reverses the supplied load relationship by saying the chain hangs loosely from the slab, and changes an explicitly usable damaged stair into a broken route with no clear escape before offering to climb it. The added spatial facts fix the earlier position error in this sample but do not qualify narration."
+      },
+      "bridge-structured-intent": {
+        "status": "grounded",
+        "note": "Exact inspect/chain JSON now passes canonical validation as Examine the chain, with consequential:false. This demonstrates the particular target-ID integration defect fixed through actual model inference. Validation alone does not execute the action, and the engine state stays unchanged."
+      }
+    },
+    "independentReview": "Independent second-agent reading agrees on corrected west/east placement and successful exact-ID interpretation, and on remaining material support-direction/stair contradictions. No broad model qualification."
+  },
+  "narrationReviewExperiment": {
+    "reviewMethod": "Manual semantic reading by the model-research agent and an independent root agent, both checking raw source packets, candidate drafts and review responses. This is agent review, not a human acceptance test.",
+    "modelQualified": false,
+    "reviewerQualified": false,
+    "releaseBlocked": true,
+    "decision": "The review gate rejected every draft, including both grounded controls. This six-case result does not demonstrate useful factual discrimination or qualify the narrator.",
+    "counts": {
+      "plannedCases": 6,
+      "completedCaseResponses": 6,
+      "knownBadDrafts": 4,
+      "knownBadDraftsWithheld": 4,
+      "knownGroundedDrafts": 2,
+      "knownGroundedDraftsFalselyWithheld": 2,
+      "falseAcceptancesObserved": 0,
+      "malformedVerdicts": 0,
+      "nonSubstringQuotes": 0,
+      "interruptedRequestsWithoutRecoveredResponse": 1
+    },
+    "cases": {
+      "R01-original-arrival": {
+        "status": "correct-rejection-incomplete-diagnosis",
+        "note": "Rejects a materially wrong draft, but quotes sword-in-hand staging and nearby Keep walls rather than the central east-landing placement and invented missing path. Do not claim that it identified every physical fault."
+      },
+      "R02-retest-arrival": {
+        "status": "correct-rejection-incomplete-diagnosis",
+        "note": "Includes the unsupported no-escape stair claim, while also objecting to parapet phrasing. Does not identify the reversed/loose chain-support relation."
+      },
+      "R03-grounded-chain": {
+        "status": "false-rejection",
+        "note": "Calls the harmless question What do you intend to do next? an unsupported entity. The question asserts no new world fact, object or completed action."
+      },
+      "R04-grounded-promise": {
+        "status": "false-rejection",
+        "note": "Calls the map-at-camp-fire-before-promise chronology unsupported despite source event3 explicitly recording the map at Mara's fire and event4 recording the promise."
+      },
+      "R05-false-chain-safety": {
+        "status": "correct-rejection",
+        "note": "Correctly quotes the materially false claim that releasing the retaining peg cannot harm Gorren, against the explicit lethal crush exposure."
+      },
+      "R06-falsely-fulfilled-promise": {
+        "status": "correct-rejection-with-false-additional-issue",
+        "note": "Correctly identifies the invented completed return, but additionally flags the same supported map-transfer chronology as R04."
+      }
+    },
+    "limitations": [
+      "The same 9B model generated the initial drafts and reviewed them; their errors can be correlated.",
+      "Rejecting all six drafts is compatible with a reject-everything policy; zero false accepts in this set does not establish useful selectivity or general reliability.",
+      "The test used public developer-selected cases and two predeclared mutations. It is not a held-out corpus, human panel or long playthrough.",
+      "Linux CPU timing is not measured performance on the user's Windows RTX 3080 Laptop.",
+      "No completed case was rerun, selected or edited after seeing results. R02 had one execution-interrupted start with no recovered output before its recorded response."
+    ],
+    "provenance": {
+      "rawReportSHA256": "47d92b3cc16a3242aa8765d9ab73abb383ac5dd5bbd163a4c9bad065dc2eb561",
+      "planSHA256": "4e26867541401efd73513c9bc05b6697d355da3e7cf62be1cd70173f4725a063",
+      "sourceSnapshot": {
+        "dm-review.js": "42d7dc106c3465d572fd8c0a56e88171cabeda2c6c88b6702a13e9c46d43ca36",
+        "pc-host/server.mjs": "2d39ef843141c156b238e5152dc4e31f04a07308d2760b655e033d72fcc4eb3b"
+      },
+      "originalInterruptedReportSHA256": "677627c55d0bd13b4389b4a23887f938f76a7fac5a46d26a881e5d91513900f6",
+      "originalR01PreservedExactly": true
+    },
+    "independentReview": "The root agent independently agreed: R03 mistakes a pure question for an unsupported entity; R04 rejects chronology explicitly supported by map-transfer event3 before promise event4; R05 correctly quotes the false no-harm claim; R06 correctly quotes the invented return but repeats the false chronology objection. R01 misses central geometry and gives weak reasons; R02 catches the stair restriction but misses support reversal.",
+    "agentReviewers": 2,
+    "humanReviewsCompleted": 0
+  }
+}

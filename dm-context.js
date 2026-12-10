@@ -1,6 +1,7 @@
 import {getModelProfile} from './mobile-llm.js';
 import {compactAIMessages} from './ai-safety.js';
 import {PC_PROMPT_PROFILE} from './pc-client.js';
+import {buildNarrationReviewPrompt} from './dm-review.js';
 
 // Inputs are engine facts, never an unrestricted copy of the spoiler-filled bible.
 export function buildDMPrompt(result,knowledge,memory={},{profileId='smol360',omitOptionalMemory=false}={}) {
@@ -29,7 +30,15 @@ export function buildDMPrompt(result,knowledge,memory={},{profileId='smol360',om
   const records=omitOptionalMemory?[]:[...(memory.commitments||[]),...(memory.events||[])];
   for(const record of records){
     const extra='\nRelevant recorded memory: '+JSON.stringify(record);
-    if(system.length+content.length+extra.length<=profile.maxPromptChars)content+=extra;
+    if(system.length+content.length+extra.length>profile.maxPromptChars)continue;
+    if(profileId==='pc'){
+      // Leave room for a useful draft and its review instructions. Admit only
+      // whole optional records; required scene facts and outcomes stay intact.
+      // Longer-than-reserved drafts still fail closed at the actual review.
+      try{buildNarrationReviewPrompt([{role:'user',content:content+extra}],'x'.repeat(1800));}
+      catch{continue;}
+    }
+    content+=extra;
   }
   return compactAIMessages([{role:'system',content:system},{role:'user',content}],{maxPromptChars:profile.maxPromptChars});
 }

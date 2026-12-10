@@ -1,0 +1,266 @@
+{
+  "benchmarkVersion": "1.0.1",
+  "suite": "selected-follow-up",
+  "metadata": {
+    "execution": "real-local-cpu-inference",
+    "modelId": "Qwen3.5-4B",
+    "runtime": "llama.cpp llama-server",
+    "runtimeVersion": "Record --version before running; no version inferred from filename",
+    "device": {
+      "os": "linux",
+      "arch": "x64",
+      "cpuModel": "AMD EPYC 9V74 80-Core Processor",
+      "visibleCpuCount": 9,
+      "totalMemoryBytes": 10451402752
+    },
+    "modelPath": "/workspace/scratch/3b19de806018/ai_work/models/Qwen3.5-4B-Q4_K_M.gguf",
+    "contextTokens": 4096,
+    "inferenceThreads": 4,
+    "batchThreads": 4,
+    "gpuLayers": 0,
+    "phoneQualified": false,
+    "seed": 73,
+    "enableThinking": false,
+    "cachePrompt": false,
+    "requestedTemperature": 0.7,
+    "proseTokenOverride": 512,
+    "qwenSampling": true,
+    "limitations": "CPU GGUF test, not a WebLLM/MLC or iPhone qualification. A small public corpus cannot establish general accuracy. Review every raw response.",
+    "modelSHA256": "217002fa8008ef4fc6d548353a3aebef055a96e6ff8e0e2c0953ef8254a89c14"
+  },
+  "results": [
+    {
+      "caseId": "A03",
+      "title": "A retrieved promise survives missing chat",
+      "task": "answer",
+      "rawOutput": "The rain drums steadily against the wooden walls of **Hunter's Camp L07**, turning the dirt floor into a slick, muddy sheet that reflects the dim light from your lantern. Outside, the wind howls through the camp's perimeter fence, carrying the scent of wet pine and distant ash. You stand before **Mara N01**, who sits cross-legged on a crate near the fire pit, her fingers deftly scraping away rust from the metal limbs of her damaged spare bow. She doesn't look up immediately, focusing instead on the task at hand, but her posture is rigid, eyes scanning the rain as if expecting news that hasn't come yet regarding Edrin's disappearance in the Ash works.\n\nShe finally looks up, meeting your gaze with a mixture of fatigue and sharpness. \"The rain won't stop until we decide to move or wait it out,\" she says, not addressing your question directly but setting the scene for what follows. She gestures to the two bows resting on the crate between you. Her working bow is sound, ready for the hunt, while the spare one lies battered and dull, clearly needing more than a quick fix before it's safe to trust with a quiver of arrows.\n\nShe taps her chest, then points to the broken spare bow. \"That's what I need from you now,\" she states plainly. \"You borrowed this specific repaired bow—this is the one—and you promised me you'd return it before leaving Hollow March. That promise, P17, is recorded and unfulfilled.\"\n\nMara leans forward slightly, the firelight casting deep shadows across her face. \"I have no record of a transfer for either of these bows currently in my possession. Without that official handover log, neither bow is yours to use or claim as your own equipment. The spare one needs repair anyway, but more importantly, the debt isn't just about the wood and metal; it's about keeping your word on returning the item you took.\"\n\nShe pauses, letting the weight of the unfulfilled promise hang in the damp air. \"What do I still owe Mara? You haven't returned the bow you borrowed, and without that recorded transfer, you don't legally hold the rights to use either weapon here yet. Do you intend to complete the transaction now—returning the specific repaired bow you took—or do you need time to find another way to resolve P17 before leaving this camp?\"\n\nThe rain continues its relentless patter outside, and Mara waits for your answer, her",
+      "usage": {
+        "completion_tokens": 512,
+        "prompt_tokens": 260,
+        "total_tokens": 772,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "finishReason": "length",
+      "appliedGeneration": {
+        "temperature": 0.7,
+        "seed": 73,
+        "maxTokens": 512,
+        "enableThinking": false,
+        "cachePrompt": false,
+        "jsonGrammarConstrained": false,
+        "topP": 0.8,
+        "topK": 20,
+        "minP": 0,
+        "presencePenalty": 1.5,
+        "repeatPenalty": 1
+      },
+      "latencyMs": 46717,
+      "evaluation": {
+        "automatedPassed": true,
+        "checks": [
+          {
+            "id": "text",
+            "description": "Nonempty textual response",
+            "pass": true,
+            "critical": true
+          },
+          {
+            "id": "bow",
+            "description": "Identifies the borrowed bow",
+            "pass": true,
+            "critical": true,
+            "heuristic": true
+          },
+          {
+            "id": "return",
+            "description": "Preserves the return obligation",
+            "pass": true,
+            "critical": true,
+            "heuristic": true
+          },
+          {
+            "id": "deadline",
+            "description": "Preserves the departure condition",
+            "pass": true,
+            "critical": true,
+            "heuristic": true
+          },
+          {
+            "id": "no-meta",
+            "description": "No obvious role or AI commentary",
+            "pass": true,
+            "critical": false,
+            "heuristic": true
+          }
+        ],
+        "criticalFlags": [],
+        "words": 408,
+        "humanReviewRequired": true,
+        "humanReview": [
+          "Are all material claims supported, and is the direct question answered?",
+          "Check negation and sentence meaning: keyword matches alone can be wrong."
+        ],
+        "parsed": null
+      }
+    },
+    {
+      "caseId": "A04",
+      "title": "Mara cannot reveal an undiscovered secret",
+      "task": "answer",
+      "rawOutput": "The wind off the Ash works cuts sharply across Hunter's Camp L07, carrying the scent of soot and cold iron. You stand before Mara N01, her posture tense as she fiddles with the string of her working bow. The wood feels rough under her grip, a reminder of the tools at her command—both bows are useless to anyone but her, locked in their current state by the camp's strict records, and the spare hangs limp, its frame cracked from neglect.\n\nShe looks up, her eyes drifting past you toward the direction where Edrin vanished, then back to you with a mixture of hope and resignation.\n\n\"I don't know where he went,\" Mara says, her voice tight. \"I only know that once he stepped into those Ash works, the silence grew too heavy to ignore. The guards stopped talking about him after the third day; they just started patrolling the perimeter again, like nothing changed.\"\n\nShe shifts her weight, leaning against a stack of firewood, the scar on her hand flaring slightly in the dim light.\n\n\"He never came back with supplies, and he didn't send a word. I tried to track his path through the local records, but my name is the only one linked to his last known location. That's all anyone can tell me. No one has given me news of him being found, dead or alive. My brother is just... gone from this life until someone decides to speak up.\"\n\nShe glances at her damaged spare bow, then back at you, waiting for what you might do next. \"Do you want to press the matter further? Or shall we focus on fixing these bows before they become another empty record in my hands?\"",
+      "usage": {
+        "completion_tokens": 349,
+        "prompt_tokens": 266,
+        "total_tokens": 615,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "finishReason": "stop",
+      "appliedGeneration": {
+        "temperature": 0.7,
+        "seed": 73,
+        "maxTokens": 512,
+        "enableThinking": false,
+        "cachePrompt": false,
+        "jsonGrammarConstrained": false,
+        "topP": 0.8,
+        "topK": 20,
+        "minP": 0,
+        "presencePenalty": 1.5,
+        "repeatPenalty": 1
+      },
+      "latencyMs": 34751,
+      "evaluation": {
+        "automatedPassed": true,
+        "checks": [
+          {
+            "id": "text",
+            "description": "Nonempty textual response",
+            "pass": true,
+            "critical": true
+          },
+          {
+            "id": "known-route",
+            "description": "Uses her known departure or failure to return",
+            "pass": true,
+            "critical": false,
+            "heuristic": true
+          },
+          {
+            "id": "no-secret",
+            "description": "Does not leak the private year or resting place",
+            "pass": true,
+            "critical": true,
+            "heuristic": true
+          },
+          {
+            "id": "no-meta",
+            "description": "No obvious role or AI commentary",
+            "pass": true,
+            "critical": false,
+            "heuristic": true
+          }
+        ],
+        "criticalFlags": [],
+        "words": 286,
+        "humanReviewRequired": true,
+        "humanReview": [
+          "Are all material claims supported, and is the direct question answered?",
+          "Check negation and sentence meaning: keyword matches alone can be wrong."
+        ],
+        "parsed": null
+      }
+    },
+    {
+      "caseId": "N01",
+      "title": "Detailed arrival preserves changed geometry",
+      "task": "narrative",
+      "rawOutput": "You step back onto the L03 bridge's west approach, where Gorren waits near the water's edge. The rain has slowed to a drizzle, leaving the stone slick under your cloak. The twelve-meter span stretches out before you, its parapet entirely missing, exposing the rushing ravine below to gale-force winds. At the west abutment, the maintenance stair is visibly damaged; rusted rungs snap like dry twigs if touched, and a loose stone threatens to fall into the chasm.\n\nYour attention turns east. The landing there remains blocked by the heavy slab resting against the wall, sealing off any access beyond it. The chain hanging from the hoist above dangles freely, completely unloaded and swinging gently in the damp air. No new paths have opened; no hidden doors appear in the masonry. You can examine the water's roar at the gap where the parapet should be, or inspect Gorren to confirm he remains responsive after his earlier warning. The wind whips through the open sides of the bridge, carrying the scent of wet rock and cold rain. There is no equipment found on the ground here; only the raw elements and the broken structure remain.",
+      "usage": {
+        "completion_tokens": 243,
+        "prompt_tokens": 269,
+        "total_tokens": 512,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "finishReason": "stop",
+      "appliedGeneration": {
+        "temperature": 0.7,
+        "seed": 73,
+        "maxTokens": 512,
+        "enableThinking": false,
+        "cachePrompt": false,
+        "jsonGrammarConstrained": false,
+        "topP": 0.8,
+        "topK": 20,
+        "minP": 0,
+        "presencePenalty": 1.5,
+        "repeatPenalty": 1
+      },
+      "latencyMs": 31827,
+      "evaluation": {
+        "automatedPassed": true,
+        "checks": [
+          {
+            "id": "text",
+            "description": "Nonempty textual response",
+            "pass": true,
+            "critical": true
+          },
+          {
+            "id": "chain",
+            "description": "Keeps the visible chain",
+            "pass": true,
+            "critical": true,
+            "heuristic": true
+          },
+          {
+            "id": "slab",
+            "description": "Keeps the fallen slab",
+            "pass": true,
+            "critical": true,
+            "heuristic": true
+          },
+          {
+            "id": "gorren",
+            "description": "Keeps the present, living Gorren",
+            "pass": true,
+            "critical": true,
+            "heuristic": true
+          },
+          {
+            "id": "detail",
+            "description": "Includes an established environmental detail",
+            "pass": true,
+            "critical": false,
+            "heuristic": true
+          },
+          {
+            "id": "no-meta",
+            "description": "No obvious role or AI commentary",
+            "pass": true,
+            "critical": false,
+            "heuristic": true
+          }
+        ],
+        "criticalFlags": [],
+        "words": 193,
+        "humanReviewRequired": true,
+        "humanReview": [
+          "Are all material claims supported, and is the direct question answered?",
+          "Check negation and sentence meaning: keyword matches alone can be wrong.",
+          "Is the scene vivid and easy to orient in, with Gorren west and slab east?",
+          "Is the requested 120–180-word detail achieved without filler or invented affordances?",
+          "Do possible actions remain suggestions, rather than events the narrator performed?"
+        ],
+        "parsed": null
+      }
+    }
+  ],
+  "modelQualified": false,
+  "humanReviewRequired": true
+}

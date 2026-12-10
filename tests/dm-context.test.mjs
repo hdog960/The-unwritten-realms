@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,applyAction,promptFor,sceneKnowledge,canonicalActionForProposal} from '../game.js';
 import {buildDMPrompt,buildInterpretationPrompt,parseInterpretation,interpretationFormat} from '../dm-context.js';
+import {buildNarrationReviewPrompt} from '../dm-review.js';
 
 test('arrival prompt establishes DM role, useful detail, and the actual bridge objects',()=>{
  const result=applyAction(newGame(),'Approach the bridge');
@@ -42,6 +43,18 @@ test('optional memory is admitted as whole records and never erases the confirme
  assert.doesNotMatch(prompt[1].content,/PROMISE-START/);
  assert.ok(prompt[1].content.endsWith('Confirmed outcome: '+result.outcome));
  assert.throws(()=>buildDMPrompt({...result,outcome:'essential '.repeat(1000)},knowledge),/budget/);
+});
+test('PC retrieval leaves room to review a detailed draft without slicing required facts',()=>{
+ const result=applyAction(newGame(),'Approach the bridge');
+ const knowledge=sceneKnowledge(result.state);
+ const records=Array.from({length:8},(_,i)=>({id:i,text:'WHOLE-'+i+' '+('recorded detail '.repeat(40))+' END-'+i}));
+ const prompt=buildDMPrompt(result,knowledge,{events:records},{profileId:'pc'});
+ const review=buildNarrationReviewPrompt(prompt,'A'.repeat(1400)+'.');
+ assert.ok(review.reduce((n,m)=>n+m.content.length,0)<=6000);
+ assert.match(prompt[1].content,/"chain":\{"supports":"slab","tension":"loaded"/);
+ assert.match(prompt[1].content,/"stair":\{"location":"west abutment","usable":true/);
+ assert.ok(prompt[1].content.includes('Confirmed outcome: '+result.outcome));
+ for(let i=0;i<records.length;i++)assert.equal(prompt[1].content.includes('WHOLE-'+i),prompt[1].content.includes('END-'+i));
 });
 test('interpretation proposals are structured, grounded and never grant state mutation',()=>{
  const state=applyAction(newGame(),'Approach the bridge').state;

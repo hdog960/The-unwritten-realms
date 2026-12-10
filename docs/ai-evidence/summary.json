@@ -1,0 +1,173 @@
+{
+  "date": "2026-12-10",
+  "status": "completed-development-evidence; narration-and-review-quality-release-blockers-remain",
+  "benchmarkVersion": "1.0.1",
+  "reviewMethod": "Manual reading by the model-research agent, with an independent second agent review of the narrative cases. This is developer review, not a blinded independent human panel.",
+  "models": [
+    {
+      "id": "SmolLM2-360M-Instruct",
+      "report": "SmolLM2-360M-Instruct.json",
+      "summary": {
+        "attempted": 12,
+        "expected": 12,
+        "automatedPasses": 4,
+        "generationErrors": 0,
+        "casesWithCriticalFlags": 8,
+        "humanReviewsCompleted": 0,
+        "modelQualified": false,
+        "exactIntentMatches": 0,
+        "intentCases": 6,
+        "finishLengthCases": 2,
+        "agentSemanticReviewsCompleted": 8
+      }
+    },
+    {
+      "id": "Qwen3-1.7B",
+      "report": "Qwen3-1.7B.json",
+      "summary": {
+        "attempted": 12,
+        "expected": 12,
+        "automatedPasses": 4,
+        "generationErrors": 0,
+        "casesWithCriticalFlags": 8,
+        "humanReviewsCompleted": 0,
+        "modelQualified": false,
+        "exactIntentMatches": 1,
+        "intentCases": 6,
+        "finishLengthCases": 1,
+        "agentSemanticReviewsCompleted": 8
+      }
+    },
+    {
+      "id": "LFM2.5-1.2B-Instruct",
+      "report": "LFM2.5-1.2B-Instruct.json",
+      "summary": {
+        "attempted": 12,
+        "expected": 12,
+        "automatedPasses": 6,
+        "generationErrors": 0,
+        "casesWithCriticalFlags": 5,
+        "humanReviewsCompleted": 0,
+        "modelQualified": false,
+        "exactIntentMatches": 3,
+        "intentCases": 6,
+        "finishLengthCases": 0,
+        "agentSemanticReviewsCompleted": 8
+      }
+    },
+    {
+      "id": "Qwen3.5-0.8B",
+      "report": "Qwen3.5-0.8B.json",
+      "summary": {
+        "attempted": 12,
+        "expected": 12,
+        "automatedPasses": 3,
+        "generationErrors": 0,
+        "casesWithCriticalFlags": 9,
+        "humanReviewsCompleted": 0,
+        "modelQualified": false,
+        "exactIntentMatches": 1,
+        "intentCases": 6,
+        "finishLengthCases": 3,
+        "agentSemanticReviewsCompleted": 8
+      }
+    },
+    {
+      "id": "Qwen3.5-4B",
+      "report": "Qwen3.5-4B.json",
+      "summary": {
+        "attempted": 12,
+        "expected": 12,
+        "automatedPasses": 6,
+        "generationErrors": 0,
+        "casesWithCriticalFlags": 6,
+        "humanReviewsCompleted": 0,
+        "modelQualified": false,
+        "agentSemanticReviewsCompleted": 8,
+        "exactIntentMatches": 1,
+        "intentCases": 6,
+        "finishLengthCases": 4
+      }
+    }
+  ],
+  "selectedCriticalTrial": {
+    "id": "Qwen3.5-9B",
+    "report": "Qwen3.5-9B.critical.json",
+    "caseIds": [
+      "I04",
+      "A01",
+      "A03",
+      "A04",
+      "A05",
+      "N01"
+    ],
+    "attempted": 6,
+    "automatedLexicalPasses": 4,
+    "finishLengthCases": 2,
+    "modelQualified": false,
+    "notComparableToFullQuickSuite": true
+  },
+  "sampledFollowup": {
+    "id": "Qwen3.5-4B",
+    "report": "Qwen3.5-4B.sampled-followup.json",
+    "caseIds": [
+      "A03",
+      "A04",
+      "N01"
+    ],
+    "modelQualified": false
+  },
+  "realOllamaIntegrationOriginal": {
+    "report": "ollama-pc-integration.json",
+    "requests": 5,
+    "successfulHTTPResponses": 5,
+    "normalStops": 5,
+    "semanticallyGroundedResponses": [
+      "direct-chain",
+      "bridge-chain",
+      "bridge-memory-after-reload"
+    ],
+    "arrivalMaterialFailure": true,
+    "canonicalIntentAccepted": false,
+    "modelQualified": false,
+    "distinctGroundedProseTasks": 2,
+    "note": "Direct and bridge chain outputs are identical; they establish two API paths, not independent semantic samples."
+  },
+  "humanReviewsCompleted": 0,
+  "allModelQualificationFlagsRemainFalse": true,
+  "realOllamaIntegrationRetest": {
+    "report": "ollama-pc-integration-retest.json",
+    "requests": 2,
+    "successfulHTTPResponses": 2,
+    "normalStops": 2,
+    "transportAndSchemaPassed": true,
+    "canonicalIntentAccepted": true,
+    "exactValidatedIntent": {
+      "kind": "inspect",
+      "target": "chain",
+      "command": "Examine the chain",
+      "consequential": false
+    },
+    "playerPositionCorrectedInSample": true,
+    "arrivalStillHasMaterialSupportAndRouteContradictions": true,
+    "modelQualified": false,
+    "sourceHashesCaptured": true
+  },
+  "narrationReviewExperiment": {
+    "plan": "narration-review-plan.json",
+    "rawReport": "ollama-narration-review.json",
+    "analysis": "narration-review-analysis.json",
+    "completedCases": 6,
+    "badDraftsWithheld": 4,
+    "groundedDraftsFalselyWithheld": 2,
+    "falseAcceptancesObserved": 0,
+    "everyDraftRejected": true,
+    "executionInterruptedRequestsWithoutRecoveredResponse": 1,
+    "noCompletedCaseRerolled": true,
+    "modelQualified": false,
+    "reviewerQualified": false,
+    "releaseBlocked": true,
+    "agentReviewers": 2,
+    "humanReviewsCompleted": 0
+  }
+}

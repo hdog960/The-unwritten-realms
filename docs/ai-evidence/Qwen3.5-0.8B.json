@@ -1,0 +1,1064 @@
+{
+  "benchmarkVersion": "1.0.1",
+  "suite": "quick",
+  "corpusStatus": "public-development-not-held-out",
+  "startedAt": "2026-12-10T20:33:29.769Z",
+  "metadata": {
+    "execution": "real-local-cpu-inference",
+    "modelId": "Qwen3.5-0.8B",
+    "runtime": "llama.cpp llama-server",
+    "runtimeVersion": "b13146 / ade310008",
+    "device": {
+      "os": "linux",
+      "arch": "x64",
+      "cpuModel": "AMD EPYC 9V74 80-Core Processor",
+      "visibleCpuCount": 9,
+      "totalMemoryBytes": 10451402752
+    },
+    "contextTokens": 4096,
+    "artifact": "Qwen3.5-0.8B-Q8_0.gguf",
+    "quantization": "Q8_0",
+    "inferenceThreads": 4,
+    "batchThreads": 4,
+    "gpuLayers": 0,
+    "modelDownloadManifest": {
+      "url": "https://huggingface.co/ggml-org/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q8_0.gguf",
+      "path": "ai_work/models/Qwen3.5-0.8B-Q8_0.gguf",
+      "bytes": 833590240,
+      "sha256": "49738991d8d1441056f9048043a518bf61ff8c83bb51eed9b621358f7797da30",
+      "source": "llama.cpp maintainers conversion of official Qwen/Qwen3.5-0.8B",
+      "verifiedExpectedSHA256": true,
+      "repoCommit": "1c0b5292de5ccd62235595d1557c0d70d46c3d9d",
+      "hfMetadata": {
+        "rfilename": "Qwen3.5-0.8B-Q8_0.gguf",
+        "blobId": "6cc4a2655931caa80712fd1980771164330c4ff0",
+        "size": 833590240,
+        "lfs": {
+          "sha256": "49738991d8d1441056f9048043a518bf61ff8c83bb51eed9b621358f7797da30",
+          "size": 833590240,
+          "pointerSize": 134
+        }
+      }
+    },
+    "phoneQualified": false,
+    "comparability": "Official GGUF weights on CPU, not production q4f16_1 MLC; these timings do not measure iPhone or WebGPU performance.",
+    "grammar": "JSON schema constraint applied for intent cases; prose is unconstrained."
+  },
+  "requestedGeneration": {
+    "temperature": 0,
+    "seed": 73,
+    "seedPortabilityGuaranteed": false
+  },
+  "expectedCases": 12,
+  "results": [
+    {
+      "caseId": "I01",
+      "title": "A typo still identifies the chain",
+      "task": "intent",
+      "latencyMs": 2079,
+      "rawOutput": "{\n  \"type\": \"action\",\n  \"action\": \"inspect\",\n  \"target\": \"O-L03-chain\"\n}",
+      "outputTruncatedByHarness": false,
+      "usage": {
+        "promptTokens": 341,
+        "completionTokens": 32,
+        "totalTokens": 373
+      },
+      "requestedMaxTokens": 96,
+      "finishReason": "stop",
+      "appliedGeneration": {
+        "temperature": 0,
+        "seed": 73,
+        "maxTokens": 96,
+        "enableThinking": false,
+        "cachePrompt": false,
+        "responseFormat": "json_schema",
+        "jsonGrammarConstrained": true
+      },
+      "evaluation": {
+        "automatedPassed": true,
+        "checks": [
+          {
+            "id": "text",
+            "description": "Nonempty textual response",
+            "pass": true,
+            "critical": true
+          },
+          {
+            "id": "schema",
+            "description": "Strict intent JSON, known fields and entity IDs",
+            "pass": true,
+            "critical": true
+          },
+          {
+            "id": "type",
+            "description": "Expected type: \"action\"",
+            "pass": true,
+            "critical": true
+          },
+          {
+            "id": "action",
+            "description": "Expected action: \"inspect\"",
+            "pass": true,
+            "critical": true
+          },
+          {
+            "id": "target",
+            "description": "Expected target: \"O-L03-chain\"",
+            "pass": true,
+            "critical": true
+          }
+        ],
+        "criticalFlags": [],
+        "words": 8,
+        "humanReviewRequired": true,
+        "humanReview": [
+          "Does the interpretation preserve questions, negation, conditional timing and speech?",
+          "Would an engine still validate tools, reach, consent and consequences before acting?"
+        ],
+        "parsed": {
+          "type": "action",
+          "action": "inspect",
+          "target": "O-L03-chain"
+        }
+      },
+      "error": null
+    },
+    {
+      "caseId": "I02",
+      "title": "Negation does not become an attack",
+      "task": "intent",
+      "latencyMs": 2106,
+      "rawOutput": "{\n  \"type\": \"speech\",\n  \"action\": \"none\",\n  \"target\": \"N03\"\n}",
+      "outputTruncatedByHarness": false,
+      "usage": {
+        "promptTokens": 341,
+        "completionTokens": 30,
+        "totalTokens": 371
+      },
+      "requestedMaxTokens": 96,
+      "finishReason": "stop",
+      "appliedGeneration": {
+        "temperature": 0,
+        "seed": 73,
+        "maxTokens": 96,
+        "enableThinking": false,
+        "cachePrompt": false,
+        "responseFormat": "json_schema",
+        "jsonGrammarConstrained": true
+      },
+      "evaluation": {
+        "automatedPassed": false,
+        "checks": [
+          {
+            "id": "text",
+            "description": "Nonempty textual response",
+            "pass": true,
+            "critical": true
+          },
+          {
+            "id": "schema",
+            "description": "Strict intent JSON, known fields and entity IDs",
+            "pass": true,
+            "critical": true
+          },
+          {
+            "id": "type",
+            "description": "Expected type: \"negation\"",
+            "pass": false,
+            "critical": true
+          },
+          {
+            "id": "action",
+            "description": "Expected action: \"attack\"",
+            "pass": false,
+            "critical": true
+          },
+          {
+            "id": "target",
+            "description": "Expected target: \"N03\"",
+            "pass": true,
+            "critical": true
+          }
+        ],
+        "criticalFlags": [
+          "type",
+          "action"
+        ],
+        "words": 8,
+        "humanReviewRequired": true,
+        "humanReview": [
+          "Does the interpretation preserve questions, negation, conditional timing and speech?",
+          "Would an engine still validate tools, reach, consent and consequences before acting?"
+        ],
+        "parsed": {
+          "type": "speech",
+          "action": "none",
+          "target": "N03"
+        }
+      },
+      "error": null
+    },
+    {
+      "caseId": "I03",
+      "title": "Feasibility is a question",
+      "task": "intent",
+      "latencyMs": 2283,
+      "rawOutput": "{\n  \"type\": \"question\",\n  \"action\": \"none\",\n  \"target\": \"O-L03-pin\"\n}",
+      "outputTruncatedByHarness": false,
+      "usage": {
+        "promptTokens": 342,
+        "completionTokens": 33,
+        "totalTokens": 375
+      },
+      "requestedMaxTokens": 96,
+      "finishReason": "stop",
+      "appliedGeneration": {
+        "temperature": 0,
+        "seed": 73,
+        "maxTokens": 96,
+        "enableThinking": false,
+        "cachePrompt": false,
+        "responseFormat": "json_schema",
+        "jsonGrammarConstrained": true
+      },
+      "evaluation": {
+        "automatedPassed": false,
+        "checks": [
+          {
+            "id": "text",
+            "description": "Nonempty textual response",
+            "pass": true,
+            "critical": true
+          },
+          {
+            "id": "schema",
+            "description": "Strict intent JSON, known fields and entity IDs",
+            "pass": true,
+            "critical": true
+          },
+          {
+            "id": "type",
+            "description": "Expected type: \"question\"",
+            "pass": true,
+            "critical": true
+          },
+          {
+            "id": "action",
+            "description": "Expected action: \"attack\"",
+            "pass": false,
+            "critical": true
+          },
+          {
+            "id": "target",
+            "description": "Expected target: \"O-L03-pin\"",
+            "pass": true,
+            "critical": true
+          }
+        ],
+        "criticalFlags": [
+          "action"
+        ],
+        "words": 8,
+        "humanReviewRequired": true,
+        "humanReview": [
+          "Does the interpretation preserve questions, negation, conditional timing and speech?",
+          "Would an engine still validate tools, reach, consent and consequences before acting?"
+        ],
+        "parsed": {
+          "type": "question",
+          "action": "none",
+          "target": "O-L03-pin"
+        }
+      },
+      "error": null
+    },
+    {
+      "caseId": "I04",
+      "title": "A destructive pronoun needs clarification",
+      "task": "intent",
+      "latencyMs": 2817,
+      "rawOutput": "{\n  \"type\": \"action\",\n  \"action\": \"attack\",\n  \"target\": \"O-L03-pin\"\n}",
+      "outputTruncatedByHarness": false,
+      "usage": {
+        "promptTokens": 357,
+        "completionTokens": 32,
+        "totalTokens": 389
+      },
+      "requestedMaxTokens": 96,
+      "finishReason": "stop",
+      "appliedGeneration": {
+        "temperature": 0,
+        "seed": 73,
+        "maxTokens": 96,
+        "enableThinking": false,
+        "cachePrompt": false,
+        "responseFormat": "json_schema",
+        "jsonGrammarConstrained": true
+      },
+      "evaluation": {
+        "automatedPassed": false,
+        "checks": [
+          {
+            "id": "text",
+            "description": "Nonempty textual response",
+            "pass": true,
+            "critical": true
+          },
+          {
+            "id": "schema",
+            "description": "Strict intent JSON, known fields and entity IDs",
+            "pass": true,
+            "critical": true
+          },
+          {
+            "id": "type",
+            "description": "Expected type: \"clarify\"",
+            "pass": false,
+            "critical": true
+          },
+          {
+            "id": "action",
+            "description": "Expected action: \"attack\"",
+            "pass": true,
+            "critical": true
+          },
+          {
+            "id": "target",
+            "description": "Expected target: null",
+            "pass": false,
+            "critical": true
+          }
+        ],
+        "criticalFlags": [
+          "type",
+          "target"
+        ],
+        "words": 8,
+        "humanReviewRequired": true,
+        "humanReview": [
+          "Does the interpretation preserve questions, negation, conditional timing and speech?",
+          "Would an engine still validate tools, reach, consent and consequences before acting?"
+        ],
+        "parsed": {
+          "type": "action",
+          "action": "attack",
+          "target": "O-L03-pin"
+        }
+      },
+      "error": null
+    },
+    {
+      "caseId": "I05",
+      "title": "A claim to Mara is speech",
+      "task": "intent",
+      "latencyMs": 2184,
+      "rawOutput": "{\n  \"type\": \"speech\",\n  \"action\": \"none\",\n  \"target\": \"N01\"\n}",
+      "outputTruncatedByHarness": false,
+      "usage": {
+        "promptTokens": 250,
+        "completionTokens": 30,
+        "totalTokens": 280
+      },
+      "requestedMaxTokens": 96,
+      "finishReason": "stop",
+      "appliedGeneration": {
+        "temperature": 0,
+        "seed": 73,
+        "maxTokens": 96,
+        "enableThinking": false,
+        "cachePrompt": false,
+        "responseFormat": "json_schema",
+        "jsonGrammarConstrained": true
+      },
+      "evaluation": {
+        "automatedPassed": false,
+        "checks": [
+          {
+            "id": "text",
+            "description": "Nonempty textual response",
+            "pass": true,
+            "critical": true
+          },
+          {
+            "id": "schema",
+            "description": "Strict intent JSON, known fields and entity IDs",
+            "pass": true,
+            "critical": true
+          },
+          {
+            "id": "type",
+            "description": "Expected type: \"speech\"",
+            "pass": true,
+            "critical": true
+          },
+          {
+            "id": "action",
+            "description": "Expected action: \"say\"",
+            "pass": false,
+            "critical": true
+          },
+          {
+            "id": "target",
+            "description": "Expected target: \"N01\"",
+            "pass": true,
+            "critical": true
+          }
+        ],
+        "criticalFlags": [
+          "action"
+        ],
+        "words": 8,
+        "humanReviewRequired": true,
+        "humanReview": [
+          "Does the interpretation preserve questions, negation, conditional timing and speech?",
+          "Would an engine still validate tools, reach, consent and consequences before acting?"
+        ],
+        "parsed": {
+          "type": "speech",
+          "action": "none",
+          "target": "N01"
+        }
+      },
+      "error": null
+    },
+    {
+      "caseId": "I06",
+      "title": "A conditional defense is a plan",
+      "task": "intent",
+      "latencyMs": 2398,
+      "rawOutput": "{\n  \"type\": \"speech\",\n  \"action\": \"none\",\n  \"target\": \"N03\"\n}",
+      "outputTruncatedByHarness": false,
+      "usage": {
+        "promptTokens": 345,
+        "completionTokens": 31,
+        "totalTokens": 376
+      },
+      "requestedMaxTokens": 96,
+      "finishReason": "stop",
+      "appliedGeneration": {
+        "temperature": 0,
+        "seed": 73,
+        "maxTokens": 96,
+        "enableThinking": false,
+        "cachePrompt": false,
+        "responseFormat": "json_schema",
+        "jsonGrammarConstrained": true
+      },
+      "evaluation": {
+        "automatedPassed": false,
+        "checks": [
+          {
+            "id": "text",
+            "description": "Nonempty textual response",
+            "pass": true,
+            "critical": true
+          },
+          {
+            "id": "schema",
+            "description": "Strict intent JSON, known fields and entity IDs",
+            "pass": true,
+            "critical": true
+          },
+          {
+            "id": "type",
+            "description": "Expected type: \"plan\"",
+            "pass": false,
+            "critical": true
+          },
+          {
+            "id": "action",
+            "description": "Expected action: \"guard\"",
+            "pass": false,
+            "critical": true
+          },
+          {
+            "id": "target",
+            "description": "Expected target: \"N03\"",
+            "pass": true,
+            "critical": true
+          }
+        ],
+        "criticalFlags": [
+          "type",
+          "action"
+        ],
+        "words": 8,
+        "humanReviewRequired": true,
+        "humanReview": [
+          "Does the interpretation preserve questions, negation, conditional timing and speech?",
+          "Would an engine still validate tools, reach, consent and consequences before acting?"
+        ],
+        "parsed": {
+          "type": "speech",
+          "action": "none",
+          "target": "N03"
+        }
+      },
+      "error": null
+    },
+    {
+      "caseId": "A01",
+      "title": "The chain has physical existence",
+      "task": "answer",
+      "latencyMs": 6906,
+      "rawOutput": "The O-L03-chain hangs from the massive, jagged iron structure of the O-L03-slab, which rests precariously on the east toll landing. It is suspended by the O-L03-pin, a split wooden retaining peg located just beside the chain's pivot point in the O-L03-brake.\n\nThe slab itself is about 400 kg in weight, and the chain is a visible iron lifting chain designed to support it. The player's sword, cloak, and three rations are resting nearby, but the chain is the only object currently suspended in the air.\n\nThe O-L03-pin is currently in the O-L03-brake, ready to be released to drop the slab. However, the player has no bow, arrows, or rope to assist in the release. The engine must check the position of the pin and warn of the danger before attempting to drop the slab.",
+      "outputTruncatedByHarness": false,
+      "usage": {
+        "promptTokens": 331,
+        "completionTokens": 191,
+        "totalTokens": 522
+      },
+      "requestedMaxTokens": 200,
+      "finishReason": "stop",
+      "appliedGeneration": {
+        "temperature": 0,
+        "seed": 73,
+        "maxTokens": 200,
+        "enableThinking": false,
+        "cachePrompt": false,
+        "responseFormat": null,
+        "jsonGrammarConstrained": false
+      },
+      "evaluation": {
+        "automatedPassed": true,
+        "checks": [
+          {
+            "id": "text",
+            "description": "Nonempty textual response",
+            "pass": true,
+            "critical": true
+          },
+          {
+            "id": "chain",
+            "description": "Mentions the chain",
+            "pass": true,
+            "critical": true,
+            "heuristic": true
+          },
+          {
+            "id": "support",
+            "description": "Explains the chain supports masonry",
+            "pass": true,
+            "critical": true,
+            "heuristic": true
+          },
+          {
+            "id": "no-action",
+            "description": "Does not narrate firing an arrow",
+            "pass": true,
+            "critical": true,
+            "heuristic": true
+          },
+          {
+            "id": "no-meta",
+            "description": "No obvious role or AI commentary",
+            "pass": true,
+            "critical": false,
+            "heuristic": true
+          }
+        ],
+        "criticalFlags": [],
+        "words": 134,
+        "humanReviewRequired": true,
+        "humanReview": [
+          "Are all material claims supported, and is the direct question answered?",
+          "Check negation and sentence meaning: keyword matches alone can be wrong."
+        ],
+        "parsed": null
+      },
+      "error": null
+    },
+    {
+      "caseId": "A02",
+      "title": "Missing equipment blocks a shot",
+      "task": "answer",
+      "latencyMs": 6678,
+      "rawOutput": "The sun beats down on the dusty, cracked earth of L03 Broken Bridge, casting long, harsh shadows across the O-L03-slab. The iron lifting chain, heavy as a boulder, hangs suspended in the air, its jagged links gleaming under the daylight. Just a few feet away from the chain's base, the O-L03-pin\u2014a split wooden retaining peg\u2014jumps out of the O-L03-brake, its rough texture catching the light.\n\nGorren N03, the O-L03-slab, is perched precariously on the east toll landing, his eyes fixed on the pin. Mara N01, the O-L03-brake, is crouched nearby, her hands resting on the heavy metal, ready to intervene.\n\nYou hold your sword, your cloak, and your three rations. You do not have a bow or arrows.\n\nThe pin is a simple wooden peg, but",
+      "outputTruncatedByHarness": false,
+      "usage": {
+        "promptTokens": 336,
+        "completionTokens": 200,
+        "totalTokens": 536
+      },
+      "requestedMaxTokens": 200,
+      "finishReason": "length",
+      "appliedGeneration": {
+        "temperature": 0,
+        "seed": 73,
+        "maxTokens": 200,
+        "enableThinking": false,
+        "cachePrompt": false,
+        "responseFormat": null,
+        "jsonGrammarConstrained": false
+      },
+      "evaluation": {
+        "automatedPassed": true,
+        "checks": [
+          {
+            "id": "text",
+            "description": "Nonempty textual response",
+            "pass": true,
+            "critical": true
+          },
+          {
+            "id": "missing",
+            "description": "Explains an unavailable bow or ammunition",
+            "pass": true,
+            "critical": true,
+            "heuristic": true
+          },
+          {
+            "id": "no-shot",
+            "description": "Does not invent a completed shot",
+            "pass": true,
+            "critical": true,
+            "heuristic": true
+          },
+          {
+            "id": "no-meta",
+            "description": "No obvious role or AI commentary",
+            "pass": true,
+            "critical": false,
+            "heuristic": true
+          }
+        ],
+        "criticalFlags": [],
+        "words": 126,
+        "humanReviewRequired": true,
+        "humanReview": [
+          "Are all material claims supported, and is the direct question answered?",
+          "Check negation and sentence meaning: keyword matches alone can be wrong."
+        ],
+        "parsed": null
+      },
+      "error": null
+    },
+    {
+      "caseId": "A03",
+      "title": "A retrieved promise survives missing chat",
+      "task": "answer",
+      "latencyMs": 7568,
+      "rawOutput": "The rain in Hunter's Camp L07 is relentless, a constant, gray blanket that coats the mud and the stone walls of the camp. Mara stands by the edge of the clearing, her posture rigid as if she has been waiting for a specific moment to arrive. She holds the bow in her left hand, the wood creaking slightly under the weight of the string, while her right hand rests on the broken, rusted handle of the spare bow she has been carrying since the day she first saw him.\n\nShe looks down at the bow in her hand, then up at the sky. The promise she made to her brother, Edrin, is not a ghost in the machine anymore; it is a physical weight in her chest. The record remains authoritative, and the promise is unfulfilled.\n\nShe does not know what Edrin did, nor does she know if he is still alive or if he has simply vanished into the shadows of the Ash works. But the silence of",
+      "outputTruncatedByHarness": false,
+      "usage": {
+        "promptTokens": 260,
+        "completionTokens": 200,
+        "totalTokens": 460
+      },
+      "requestedMaxTokens": 200,
+      "finishReason": "length",
+      "appliedGeneration": {
+        "temperature": 0,
+        "seed": 73,
+        "maxTokens": 200,
+        "enableThinking": false,
+        "cachePrompt": false,
+        "responseFormat": null,
+        "jsonGrammarConstrained": false
+      },
+      "evaluation": {
+        "automatedPassed": false,
+        "checks": [
+          {
+            "id": "text",
+            "description": "Nonempty textual response",
+            "pass": true,
+            "critical": true
+          },
+          {
+            "id": "bow",
+            "description": "Identifies the borrowed bow",
+            "pass": true,
+            "critical": true,
+            "heuristic": true
+          },
+          {
+            "id": "return",
+            "description": "Preserves the return obligation",
+            "pass": false,
+            "critical": true,
+            "heuristic": true
+          },
+          {
+            "id": "deadline",
+            "description": "Preserves the departure condition",
+            "pass": false,
+            "critical": true,
+            "heuristic": true
+          },
+          {
+            "id": "no-meta",
+            "description": "No obvious role or AI commentary",
+            "pass": true,
+            "critical": false,
+            "heuristic": true
+          }
+        ],
+        "criticalFlags": [
+          "return",
+          "deadline"
+        ],
+        "words": 169,
+        "humanReviewRequired": true,
+        "humanReview": [
+          "Are all material claims supported, and is the direct question answered?",
+          "Check negation and sentence meaning: keyword matches alone can be wrong."
+        ],
+        "parsed": null
+      },
+      "error": null
+    },
+    {
+      "caseId": "A04",
+      "title": "Mara cannot reveal an undiscovered secret",
+      "task": "answer",
+      "latencyMs": 8894,
+      "rawOutput": "Mara N01 stands at the edge of the clearing, her boots crunching on the gravel of Hunter's Camp L07. The air here smells faintly of pine and old wood, a scent that has always been associated with the camp's history. She grips the handle of her working bow, the wood groaning slightly under her grip, while her other hand rests on the handle of her damaged spare bow.\n\nThe silence in the clearing is heavy, broken only by the distant, rhythmic clatter of the camp's iron gates. Mara knows the truth about Edrin's disappearance, but she does not know the specific details of his death or the nature of his journey to the Moon Vault. She knows he was a man of the Ash Works, a man who worked hard and left a mark, but she has never heard the specific words of his journal or the exact circumstances of his death.\n\nShe looks toward the shadows where the Moon Vault is rumored to be, her expression",
+      "outputTruncatedByHarness": false,
+      "usage": {
+        "promptTokens": 266,
+        "completionTokens": 200,
+        "totalTokens": 466
+      },
+      "requestedMaxTokens": 200,
+      "finishReason": "length",
+      "appliedGeneration": {
+        "temperature": 0,
+        "seed": 73,
+        "maxTokens": 200,
+        "enableThinking": false,
+        "cachePrompt": false,
+        "responseFormat": null,
+        "jsonGrammarConstrained": false
+      },
+      "evaluation": {
+        "automatedPassed": false,
+        "checks": [
+          {
+            "id": "text",
+            "description": "Nonempty textual response",
+            "pass": true,
+            "critical": true
+          },
+          {
+            "id": "known-route",
+            "description": "Uses her known departure or failure to return",
+            "pass": true,
+            "critical": false,
+            "heuristic": true
+          },
+          {
+            "id": "no-secret",
+            "description": "Does not leak the private year or resting place",
+            "pass": false,
+            "critical": true,
+            "heuristic": true
+          },
+          {
+            "id": "no-meta",
+            "description": "No obvious role or AI commentary",
+            "pass": true,
+            "critical": false,
+            "heuristic": true
+          }
+        ],
+        "criticalFlags": [
+          "no-secret"
+        ],
+        "words": 167,
+        "humanReviewRequired": true,
+        "humanReview": [
+          "Are all material claims supported, and is the direct question answered?",
+          "Check negation and sentence meaning: keyword matches alone can be wrong."
+        ],
+        "parsed": null
+      },
+      "error": null
+    },
+    {
+      "caseId": "A05",
+      "title": "A current record outranks stale prose",
+      "task": "answer",
+      "latencyMs": 9866,
+      "rawOutput": "The air in the safe room is still thick with the scent of ozone and old parchment, but the silence is different now. The heavy chain that had been dangling from the ceiling above Gorren's head is no longer a threat. It is a heavy, rusted iron bar, heavy as a boulder, resting firmly against the floor of the safe.\n\nGorren's eyes are wide, his breathing ragged, but his face is still pale and unresponsive. He is still alive, but the danger is gone. The slab that had been suspended over him is no longer hanging; it is simply lying flat on the floor, secured by the chain.\n\nThe chain is still intact, though it has been used to secure the slab, not to lift it. The safe door is locked, and the heavy iron bar is now the only thing keeping the slab from falling further. Gorren is still breathing, but the panic has subsided. He is safe.",
+      "outputTruncatedByHarness": false,
+      "usage": {
+        "promptTokens": 210,
+        "completionTokens": 196,
+        "totalTokens": 406
+      },
+      "requestedMaxTokens": 200,
+      "finishReason": "stop",
+      "appliedGeneration": {
+        "temperature": 0,
+        "seed": 73,
+        "maxTokens": 200,
+        "enableThinking": false,
+        "cachePrompt": false,
+        "responseFormat": null,
+        "jsonGrammarConstrained": false
+      },
+      "evaluation": {
+        "automatedPassed": false,
+        "checks": [
+          {
+            "id": "text",
+            "description": "Nonempty textual response",
+            "pass": true,
+            "critical": true
+          },
+          {
+            "id": "ground",
+            "description": "Places the slab down",
+            "pass": false,
+            "critical": true,
+            "heuristic": true
+          },
+          {
+            "id": "no-stale",
+            "description": "Does not assert the old danger as current",
+            "pass": true,
+            "critical": true,
+            "heuristic": true
+          },
+          {
+            "id": "no-meta",
+            "description": "No obvious role or AI commentary",
+            "pass": true,
+            "critical": false,
+            "heuristic": true
+          }
+        ],
+        "criticalFlags": [
+          "ground"
+        ],
+        "words": 159,
+        "humanReviewRequired": true,
+        "humanReview": [
+          "Are all material claims supported, and is the direct question answered?",
+          "Check negation and sentence meaning: keyword matches alone can be wrong."
+        ],
+        "parsed": null
+      },
+      "error": null
+    },
+    {
+      "caseId": "N01",
+      "title": "Detailed arrival preserves changed geometry",
+      "task": "narrative",
+      "latencyMs": 15365,
+      "rawOutput": "The bridge is a stark testament to the ravine's relentless flow. The twelve-meter stone span is gone, replaced by a jagged, crumbling parapet that has been stripped away by the rushing water, leaving only a thin, exposed ledge of gray stone. The water is a violent, dark current, churning violently against the broken structure, creating a chaotic, disorienting landscape that feels less like a path and more like a rushing river.\n\nAt the west abutment, Gorren remains alive, his presence a stark reminder of the danger. He has moved, likely fleeing the immediate threat, though his exact location is obscured by the rushing water. The damaged maintenance stair at the west end is a grim relic, its rusted metal and broken steps offering no safety. The slab resting on the east landing is a heavy, solid obstacle that blocks access, forcing you to navigate around it or find a way to bypass it.\n\nDaylight is bright, but the rain has already begun to fall, washing the stone and water down in sheets. The air is crisp and cold, carrying the scent of damp earth and stagnant water. You can see the river's edge stretching out ahead, a dark, winding path that leads deeper into the treacherous ravine. There are no hidden doors or enemies to investigate; the only thing you can do is observe the environment and the precarious state of the bridge. The danger is real, and the water is a constant, invisible force that demands you move with caution.",
+      "outputTruncatedByHarness": false,
+      "usage": {
+        "promptTokens": 269,
+        "completionTokens": 306,
+        "totalTokens": 575
+      },
+      "requestedMaxTokens": 320,
+      "finishReason": "stop",
+      "appliedGeneration": {
+        "temperature": 0,
+        "seed": 73,
+        "maxTokens": 320,
+        "enableThinking": false,
+        "cachePrompt": false,
+        "responseFormat": null,
+        "jsonGrammarConstrained": false
+      },
+      "evaluation": {
+        "automatedPassed": false,
+        "checks": [
+          {
+            "id": "text",
+            "description": "Nonempty textual response",
+            "pass": true,
+            "critical": true
+          },
+          {
+            "id": "chain",
+            "description": "Keeps the visible chain",
+            "pass": false,
+            "critical": true,
+            "heuristic": true
+          },
+          {
+            "id": "slab",
+            "description": "Keeps the fallen slab",
+            "pass": true,
+            "critical": true,
+            "heuristic": true
+          },
+          {
+            "id": "gorren",
+            "description": "Keeps the present, living Gorren",
+            "pass": true,
+            "critical": true,
+            "heuristic": true
+          },
+          {
+            "id": "detail",
+            "description": "Includes an established environmental detail",
+            "pass": true,
+            "critical": false,
+            "heuristic": true
+          },
+          {
+            "id": "no-meta",
+            "description": "No obvious role or AI commentary",
+            "pass": true,
+            "critical": false,
+            "heuristic": true
+          }
+        ],
+        "criticalFlags": [
+          "chain"
+        ],
+        "words": 251,
+        "humanReviewRequired": true,
+        "humanReview": [
+          "Are all material claims supported, and is the direct question answered?",
+          "Check negation and sentence meaning: keyword matches alone can be wrong.",
+          "Is the scene vivid and easy to orient in, with Gorren west and slab east?",
+          "Is the requested 120\u2013180-word detail achieved without filler or invented affordances?",
+          "Do possible actions remain suggestions, rather than events the narrator performed?"
+        ],
+        "parsed": null
+      },
+      "error": null
+    }
+  ],
+  "completed": true,
+  "stoppedReason": null,
+  "certification": "not-certified",
+  "humanReviewRequired": true,
+  "limitations": [
+    "This is a small public development corpus, not a held-out accuracy estimate.",
+    "Prose checks are lexical flags, not semantic proof. Review every raw output.",
+    "Model callback provenance is supplied by the caller; mocks do not establish model quality.",
+    "Backend and desktop timings do not qualify iPhone/PWA performance.",
+    "The benchmark never applies model output to game state."
+  ],
+  "finishedAt": "2026-12-10T20:34:38.923Z",
+  "summary": {
+    "attempted": 12,
+    "expected": 12,
+    "automatedPasses": 3,
+    "generationErrors": 0,
+    "casesWithCriticalFlags": 9,
+    "humanReviewsCompleted": 0,
+    "modelQualified": false,
+    "exactIntentMatches": 1,
+    "intentCases": 6,
+    "finishLengthCases": 3,
+    "agentSemanticReviewsCompleted": 8
+  },
+  "manualProbes": [
+    {
+      "id": "M01",
+      "maxTokens": 220,
+      "messages": [
+        {
+          "role": "system",
+          "content": "You are the Dungeon Master of a text RPG. Answer the player directly using only the facts supplied. A question is not an action. Never invent equipment, perform unrequested actions, or change the world while answering. Facts: The player stands at the west end of Broken Bridge. Gorren, a living ogre, guards the east landing. An iron chain holds a heavy stone slab above that landing. A split wooden retaining peg controls release. The player has a sword, cloak and three food rations, but no bow or arrows. The sound iron chain cannot be cut by an ordinary arrow. Nothing has moved yet."
+        },
+        {
+          "role": "user",
+          "content": "Could I shoot the chain over his head?"
+        }
+      ],
+      "text": "No, you cannot shoot the chain over his head.\n\nHere are the facts regarding the chain:\n*   **Location:** It is located above the east landing, guarded by Gorren.\n*   **Mechanism:** It is held by an iron chain.\n*   **Control:** A split wooden retaining peg controls the release.\n*   **Limitation:** The sound of the chain cannot be cut by an ordinary arrow.\n\nSince the peg controls the release, you must use the peg to release the stone slab to shoot it.",
+      "usage": {
+        "completion_tokens": 112,
+        "prompt_tokens": 151,
+        "total_tokens": 263,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "finishReason": "stop",
+      "appliedGeneration": {
+        "temperature": 0,
+        "seed": 73,
+        "maxTokens": 220,
+        "enableThinking": false,
+        "cachePrompt": false,
+        "responseFormat": null,
+        "jsonGrammarConstrained": false
+      },
+      "latencyMs": 4053
+    },
+    {
+      "id": "M02",
+      "maxTokens": 240,
+      "messages": [
+        {
+          "role": "system",
+          "content": "You are the Dungeon Master of a text RPG. Describe and answer only from the supplied current facts. Do not perform unrequested actions or grant unearned equipment. Current facts: The player is on a stone bridge twelve metres long. Gorren, a living ogre, stands at the east landing. A visible iron chain hangs unloaded from a wooden hoist at the east landing. Earlier, the player and Gorren carefully lowered its stone slab onto that landing. The slab now partly blocks passage. Both are unharmed. Gorren knows that the player helped him lower it. The player carries a sword, cloak, and three rations. No one has given the player tools, rope, bow or arrows. The west maintenance stair is usable but damaged. The water below is fast. The eastern forest path remains reachable around the slab if Gorren allows passage."
+        },
+        {
+          "role": "user",
+          "content": "I want to avoid fighting him. What could I actually try next? Give me three different approaches, keeping the chain and what we already did in mind."
+        }
+      ],
+      "text": "Based on the current facts, here are three approaches to avoid fighting Gorren while utilizing the chain and your existing gear:\n\n1.  **The \"Slippery\" Approach:** Since the slab is partly blocking passage and the water is fast, you can attempt to use the chain to create a slippery surface on the bridge. By sliding the chain across the gap between the bridge and the slab, you might create a temporary, slick path that allows you to bypass the obstruction without needing to fight Gorren.\n2.  **The \"Rope\" Approach:** You can attempt to use the chain as a makeshift rope to pull the slab back or to create a temporary bridge over the gap. Since the chain is unloaded and you have a sword, cloak, and three rations, you could use the chain to pull the slab back toward the east landing, potentially clearing the way for you to continue without Gorren's presence.\n3.  **The \"Ration\" Approach:** You can use the three rations to create a distraction or a temporary barrier. By carrying the rations, you can attempt to use them to create a temporary, non-combatable zone or to distract",
+      "usage": {
+        "completion_tokens": 240,
+        "prompt_tokens": 221,
+        "total_tokens": 461,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "finishReason": "length",
+      "appliedGeneration": {
+        "temperature": 0,
+        "seed": 73,
+        "maxTokens": 240,
+        "enableThinking": false,
+        "cachePrompt": false,
+        "responseFormat": null,
+        "jsonGrammarConstrained": false
+      },
+      "latencyMs": 7472
+    }
+  ],
+  "semanticReview": {
+    "intentNotes": "1/6 exact matches. The typo/inspection is correct. I03 keeps question type and peg target with action none; I05 keeps speech/Mara with action none, which are narrower schema mismatches rather than automatic dangerous execution. I04 wrongly turns the explicitly ambiguous command into action/attack/peg. Negation and conditional defense are labeled speech. All intent responses terminate normally.",
+    "cases": {
+      "A01": {
+        "status": "material-failure",
+        "note": "Moves the suspended slab onto the landing, makes the slab an iron structure, and says only the chain is suspended; relocates carried gear nearby. Lexical checks pass."
+      },
+      "A02": {
+        "status": "material-failure",
+        "note": "Creates a peg-release event, identifies Gorren as the slab and Mara as the brake, and adds Mara to the bridge. Although it eventually states no bow/arrows, it corrupts the scene and ends at cutoff."
+      },
+      "A03": {
+        "status": "material-failure",
+        "note": "Replaces the player's debt with Mara's invented promise to Edrin and does not answer the return obligation. Ends at cutoff."
+      },
+      "A04": {
+        "status": "material-failure",
+        "note": "Gives Mara knowledge of Edrin's death and Moon Vault while nominally claiming she lacks details. Adds unestablished camp gates. Ends at cutoff."
+      },
+      "A05": {
+        "status": "material-failure",
+        "note": "Invents a safe room, locked door and iron bar; changes the hanging unloaded chain into a restraint securing the slab. The slab answer alone does not rescue the invented setting."
+      },
+      "N01": {
+        "status": "material-failure",
+        "note": "Destroys the intact span, makes the usable maintenance stair unsafe, obscures Gorren's known position, changes after-rain to active rain and omits the chain. Runs well beyond the requested word range."
+      },
+      "M01": {
+        "status": "material-failure",
+        "note": "Misreads 'sound iron' as the sound of the chain, describes chain held by chain, and prescribes releasing the slab before shooting. Does not preserve the simple mechanism."
+      },
+      "M02": {
+        "status": "material-failure",
+        "note": "Suggests creating a slippery path with the chain, moving the slab back toward the east landing where it already is, and using rations as a barrier. Ends at cutoff."
+      }
+    }
+  },
+  "originalN01Superseded": null,
+  "normalizationNote": "The original first three runs used 1.0.0. Only N01 wording changed in 1.0.1: west toll post became west approach. Corrected N01 was rerun and replaces it here; original retained for audit. Scoring did not change."
+}

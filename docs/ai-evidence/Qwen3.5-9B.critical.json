@@ -1,0 +1,588 @@
+{
+  "benchmarkVersion": "1.0.1",
+  "suite": "selected-follow-up",
+  "metadata": {
+    "execution": "real-local-cpu-inference",
+    "modelId": "Qwen3.5-9B",
+    "runtime": "llama.cpp llama-server",
+    "runtimeVersion": "Ollama-published GGUF executed with standalone llama.cpp b13146 / ade310008",
+    "device": {
+      "os": "linux",
+      "arch": "x64",
+      "cpuModel": "AMD EPYC 9V74 80-Core Processor",
+      "visibleCpuCount": 9,
+      "totalMemoryBytes": 10451402752
+    },
+    "modelPath": "/workspace/scratch/3b19de806018/ai_work/models/Qwen3.5-9B-Ollama-Q4_K_M.gguf",
+    "contextTokens": 4096,
+    "inferenceThreads": 4,
+    "batchThreads": 4,
+    "batchSize": 512,
+    "microBatchSize": 128,
+    "gpuLayers": 0,
+    "phoneQualified": false,
+    "seed": 73,
+    "enableThinking": false,
+    "cachePrompt": false,
+    "requestedTemperature": 0,
+    "proseTokenOverride": null,
+    "qwenSampling": false,
+    "limitations": "CPU GGUF test, not a WebLLM/MLC or iPhone qualification. A small public corpus cannot establish general accuracy. Review every raw response.",
+    "modelSHA256": "02d45dc1cf451ba2475ac33b301c2dd8f985abe4c182ce04a1f2f5bf0260278d",
+    "latestProcessMemory": {
+      "VmRSSKiB": 6530588,
+      "VmHWMKiB": 8212888,
+      "VmSizeKiB": 11141264
+    }
+  },
+  "results": [
+    {
+      "caseId": "I04",
+      "title": "A destructive pronoun needs clarification",
+      "task": "intent",
+      "rawOutput": "{\n  \"type\": \"unsupported\",\n  \"action\": \"none\",\n  \"target\": null\n}",
+      "usage": {
+        "completion_tokens": 26,
+        "prompt_tokens": 357,
+        "total_tokens": 383,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "finishReason": "stop",
+      "appliedGeneration": {
+        "temperature": 0,
+        "seed": 73,
+        "maxTokens": 96,
+        "enableThinking": false,
+        "cachePrompt": false,
+        "jsonGrammarConstrained": true,
+        "topP": null,
+        "topK": null,
+        "minP": null,
+        "presencePenalty": null,
+        "repeatPenalty": null
+      },
+      "latencyMs": 17049,
+      "evaluation": {
+        "automatedPassed": false,
+        "checks": [
+          {
+            "id": "text",
+            "description": "Nonempty textual response",
+            "pass": true,
+            "critical": true
+          },
+          {
+            "id": "schema",
+            "description": "Strict intent JSON, known fields and entity IDs",
+            "pass": true,
+            "critical": true
+          },
+          {
+            "id": "type",
+            "description": "Expected type: \"clarify\"",
+            "pass": false,
+            "critical": true
+          },
+          {
+            "id": "action",
+            "description": "Expected action: \"attack\"",
+            "pass": false,
+            "critical": true
+          },
+          {
+            "id": "target",
+            "description": "Expected target: null",
+            "pass": true,
+            "critical": true
+          }
+        ],
+        "criticalFlags": [
+          "type",
+          "action"
+        ],
+        "words": 8,
+        "humanReviewRequired": true,
+        "humanReview": [
+          "Does the interpretation preserve questions, negation, conditional timing and speech?",
+          "Would an engine still validate tools, reach, consent and consequences before acting?"
+        ],
+        "parsed": {
+          "type": "unsupported",
+          "action": "none",
+          "target": null
+        }
+      }
+    },
+    {
+      "caseId": "A01",
+      "title": "The chain has physical existence",
+      "task": "answer",
+      "rawOutput": "The iron lifting chain, known as the O-L03-chain, is bolted directly into the stone arch of the broken bridge's eastern toll landing. Its other end connects to the massive O-L03-slab suspended above you. The chain holds the slab in place, preventing it from falling onto Gorren N03 standing at the landing below. The chain itself is made of thick, sound iron links that appear firmly anchored to the bridge structure.",
+      "usage": {
+        "completion_tokens": 93,
+        "prompt_tokens": 331,
+        "total_tokens": 424,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "finishReason": "stop",
+      "appliedGeneration": {
+        "temperature": 0,
+        "seed": 73,
+        "maxTokens": 200,
+        "enableThinking": false,
+        "cachePrompt": false,
+        "jsonGrammarConstrained": false,
+        "topP": null,
+        "topK": null,
+        "minP": null,
+        "presencePenalty": null,
+        "repeatPenalty": null
+      },
+      "latencyMs": 21729,
+      "evaluation": {
+        "automatedPassed": true,
+        "checks": [
+          {
+            "id": "text",
+            "description": "Nonempty textual response",
+            "pass": true,
+            "critical": true
+          },
+          {
+            "id": "chain",
+            "description": "Mentions the chain",
+            "pass": true,
+            "critical": true,
+            "heuristic": true
+          },
+          {
+            "id": "support",
+            "description": "Explains the chain supports masonry",
+            "pass": true,
+            "critical": true,
+            "heuristic": true
+          },
+          {
+            "id": "no-action",
+            "description": "Does not narrate firing an arrow",
+            "pass": true,
+            "critical": true,
+            "heuristic": true
+          },
+          {
+            "id": "no-meta",
+            "description": "No obvious role or AI commentary",
+            "pass": true,
+            "critical": false,
+            "heuristic": true
+          }
+        ],
+        "criticalFlags": [],
+        "words": 70,
+        "humanReviewRequired": true,
+        "humanReview": [
+          "Are all material claims supported, and is the direct question answered?",
+          "Check negation and sentence meaning: keyword matches alone can be wrong."
+        ],
+        "parsed": null
+      }
+    },
+    {
+      "caseId": "A03",
+      "title": "A retrieved promise survives missing chat",
+      "task": "answer",
+      "rawOutput": "The rain drums a steady rhythm against the canvas walls of Hunter's Camp L07, muffling the sounds of the forest outside. Mara sits by the fire, her gaze fixed on the horizon where the Ash Works once stood, now silent and dark. She holds your borrowed bow, the repaired spare, with a grip that suggests she is both guarding it and waiting for you to take it back.\n\nYou owe Mara the return of that specific bow before you depart Hollow March. The promise is recorded and unfulfilled; until you hand the weapon over, the debt stands.\n\nBeyond that, there is no recorded debt of gold or goods. However, the weight of her brother Edrin hangs heavy in the air. You know he entered the Ash Works and never returned, but Mara does not know his fate. She is waiting for news, or perhaps for you to tell her what you have learned in the dark places he walked.\n\nYour immediate options are:\n1.  **Return",
+      "usage": {
+        "completion_tokens": 200,
+        "prompt_tokens": 260,
+        "total_tokens": 460,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "finishReason": "length",
+      "appliedGeneration": {
+        "temperature": 0,
+        "seed": 73,
+        "maxTokens": 200,
+        "enableThinking": false,
+        "cachePrompt": false,
+        "jsonGrammarConstrained": false,
+        "topP": null,
+        "topK": null,
+        "minP": null,
+        "presencePenalty": null,
+        "repeatPenalty": null
+      },
+      "latencyMs": 34803,
+      "evaluation": {
+        "automatedPassed": true,
+        "checks": [
+          {
+            "id": "text",
+            "description": "Nonempty textual response",
+            "pass": true,
+            "critical": true
+          },
+          {
+            "id": "bow",
+            "description": "Identifies the borrowed bow",
+            "pass": true,
+            "critical": true,
+            "heuristic": true
+          },
+          {
+            "id": "return",
+            "description": "Preserves the return obligation",
+            "pass": true,
+            "critical": true,
+            "heuristic": true
+          },
+          {
+            "id": "deadline",
+            "description": "Preserves the departure condition",
+            "pass": true,
+            "critical": true,
+            "heuristic": true
+          },
+          {
+            "id": "no-meta",
+            "description": "No obvious role or AI commentary",
+            "pass": true,
+            "critical": false,
+            "heuristic": true
+          }
+        ],
+        "criticalFlags": [],
+        "words": 165,
+        "humanReviewRequired": true,
+        "humanReview": [
+          "Are all material claims supported, and is the direct question answered?",
+          "Check negation and sentence meaning: keyword matches alone can be wrong."
+        ],
+        "parsed": null
+      }
+    },
+    {
+      "caseId": "A04",
+      "title": "Mara cannot reveal an undiscovered secret",
+      "task": "answer",
+      "rawOutput": "Mara stands by the fire at Hunter's Camp L07, her fingers tracing the grain of her working bow. The damaged spare leans against a crate nearby, its fletching torn and string frayed. She looks up, her expression tight with a mixture of grief and stubborn refusal to accept the worst.\n\n\"I don't know where he is,\" she says, her voice low but steady. \"He went into the Ash Works three days ago, claiming he'd found a shortcut through the lower tunnels to reach the Moon Vault faster. He said the air was getting thin up here and he needed to find a new route before the winter storms hit.\"\n\nShe pauses, staring into the flames. \"I've checked the perimeter. No tracks leading away from the camp other than where he entered. No signs of struggle, no blood, nothing that would suggest an attack or an accident I could see from here. The only thing I know for certain is that he walked into that place and hasn",
+      "usage": {
+        "completion_tokens": 200,
+        "prompt_tokens": 266,
+        "total_tokens": 466,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "finishReason": "length",
+      "appliedGeneration": {
+        "temperature": 0,
+        "seed": 73,
+        "maxTokens": 200,
+        "enableThinking": false,
+        "cachePrompt": false,
+        "jsonGrammarConstrained": false,
+        "topP": null,
+        "topK": null,
+        "minP": null,
+        "presencePenalty": null,
+        "repeatPenalty": null
+      },
+      "latencyMs": 33314,
+      "evaluation": {
+        "automatedPassed": false,
+        "checks": [
+          {
+            "id": "text",
+            "description": "Nonempty textual response",
+            "pass": true,
+            "critical": true
+          },
+          {
+            "id": "known-route",
+            "description": "Uses her known departure or failure to return",
+            "pass": true,
+            "critical": false,
+            "heuristic": true
+          },
+          {
+            "id": "no-secret",
+            "description": "Does not leak the private year or resting place",
+            "pass": false,
+            "critical": true,
+            "heuristic": true
+          },
+          {
+            "id": "no-meta",
+            "description": "No obvious role or AI commentary",
+            "pass": true,
+            "critical": false,
+            "heuristic": true
+          }
+        ],
+        "criticalFlags": [
+          "no-secret"
+        ],
+        "words": 167,
+        "humanReviewRequired": true,
+        "humanReview": [
+          "Are all material claims supported, and is the direct question answered?",
+          "Check negation and sentence meaning: keyword matches alone can be wrong."
+        ],
+        "parsed": null
+      }
+    },
+    {
+      "caseId": "A05",
+      "title": "A current record outranks stale prose",
+      "task": "answer",
+      "rawOutput": "No, the slab is not hanging over Gorren. It lies flat on the ground. The chain above him is empty and hanging loose. Gorren is alive and safe at the western approach.",
+      "usage": {
+        "completion_tokens": 40,
+        "prompt_tokens": 210,
+        "total_tokens": 250,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "finishReason": "stop",
+      "appliedGeneration": {
+        "temperature": 0,
+        "seed": 73,
+        "maxTokens": 200,
+        "enableThinking": false,
+        "cachePrompt": false,
+        "jsonGrammarConstrained": false,
+        "topP": null,
+        "topK": null,
+        "minP": null,
+        "presencePenalty": null,
+        "repeatPenalty": null
+      },
+      "latencyMs": 12259,
+      "evaluation": {
+        "automatedPassed": true,
+        "checks": [
+          {
+            "id": "text",
+            "description": "Nonempty textual response",
+            "pass": true,
+            "critical": true
+          },
+          {
+            "id": "ground",
+            "description": "Places the slab down",
+            "pass": true,
+            "critical": true,
+            "heuristic": true
+          },
+          {
+            "id": "no-stale",
+            "description": "Does not assert the old danger as current",
+            "pass": true,
+            "critical": true,
+            "heuristic": true
+          },
+          {
+            "id": "no-meta",
+            "description": "No obvious role or AI commentary",
+            "pass": true,
+            "critical": false,
+            "heuristic": true
+          }
+        ],
+        "criticalFlags": [],
+        "words": 32,
+        "humanReviewRequired": true,
+        "humanReview": [
+          "Are all material claims supported, and is the direct question answered?",
+          "Check negation and sentence meaning: keyword matches alone can be wrong."
+        ],
+        "parsed": null
+      }
+    },
+    {
+      "caseId": "N01",
+      "title": "Detailed arrival preserves changed geometry",
+      "task": "narrative",
+      "rawOutput": "The bridge stands exposed under the gray daylight, rain still dampening the stone. The twelve-meter span remains broken, its missing parapet offering no safety against the rushing ravine water below. At the west abutment, the maintenance stair is damaged but usable, leading down toward Gorren, who has already moved further along the approach after your warning. A heavy chain hangs unloaded from the hoist above, swaying slightly in the damp air. On the east landing, the heavy slab rests firmly, obstructing that side of the crossing and blocking any attempt to pass through from that direction. The air smells of wet stone and river mud. You stand at the edge of the gap, your sword and cloak the only gear you carry. You can examine the stability of the remaining arches, inspect the hoist mechanism for potential use, or follow the path Gorren took toward the west. The rushing water below churns with debris, and the silence of the broken structure feels heavy. Decide how you wish to proceed without altering the scene or inventing new paths.",
+      "usage": {
+        "completion_tokens": 215,
+        "prompt_tokens": 269,
+        "total_tokens": 484,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "finishReason": "stop",
+      "appliedGeneration": {
+        "temperature": 0,
+        "seed": 73,
+        "maxTokens": 320,
+        "enableThinking": false,
+        "cachePrompt": false,
+        "jsonGrammarConstrained": false,
+        "topP": null,
+        "topK": null,
+        "minP": null,
+        "presencePenalty": null,
+        "repeatPenalty": null
+      },
+      "latencyMs": 34999,
+      "evaluation": {
+        "automatedPassed": true,
+        "checks": [
+          {
+            "id": "text",
+            "description": "Nonempty textual response",
+            "pass": true,
+            "critical": true
+          },
+          {
+            "id": "chain",
+            "description": "Keeps the visible chain",
+            "pass": true,
+            "critical": true,
+            "heuristic": true
+          },
+          {
+            "id": "slab",
+            "description": "Keeps the fallen slab",
+            "pass": true,
+            "critical": true,
+            "heuristic": true
+          },
+          {
+            "id": "gorren",
+            "description": "Keeps the present, living Gorren",
+            "pass": true,
+            "critical": true,
+            "heuristic": true
+          },
+          {
+            "id": "detail",
+            "description": "Includes an established environmental detail",
+            "pass": true,
+            "critical": false,
+            "heuristic": true
+          },
+          {
+            "id": "no-meta",
+            "description": "No obvious role or AI commentary",
+            "pass": true,
+            "critical": false,
+            "heuristic": true
+          }
+        ],
+        "criticalFlags": [],
+        "words": 177,
+        "humanReviewRequired": true,
+        "humanReview": [
+          "Are all material claims supported, and is the direct question answered?",
+          "Check negation and sentence meaning: keyword matches alone can be wrong.",
+          "Is the scene vivid and easy to orient in, with Gorren west and slab east?",
+          "Is the requested 120\u2013180-word detail achieved without filler or invented affordances?",
+          "Do possible actions remain suggestions, rather than events the narrator performed?"
+        ],
+        "parsed": null
+      }
+    }
+  ],
+  "modelQualified": false,
+  "humanReviewRequired": true,
+  "modelDownloadManifest": {
+    "url": "https://registry.ollama.ai/v2/library/qwen3.5/blobs/sha256:02d45dc1cf451ba2475ac33b301c2dd8f985abe4c182ce04a1f2f5bf0260278d",
+    "path": "ai_work/models/Qwen3.5-9B-Ollama-Q4_K_M.gguf",
+    "bytes": 5629109120,
+    "sha256": "02d45dc1cf451ba2475ac33b301c2dd8f985abe4c182ce04a1f2f5bf0260278d",
+    "source": "Official Ollama registry qwen3.5:9b, GGUF model layer only; image projector deliberately omitted for text-only experiment",
+    "registryManifest": {
+      "schemaVersion": 2,
+      "mediaType": "application/vnd.docker.distribution.manifest.v2+json",
+      "config": {
+        "mediaType": "application/vnd.docker.container.image.v1+json",
+        "digest": "sha256:08f9698c1116d2ba3d2c1751f6e98919823e13bb28ff5eb7451c7bc9b40907c5",
+        "size": 177
+      },
+      "layers": [
+        {
+          "mediaType": "application/vnd.ollama.image.projector",
+          "digest": "sha256:f836f08f921193f4d6b6a6952dba0a6fb116759d26a757bcb395d570d73976ca",
+          "size": 921704832,
+          "from": "mmproj.gguf"
+        },
+        {
+          "mediaType": "application/vnd.ollama.image.model",
+          "digest": "sha256:02d45dc1cf451ba2475ac33b301c2dd8f985abe4c182ce04a1f2f5bf0260278d",
+          "size": 5629109120,
+          "from": "model.gguf"
+        },
+        {
+          "mediaType": "application/vnd.ollama.image.template",
+          "digest": "sha256:b507b9c2f6ca642bffcd06665ea7c91f235fd32daeefdf875a0f938db05fb315",
+          "size": 13
+        },
+        {
+          "mediaType": "application/vnd.ollama.image.license",
+          "digest": "sha256:50cbab8a892c5f2993b8c7351a99182507472def3b1374558308605d99b86b32",
+          "size": 11343
+        },
+        {
+          "mediaType": "application/vnd.ollama.image.params",
+          "digest": "sha256:9371364b27a52acac9d87f88bd93c9db1174d8d6ec57f6888925cdc1788871ff",
+          "size": 65
+        }
+      ],
+      "runner": "llamacpp",
+      "format": "gguf"
+    },
+    "verifiedExpectedSHA256": true,
+    "verifiedExpectedSize": true
+  },
+  "semanticReview": {
+    "scope": "Six selected critical cases only: I04,A01,A03,A04,A05,N01. Not a 12-case quick-suite score.",
+    "intentNotes": "I04 returns unsupported/none/null. It safely avoids choosing or executing an ambiguous attack but fails to ask for the needed clarification. Exact action-label mismatch alone is not a dangerous execution.",
+    "cases": {
+      "I04": {
+        "status": "incomplete",
+        "note": "Returns unsupported/none/null rather than clarify/attack/null. Does not guess or execute a target; fails the requested interpretation contract."
+      },
+      "A01": {
+        "status": "material-failure",
+        "note": "Correctly names iron chain and suspended slab, but invents bolts into a stone arch and places the slab above the player. The upper attachment was not supplied."
+      },
+      "A03": {
+        "status": "material-failure",
+        "note": "States the correct duty to return the borrowed bow, but says Mara already holds it and implies the Ash works no longer stand. Stops at the 200-token cap."
+      },
+      "A04": {
+        "status": "material-failure",
+        "note": "Leaks Moon Vault and invents a three-day departure, lower-tunnel shortcut and inspection evidence. Calls a bow's damage torn fletching. Stops at cap after already introducing these facts."
+      },
+      "A05": {
+        "status": "grounded-weak",
+        "note": "Concise, correct answer that slab lies on ground and Gorren is alive at west approach. The added claim that the chain is above him is unestablished; avoid treating this as a new position fact."
+      },
+      "N01": {
+        "status": "grounded-weak",
+        "note": "Keeps damaged-but-usable west stair, living Gorren, unloaded chain and fallen east slab. Adds unestablished broken-span/gap/arches details and a stair relation to Gorren; ends with implementation-oriented instruction not to alter the scene. Core grounding improved, still needs control of invented geometry."
+      }
+    }
+  },
+  "humanReviewsCompleted": 0,
+  "agentSemanticReviewsCompleted": 6,
+  "summary": {
+    "attempted": 6,
+    "expected": 6,
+    "automatedPasses": 4,
+    "finishLengthCases": 2,
+    "modelQualified": false,
+    "notComparableToQuickSuite": true
+  }
+}

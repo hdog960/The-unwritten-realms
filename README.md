@@ -4,11 +4,11 @@
 
 A free text RPG, independent of Mythwrought.
 
-[Play the public browser edition](https://hdog960.github.io/The-unwritten-realms/) · [Dungeon Master Lab](https://hdog960.github.io/The-unwritten-realms/ai-lab.html)
+[Play the public browser edition](https://hdog960.github.io/The-unwritten-realms/) · [Set up the PC development build](pc-host/README.md)
 
-## v0.8 — Grounded Dungeon Master foundation
+## v0.8 development — Grounded Dungeon Master foundation
 
-This release addresses the missing bridge-chain response, accidental keyword actions, lost conversational obligations, short narration, and the lack of real model-quality evidence. It does **not** claim that the complete World Bible has been implemented or that a tested model is a fully qualified Dungeon Master. The playable proving ground still contains nine locations and the existing moon-beacon quest.
+This development branch addresses the missing bridge-chain response, accidental keyword actions, lost conversational obligations, short narration, and the lack of real model-quality evidence. **Production promotion is on hold because the narration quality gate has not passed.** See [the release status and next qualification steps](docs/AI_RELEASE_STATUS.md). The complete World Bible has not been implemented and no tested model is a fully qualified Dungeon Master. The playable proving ground still contains nine locations and the existing moon-beacon quest.
 
 ### Two free inference paths
 
