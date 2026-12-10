@@ -8,6 +8,7 @@ import {createPCHost} from '../pc-host/server.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "dist");
 const types = { ".html":"text/html", ".js":"text/javascript", ".json":"application/json", ".webmanifest":"application/manifest+json", ".svg":"image/svg+xml", ".css":"text/css" };
+const actionAttemptSchema=format=>format?.oneOf?.find(variant=>variant.properties?.mode?.const==='attempt')||format;
 const server=createServer(async (req,res)=>{
   const path = decodeURIComponent(new URL(req.url,"http://localhost").pathname);
   const filename=resolve(root, "."+ (path === "/" ? "/index.html" : path));
@@ -97,10 +98,15 @@ try {
   await page.locator('[data-panel="journal"]').click();
   await page.locator("#import-save").setInputFiles({name:"unwritten-backup.json",mimeType:"application/json",buffer:Buffer.from(backup)});
   // File.text() and the confirmation run asynchronously after the change event;
-  // wait for the actual restored state rather than racing the event handler.
-  await page.waitForFunction(() => document.querySelector("#turn-text")?.textContent === "TURN 2", null, {timeout:10000});
+  // both adventures are on turn 2, so only import completion distinguishes them.
+  await page.waitForFunction(() => document.querySelector("#save-status")?.textContent.includes("Adventure restored and saved."), null, {timeout:10000});
   assert.match(await page.locator("#save-status").innerText(),/Adventure restored and saved/);
   assert.match(await page.locator("#turn-text").innerText(),/TURN 2/);
+  const importedSave=await page.evaluate(()=>JSON.parse(localStorage.getItem("unwritten-realms-save-v1")));
+  assert.equal(importedSave.scene,"bridge");
+  assert.equal(importedSave.flags.ogre,"charmed");
+  assert.deepEqual(importedSave.flags,JSON.parse(backup).flags,"The imported bridge state must replace the equally numbered hide/peek turn");
+  assert.match(await page.locator("#location").innerText(),/Broken Bridge/);
   await page.evaluate(() => {
     const key="unwritten-realms-save-v1";
     const saved=JSON.parse(localStorage.getItem(key));
@@ -263,7 +269,7 @@ try {
     if(endpoint==='/api/chat'){
       const body=JSON.parse(options.body);pcRequests.push(body);
       const isReview=Boolean(body.format?.properties?.verdict);
-      const isPlan=Boolean(body.format?.properties?.mode);
+      const isPlan=Boolean(actionAttemptSchema(body.format)?.properties?.mode);
       const review=pcReviewMode==='reject'?'{"verdict":"reject","issues":[{"category":"physical_relation","quote":"The slab supports the chain"}]}':'{"verdict":"accept","issues":[]}';
       const prose=pcReviewMode==='accept'?'The iron chain is attached to the bridge hoist. It supports a heavy stone slab above the east landing.':'The slab supports the chain, which hangs loosely over the far side of the bridge.';
       const planText=typeof pcPlanResponse==='string'?pcPlanResponse:JSON.stringify(pcPlanResponse);
@@ -310,7 +316,7 @@ try {
     pcReviewMode='accept';
     const savedPCState=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('unwritten-realms-save-v1')));
     const physicalPCState=s=>({scene:s.scene,hp:s.hp,gold:s.gold,inventory:s.inventory,flags:s.flags,visited:s.visited});
-    const pcPlanRequests=()=>pcRequests.filter(request=>request.format?.properties?.mode);
+    const pcPlanRequests=()=>pcRequests.filter(request=>actionAttemptSchema(request.format)?.properties?.mode);
 
     // The real PC UI sends the new bounded action schema. A harmless unfamiliar
     // phrasing executes immediately while preserving the exact player message.
@@ -323,14 +329,28 @@ try {
     assert.equal(pcPlanRequests().length,plansBeforeNatural+1,'Unfamiliar language must reach the PC structured interpreter');
     const planRequest=pcPlanRequests().at(-1);
     assert.match(planRequest.messages.at(-1).content,/I squint at that rusty loop\./);
-    assert.ok(planRequest.format.properties.mode.enum.includes('attempt'));
-    assert.equal(planRequest.format.additionalProperties,false);
-    const planStepSchema=planRequest.format.properties.steps.items;
-    assert.equal(planStepSchema.additionalProperties,false);
-    assert.ok(planStepSchema.properties.capability.enum.includes('observe'));
-    assert.ok(planStepSchema.properties.target.enum.includes('bridge.chain'));
-    assert.ok(planStepSchema.properties.target.enum.includes('route.fortress'),'A known route remains an identifiable attempt even while Gorren blocks it');
-    assert.ok(!planStepSchema.properties.target.enum.includes('the old bridge hoist\'s rusted iron chain'));
+    const attemptSchema=actionAttemptSchema(planRequest.format);
+    assert.ok(attemptSchema.properties.mode.const==='attempt'||attemptSchema.properties.mode.enum?.includes('attempt'));
+    assert.equal(attemptSchema.additionalProperties,false);
+    const planStepSchema=attemptSchema.properties.steps.items;
+    const stepVariants=planStepSchema.oneOf||[planStepSchema];
+    assert.ok(stepVariants.length>0,'The schema must describe available action-target groups');
+    for(const variant of stepVariants){
+      assert.equal(variant.additionalProperties,false);
+      assert.ok(Array.isArray(variant.properties?.capability?.enum));
+      assert.ok(Array.isArray(variant.properties?.target?.enum));
+    }
+    const stepCapabilities=new Set(stepVariants.flatMap(variant=>variant.properties.capability.enum));
+    const stepTargets=new Set(stepVariants.flatMap(variant=>variant.properties.target.enum));
+    const allowsPair=(capability,target)=>stepVariants.some(variant=>
+      variant.properties.capability.enum.includes(capability)&&variant.properties.target.enum.includes(target));
+    assert.ok(stepCapabilities.has('observe'));
+    assert.ok(stepTargets.has('bridge.chain'));
+    assert.ok(stepTargets.has('route.fortress'),'A known route remains an identifiable attempt even while Gorren blocks it');
+    assert.ok(!stepTargets.has('the old bridge hoist\'s rusted iron chain'));
+    assert.ok(allowsPair('observe','bridge.chain'),'The scene chain is an observable target');
+    assert.ok(allowsPair('move','route.fortress'),'The known fortress route remains a travel attempt');
+    assert.equal(allowsPair('move','bridge.chain'),false,'The generation schema itself must exclude invalid capability-target pairings');
     const naturallyResolved=await savedPCState();
     assert.equal(naturallyResolved.history.at(-2).text,unfamiliarAction);
     assert.equal(naturallyResolved.flags.bridgeInspected,true);

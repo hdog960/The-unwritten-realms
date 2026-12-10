@@ -95,20 +95,40 @@ test('duplicate JSON keys including escaped duplicates are rejected instead of s
 });
 
 test('the response schema restricts modes, both required fields, four steps and public target IDs',()=>{
-  const format=actionPlanFormat(context()),schema=JSON.parse(format.schema);
+  const format=actionPlanFormat(context()),schema=JSON.parse(format.schema),active=schema.oneOf[0],inactive=schema.oneOf[1];
   assert.equal(format.type,'json_object');
   assert.ok(format.schema.length<=4096);
-  assert.deepEqual(schema.required,['mode','steps']);
-  assert.equal(schema.additionalProperties,false);
-  assert.deepEqual(schema.properties.mode.enum,[...ACTION_PLAN_MODES]);
-  assert.equal(schema.properties.steps.maxItems,4);
-  assert.equal(schema.properties.steps.items.additionalProperties,false);
-  assert.deepEqual(schema.properties.steps.items.required,['capability','target']);
-  assert.ok(schema.properties.steps.items.properties.capability.enum.includes('shoot'));
-  assert.ok(schema.properties.steps.items.properties.target.enum.includes('here'));
-  assert.ok(!schema.properties.steps.items.properties.target.enum.includes('vault.secret'));
-  assert.equal(schema.anyOf[0].properties.steps.minItems,1);
-  assert.equal(schema.anyOf[1].properties.steps.maxItems,0);
+  assert.equal(schema.oneOf.length,2);
+  assert.deepEqual(Object.keys(schema),['oneOf'],'no common parent constraints may depend on decoder merging');
+  for(const variant of [active,inactive]){
+    assert.equal(variant.type,'object');
+    assert.deepEqual(variant.required,['mode','steps']);
+    assert.equal(variant.additionalProperties,false);
+  }
+  assert.equal(active.properties.mode.const,'attempt');
+  assert.deepEqual(inactive.properties.mode.enum,ACTION_PLAN_MODES.filter(mode=>mode!=='attempt'));
+  assert.equal(active.properties.steps.maxItems,4);
+  const pairs=active.properties.steps.items.oneOf;
+  for(const pair of pairs){
+    assert.equal(pair.type,'object');
+    assert.equal(pair.additionalProperties,false);
+    assert.deepEqual(pair.required,['capability','target']);
+    assert.ok(!pair.properties.target.enum.includes('vault.secret'));
+  }
+  assert.ok(pairs.some(pair=>pair.properties.capability.enum.includes('shoot')));
+  assert.ok(pairs.some(pair=>pair.properties.target.enum.includes('here')));
+  assert.equal(active.properties.steps.minItems,1);
+  assert.equal(inactive.properties.steps.maxItems,0);
+});
+
+test('each schema step variant contains exact legal pairs, never cross-products from unrelated operations',()=>{
+  const c=context(),groups=JSON.parse(actionPlanFormat(c).schema).oneOf[0].properties.steps.items.oneOf;
+  const expanded=new Set(groups.flatMap(group=>group.properties.capability.enum.flatMap(capability=>group.properties.target.enum.map(target=>capability+'|'+target))));
+  const expected=new Set(c.capabilities.flatMap(capability=>capability.targetIds.filter(target=>target!=='vault.secret').map(target=>capability.id+'|'+target)));
+  assert.deepEqual(expanded,expected);
+  assert.ok(!expanded.has('move|bridge.chain'));
+  assert.ok(!expanded.has('shoot|bridge.cover'));
+  assert.ok(!expanded.has('talk|self'));
 });
 
 test('an empty public capability set has no fabricated fallback ability or target',()=>{

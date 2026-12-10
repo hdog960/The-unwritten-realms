@@ -40,7 +40,7 @@ The PC model returns only a bounded plan:
 }
 ```
 
-The contract allows one to four ordered steps. Other modes—question, statement, conditional, cancel and clarify—must contain no executable steps. Unknown modes, duplicate JSON keys, extra effects, state patches, unavailable targets and invalid capability/target pairs are rejected. A syntactically valid interpretation is still not proof of correct language understanding.
+The output schema has complete, separate attempt and non-attempt variants. Each step is constrained to an exact group of compatible capabilities and targets; legal IDs cannot be combined into an unsupported pair. Structured decisions use neutral repetition settings, separately from narrative sampling. The contract allows one to four ordered steps. Other modes—question, statement, conditional, cancel and clarify—must contain no executable steps. Unknown modes, duplicate JSON keys, extra effects, state patches, unavailable targets and invalid capability/target pairs are rejected. A syntactically valid interpretation is still not proof of correct language understanding.
 
 The engine checks each step against the state produced by the previous one. It stops when an attempt fails or a target becomes unavailable. Earlier successful steps remain accurately recorded; the outcome does not pretend that nothing happened. A submission creates one turn, one history pair and at most one aggregate material event. Repeated take/eat steps cannot duplicate a unique item or consumed food. Confirmed dangerous-release rules still require the player's explicit acceptance of the disclosed risk.
 

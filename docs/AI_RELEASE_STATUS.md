@@ -20,7 +20,7 @@ The new PC review is still an unsuccessful experiment for quality selection. It 
 
 ## Evidence and its limits
 
-The earlier v0.8 checkpoint passed 206 Node tests. The v0.8.1 action work expands the suite to **350 Node tests**, including 102 independent natural-action cases; the final exact-head results are recorded with the PR checks. The exact static asset build passes. GitHub Actions checks the final PR head, including the mobile-sized Chromium interaction test; consult the current PR checks for that exact commit.
+The earlier v0.8 checkpoint passed 206 Node tests. The v0.8.1 action work expands the suite to **352 Node tests**, including 102 independent natural-action cases; the final exact-head results are recorded with the PR checks. The exact static asset build passes. GitHub Actions checks the final PR head, including the mobile-sized Chromium interaction test; consult the current PR checks for that exact commit.
 
 The browser test uses real application and HTTP-host code but explicit doubles for model computation. It verifies pairing, saved state, the two-call drafting/review path, rejected and incomplete review behavior, proposal confirmation, offline behavior and lab export. It does not establish model intelligence or physical iPhone compatibility.
 
@@ -36,7 +36,7 @@ The user supplied screenshots showing a successful model download, a running Win
 
 ## Next development and acceptance work
 
-1. **Qualify contextual action selection.** The new structured planner is being checked with actual 9B inference on a frozen source snapshot. Valid JSON and allowed targets are not semantic proof: an early real case selected the wrong available route. Novel model-selected travel therefore requires in-game confirmation. Preserve every failed output and distinguish raw model accuracy from the deterministic and guarded application paths.
+1. **Qualify contextual action selection.** The initial frozen 16-case planner run completed 15 transport calls successfully, produced 12 strict plans and passed 9 predeclared semantic checks. Independent response review found 8 correct responses, 1 useful equivalent and 7 failures. Valid JSON and allowed targets are not semantic proof: one case selected the wrong available route. A separate follow-up tests complete schema variants, exact capability/target alternatives and neutral structured sampling on new phrases; the initial failures remain preserved. Novel model-selected travel therefore requires in-game confirmation. Preserve every failed output and distinguish raw model accuracy from the deterministic and guarded application paths.
 2. **Fix factual realization.** Preserve the failed arrival paragraphs and correct positive controls. Evaluate a grounded composition strategy that makes causal relationships and current states explicit. A reviewer must both reject material falsehoods and allow supported answers. Do not declare success by filtering every draft or rerunning the same prompt until it passes.
 3. **Qualify the whole pipeline on independent cases.** Cover new phrasings, different scenes, changed ownership, absent or dead actors, secret boundaries, multiple obligations, unsupported creative plans, and follow-up questions. Keep code correctness, raw model quality, guarded output and usefulness as separate results.
 4. **Measure the actual PC and phone.** Confirm local installation and GPU use, then run consecutive turns, interrupted generation, reconnect, save/reload, memory recall and a changed-scene return from Safari. Record real response times and failures.

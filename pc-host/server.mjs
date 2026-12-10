@@ -52,7 +52,7 @@ function validSchema(schema,depth=0){
  if(schema.required!==undefined&&(!Array.isArray(schema.required)||schema.required.length>32||schema.required.some(x=>typeof x!=='string'||!Object.hasOwn(schema.properties||{},x))))return false;
  if(schema.additionalProperties!==undefined&&typeof schema.additionalProperties!=='boolean')return false;
  if(schema.enum!==undefined&&(!Array.isArray(schema.enum)||!schema.enum.length||schema.enum.length>64||schema.enum.some(x=>!['string','number','boolean'].includes(typeof x)&&x!==null)))return false;
- for(const key of ['anyOf','oneOf','allOf'])if(schema[key]!==undefined&&(!Array.isArray(schema[key])||!schema[key].length||schema[key].length>8||schema[key].some(x=>!validSchema(x,depth+1))))return false;
+ for(const key of ['anyOf','oneOf','allOf'])if(schema[key]!==undefined&&(!Array.isArray(schema[key])||!schema[key].length||schema[key].length>64||schema[key].some(x=>!validSchema(x,depth+1))))return false;
  for(const key of ['description','title'])if(schema[key]!==undefined&&(typeof schema[key]!=='string'||schema[key].length>512))return false;
  for(const key of ['minLength','maxLength','minItems','maxItems'])if(schema[key]!==undefined&&(!Number.isSafeInteger(schema[key])||schema[key]<0||schema[key]>4096))return false;
  for(const key of ['minimum','maximum'])if(schema[key]!==undefined&&!Number.isFinite(schema[key]))return false;
@@ -85,9 +85,14 @@ function generationRequest(body,modelId){
  const promptBytes=messages.reduce((count,message)=>count+Buffer.byteLength(message.content,'utf8'),0);
  if(promptChars>PC_LIMITS.maxPromptChars||promptBytes+maxTokens+PC_LIMITS.templateReserve>PC_LIMITS.contextTokens)throw fail(413,'CONTEXT_TOO_LARGE','The required facts exceed the PC model context budget. No facts were truncated.');
  const format=ollamaFormat(body.responseFormat);
- const options={num_ctx:PC_LIMITS.contextTokens,num_predict:maxTokens,temperature,top_p:0.8,presence_penalty:1.5,...(body.seed!==undefined?{seed:body.seed}:{})};
+ // Exact IDs, repeated JSON keys and repeated targets are correct in a plan.
+ // Narrative diversity penalties must not bias these constrained decisions.
+ const structured=format!==undefined;
+ const presencePenalty=structured?0:1.5;
+ const options={num_ctx:PC_LIMITS.contextTokens,num_predict:maxTokens,temperature,top_p:0.8,presence_penalty:presencePenalty,
+  ...(structured?{repeat_penalty:1}:{}),...(body.seed!==undefined?{seed:body.seed}:{})};
  return {payload:{model:modelId,messages:messages.map(({role,content})=>({role,content})),stream:false,think:false,truncate:false,shift:false,keep_alive:'5m',options,...(format!==undefined?{format}:{})},
-  appliedGeneration:{maxTokens,temperature,topP:0.8,presencePenalty:1.5,enableThinking:false,contextTokens:PC_LIMITS.contextTokens,maxPromptChars:PC_LIMITS.maxPromptChars,promptChars,promptBytes,templateReserve:PC_LIMITS.templateReserve,...(body.seed!==undefined?{seed:body.seed}:{})}};
+  appliedGeneration:{maxTokens,temperature,topP:0.8,presencePenalty,...(structured?{repeatPenalty:1}:{}),enableThinking:false,contextTokens:PC_LIMITS.contextTokens,maxPromptChars:PC_LIMITS.maxPromptChars,promptChars,promptBytes,templateReserve:PC_LIMITS.templateReserve,...(body.seed!==undefined?{seed:body.seed}:{})}};
 }
 
 // fetchImpl and timeouts are dependency-injection hooks for local unit tests.

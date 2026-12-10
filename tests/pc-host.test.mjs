@@ -5,6 +5,8 @@ import {mkdtemp,writeFile,mkdir,symlink,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {createPCHost,PC_LIMITS} from '../pc-host/server.mjs';
+import {newGame,applyAction,actionContext} from '../game.js';
+import {buildActionPlanPrompt,actionPlanFormat} from '../action-plan.js';
 
 const answer={model:'qwen3.5:9b',message:{role:'assistant',content:'The iron chain remains attached to the hoist.'},done:true,done_reason:'stop',prompt_eval_count:120,eval_count:18,load_duration:2000000000,prompt_eval_duration:300000000,eval_duration:400000000,total_duration:2700000000};
 const response=value=>new Response(JSON.stringify(value),{headers:{'Content-Type':'application/json'}});
@@ -107,8 +109,15 @@ test('structured intent output accepts nested JSON schema without granting tools
  const fixture=await setup(t);const token=await fixture.pair();
  const schema={type:'object',properties:{kind:{type:'string',enum:['inspect','move','talk','clarify']},details:{type:'object',properties:{target:{type:'string'}},required:['target'],additionalProperties:false}},required:['kind','details'],additionalProperties:false};
  for(const responseFormat of [{type:'json_object',schema:JSON.stringify(schema)},{type:'json_schema',json_schema:{name:'proposal',strict:true,schema}}]){
-  assert.equal((await fixture.request('/api/dm/generate',{method:'POST',token,body:{...prompt('Interpret an inspection.'),responseFormat}})).status,200);
-  assert.deepEqual(fixture.calls.filter(call=>call.url.endsWith('/api/chat')).at(-1).payload.format,schema);
+  const result=await fixture.request('/api/dm/generate',{method:'POST',token,body:{...prompt('Interpret an inspection.'),responseFormat}});
+  assert.equal(result.status,200);
+  const applied=await result.json();
+  const sent=fixture.calls.filter(call=>call.url.endsWith('/api/chat')).at(-1).payload;
+  assert.deepEqual(sent.format,schema);
+  assert.equal(sent.options.presence_penalty,0,'Exact structured identifiers must not be penalized for repetition');
+  assert.equal(sent.options.repeat_penalty,1);
+  assert.equal(applied.appliedGeneration.presencePenalty,0);
+  assert.equal(applied.appliedGeneration.repeatPenalty,1);
  }
  const invalid=await fixture.request('/api/dm/generate',{method:'POST',token,body:{...prompt('Interpret.'),responseFormat:{type:'json_object',schema:{$ref:'https://attacker.example/schema'}}}});assert.equal(invalid.status,400);
 });
@@ -117,6 +126,24 @@ test('successive requests never inherit earlier chat from the host',async t=>{
  for(const input of ['OLDER_EVENT_SENTINEL','CURRENT_CANONICAL_ONLY'])assert.equal((await fixture.request('/api/dm/generate',{method:'POST',token,body:prompt(input)})).status,200);
  const last=fixture.calls.filter(call=>call.url.endsWith('/api/chat')).at(-1).payload;
  assert.equal(last.messages.length,2);assert.ok(!JSON.stringify(last).includes('OLDER_EVENT_SENTINEL'));
+});
+test('the full bridge action schema reaches Ollama with exact capability-target alternatives',async t=>{
+ const fixture=await setup(t);const token=await fixture.pair();
+ let state=applyAction(newGame(),'Approach the bridge').state;
+ state=applyAction(state,'Examine the hoist').state;
+ const context=actionContext(state),format=actionPlanFormat(context),schema=JSON.parse(format.schema);
+ const attempt=schema.oneOf.find(variant=>variant.properties.mode.const==='attempt');
+ assert.ok(attempt.properties.steps.items.oneOf.length>8,'The bridge needs the complete pair catalog, not a shortened schema');
+ const result=await fixture.request('/api/dm/generate',{method:'POST',token,body:{
+  messages:buildActionPlanPrompt('I inspect the hoist.',context),maxTokens:260,temperature:0,responseFormat:format}});
+ assert.equal(result.status,200);
+ const sent=fixture.calls.filter(call=>call.url.endsWith('/api/chat')).at(-1).payload;
+ assert.deepEqual(sent.format,schema);
+ assert.equal(sent.options.presence_penalty,0);
+ assert.equal(sent.options.repeat_penalty,1);
+ const tooMany={oneOf:Array.from({length:65},()=>({type:'string'}))};
+ const invalid=await fixture.request('/api/dm/generate',{method:'POST',token,body:{...prompt('Interpret.'),responseFormat:{type:'json_object',schema:tooMany}}});
+ assert.equal(invalid.status,400,'Alternative counts remain bounded independently of content');
 });
 test('upstream failure returns a bounded error without leaking local internals',async t=>{
  const fixture=await setup(t,{fetchImpl:async()=>{throw new Error('SECRET C:\\Users\\name\\models internal error');}});const token=await fixture.pair();
