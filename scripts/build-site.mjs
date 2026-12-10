@@ -5,7 +5,8 @@ import { dirname, join, posix } from "node:path";
 
 const assets=[
   "index.html", "app.js", "game.js", "narration.js", "ai-safety.js",
-  "ai-attempt.js", "mobile-llm.js", "ai-worker.js", "sw.js", "manifest.webmanifest", "icon.svg"
+  "ai-attempt.js", "mobile-llm.js", "ai-worker.js", "world-memory.js", "dm-context.js", "save-store.js", "pc-client.js",
+  "ai-benchmark.js", "ai-lab.html", "ai-lab.js", "ai-lab.css", "sw.js", "manifest.webmanifest", "icon.svg"
 ];
 const required=new Set(assets);
 const dist="dist";
@@ -26,8 +27,10 @@ async function main(){
     const code=await readFile(file,"utf8");
     for(const match of code.matchAll(/\b(?:from\s+|import\s*\(\s*)["'](\.[^"']+)["']/g))assertPackaged(file,match[1]);
   }
-  const html=await readFile("index.html","utf8");
-  for(const match of html.matchAll(/\b(?:src|href)=["'](\.[^"']+)["']/g))assertPackaged("index.html",match[1]);
+  for(const file of assets.filter(x=>x.endsWith(".html"))){
+    const html=await readFile(file,"utf8");
+    for(const match of html.matchAll(/\b(?:src|href)=["'](\.[^"']+)["']/g))assertPackaged(file,match[1]);
+  }
   const sw=await readFile("sw.js","utf8");
   const shellMatch=sw.match(/const SHELL = (\[[^;]+\]);/);
   if(!shellMatch)throw new Error("Service worker shell list missing");

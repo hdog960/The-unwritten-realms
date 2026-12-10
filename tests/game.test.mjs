@@ -35,10 +35,15 @@ test("ogre can be bargained with, opens the keep", () => {
   s = act(s, "I cross to the fortress");
   assert.equal(s.scene, "fortress");
 });
-test("creative use of chain can resolve ogre", () => {
+test("a hoist operation uses actual gear and preserves the warned ogre", () => {
   let s = act(newGame(), "I approach the bridge");
-  s = act(s, "I shoot the chain above the ogre");
-  assert.equal(s.flags.ogre, "fled");
+  s.inventory.push('Rope');
+  s = act(s, "Examine the hoist");
+  s = act(s, "Warn the ogre about the slab");
+  s = act(s, "Lower the slab with the hoist");
+  assert.equal(s.flags.ogre, "guarding");
+  assert.equal(s.flags.bridgeSlab,'lowered');
+  assert.equal(s.flags.ogreWarned,true);
   assert.equal(s.hp, 30);
 });
 test("forest route and hunter are reachable", () => {
@@ -91,10 +96,17 @@ test("hunter stew heals eight without exceeding maximum", () => {
   s = act(s, "eat some stew");
   assert.equal(s.hp, 22);
 });
-test("unknown free-form input gets experimental improvisation prompt", () => {
+test("unknown free-form input stays unresolved and requests a grounded clarification", () => {
+  const start=newGame();
   const r = applyAction(newGame(), "I paint a dragon with starlight on my shield");
   assert.equal(r.freeform, true);
-  assert.ok(promptFor(r)[1].content.includes("ANY action"));
+  assert.deepEqual(r.state.inventory,start.inventory);
+  assert.equal(r.event,null);
+  assert.match(r.outcome,/not been carried out|cannot resolve/i);
+  const prompt=promptFor(r);
+  assert.match(prompt[0].content,/do not invent objects/i);
+  assert.match(prompt[0].content,/unresolved.*ask a useful question/i);
+  assert.ok(prompt[1].content.includes(r.outcome));
 });
 
 test("looking toward another road does not teleport the player", () => {
@@ -102,19 +114,24 @@ test("looking toward another road does not teleport the player", () => {
   assert.equal(r.state.scene, "crossroads");
   assert.equal(r.state.turn, 1);
 });
-test("plain language narrator prompt stays short and anchored", () => {
-  const r = applyAction(newGame(), "I walk toward the bridge");
+test("detailed DM prompt preserves the result within the small model budget", () => {
+  const state=newGame();state.history.push({role:'narrator',text:'UNRELATED_DISPLAY_HISTORY_SENTINEL'});
+  const r = applyAction(state, "I walk toward the bridge");
   const prompt = promptFor(r);
-  assert.ok(prompt[0].content.includes("plain English"));
+  assert.match(prompt[0].content,/Dungeon Master.*100–160 words/);
+  assert.match(prompt[0].content,/position, atmosphere, visible objects, people and available routes/);
   assert.ok(prompt[1].content.includes("Confirmed outcome:"));
   assert.ok(prompt[1].content.includes("Broken Bridge"));
+  assert.ok(prompt[1].content.includes(r.outcome));
+  assert.ok(prompt.reduce((total,message)=>total+message.content.length,0)<=2600);
+  assert.ok(prompt.every(message=>!message.content.includes('UNRELATED_DISPLAY_HISTORY_SENTINEL')));
 });
 
 test("examining the overhead chain reveals relevant detail without changing world state",()=>{
  const s=act(newGame(),"I approach the bridge");
  const r=applyAction(s,"I observe the chain over its head");
- assert.match(r.outcome,/rusted chain/);
- assert.match(r.outcome,/masonry/);
+ assert.match(r.outcome,/rusted iron chain/);
+ assert.match(r.outcome,/heavy slab/);
  assert.equal(r.state.flags.ogre,"guarding");
  assert.equal(r.state.hp,s.hp);
  assert.equal(r.state.gold,s.gold);
@@ -125,7 +142,7 @@ test("examining the overhead chain reveals relevant detail without changing worl
 test("bridge arrival, current scene facts, inspection and AI prompt agree on chain",()=>{
  const entered=applyAction(newGame(),"I approach the bridge");
  const facts=visibleSceneDetails(entered.state);
- assert.match(facts,/chain hangs above the ogre/);
+ assert.match(facts,/chain supports a heavy slab/);
  assert.ok(entered.outcome.includes(facts));
  assert.ok(prompts(entered.state).some(x=>x.includes("chain")));
  const existing=loadGame(JSON.stringify(entered.state));
@@ -133,8 +150,9 @@ test("bridge arrival, current scene facts, inspection and AI prompt agree on cha
  const inspected=applyAction(existing,"I observe the chain over its head");
  assert.ok(inspected.outcome.includes(facts));
  assert.ok(promptFor(inspected)[1].content.includes(facts));
- const escaped=applyAction(inspected.state,"I shoot the chain above the ogre");
- assert.equal(escaped.state.flags.ogre,"fled");
- assert.equal(visibleSceneDetails(escaped.state),"");
- assert.ok(!prompts(escaped.state).some(x=>x.includes("chain")));
+ const passed=applyAction(inspected.state,"Pay the ogre three crowns");
+ assert.equal(passed.state.flags.ogre,"paid");
+ assert.ok(visibleSceneDetails(passed.state).includes(facts));
+ assert.match(visibleSceneDetails(passed.state),/stands clear/);
+ assert.ok(prompts(passed.state).some(x=>x.includes("chain")));
 });

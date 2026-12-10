@@ -7,8 +7,11 @@ test("sole narrator receives canonical consequences",()=>{
  assert.match(prompt[0].content,/Never change health/);
  assert.match(prompt[1].content,/Confirmed outcome:/);
 });
-test("all runtime selections use only WebLLM 360M",()=>{
+test("ordinary adventure keeps 360M and retired inference modes stay absent",()=>{
  const worker=readFileSync(new URL("../ai-worker.js",import.meta.url),"utf8");
+ const app=readFileSync(new URL("../app.js",import.meta.url),"utf8");
  assert.match(worker,/SmolLM2-360M-Instruct-q4f16_1-MLC/);
  assert.doesNotMatch(worker,/135M|transformers|createCpu360Pipeline/);
+ assert.match(app,/worker.postMessage\(\{type:"init"\}\)/);
+ assert.doesNotMatch(app,/profileId:\s*['"]qwen/);
 });

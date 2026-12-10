@@ -2,26 +2,52 @@
 
 **Your words. Your world. Your legend.**
 
-Free mobile-first text RPG, independent of Mythwrought.
+A free text RPG, independent of Mythwrought.
 
-Play: https://hdog960.github.io/The-unwritten-realms/
+[Play the public browser edition](https://hdog960.github.io/The-unwritten-realms/) · [Dungeon Master Lab](https://hdog960.github.io/The-unwritten-realms/ai-lab.html)
 
-## v0.7 — Unified AI Engine
+## v0.8 — Grounded Dungeon Master foundation
 
-The only AI narrator is SmolLM2-360M-Instruct-q4f16_1-MLC via pinned WebLLM 0.2.89, on-device WebGPU. The 135M, clear-writing selection, ONNX CPU backend and experimental consent menu are retired. Normal startup automatically prepares the narrator; first use downloads model files. Browser-managed model caches can be evicted. Shader-f16 and Worker availability are required. No paid inference API or external inference server.
+This release addresses the missing bridge-chain response, accidental keyword actions, lost conversational obligations, short narration, and the lack of real model-quality evidence. It does **not** claim that the complete World Bible has been implemented or that a tested model is a fully qualified Dungeon Master. The playable proving ground still contains nine locations and the existing moon-beacon quest.
 
-The deterministic world engine remains the authority for stats, inventory, quests and location. It saves each action before inference and retains canonical narration on unclear output. Failed initialization or generation pauses the narrator, leaves the adventure playable, and requires an explicit retry; no smaller model is substituted. The schema-1 save, manifest, icon, existing Home Screen identity, undo and export/restore remain unchanged.
+### Two free inference paths
 
-The release candidate retains the previously implemented 1024 context, 128 prefill and 64 output-token profile. Physical iPhone 17 Pro Max load, cache reuse, repeated generation, and memory reliability are **not certified by CI**. Test on the physical Home Screen installation before calling the narrator production-qualified.
+The public GitHub Pages edition keeps the previously requested SmolLM2 360M default, using pinned WebLLM 0.2.89. Its small mobile allocation remains 1,024 context tokens and 128-token prefill, while output can now reach 256 tokens. It starts automatically when Worker/WebGPU/shader-f16 are available. The retired 135M and writing-mode menus remain absent. A newer or larger model is never silently substituted.
+
+The **Windows PC edition** serves the same game to the phone over private Wi-Fi and runs an allowlisted local model in Ollama. Its default candidate is `qwen3.5:9b`; `qwen3.5:4b` is an explicit operator choice for a smaller trial. Neither path requires a paid inference API, account or per-turn fee. Model downloads, local storage and sufficient computer resources are still needed. PC mode requires the computer to stay on and reachable.
+
+[PC setup and launcher instructions](pc-host/README.md) explain installing the free prerequisites, launching the local game and pairing the phone. Ollama stays on loopback; only the constrained game host is shared on the private network. The public HTTPS site does not directly contact a private HTTP Ollama endpoint. Browser saves belong to each game address: export from the public site, then restore at the PC address to continue the same adventure.
+
+### What the game now records
+
+World events, explicit promises and witnessed player statements are saved separately from the rolling 60-entry chat display. Events preserve their source scene, affected entities, actual changes, original player wording and any confirmed model interpretation. Statements remain claims rather than objective truth. A loaded legacy save has an explicit historical boundary; missing events are not invented.
+
+The bridge chain, peg, brake and slab retain their distinct state after negotiation, departure, reload, repair or release. Inspection describes their current state. Shots require owned equipment and ammunition; an ordinary arrow cannot sever sound iron links. Questions, negations, reported speech and conditional plans cannot directly commit embedded attacks or payments. Unsafe fictional actions remain possible when their specific danger has been disclosed and deliberately accepted.
+
+The engine still supports a limited set of authored affordances. Complex unsupported plans stay unresolved; model-proposed movement, conversation or inspection requires player confirmation before commitment. The complete Bible combat, skills, geography and branching campaign are future implementation work.
+
+### Narration and saves
+
+The model receives its DM role, relevant current facts, the resolved outcome and selected whole memory records. Major arrivals request useful detail; direct questions request a proportionate answer. Required facts are never silently sliced to fit the context. WebLLM counts actual content tokens with a separate estimated template allowance; the PC host uses a conservative byte budget and explicit no-truncation settings.
+
+Generated prose cannot mutate inventory, health, locations or event records. The authoritative outcome remains visible beneath rewritten prose. The readability check catches formatting/repetition problems; it is **not** a semantic truth validator. Fluent factual errors are still a qualification risk, documented in the actual model evidence.
+
+An action is published only after its authoritative save succeeds. Quota errors leave the previous world intact. Unreadable saves are preserved for recovery instead of being overwritten. Schema-1 saves, export/restore, undo, the manifest and the existing Home Screen identity remain compatible. The serialized save has a 4 MiB character limit; consequential memory is not pruned to fit it. Export backups before clearing browser data or changing addresses.
+
+## Qualification and evidence
+
+The lab explicitly loads a browser candidate or connects to the paired PC, then runs 12 quick or 25 extended fixed probes. It exports raw responses, prompts, model/runtime settings, timing and review notes, including partial failed runs. It does not read adventure saves, switch the main game model or certify quality from a keyword score.
+
+- [Qualification method and boundaries](docs/AI_QUALIFICATION.md)
+- [Actual local inference evidence, provenance and semantic review](docs/ai-evidence/README.md)
+- [PC setup, hardware boundaries and troubleshooting](pc-host/README.md)
+
+Real CPU inference, automated engine tests, mocked browser lifecycle tests and a physical iPhone playtest are different evidence. None is silently substituted for another. A complete target-device playtest remains necessary before claiming production AI quality.
 
 ## Development
 
-Run npm test (builds the exact Pages artifact and runs Node tests). The PR quality workflow also runs real Chromium mobile-sized interaction tests against dist, with mocked GPU worker handoff. Those checks do not execute physical iPhone inference.
+Use Node.js 22 or newer. `npm test` builds the exact Pages artifact and runs the engine, memory, save, runtime, host and UI contract tests. `npm run build` packages only the static browser assets in `dist`; PC host code and research files are not deployed to Pages.
 
-Prior release history is available in Git history.
+The PR quality workflow also runs mobile-sized Chromium interaction tests against `dist`. Its model Workers and Ollama responses are explicit test doubles used to verify UI and connection behavior; they do not measure physical iPhone inference or model intelligence.
 
-## v0.7.1 — Physical iPhone feedback
-
-Creator screenshots show v0.7 running on the iPhone and reaching the generated-reply readability gate, but not usable narration on the displayed turn. The exact rejected model output was not recorded. This candidate retains the same 360M model and GPU memory profile, simplifies prompts, preserves complete sentences before a truncated ending, adds local rejected-output diagnostics, and makes inspecting the overhead chain return relevant game facts. Physical retesting is required; these changes do not certify narration quality.
-
-Bridge grounding: the overhead chain is an explicit state-dependent scene fact, visible outside AI prose even for existing saves, included on arrival and in model context, and shared with inspection. This fixes the demonstrated inconsistency, not a comprehensive audit of all scenes or arbitrary free-form interpretation.
+Prior release history is preserved in Git history.

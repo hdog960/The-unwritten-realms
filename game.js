@@ -1,11 +1,14 @@
 // The Unwritten Realms — deterministic rules and persistent world state.
 // This engine works without a network or AI. Local AI may embellish its outcomes.
+import {createWorldMemory,validateWorldMemory,validateFlags,validateMaterialSnapshot,materialSnapshot,recordWorldEvent,retrieveWorldMemory,mentionedEntities,MAX_SAVE_CHARACTERS} from './world-memory.js';
+export {MAX_SAVE_CHARACTERS} from './world-memory.js';
+import {buildDMPrompt} from './dm-context.js';
 export const VERSION = 1;
 export const SCENES = {
   crossroads: { name: "The Hollow Road", exits: "the misty valley, the old bridge, a forest trail" },
   valley: { name: "The Bell-Mist Valley", exits: "the Hollow Road, the ruined chapel" },
   bridge: { name: "The Broken Bridge", exits: "the Hollow Road, the far-side fortress" },
-  forest: { name: "The Thornwood", exits: "the Hollow Road, the hunter's camp" },
+  forest: { name: "The Thornwood", exits: "the Hollow Road, the hunter's camp, the watchtower" },
   chapel: { name: "The Sunken Chapel", exits: "the Bell-Mist Valley" },
   fortress: { name: "The Ashen Keep", exits: "the Broken Bridge" },
   camp: { name: "The Hunter's Camp", exits: "the Thornwood" },
@@ -18,7 +21,8 @@ const DEFAULT_FLAGS = {
   ogre: "guarding", chapelRelic: false, campMet: false, bellHeard: false,
   reedsSearched: false, hunterMap: false, stewUsed: false, branchFound: false,
   spearCrafted: false, towerLore: false, vaultOpen: false, alignmentLearned: false,
-  ending: null
+  ending: null, bridgeSlab: 'suspended', bridgePeg: 'split', bridgeInspected: false, ogreWarned: false,
+  bridgeReleaseDisclosed: false, ogrePosition: 'landing'
 };
 function addItem(s, name) {
   if (!s.inventory.includes(name)) s.inventory.push(name);
@@ -44,64 +48,56 @@ export function recap(s) {
   return "You are at " + place + ". " + discoveries + " " + recent + " Next: " + questStatus(s);
 }
 function freeformOutcome(s, text) {
-  const place = location(s);
-  const details = {
-    crossroads: "The misty valley, ruined bridge and pine trail remain open to you.",
-    valley: "The bell sounds again near the flooded chapel.",
-    bridge: "The ravine roars below, and the far road leads toward the keep.",
-    forest: "Smoke rises from a camp, and tracks lead up to a watchtower.",
-    chapel: "The flooded altar and silent bell still hold clues.",
-    fortress: "The sealed hatch beneath the throne is worth investigating.",
-    camp: "Mara watches the treeline and tends the last embers.",
-    tower: "The brass star chart and signal lantern wait inside.",
-    vault: "The three stone rings surround the moon beacon."
-  };
-  const lead = /\b(sing|shout|yell|whistle|call|hum)\b/.test(text)
-    ? "You raise your voice. The sound carries through " + place + ", but no one answers."
-    : /\b(dig|bury|scratch|excavate)\b/.test(text)
-      ? "You scrape at the ground. The soil gives way a little, but you uncover nothing useful."
-      : /\b(draw|sketch|write|paint|carve)\b/.test(text)
-        ? (/\b(cloud|sky|air|stars)\b/.test(text)
-          ? "You trace the image through the open air, but the sky does not hold a mark."
-          : "You mark your idea on a nearby surface. The mark remains, but it has no immediate magical effect.")
-        : /\b(climb|jump|leap|swing|balance)\b/.test(text)
-          ? "You test your footing and look for a safe route. Nothing here leads you out of " + place + " yet."
-          : /\b(attack|strike|fight|shoot|kick|punch)\b/.test(text)
-            ? "You ready yourself for a fight, but there is no clear target for that move."
-            : /\b(talk|ask|speak|bargain|persuade)\b/.test(text)
-              ? "You speak into the quiet. There is no one close enough to answer from here."
-              : /\b(go|move|wander|walk|run|sneak|travel|enter)\b/.test(text)
-                ? "You look for a route, but cannot find a clear way to reach that destination from " + place + "."
-                : "You try your idea, but nothing definite changes in the world yet.";
-  return lead + " " + details[s.scene];
+  return "Your plan has not been carried out yet. I cannot resolve its target or method from the established situation. Name the object or person you want to affect and the first step you intend. You remain at " + location(s) + ". " + visibleSceneDetails(s);
 }
 export function newGame() {
-  return { version: VERSION, turn: 0, scene: "crossroads", hp: 30, maxHp: 30, gold: 12,
+  const state={ version: VERSION, turn: 0, scene: "crossroads", hp: 30, maxHp: 30, gold: 12,
     inventory: ["Rusty sword", "Travel cloak", "Dried rations"],
     flags: { ...DEFAULT_FLAGS },
     visited: ["crossroads"],
     journal: ["You reached the Hollow Road and heard a bell from the mist."],
     history: [{ role: "narrator", text: opening }] };
+  state.memory=createWorldMemory(state,'new');
+  return state;
 }
 export function loadGame(raw) {
   try {
-    const s = typeof raw === "string" ? JSON.parse(raw) : raw;
-    if (!s || s.version !== VERSION || !SCENES[s.scene] || !Array.isArray(s.history) ||
+    // Clone object inputs as well: validation/migration must never modify a live
+    // game before its caller decides whether the imported save is acceptable.
+    const serialized=typeof raw==='string'?raw:JSON.stringify(raw);
+    if(typeof serialized!=='string'||serialized.length>MAX_SAVE_CHARACTERS)return null;
+    const s = JSON.parse(serialized);
+    if (!s || s.version !== VERSION || typeof s.scene!=='string'||!Object.hasOwn(SCENES,s.scene) || !Array.isArray(s.history) ||
         !Array.isArray(s.inventory) || !Number.isFinite(s.hp) || !Number.isFinite(s.gold) ||
-        !Number.isInteger(s.turn) || s.turn < 0 || !s.flags ||
-        s.history.some(h => !["player","narrator"].includes(h.role) || typeof h.text !== "string")) return null;
+        !Number.isSafeInteger(s.turn) || s.turn < 0 || !validateFlags(s.flags) ||
+        s.history.some(h => !h||typeof h!=='object'||!["player","narrator"].includes(h.role) || typeof h.text !== "string"||
+          (Object.hasOwn(h,'canonical')&&typeof h.canonical!=='string'))) return null;
     s.maxHp = 30;
     s.hp = Math.max(0, Math.min(30, s.hp));
     s.gold = Math.max(0, Math.min(9999, s.gold));
     s.history = s.history.slice(-60).map(h => ({
       role: h.role,
-      text: h.text.slice(0, 1200),
-      ...(typeof h.canonical === "string" ? { canonical: h.canonical.slice(0, 1200) } : {})
+      text: h.text.slice(0, 4096),
+      ...(typeof h.canonical === "string" ? { canonical: h.canonical.slice(0, 4096) } : {})
     }));
-    s.inventory = s.inventory.filter(v => typeof v === "string").slice(0, 30);
+    if(!validateMaterialSnapshot(s))return null;
+    const legacyBridge=!Object.hasOwn(s.flags,'bridgeSlab');
+    const legacyOgrePosition=!Object.hasOwn(s.flags,'ogrePosition');
     s.flags = { ...DEFAULT_FLAGS, ...s.flags };
-    s.visited = Array.isArray(s.visited) ? [...new Set(s.visited.filter(v => SCENES[v]))].slice(0, 30) : [s.scene];
-    s.journal = Array.isArray(s.journal) ? s.journal.filter(x => typeof x === "string").slice(-45) : ["Your adventure began before the journal was added."];
+    if(legacyBridge){
+      // Old combat and chain-release actions both used ogre='fled'. That flag
+      // alone cannot establish which physical event occurred.
+      const knownFall=s.history.some(h=>h.role==='narrator'&&typeof h.canonical==='string'&&
+        /^(?:Your shot strikes the rusted chain\.\s+)?A slab of masonry crashes onto the bridge(?:[,.]|$)/i.test(h.canonical));
+      s.flags.bridgeSlab=knownFall?'fallen':'unknown';
+      s.flags.bridgePeg=knownFall?'released':'unknown';
+    }
+    if(legacyOgrePosition)s.flags.ogrePosition=s.flags.ogre==='fled'?'away':s.flags.ogre==='dead'?'under-debris':
+      s.flags.ogreWarned||s.flags.ogre==='paid'?'clear':legacyBridge?'unknown':'landing';
+    s.visited = Array.isArray(s.visited) ? [...new Set(s.visited.filter(v => typeof v==='string'&&Object.hasOwn(SCENES,v)))].slice(0, 30) : [s.scene];
+    s.journal = Array.isArray(s.journal) ? s.journal.filter(x => typeof x === "string").slice(-45).map(x=>x.slice(0,4096)) : ["Your adventure began before the journal was added."];
+    if(s.memory===undefined)s.memory=createWorldMemory(s,'legacy');
+    else if(!validateWorldMemory(s.memory,{maxTurn:s.turn}))return null;
     return s;
   } catch { return null; }
 }
@@ -113,21 +109,25 @@ function go(s, scene, description) {
 }
 // Visible, state-dependent scene facts are shared by narration and the UI.
 const BRIDGE_CHAIN = Object.freeze({
-  visible: "A rusted chain hangs above the ogre, holding a heavy slab of loose masonry.",
-  examined: "A well-aimed strike might dislodge the slab. The ogre still guards the bridge."
+  visible: "The old bridge hoist's rusted iron chain supports a heavy slab about three meters above the east landing.",
+  examined: "The thick iron links remain sound despite their surface rust. The chain runs through the hoist's four-part purchase to a wooden brake assembly; that tackle supports the roughly four-hundred-kilogram slab. An ordinary arrow cannot cut the chain."
 });
 export function visibleSceneDetails(s) {
-  return s.scene === "bridge" && s.flags.ogre === "guarding" ? BRIDGE_CHAIN.visible : "";
+  if(s.scene!=='bridge')return '';
+  if(s.flags.bridgeSlab==='fallen')return 'The hoist chain hangs slack above the slab that fell onto the east landing. A narrow passage remains beside the debris.';
+  if(s.flags.bridgeSlab==='lowered')return 'The hoist chain rests slack; the heavy slab has been lowered to the east landing under control.';
+  if(s.flags.bridgeSlab==='unknown')return 'The bridge hoist and its iron chain remain recorded here, but your older save did not preserve the slab position. Do not assume it has reset to a suspended load.';
+  return BRIDGE_CHAIN.visible+(s.flags.ogrePosition==='clear'&&presentActors(s).includes('ogre')?' Gorren stands clear of its fall zone.':'');
 }
 function arriving(s) {
   switch (s.scene) {
     case "crossroads": return "The Hollow Road waits beneath dripping boughs. Mist curls left into the valley; a broken bridge lies right; black pines stand ahead.";
     case "valley": return "Cold mist slides over a valley of pale stones. A bell tolls from a half-sunken chapel. Something moves in the reeds.";
-    case "bridge": return s.flags.ogre === "guarding" ? "A huge moss-backed ogre bars the old bridge. Its iron-bound club scrapes the stones. " + visibleSceneDetails(s) + " Beyond it stands the Ashen Keep." : "The broken bridge spans a roaring ravine. The road to the Ashen Keep lies open.";
-    case "forest": return "The Thornwood smells of rain and pine sap. Faint smoke rises from a hunter's camp, and strange tracks cross the path.";
-    case "chapel": return "Water laps against the chapel pews. A silver reliquary glitters beneath a collapsed altar; its door hangs open.";
+    case "bridge": return s.flags.ogre === "guarding" ? "A huge moss-backed ogre named Gorren bars the old bridge. His iron-bound club scrapes the stones. " + visibleSceneDetails(s) + " Beyond him stands the Ashen Keep." : "The broken bridge spans a roaring ravine. " + visibleSceneDetails(s) + (s.flags.ogre==='dead'?' Gorren is dead beneath the fallen masonry; his body remains here.':s.flags.ogre==='fled'?' Gorren has retreated from this scene.':s.flags.ogre==='evaded'?' Gorren remains at the toll landing; you previously slipped past him.':' Gorren remains nearby, and your passage agreement still stands.') + " A route on foot continues toward the Ashen Keep.";
+    case "forest": return "The Thornwood smells of rain and pine sap. Faint smoke rises from a hunter's camp, and strange tracks climb toward a watchtower above the pines.";
+    case "chapel": return "Water laps against the chapel pews. A silver reliquary glitters beneath a collapsed altar; its door hangs open."+(s.flags.chapelRelic?' The reliquary is empty; you already took its charm.':' The silver moon charm still rests inside.');
     case "fortress": return "A ruined throne room opens beneath cracked banners. Pale light leaks from a staircase spiraling into the dark.";
-    case "camp": return "A wary hunter named Mara tends the fire. Behind her are charts of the night sky and a pot of stew.";
+    case "camp": return "A wary hunter named Mara tends the fire. Behind her are charts of the night sky and "+(s.flags.stewUsed?'an empty stew pot.':'a pot of stew.');
     case "tower": return "The Starwatch Tower rises above the pines. Inside, a brass star chart points toward an unfamiliar third moon. A signal lantern hangs beside the stair.";
     case "vault": return s.flags.ending ? "The moon beacon is quiet. You can still hear water moving beyond the sealed walls." : "Below the keep, a moonlit mechanism hangs over a black pool. Three stone rings surround its empty lens. Old instructions are carved into the wall.";
   }
@@ -136,7 +136,7 @@ export function prompts(s) {
   return ({
     crossroads: ["Follow the bell", "Approach the bridge", "Investigate the noise"],
     valley: ["Enter the chapel", "Search the reeds", "Return to the road"],
-    bridge: s.flags.ogre === "guarding" ? ["Talk to the ogre", "Sneak past the ogre", "Shoot the chain above it"] : ["Cross toward the keep", "Inspect the ravine", "Return to the road"],
+    bridge: s.flags.ogre === "guarding" ? ["Talk to the ogre", "Examine the chain and hoist", "Inspect the ravine"] : ["Cross toward the keep", "Examine the chain", "Return to the road"],
     forest: ["Follow the smoke", "Follow the tracks to the tower", "Collect a sturdy branch"],
     chapel: s.flags.chapelRelic ? ["Study the bell", "Pray at the altar", "Leave the chapel"] : ["Examine the altar", "Take the relic", "Leave the chapel"],
     fortress: ["Search the throne", "Descend to the moon vault", "Return to the bridge"],
@@ -144,6 +144,212 @@ export function prompts(s) {
     tower: ["Read the star chart", "Light the signal lantern", "Return to the forest"],
     vault: s.flags.ending ? ["Review what happened", "Return to the keep"] : ["Read the inscriptions", "Restore the moon beacon", "Seal the moon beacon"]
   })[s.scene] || ["Look around"];
+}
+
+function normalizedInput(input){
+  return String(input||'').toLowerCase().replace(/[‘’]/g,"'")
+    .replace(/\b(obseve|obeserve|obsrve|exmaine|examime|inspcet)\b/g,
+      word=>({obseve:'observe',obeserve:'observe',obsrve:'observe',exmaine:'examine',examime:'examine',inspcet:'inspect'}[word]))
+    .replace(/\s+/g,' ').trim();
+}
+function presentActors(s){
+ return s.scene==='camp'?['mara']:s.scene==='bridge'&&!['fled','dead'].includes(s.flags.ogre)?['ogre']:[];
+}
+function audienceFor(s,t){
+ const explicit=mentionedEntities(t).filter(x=>['mara','ogre'].includes(x));
+ return presentActors(s).filter(x=>!explicit.length||explicit.includes(x));
+}
+export function interpretIntent(s,input){
+ let normalized=normalizedInput(input);
+ const record={kind:'action',normalized,targetIds:mentionedEntities(normalized),question:false,clarification:null};
+ if(/\b(what did i|when did i|did i|have i|do you remember|remind me|recall|my promise|my promises)\b/.test(normalized)||
+   (/\b(promise|promised|commitment)\b/.test(normalized)&&/\b(ask|what|remember|yesterday|earlier)\b/.test(normalized)))return {...record,kind:'memory',question:true};
+ if(/^(?:(?:i|we)\s+)?(?:(?:am|are)\s+)?(?:don't|do not|never|refuse to|avoid|won't|will not|not)\b/.test(normalized))return {...record,kind:'cancelled'};
+ if(/^(?:without|not)\b[^,;]+[,;]/.test(normalized)){
+  normalized=normalized.replace(/^(?:without|not)\b[^,;]+[,;]\s*/,'');
+ }
+ normalized=normalized.replace(/(?:[,;]\s*|\s+(?:and|but)\s+)(?:(?:i|we)\s+)?(?:don't|do not|won't|will not|not)\b.*$/,'').trim();
+ record.normalized=normalized;record.targetIds=mentionedEntities(normalized);
+ if(/^(?:can|could|would|should|may|might|is|are|do|does|where|what|why|how|will)\b/.test(normalized))return {...record,kind:'question',question:true};
+ if(/^(?:i\s+)?(?:tell|say|claim (?:that|to)|report|admit|lie)\b/.test(normalized)&&
+   (/["“]/.test(normalized)||!(/\b(story|joke|riddle|tale)\b/.test(normalized)&&! /\b(?:that |i |we )(?:have |had |will |already )?(?:killed|kill|shot|shoot|stole|steal|bought|own|destroyed|destroy|paid|pay|found|have|am|was|hid|hide|offer)\b/.test(normalized))))
+  return {...record,kind:'statement',audience:audienceFor(s,normalized)};
+ if(/\?$/.test(normalized)||/\bask\b.*\b(if|whether|can|could|would|should|how)\b/.test(normalized)||
+  /\b(wonder|consider|thinking about|plan to|maybe|perhaps|might|could|would)\b/.test(normalized))return {...record,kind:'question',question:true};
+ if(/^(?:(?:i|we)\s+)?(?:promise|pledge|swear)\b/.test(normalized))return {...record,kind:'promise',audience:audienceFor(s,normalized)};
+ if(/\b(if|unless)\b/.test(normalized))return {...record,kind:'conditional',clarification:'Your condition has not occurred. Name the action you want to take now; no attack or movement has been committed.'};
+ if(/\b(then|while|simultaneously)\b|;|\band\s+(?:i\s+)?(?:go|walk|move|cross|enter|return|leave|take|collect|pay|shoot|fire|attack|strike|kill|lower|release|repair|tie|eat|steal|destroy)\b/.test(normalized))return {...record,kind:'compound',clarification:'Your plan has multiple steps. Which step should happen first? Nothing has been spent or moved yet.'};
+ // Speech is classified before its quoted/requested physical verbs. An NPC
+ // request is not authority to execute that action as the player.
+ if(/^(?:(?:i|we)\s+)?(?:ask|talk|speak|discuss|negotiate|bargain|greet)\b/.test(normalized))return {...record,kind:'talk'};
+ if(/\b(shoot|fire|attack|strike|hit|kill)\b/.test(normalized)&&/\b(it|him|her|them)\b/.test(normalized)&&!record.targetIds.length)
+  return {...record,kind:'ambiguous',clarification:'Which target do you mean? Name the person or object before a harmful action is taken.'};
+ if(/\b(look|inspect|examine|study|observe|check|scan|investigate)\b/.test(normalized)){
+  if(s.scene==='bridge'&&/\b(above|overhead)\b/.test(normalized))record.targetIds=[...new Set([...record.targetIds.filter(id=>id!=='ogre'),'chain','hoist','slab'])];
+  return {...record,kind:'inspect'};
+ }
+ if(/\b(go|walk|head|travel|move|follow|approach|cross|enter|return|leave|descend|climb|visit|sneak)\b/.test(normalized))return {...record,kind:'move'};
+ if(/\b(talk|speak|ask|say|tell|negotiate|bargain|bribe|pay|offer|greet)\b/.test(normalized))return {...record,kind:'talk'};
+ return record;
+}
+export function memoryFor(s,query,options){return retrieveWorldMemory(s,query,options);}
+export function sceneKnowledge(s){
+ return {location:location(s),scene:s.scene,description:arriving(s),visible:visibleSceneDetails(s),exits:SCENES[s.scene].exits,
+  inventory:[...s.inventory],actors:presentActors(s).map(id=>({id,name:id==='mara'?'Mara':'Gorren',
+   knownClaims:s.memory.testimony.filter(x=>x.audience.includes(id)).slice(-4).map(x=>({text:x.text,authority:'player-statement'}))}))};
+}
+const inspectTargets={
+ crossroads:{scene:'Look around',bell:'Listen to the bell',noise:'Investigate the noise',road:'Look around'},
+ valley:{scene:'Look around',reeds:'Inspect the reeds',chapel:'Look toward the chapel'},
+ bridge:{scene:'Look around',chain:'Examine the chain',hoist:'Examine the hoist',peg:'Examine the retaining peg',slab:'Examine the slab',ogre:'Examine the ogre',gorren:'Examine the ogre',ravine:'Inspect the ravine'},
+ forest:{scene:'Look around',tracks:'Inspect the tracks',tree:'Inspect the trees'},
+ chapel:{scene:'Look around',altar:'Examine the altar',reliquary:'Examine the reliquary',bell:'Study the bell'},
+ camp:{scene:'Look around',mara:'Look at Mara',stew:'Look at the stew'},
+ fortress:{scene:'Look around',throne:'Examine the throne',hatch:'Examine the hatch'},
+ tower:{scene:'Look around',chart:'Read the star chart',lantern:'Examine the lantern'},
+ vault:{scene:'Look around',inscriptions:'Read the inscriptions',beacon:'Examine the beacon'}
+};
+const neighboringRoutes={crossroads:['valley','bridge','forest'],valley:['crossroads','chapel'],bridge:['crossroads','fortress'],
+ forest:['crossroads','camp','tower'],chapel:['valley'],fortress:['bridge','vault'],camp:['forest'],tower:['forest'],vault:['fortress']};
+export function canonicalActionForProposal(s,proposal){
+ if(!proposal||typeof proposal!=='object'||Object.getPrototypeOf(proposal)!==Object.prototype||Object.keys(proposal).sort().join(',')!=='kind,target'||
+   typeof proposal.kind!=='string'||typeof proposal.target!=='string'||proposal.target.length>80)return null;
+ const kind=proposal.kind.toLowerCase();const target=proposal.target.toLowerCase().trim();
+ if(kind==='inspect'){
+  const targets=inspectTargets[s.scene];const command=targets&&Object.hasOwn(targets,target)?targets[target]:null;
+  if(['ogre','gorren'].includes(target)&&s.flags.ogre==='fled')return null;
+  return command?{command,kind,target,consequential:target==='inscriptions'||target==='chart'}:null;
+ }
+ if(kind==='move'&&neighboringRoutes[s.scene]?.includes(target)){
+  if(target==='fortress'&&s.flags.ogre==='guarding')return null;
+  if(target==='vault'&&!s.flags.vaultOpen&&!s.flags.chapelRelic)return null;
+  const commands={crossroads:'Walk to the Hollow Road',valley:'Walk to the valley',bridge:'Approach the bridge',forest:'Walk to the forest',camp:'Follow the smoke to camp',tower:'Follow the tracks to the tower',chapel:'Enter the chapel',fortress:'Cross to the keep',vault:'Descend to the vault'};
+  return {command:commands[target],kind,target,consequential:true};
+ }
+ const actor=target==='gorren'?'ogre':target;
+ if(kind==='talk'&&presentActors(s).includes(actor))return {command:actor==='mara'?'Speak to Mara':'Talk to the ogre',kind,target:actor,consequential:true};
+ return null;
+}
+function rangedEquipment(s){
+ const bow=s.inventory.find(x=>/\bbow\b/i.test(x)&&!/crossbow/i.test(x));
+ const arrowIndex=s.inventory.findIndex(x=>/^(?:iron |wooden |hunting )?arrow$/i.test(x));
+ return {bow,arrowIndex};
+}
+function bridgeInspection(s,t){
+ if(s.scene!=='bridge'||!(/\b(chain|hoist|peg|slab|overhead|above|brake)\b/.test(t)))return null;
+ const details=visibleSceneDetails(s);
+ if(s.flags.bridgeSlab==='unknown')return 'You inspect the recorded bridge hoist. '+details+' This legacy uncertainty needs a compatible save record before a load-changing action can be resolved.';
+ s.flags.bridgeInspected=true;
+ if(s.flags.bridgeSlab!=='suspended')return 'You examine the chain and hoist. '+details+' The slab is no longer overhead; it cannot fall a second time. '+(s.flags.bridgePeg==='repaired'?'The replacement retaining peg remains fitted to the unloaded brake.':'The retaining peg is released and the brake is unloaded.');
+ const exposure=presentActors(s).includes('ogre')?(s.flags.ogrePosition==='clear'?'Gorren is standing clear.':s.flags.ogrePosition==='unknown'?'His older save does not establish his position relative to the load.':'Gorren stands in its footprint. Warning him lets him move clear; releasing the slab onto him risks a lethal crush.'):'Gorren is absent; the landing beneath the load is clear.';
+ return 'You examine the chain and hoist. '+details+' '+BRIDGE_CHAIN.examined+' '+(s.flags.bridgePeg==='repaired'?'The wooden retaining peg has been replaced and is sound.':'The wooden retaining peg is split. It holds the brake in place; releasing it would drop the slab onto the east landing.')+' '+exposure;
+}
+function releaseBridgeSlab(s,t,arrowIndex=-1){
+ const exposed=presentActors(s).includes('ogre')&&s.flags.ogrePosition==='landing';
+ if(presentActors(s).includes('ogre')&&s.flags.ogrePosition==='unknown')return 'Gorren\'s position relative to the load was not preserved in this older save. Warn him to establish a clear position before an operation; a casualty cannot be invented from missing geometry.';
+ if(exposed&&(!s.flags.bridgeReleaseDisclosed||!/\b(anyway|confirm|despite|accept the risk)\b/.test(t))){
+  s.flags.bridgeReleaseDisclosed=true;
+  return 'The split retaining peg is a small, exposed target. Releasing it drops roughly four hundred kilograms of masonry onto Gorren\'s position; a full crush can kill him. '+
+   (s.flags.ogreDistracted?'He is distracted toward the ravine and has not seen the danger.':'He is watching you and has room to attempt an escape.')+
+   ' Nothing has been released or fired. You can warn him, choose another method, or explicitly commit with "'+(arrowIndex>=0?'Shoot the peg anyway':'Release the peg anyway')+'".';
+ }
+ if(arrowIndex>=0)s.inventory.splice(arrowIndex,1);
+ s.flags.bridgePeg='released';s.flags.bridgeSlab='fallen';
+ const mechanism=arrowIndex>=0?'Your arrow strikes the split wooden retaining peg.':'You pull the retaining peg from the inspected brake.';
+ let consequence='The landing was clear; no person is struck.';
+ if(exposed){
+  // This small authored encounter resolves two established exposure states. It
+  // is not the Bible's full combat/dodge/injury simulation.
+  if(s.flags.ogreDistracted){
+   s.flags.ogre='dead';s.flags.ogrePosition='under-debris';consequence='Distracted and still beneath the load, Gorren cannot clear its footprint. The full weight strikes him; he is killed, and his body remains beneath the masonry.';
+  }else{
+   s.flags.ogre='fled';s.flags.ogrePosition='away';consequence='Gorren sees the release, leaps clear of the footprint and retreats down the ravine. He survives; he is no longer at the bridge.';
+  }
+  s.flags.ogreDistracted=false;
+ }else if(presentActors(s).includes('ogre'))consequence=(s.flags.ogreWarned?'Gorren remains clear because you warned him;':'Gorren already stands outside the footprint;')+' his life and your passage agreement are unchanged.';
+ return mechanism+' The brake releases and the slab falls onto the east landing. The iron chain goes slack. '+consequence+' A narrow route on foot remains beside the debris.';
+}
+function answerQuestion(s,t){
+ if(/\b(inventory|backpack|equipment|carry|carrying|my items)\b/.test(t))return 'You carry '+s.inventory.join(', ')+', and '+s.gold+' crowns. Asking does not transfer anything.';
+ if(/\b(where am i|directions|routes?|exits?)\b/.test(t))return 'You are at '+location(s)+'. The established exits lead toward '+SCENES[s.scene].exits+'.';
+ if(s.scene==='bridge'){
+  if(/\b(shoot|fire|arrow|bow|cut|chain|peg|hoist|slab)\b/.test(t)){
+   const gear=rangedEquipment(s);
+   return 'You have not fired or touched the mechanism. '+visibleSceneDetails(s)+' An ordinary arrow cannot cut the sound iron links. '+
+    (s.flags.bridgeInspected?'The wooden retaining peg is '+s.flags.bridgePeg+'; its condition and the slab position govern any release.':'You can examine the visible wooden brake assembly to learn how it is secured.')+
+    (!gear.bow?' You do not carry a bow.':gear.arrowIndex<0?' You have no usable arrow.':' Your bow and an arrow are available, but no ammunition has been spent.');
+  }
+  if(/\b(pay|paying|toll|crowns?|coins?|bribe)\b/.test(t))return !presentActors(s).includes('ogre')?'Gorren is '+(s.flags.ogre==='dead'?'dead':'absent')+' and cannot collect a toll here. No money changes hands.':s.flags.ogre==='paid'?'You already paid the three-crown toll. That payment remains recorded; no further money is taken.':'Gorren asks for three crowns or a good story. You have '+s.gold+' crowns. Asking about payment does not pay him.';
+  if(/\b(attack|fight|kill|strike)\b/.test(t))return 'You have not attacked. '+(s.flags.ogre==='dead'?'Gorren is dead beneath the fallen slab. A question cannot restore his life.':s.flags.ogre==='fled'?'Gorren has retreated; no death was recorded.':'Gorren is alive and carries an iron-bound club. A direct fight risks injury; talking and inspecting the surroundings remain possible.');
+  if(/\b(cross|pass|keep|fortress)\b/.test(t))return s.flags.ogre==='guarding'?'You could cross once Gorren allows passage or you find a supported way past him. You have not moved.':'Your passage is open, but you remain at the bridge until you choose to cross.';
+ }
+ if(/\b(health|hp|hurt|injur)\b/.test(t))return 'Your health is '+s.hp+' out of '+s.maxHp+'. Asking does not change it.';
+ return 'You are asking about a possibility; nothing has been carried out. '+arriving(s)+' Name the object or method you want to understand, and I can check it against the established scene.';
+}
+function resolveIntent(s,intent){
+ const t=intent.normalized;
+ if(intent.kind==='cancelled')return 'You choose not to do that. No movement, attack or spending is committed. You remain at '+location(s)+'.';
+ if(intent.clarification)return intent.clarification;
+ if(intent.kind==='memory')return memoryFor(s,t).summary;
+ if(intent.kind==='question')return answerQuestion(s,t);
+ if(['statement','promise'].includes(intent.kind)){
+  if(!intent.audience?.length)return 'The person you addressed is not present to hear you. Your words have not been delivered, and their content has not become a world event.';
+  const audience=intent.audience.map(x=>x==='mara'?'Mara':'Gorren').join(' and ');
+  return intent.kind==='promise'?audience+' hears your promise. The exact commitment is recorded as open; saying it does not fulfill it.':audience+' hears your report. Your words are recorded as a claim you made, not proof that the events you described happened.';
+ }
+ if(intent.kind==='talk'&&intent.targetIds.some(x=>['mara','ogre'].includes(x))&&!audienceFor(s,t).length)
+  return 'The person you addressed is not present here. Your words do not reach them, and you have not traveled to their location.';
+ if(intent.kind==='talk'&&/^(?:i\s+)?(?:ask|talk|speak|discuss|negotiate|bargain|greet)\b/.test(t)){
+  if(s.scene==='bridge'&&/\b(shoot|fire|chain|peg|slab|hoist|pay|paying|toll|crowns?|coins?|cross|attack|fight|kill)\b/.test(t))return answerQuestion(s,t);
+  if(/\bto\s+(?:go|walk|cross|return|leave|attack|shoot|take|give|release|lower|repair|kill)\b/.test(t))
+   return 'You have made a request. No one has yet agreed to perform it, and no movement, transfer or physical action has occurred.';
+ }
+ if(intent.kind==='talk'&&/\b(offer|bribe)\b/.test(t)&&! /\b(crowns?|coins?|gold|money|toll)\b/.test(t))
+  return s.scene==='bridge'&&presentActors(s).includes('ogre')?'Gorren hears your offer, but the terms and quantity are not agreed. He still asks for three crowns or a good story. You keep your money and belongings.':'You have proposed an offer. No item or money changes hands before a specific exchange is agreed.';
+ if(/\b(give|lend|hand)\b/.test(t)||(/\breturn\b/.test(t)&&/\b(map|sword|rope|rations?|charm|item)\b/.test(t)))
+  return 'No item has been transferred. Name the actual item, its quantity and a present recipient; this exchange is not yet resolved by the available rules.';
+ if(intent.kind==='inspect'){
+  const inspected=bridgeInspection(s,t);if(inspected)return inspected;
+  if(s.scene==='valley'&&/\b(reeds|water|marsh|pond|pool|mud)\b/.test(t))return s.flags.reedsSearched?'You see the reeds and the cracked clay bowl you already searched. The bowl is empty; you take nothing.':'Reeds crowd the shallow water beside the path. You have looked over them without reaching into the growth or taking anything. You can search them if you want a closer examination.';
+  if(s.scene==='camp'&&/\b(mara|hunter|stew|pot)\b/.test(t))return 'You observe Mara beside the campfire. '+(s.flags.stewUsed?'The stew pot has been emptied.':'A pot of stew rests beside her.')+' Observation alone does not take food or begin a bargain.';
+  if(s.scene==='chapel'&&/\b(altar|relic|reliquary|charm)\b/.test(t))return arriving(s);
+ }
+ if(s.scene==='bridge'&&/\b(warn|warning)\b/.test(t)&&/\b(ogre|gorren|slab|hoist|chain)\b/.test(t)){
+  if(!presentActors(s).includes('ogre'))return 'Gorren is no longer here to hear your warning. '+visibleSceneDetails(s);
+  if(s.flags.bridgeSlab!=='suspended')return 'There is no confirmed suspended load to warn him beneath. '+visibleSceneDetails(s);
+  s.flags.ogreWarned=true;s.flags.ogrePosition='clear';s.flags.ogreDistracted=false;return 'You point out the suspended slab and warn Gorren. He steps clear of its fall zone. The chain and brake remain attached; no load has been released.';
+ }
+ if(/\b(shoot|fire an? (?:arrow|bolt)|fire (?:my |the )?(?:bow|crossbow))\b/.test(t)){
+  const gear=rangedEquipment(s);
+  if(!gear.bow)return 'You do not carry a bow for that shot. No weapon, arrow, injury or victory has been created.';
+  if(gear.arrowIndex<0)return 'You have a bow but no usable arrow. Nothing is fired, and the target is unchanged.';
+  if(s.scene==='bridge'&&/\b(chain|peg|hoist|slab|overhead)\b/.test(t)){
+   if(s.flags.bridgeSlab!=='suspended')return 'The slab is not recorded as suspended, so that falling-load shot is unavailable. '+visibleSceneDetails(s);
+   if(!/\bpeg\b/.test(t))return 'The iron chain is too sound for an ordinary arrow to cut. No shot is spent on an impossible mechanism; inspect the wooden brake assembly for an actual weak point.';
+   if(!s.flags.bridgeInspected)return 'You have not examined the retaining peg closely enough to establish a weak point. Inspect the hoist first; no arrow is fired.';
+   if(s.flags.bridgePeg!=='split')return 'The retaining peg is no longer split. Your earlier repair persists, so the old weak-point shot is unavailable.';
+   return releaseBridgeSlab(s,t,gear.arrowIndex);
+  }
+  if(s.scene==='bridge'&&/\b(ogre|gorren)\b/.test(t)&&s.flags.ogre==='guarding')s.inventory.splice(gear.arrowIndex,1);
+  else return 'No present, supported target has been resolved for that shot. Your arrow remains in your pack.';
+ }
+ if(s.scene==='bridge'&&/\b(lower|release|repair|fix|replace)\b/.test(t)&&/\b(slab|hoist|brake|peg|chain)\b/.test(t)){
+  if(s.flags.bridgeSlab==='unknown')return 'The older save did not preserve the load position, so it is unsafe to invent a hoist operation. '+visibleSceneDetails(s);
+  if(/\b(lower|release)\b/.test(t)){
+   if(s.flags.bridgeSlab!=='suspended')return 'The slab is already down. '+visibleSceneDetails(s);
+   if(!s.flags.bridgeInspected)return 'Examine the hoist and brake before trying to lower the heavy slab. No mechanism has been moved.';
+   if(/\brelease\b/.test(t)&&/\bpeg\b/.test(t))return releaseBridgeSlab(s,t);
+   if(s.flags.ogrePosition!=='clear'&&presentActors(s).includes('ogre'))return 'A controlled lowering needs the landing clear. Gorren has not been established clear of the load; you can warn him to move or explicitly choose to release the peg with him exposed.';
+   if(!s.inventory.some(x=>/\brope\b/i.test(x)))return 'You need a control rope to operate the release safely. The existing hoist must bear the slab; a rope alone cannot carry the stone. You do not have that rope.';
+   if(!/\b(hoist|crank|brake|purchase)\b/.test(t))return 'The slab weighs roughly four hundred kilograms; your rope cannot suspend it alone. Do you intend to use the existing hoist, with the rope controlling the brake? The slab has not moved.';
+   s.flags.bridgeSlab='lowered';s.flags.bridgePeg='released';return 'You secure the control rope to the sound hoist frame, engage the crank and control the pawl while the existing four-part chain purchase bears the slab. The stone lowers to the clear east landing. '+(presentActors(s).includes('ogre')?'Gorren stays clear, and the chain remains intact.':'The chain remains intact; Gorren is not present.');
+  }
+  if(s.flags.bridgeSlab==='suspended')return 'The peg is holding a loaded brake. Lower the slab safely before replacing it; no repair has occurred yet.';
+  if(s.flags.bridgePeg==='repaired')return 'The retaining peg has already been repaired. That repair remains recorded.';
+  if(!s.inventory.includes('Sturdy branch')||!s.inventory.includes('Rusty sword'))return 'A replacement wooden peg needs suitable wood and a cutting tool. Your inventory does not contain both; the hoist is unchanged.';
+  s.inventory.splice(s.inventory.indexOf('Sturdy branch'),1);s.flags.bridgePeg='repaired';return 'With the slab safely down, you carve a replacement retaining peg from the sturdy branch using your sword and fit it to the brake. The repaired peg remains in the hoist; the slab stays down.';
+ }
+ return null;
 }
 
 function resolveSpecial(s, t, context) {
@@ -233,7 +439,7 @@ function resolveSpecial(s, t, context) {
   if (s.scene === "chapel") {
     if (/\b(pray|kneel|whisper|sing|hymn)\b/.test(t)) {
       s.flags.bellHeard = true;
-      return "You kneel near the flooded altar. The bell tolls once, then falls silent. For a moment, moonlight gathers on a silver charm in the reliquary.";
+      return "You kneel near the flooded altar. The bell tolls once, then falls silent. For a moment, moonlight gathers "+(s.flags.chapelRelic?'in the empty reliquary; the charm you took has not returned.':'on the silver charm in the reliquary.');
     }
     if (/\b(bell|tower)\b/.test(t) && gaze) {
       s.flags.bellHeard = true;
@@ -254,8 +460,9 @@ function resolveSpecial(s, t, context) {
     if (/\b(stairs?|hatch|below|downstairs|vault|undercroft|cellar)\b/.test(t) &&
         (movement || /\b(open|unlock|force|break|kick|descend|push)\b/.test(t))) {
       if (s.flags.vaultOpen || s.flags.chapelRelic) {
+        const entrance=s.flags.vaultOpen?"The hatch remains open. You descend the existing stair beneath the keep. ":"You fit the silver charm into the hatch's moon-shaped keyhole. Its lock releases. You descend beneath the keep. ";
         s.flags.vaultOpen = true;
-        return go(s,"vault","You fit the silver charm into the hatch's moon-shaped keyhole. Its lock releases. You descend beneath the keep. " + look({ ...s,scene:"vault" }));
+        return go(s,"vault",entrance + look({ ...s,scene:"vault" }));
       }
       if (/\b(force|break|kick|smash)\b/.test(t)) {
         s.hp = Math.max(1,s.hp-3);
@@ -297,11 +504,11 @@ function resolveSpecial(s, t, context) {
     const sensed = {
       crossroads: "Damp bark and distant rain surround you. The bell rings again, three deliberate notes.",
       valley: "The reeds rustle without wind. A cold current stirs the water beside the chapel.",
-      bridge: "Water crashes in the ravine. The ogre's heavy breathing echoes through the stones.",
+      bridge: "Water crashes in the ravine. "+(s.flags.ogre==='dead'?'Gorren lies dead beneath the fallen masonry.':s.flags.ogre==='fled'?'Gorren is gone; you hear no breathing from the toll landing.':"Gorren's heavy breathing echoes through the stones."),
       forest: "Pine needles crunch underfoot. A faint scent of smoke drifts downhill.",
       chapel: "Cold water laps against the steps. The bell above has no visible rope.",
       fortress: "An icy breeze rises from beneath the throne, carrying the smell of old stone.",
-      camp: "You hear a spoon tap the stew pot. Beyond the fire, the forest is quiet.",
+      camp: (s.flags.stewUsed?'The empty stew pot cools beside the embers.':'You hear a spoon tap the stew pot.')+" Beyond the fire, the forest is quiet.",
       tower: "The brass chart clicks faintly as its gears turn toward the night sky.",
       vault: "The black pool ripples. Something inside the moonlit mechanism hums."
     };
@@ -310,26 +517,31 @@ function resolveSpecial(s, t, context) {
   return null;
 }
 
-export function applyAction(previous, input) {
-  const raw = String(input || "").trim().slice(0, 400);
+export function applyAction(previous, input, options={}) {
+  const resolvedInput=String(input||'').trim().slice(0,400);
+  const raw = String(options.originalInput ?? resolvedInput).trim().slice(0, 400);
   if (!raw) return null;
   const s = loadGame(JSON.stringify(previous));
   if (!s) throw new Error("Invalid game state");
-  const t = raw.toLowerCase();
+  const before=materialSnapshot(s);
+  const intent=interpretIntent(s,resolvedInput);
+  const t = intent.normalized;
   const prior = s.scene;
   s.turn++;
   let outcome = "";
   let freeform = false;
-  const back = has(t, /\b(back|return|leave|retreat|go home|turn around)\b/);
-  const movement = has(t, /\b(go|walk|head|travel|move|follow|approach|cross|enter|take the path|explore|run|climb|visit|sneak|creep|slip|wander|venture|stroll|hike|step|make my way)\b/);
-  const gaze = has(t, /\b(look|inspect|search|examine|study|listen|observe|investigate|check|scan)\b/);
-  const fight = has(t, /\b(attack|fight|strike|stab|slash|shoot|swing|kill|hit|charge|lunge)\b/) ||
+  const physicalIntent=['action','move'].includes(intent.kind);
+  const back = physicalIntent&&has(t, /\b(back|return|leave|retreat|go home|turn around)\b/);
+  const movement = physicalIntent&&has(t, /\b(go|walk|head|travel|move|follow|approach|cross|enter|return|leave|descend|take the path|explore|run|climb|visit|sneak|creep|slip|wander|venture|stroll|hike|step|make my way)\b/);
+  const gaze = ['inspect','action'].includes(intent.kind)&&has(t, /\b(look|inspect|search|examine|study|listen|observe|investigate|check|scan)\b/);
+  const fight = physicalIntent&&(has(t, /\b(attack|fight|strike|stab|slash|shoot|swing|kill|hit|charge|lunge)\b/) ||
     (has(t, /\b(throw|toss|hurl)\b/) && has(t, /\b(ogre|enemy|monster)\b/) && has(t, /\b(at|toward|towards)\b/)) ||
-    (has(t, /\bfire\b/) && has(t, /\b(arrow|bolt|bow|crossbow)\b/));
-  const talk = has(t, /\b(talk|speak|ask|say|tell|negotiate|bargain|bribe|pay|offer|greet)\b/);
+    (has(t, /\bfire\b/) && has(t, /\b(arrow|bolt|bow|crossbow)\b/)));
+  const talk = intent.kind==='talk';
   const sneak = has(t, /\b(sneak|hide|creep|slip|distract|duck|crawl)\b/);
   const rest = has(t, /\b(rest|sleep|heal|eat|bandage)\b/);
-  const special = resolveSpecial(s,t,{ movement,gaze,talk,fight,sneak,rest });
+  const interpreted=resolveIntent(s,intent);
+  const special = interpreted!==null?interpreted:resolveSpecial(s,t,{ movement,gaze,talk,fight,sneak,rest });
   if (special !== null) {
     outcome = special;
   } else if (has(t, /\b(inventory|backpack|equipment|my items|bag)\b/)) {
@@ -348,20 +560,19 @@ export function applyAction(previous, input) {
     outcome = go(s, "forest", "You follow the narrow woodland trail. " + arriving({ ...s, scene: "forest" }));
   } else if (s.scene === "valley" && has(t, /\b(chapel|church|bell tower|bell)\b/) && (movement || has(t, /\b(enter)\b/))) {
     outcome = go(s, "chapel", "You push through the chapel's broken doorway. " + arriving({ ...s, scene: "chapel" }));
-  } else if (s.scene === "forest" && has(t, /\b(camp|smoke|hunter|fire)\b/) && (movement || talk)) {
+  } else if (s.scene === "forest" && has(t, /\b(camp|smoke|hunter|fire)\b/) && movement) {
     outcome = go(s, "camp", "Following the smoke, you find a little clearing. " + arriving({ ...s, scene: "camp" }));
   } else if (s.scene === "bridge" && has(t, /\b(fortress|keep|cross|other side|far side)\b/) && movement) {
     if (s.flags.ogre === "guarding") {
       outcome = "The ogre plants its club across your way. 'TOLL,' it growls. You'll need to persuade it, pay it, fight it, or find another way around.";
     } else outcome = go(s, "fortress", "You cross the creaking stone span. " + arriving({ ...s, scene: "fortress" }));
-  } else if (s.scene === "bridge" && s.flags.ogre === "guarding" && (has(t, /\b(chain|overhead|above|support|rope)\b/) && fight)) {
-    s.flags.ogre = "fled";
-    outcome = "Your shot strikes the rusted chain. A slab of masonry crashes onto the bridge, scattering sparks. The ogre bellows, drops its club, and flees down the ravine. The way is clear.";
+  } else if (s.scene === "bridge" && (has(t, /\b(chain|overhead|above|support|rope|peg|hoist)\b/) && fight)) {
+    outcome = "The hoist is a loaded mechanism. A generic strike cannot safely resolve its material, reach and load. Examine the chain, brake and retaining peg before choosing a supported method; nothing has fallen.";
   } else if (s.scene === "bridge" && s.flags.ogre === "guarding" && gaze && has(t, /\b(chain|overhead|support|rope)\b/)) {
     outcome = "You examine the chain. " + BRIDGE_CHAIN.visible + " " + BRIDGE_CHAIN.examined;
   } else if (s.scene === "bridge" && s.flags.ogre === "guarding" && talk) {
-    if (has(t, /\b(pay|bribe|coin|gold|crowns|toll|offer)\b/) && s.gold >= 3) {
-      s.gold -= 3; s.flags.ogre = "paid";
+    if (has(t, /\b(pay|bribe|offer)\b/) && s.gold >= 3) {
+      s.gold -= 3; s.flags.ogre = "paid";s.flags.ogrePosition='clear';
       outcome = "You toss three crowns onto the stones. The ogre counts them with an enormous finger, then steps aside. 'GOOD SMALL PERSON.' The bridge is yours.";
     } else {
       outcome = "The ogre squints at you. 'THREE SHINY CROWNS OR GOOD STORY,' it says. It seems willing to talk, though its club remains ready.";
@@ -371,9 +582,10 @@ export function applyAction(previous, input) {
     s.flags.ogre = "evaded";
     outcome = "You slip behind a fallen pillar while the ogre scratches its head. Inch by inch you edge past. When it finally looks down, you are safely on the far side.";
   } else if (s.scene === "bridge" && s.flags.ogre === "guarding" && fight) {
-    const damage = 4 + (s.turn % 4);
+    s.flags.combatCount=(Number.isSafeInteger(s.flags.combatCount)?s.flags.combatCount:0)+1;
+    const damage = 4 + (s.flags.combatCount % 4);
     s.hp = Math.max(1, s.hp - damage);
-    s.flags.ogre = "fled";
+    s.flags.ogre = "fled";s.flags.ogrePosition='away';
     const ranged = /\b(shoot|fire|throw|hurl|toss)\b/.test(t);
     outcome = ranged
       ? "Your hurried attack grazes the ogre's shoulder. It hurls a stone at you for " + damage + " damage, then retreats into the ravine. The bridge is open."
@@ -394,7 +606,7 @@ export function applyAction(previous, input) {
     const healed = Math.min(8, 30 - s.hp); s.hp += healed;
     outcome = "The hunter shares her warm stew. You recover " + healed + " health. Her eyes never leave the dark treeline.";
   } else if (s.scene === "chapel" && gaze) {
-    outcome = "The ruined chapel smells of wet stone. A silver moon charm rests inside the altar's reliquary. The bell above has no rope, yet it still tolls.";
+    outcome = arriving(s);
   } else if (s.scene === "crossroads" && has(t, /\b(branch|noise|behind|something|followed)\b/)) {
     outcome = "You turn slowly. A pair of pale eyes watches from the ferns. A deer with antlers braided in ivy steps into the road, then vanishes between the trees without a sound.";
   } else if (has(t, /\b(map|where am i|directions)\b/)) {
@@ -403,12 +615,15 @@ export function applyAction(previous, input) {
     const gain = Math.min(5, s.maxHp - s.hp); s.hp += gain;
     outcome = gain ? "You pause, eat a little dried ration, and tend your wounds. You recover " + gain + " health. The world does not stop moving around you." : "You take a moment to catch your breath. You are already at full health.";
   } else if (gaze) {
-    outcome = arriving(s) + " You notice tracks in the wet earth and the lingering sense that your choices here will matter.";
+    outcome = arriving(s);
   } else {
     freeform = true;
     // Actions outside the authored world remain honest and useful rather than random gibberish.
     outcome = freeformOutcome(s,t);
   }
+  // A distraction lasts through free inspection/questions, not a journey away
+  // or an exchange that changes Gorren's attention and position.
+  if(before.flags.ogreDistracted&&(s.scene!==before.scene||s.flags.ogre!==before.flags.ogre||s.hp!==before.hp||s.gold!==before.gold))s.flags.ogreDistracted=false;
   if (s.flags.chapelRelic) log(s,"You found a silver moon charm in the Sunken Chapel.");
   if (s.flags.hunterMap) log(s,"Mara shared a charcoal map of the old kingdom.");
   if (s.flags.towerLore) log(s,"You deciphered the third moon's alignment at Starwatch Tower.");
@@ -417,18 +632,11 @@ export function applyAction(previous, input) {
   if (s.flags.ending === "restored") log(s,"You restored the beacon and returned dawn to the valley.");
   if (s.flags.ending === "sealed") log(s,"You sealed the moon beacon beneath the keep.");
   if (s.flags.ending === "claimed") log(s,"You claimed a shard of the moon beacon for yourself.");
+  const event=recordWorldEvent(s,before,intent,raw,outcome,{resolvedAction:resolvedInput,interpretationSource:options.interpretationSource});
   s.history.push({ role: "player", text: raw }, { role: "narrator", text: outcome, canonical: outcome });
   s.history = s.history.slice(-60);
-  return { state: s, outcome, previousScene: prior, action: raw, freeform };
+  return { state: s, outcome, previousScene: prior, action: raw, resolvedAction:resolvedInput, freeform, intent, event };
 }
-export function promptFor(result) {
-  const s=result.state;
-  const guide="You are the narrator of a fantasy adventure. Write one or two short sentences in plain English, addressing the player as you. Describe what happens in response to their action. Never change health, crowns, items, location or defeated creatures beyond the confirmed outcome. No lists, labels or extra commentary.";
-  const instruction=result.freeform
-    ? "Respond directly to the attempt with a small believable reaction. No unconfirmed rewards, injuries, victories or travel. Players may type ANY action."
-    : "Describe the confirmed outcome, keeping its facts. Answer the player's actual action.";
-  return [
-    {role:"system",content:guide},
-    {role:"user",content:"Place: "+location(s)+"\nVisible surroundings: "+arriving(s)+"\nPlayer action: "+result.action+"\nConfirmed outcome: "+result.outcome+"\n"+instruction}
-  ];
+export function promptFor(result,options={}) {
+  return buildDMPrompt(result,sceneKnowledge(result.state),memoryFor(result.state,result.action),options);
 }

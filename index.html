@@ -15,7 +15,7 @@
   <style>
     :root{color-scheme:dark;--bg:#0b0e14;--panel:#151b24;--line:#3d3940;--gold:#e0bd7d;--muted:#a5abb6;--ink:#f2eee8;--red:#d56f66;--green:#8ebda2}
     *{box-sizing:border-box}html{min-height:100%;background:var(--bg)}body{margin:0;font-family:Georgia,'Times New Roman',serif;color:var(--ink);background:radial-gradient(ellipse 90% 470px at 50% -130px,#323142 0%,transparent 90%),linear-gradient(#0f141d,#090b0e);min-height:100vh}
-    button,textarea{font:inherit}button{cursor:pointer}button:disabled{cursor:wait;opacity:.55}
+    button,textarea,input{font:inherit}button{cursor:pointer}button:disabled{cursor:wait;opacity:.55}
     .shell{max-width:870px;margin:auto;padding:20px 18px max(40px,env(safe-area-inset-bottom))}
     .topbar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-bottom:20px;border-bottom:1px solid #6a59473d}
     .brandmark{width:40px;height:40px;display:grid;place-items:center;border:1px solid #8a7653;background:linear-gradient(150deg,#383224,#1b1b21);border-radius:12px;color:var(--gold);font-size:23px}
@@ -42,6 +42,13 @@
     .entry{padding:14px 0 17px;border-bottom:1px solid #ffffff12;white-space:pre-line;line-height:1.8;font-size:16.5px;overflow-wrap:anywhere}
     .entry.player{color:var(--gold);font-size:15px;font-style:italic}.entry.player:before{content:'YOU  /  ';font:700 10px system-ui,sans-serif;letter-spacing:.12em;color:#b99e74}
     .entry.narrator{color:#e7dfd3}.entry:last-child{border:0}
+    .confirmed-result{margin-top:13px;padding:11px 13px;border-left:2px solid var(--gold);background:#0c121b;color:#d5dfdd;font:13px/1.65 system-ui,sans-serif;white-space:pre-line}
+    .proposal{margin:0 20px 16px;padding:14px;border:1px solid #8a7653;border-radius:12px;background:#26251f;font:14px/1.6 system-ui,sans-serif}
+    .proposal p{margin:0 0 12px}.proposal-buttons{display:flex;gap:10px;flex-wrap:wrap}
+    .lab-link{color:var(--gold);text-underline-offset:3px}
+    .pc-connection{padding:14px;border:1px solid #79684b;border-radius:12px;margin:14px 0;background:#1d242b}
+    .pc-connection label{display:block;font:600 13px system-ui,sans-serif;margin-bottom:8px;color:var(--gold)}
+    .pc-connection input{display:block;width:100%;max-width:270px;border:1px solid #777065;border-radius:8px;background:#0f141c;color:var(--ink);padding:11px;margin-bottom:10px;font:16px system-ui,sans-serif}
     .entry.thinking{color:var(--muted);font-style:italic}
     .input-area{padding:18px 20px 20px;background:#10151d;border-top:1px solid #554b3e80}
     .question{font:600 11px system-ui,sans-serif;text-transform:uppercase;color:var(--gold);letter-spacing:.13em;margin-bottom:10px}
@@ -104,12 +111,15 @@
     <form id="action-form" class="input-area">
       <div class="question">What do you do?</div>
       <textarea id="action" name="action" maxlength="400" aria-label="Type your action" placeholder="I approach the bridge and call out to whoever is there..." required></textarea>
-      <div class="action-row"><span class="hint">Any action · Ctrl/⌘ + Enter to submit</span><button class="primary" id="submit" type="submit">Take action &rarr;</button></div>
+      <div class="action-row"><span class="hint">Describe your approach · Ctrl/⌘ + Enter</span><button class="primary" id="submit" type="submit">Take action &rarr;</button></div>
     </form>
     <div class="suggestions" id="suggestions" aria-label="Optional action ideas"></div>
+    <section class="proposal" id="action-proposal" aria-label="Clarify your action" aria-live="polite" hidden>
+      <p id="proposal-text"></p><div class="proposal-buttons"><button type="button" class="primary" id="confirm-proposal">Yes, do that</button><button type="button" class="tool" id="cancel-proposal">Let me explain</button></div>
+    </section>
     <div class="save-tools" style="padding:0 20px 16px;margin:0">
-      <button class="tool" type="button" id="clear-last" disabled>Use clear game text</button>
-      <span class="hint" id="story-message" role="status">If the AI writes a confusing reply, restore the original game description.</span>
+      <button class="tool" type="button" id="clear-last" disabled>Restore recorded description</button>
+      <span class="hint" id="story-message" role="status">World events stay recorded independently of the AI's wording.</span>
     </div>
   </section>
   <nav class="tools" aria-label="Game options">
@@ -121,13 +131,20 @@
   </nav>
   <section id="panel-ai" class="panel">
     <h3>✦ Your narrator</h3>
-    <p>Powered by a free, on-device 360M AI. First launch downloads the model; later launches reuse cached files when available. No account or paid API needed.</p>
+    <p id="narrator-intro">The free 360M narrator runs on your device. First launch downloads the model; later launches reuse cached files when available. No account or paid API needed.</p>
+    <p>World events and promises are saved separately from its descriptions. The current narrator is still being evaluated; the recorded result stays visible with each rewritten reply.</p>
     <p id="mobile-ai-status" role="status" aria-live="polite">Preparing game controls…</p>
     <button class="primary" id="load-ai-mobile" type="button">Prepare narrator</button>
     <button class="primary" id="retry-360m" type="button" hidden>Retry narrator</button>
     <button class="tool" id="repair-home-app" type="button" hidden>Repair game code (keeps saved adventure)</button>
+    <div id="pc-connection" class="pc-connection" hidden>
+      <form id="pc-pair-form"><label for="pc-pair-code">Pairing code from your PC</label><input id="pc-pair-code" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="64" placeholder="Code shown in the PC window"><button class="primary" type="submit" id="pc-connect">Connect PC narrator</button></form>
+      <p><button class="tool" type="button" id="pc-disconnect">Pause PC narration</button></p>
+      <p>To continue an adventure from the public site, export its save there and use Restore save here. This address keeps a separate browser save.</p>
+    </div>
     <div class="statusline" id="ai-status" role="status">Preparing your narrator…</div>
     <details><summary>Last rejected AI reply (diagnostics)</summary><p id="narrator-diagnostic" style="overflow-wrap:anywhere"></p></details>
+    <p><a class="lab-link" href="./ai-lab.html">Test the Dungeon Master</a> — compare free models on this device.</p>
   </section>
   <section id="panel-character" class="panel" hidden><h3>Your wanderer</h3><div id="character-info"></div></section>
   <section id="panel-journal" class="panel" hidden>
@@ -145,8 +162,8 @@
     <p id="save-status" role="status" aria-live="polite">Your game saves automatically on this device. Export a backup before clearing browser data.</p>
   </section>
   <section id="panel-map" class="panel" hidden><h3>Explored places</h3><div id="map-info"></div></section>
-  <section id="panel-help" class="panel" hidden><h3>How it works</h3><p>Type what you want to try. Explore the roads, chapel, forest, watchtower and keep. Investigate clues and choose what to do about the moon beacon. Important choices stay in your journal.</p><p>The 360M narrator enriches rule-based outcomes. It cannot yet understand every imaginable request or change tracked mechanics. If the narrator is unavailable, the saved adventure remains playable with verified game text.</p><p>Your adventure autosaves in this browser. Export a backup before clearing browser data. Offline access is best effort after an online first visit; AI model caches can be evicted by Safari.</p></section>
-  <p class="footer">THE UNWRITTEN REALMS · Prototype v0.7.1 · Free to play · No API keys</p>
+  <section id="panel-help" class="panel" hidden><h3>How it works</h3><p>Type what you want to try. Explore the roads, chapel, forest, watchtower and keep. Investigate clues and choose what to do about the moon beacon. Important choices stay in your journal.</p><p>Questions, plans and actions are treated separately. When the narrator suggests an interpretation of an unfamiliar action, you confirm it before it happens. Unsupported plans remain unresolved. The current proving ground has nine locations; the complete world is still in development.</p><p>Consequences, promises and witnessed statements remain in the save after older chat entries leave the display. The narrator describes recorded outcomes; it cannot directly change items, health or world events. If it is unavailable, the adventure continues with authored game text.</p><p>On the public site, the default narrator runs on this device. Opening the game from the PC launcher uses that PC's local model instead. PC mode needs the PC running and reachable on your private network; it does not connect through the public site's HTTPS address.</p><p>Your adventure autosaves in this browser. If a save fails, that change is paused. Export a backup before clearing browser data or changing the game's address. Offline access is best effort after an online first visit; AI model caches can be evicted by Safari.</p></section>
+  <p class="footer">THE UNWRITTEN REALMS · Prototype v0.8.0 · Free to play · No API keys</p>
 </main>
 <script>
 (function(){
@@ -154,12 +171,12 @@
  var repair=document.getElementById("repair-home-app");
  var button=document.getElementById("load-ai-mobile");
  var ready=false;
- function failed(message){if(ready)return;status.textContent="v0.7.1 · "+message;repair.hidden=false;}
+ function failed(message){if(ready)return;status.textContent="v0.8.0 · "+message;repair.hidden=false;}
  window.__unwrittenBoot={
-  connected:function(){ready=true;repair.hidden=true;status.textContent="v0.7.1 controls connected. Preparing your narrator…";},
+  connected:function(){ready=true;repair.hidden=true;status.textContent="v0.8.0 controls connected. Preparing your narrator…";},
   failed:failed
  };
- status.textContent="v0.7.1 startup controller active. Loading game controls…";
+ status.textContent="v0.8.0 startup controller active. Loading game controls…";
  button.addEventListener("click",function(event){
   if(ready)return;
   event.preventDefault();event.stopImmediatePropagation();
@@ -173,7 +190,7 @@
  });
  repair.addEventListener("click",async function(){
   repair.disabled=true;
-  status.textContent="v0.7.1 · Repairing app shell without touching saved adventures…";
+  status.textContent="v0.8.0 · Repairing app shell without touching saved adventures…";
   var home=new URL("./",location.href);
   try {
    if("serviceWorker" in navigator){
@@ -187,12 +204,12 @@
     var keys=await caches.keys();
     for(var j=0;j<keys.length;j++)if(keys[j].indexOf("unwritten-realms-shell-")===0)await caches.delete(keys[j]);
    }
-  }catch(error){status.textContent="v0.7.1 · Repair note: "+String(error.message||error).slice(0,140)+"; refreshing game code…";}
-  location.replace(home.href+"?app-refresh=071");
+  }catch(error){status.textContent="v0.8.0 · Repair note: "+String(error.message||error).slice(0,140)+"; refreshing game code…";}
+  location.replace(home.href+"?app-refresh=080");
  });
  setTimeout(function(){if(!ready)failed("STARTUP-02: Game module never completed loading. Tap Repair game code below.");},6000);
 })();
 </script>
-<script type="module" src="./app.js?v=071"></script>
+<script type="module" src="./app.js?v=080"></script>
 </body>
 </html>

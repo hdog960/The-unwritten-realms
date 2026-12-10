@@ -11,11 +11,11 @@ test("all app element IDs exist and retired controls are absent",()=>{
 });
 test("offline shell and release version stay in sync",()=>{
  const sw=file("sw.js"),html=file("index.html"),app=file("app.js");
- assert.match(sw,/unwritten-realms-shell-v15/);
- assert.match(html,/Prototype v0\.7/);
- assert.match(html,/app\.js\?v=071/);
- assert.match(app,/ai-worker\.js\?v=071/);
- for(const name of ["index.html","app.js","game.js","narration.js","ai-safety.js","ai-worker.js","ai-attempt.js","mobile-llm.js","icon.svg"])assert.ok(sw.includes(name),name);
+ assert.match(sw,/unwritten-realms-shell-v16/);
+ assert.match(html,/Prototype v0\.8\.0/);
+ assert.match(html,/app\.js\?v=080/);
+ assert.match(app,/ai-worker\.js\?v=080/);
+ for(const name of ["index.html","app.js","game.js","narration.js","ai-safety.js","ai-worker.js","ai-attempt.js","mobile-llm.js","world-memory.js","dm-context.js","save-store.js","ai-benchmark.js","ai-lab.html","ai-lab.js","ai-lab.css","icon.svg"])assert.ok(sw.includes(name),name);
  assert.doesNotMatch(sw,/cpu-360/);
  assert.equal(existsSync(new URL("../dist/cpu-360.js",import.meta.url)),false);
 });
@@ -24,8 +24,8 @@ test("saved-adventure key and schema remain compatible",()=>{
  assert.match(app,/const STORE = "unwritten-realms-save-v1"/);
  assert.match(game,/export const VERSION = 1;/);
  assert.match(app,/loadGame\(await file.text\(\)\)/);
- assert.match(app,/setUndo\(state\)/);
- assert.match(app,/persist\(\)/);
+ assert.match(app,/commitState\(result.state,\{undo:true\}\)/);
+ assert.match(app,/if\(!commitState\(imported/);
 });
 test("automatic startup has interruption recovery, save-safe repair and worker watchdog",()=>{
  const app=file("app.js"),html=file("index.html"),worker=file("ai-worker.js");
@@ -37,6 +37,6 @@ test("automatic startup has interruption recovery, save-safe repair and worker w
  assert.match(worker,/@mlc-ai\/web-llm@0\.2\.89/);
  assert.match(html,/STARTUP-01:/);
  assert.match(html,/STARTUP-02:/);
- assert.match(html,/app-refresh=071/);
+ assert.match(html,/app-refresh=080/);
  assert.doesNotMatch(html,/localStorage\.(clear|removeItem)\(/);
 });

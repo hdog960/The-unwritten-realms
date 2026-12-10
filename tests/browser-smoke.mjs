@@ -4,6 +4,7 @@ import { readFile, stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, join, resolve, extname } from "node:path";
 import { chromium } from "playwright";
+import {createPCHost} from '../pc-host/server.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "dist");
 const types = { ".html":"text/html", ".js":"text/javascript", ".json":"application/json", ".webmanifest":"application/manifest+json", ".svg":"image/svg+xml", ".css":"text/css" };
@@ -22,6 +23,7 @@ const server=createServer(async (req,res)=>{
 await new Promise(r=>server.listen(0,"127.0.0.1",r));
 const origin="http://127.0.0.1:"+server.address().port;
 let browser;
+let pcHost;
 const errorList=[];
 try {
   browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
@@ -36,14 +38,15 @@ try {
     Object.defineProperty(navigator,"gpu",{configurable:true,value:undefined});
   });
   await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
-  assert.match(await page.locator(".footer").innerText(),/v0\.7/);
+  await page.waitForFunction(()=>document.querySelector("#mobile-ai-status")?.textContent.includes("GPU-01:"));
+  assert.match(await page.locator(".footer").innerText(),/v0\.8\.0/);
   assert.match(await page.locator("#location").innerText(),/Hollow Road/);
   assert.match(await page.locator("#mobile-ai-status").innerText(),/GPU-01: WebGPU is unavailable/);
   assert.equal(await page.locator("#repair-home-app").isVisible(),false);
   await page.locator("#action").fill("I sneak toward the bridge");
   await page.locator("#submit").click();
   assert.match(await page.locator("#location").innerText(),/Broken Bridge/);
-  assert.match(await page.locator("#scene-details").innerText(),/chain hangs above the ogre/);
+  assert.match(await page.locator("#scene-details").innerText(),/chain supports a heavy slab above the east landing/);
   assert.match(await page.locator("#turn-text").innerText(),/TURN 1/);
   await page.locator("#action").fill("I tell the ogre a funny story");
   await page.locator("#submit").click();
@@ -82,9 +85,22 @@ try {
   await page.locator("#clear-last").click();
   assert.match(await page.locator("#story-message").innerText(),/verified game narration restored/);
   assert.ok(!(await page.locator("#story").innerText()).includes("confusing spaghetti"));
+  await page.waitForFunction(()=>document.querySelector("#ai-status")?.textContent.includes("GPU-01:"));
   assert.match(await page.locator("#ai-status").innerText(),/GPU-01: WebGPU is unavailable/);
   for(const id of ["load-ai","load-ai-enhanced","load-ai-cpu","mobile-ai-consent"])assert.equal(await page.locator("#"+id).count(),0);
   assert.equal(await page.locator("#retry-360m").isVisible(),true);
+  // A real Storage quota exception must not display an unsaved world change.
+  const beforeQuota=await page.evaluate(()=>localStorage.getItem("unwritten-realms-save-v1"));
+  await page.evaluate(()=>{
+    window.__originalSetItem=Storage.prototype.setItem;
+    Storage.prototype.setItem=function(key,value){if(key==="unwritten-realms-save-v1")throw new DOMException("Quota exceeded","QuotaExceededError");return window.__originalSetItem.call(this,key,value);};
+  });
+  await page.locator("#action").fill("Walk to the Hollow Road");
+  await page.locator("#submit").click();
+  assert.match(await page.locator("#story-message").innerText(),/not saved or applied/);
+  assert.match(await page.locator("#location").innerText(),/Broken Bridge/);
+  assert.equal(await page.evaluate(()=>localStorage.getItem("unwritten-realms-save-v1")),beforeQuota);
+  await page.evaluate(()=>{Storage.prototype.setItem=window.__originalSetItem;delete window.__originalSetItem;});
   if(errorList.length)throw new Error("Browser JS errors: "+errorList.join(" | "));
   await page.waitForFunction(()=>Boolean(navigator.serviceWorker?.controller),null,{timeout:10000}).catch(()=>{});
   await context.setOffline(true);
@@ -97,16 +113,16 @@ try {
   try {
     const repairPage=await repairContext.newPage();
     let blockModule=true;
-    await repairPage.route("**/app.js?v=071",route=>blockModule?route.abort():route.continue());
+    await repairPage.route("**/app.js?v=080",route=>blockModule?route.abort():route.continue());
     await repairPage.goto(origin+"/",{waitUntil:"domcontentloaded"});
-    assert.match(await repairPage.locator("#mobile-ai-status").innerText(),/v0\.7/);
+    assert.match(await repairPage.locator("#mobile-ai-status").innerText(),/v0\.8/);
     await repairPage.evaluate(data=>localStorage.setItem("unwritten-realms-save-v1",data),backup);
     await repairPage.locator("#load-ai-mobile").click();
     assert.match(await repairPage.locator("#mobile-ai-status").innerText(),/STARTUP-01/);
     assert.equal(await repairPage.locator("#repair-home-app").isVisible(),true);
     blockModule=false;
     await repairPage.locator("#repair-home-app").click();
-    await repairPage.waitForURL(/app-refresh=071/);
+    await repairPage.waitForURL(/app-refresh=080/);
     await repairPage.waitForFunction(()=>document.querySelector("#turn-text")?.textContent==="TURN 2");
     assert.match(await repairPage.locator("#turn-text").innerText(),/TURN 2/);
     assert.equal(await repairPage.evaluate(()=>JSON.parse(localStorage.getItem("unwritten-realms-save-v1")).version),1);
@@ -125,8 +141,12 @@ try {
         constructor(){window.__workerCreated++;}
         postMessage(data){
           window.__messages.push(data);
-          if(data.type==="init")queueMicrotask(()=>this.onmessage?.({data:{type:"ready",model:"SmolLM2-360M-Instruct-q4f16_1-MLC"}}));
-          if(data.type==="generate")queueMicrotask(()=>this.onmessage?.({data:{type:"generated",id:data.id,text:"You walk toward the broken bridge. An ogre watches from the road."}}));
+          if(data.type==="init"){
+            this.profileId=data.profileId||"smol360";
+            this.model=this.profileId==="qwen08"?"Qwen3.5-0.8B-q4f16_1-MLC":"SmolLM2-360M-Instruct-q4f16_1-MLC";
+            queueMicrotask(()=>this.onmessage?.({data:{type:"ready",model:this.model,profileId:this.profileId,runtime:"0.2.89"}}));
+          }
+          if(data.type==="generate")queueMicrotask(()=>this.onmessage?.({data:{type:"generated",id:data.id,modelId:this.model,text:data.options?.responseFormat?'{"kind":"inspect","target":"chain"}':"The iron chain is attached to the hoist. It holds a heavy slab above the east landing.",usage:{prompt_tokens:100,completion_tokens:22},finishReason:"stop",appliedGeneration:{maxTokens:256}}}));
         }
         terminate(){}
       };
@@ -139,23 +159,115 @@ try {
     await p.locator("#submit").click();
     await p.waitForFunction(()=>document.querySelector("#ai-status")?.textContent.includes("Narration complete"));
     assert.equal(await p.evaluate(()=>window.__messages.filter(x=>x.type==="generate").length),1);
-    assert.match(await p.locator("#scene-details").innerText(),/chain hangs above the ogre/);
+    assert.match(await p.locator("#scene-details").innerText(),/chain supports a heavy slab above the east landing/);
+    assert.match(await p.locator(".confirmed-result").last().innerText(),/What happened:.*ogre/s);
     assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem("unwritten-realms-save-v1")).turn),1);
-    await p.reload({waitUntil:"domcontentloaded"});
+    // A model interpretation is a proposal; the original request is preserved
+    // and no rule action is committed before the player confirms it.
+    await p.locator("#action").fill("I squint at that rusty loop.");
+    await p.locator("#submit").click();
+    await p.locator("#action-proposal").waitFor({state:"visible"});
+    assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem("unwritten-realms-save-v1")).turn),1);
+    await p.locator("#confirm-proposal").click();
+    await p.waitForFunction(()=>document.querySelector("#submit")?.disabled===false&&document.querySelector("#turn-text")?.textContent==="TURN 2");
+    const proposed=await p.evaluate(()=>JSON.parse(localStorage.getItem("unwritten-realms-save-v1")));
+    assert.equal(proposed.history.at(-2).text,"I squint at that rusty loop.");
+    assert.equal(proposed.flags.bridgeInspected,true);
+    const savedBeforeLab=await p.evaluate(()=>localStorage.getItem("unwritten-realms-save-v1"));
+    await p.goto(origin+"/ai-lab.html",{waitUntil:"domcontentloaded"});
+    await p.locator("#lab-load").waitFor({state:"visible"});
+    assert.equal(await p.evaluate(()=>window.__workerCreated),0,"Lab never auto downloads a candidate");
+    await p.locator("#lab-profile").selectOption("qwen08");
+    await p.locator("#lab-load").click();
+    await p.waitForFunction(()=>document.querySelector("#lab-status")?.dataset.phase==="ready");
+    await p.locator("#lab-run").click();
+    await p.waitForFunction(()=>document.querySelector("#lab-status")?.textContent.includes("12 cases finished"));
+    assert.equal(await p.locator(".case-result").count(),12);
+    assert.match(await p.locator("#lab-summary").innerText(),/quality is not certified/);
+    assert.equal(await p.evaluate(()=>localStorage.getItem("unwritten-realms-save-v1")),savedBeforeLab);
+    const downloadPromise=p.waitForEvent("download");
+    await p.locator("#lab-export").click();
+    const download=await downloadPromise;
+    const labReport=JSON.parse(await readFile(await download.path(),"utf8"));
+    assert.equal(labReport.results.length,12);
+    assert.equal(labReport.summary.modelQualified,false);
+    assert.equal(labReport.certification,"not-certified");
+    // This downloaded report uses a test double and is deliberately not saved
+    // as real-inference evidence or published with the game.
+    await p.locator("#lab-stop").click();
+    assert.match(await p.locator("#lab-status").innerText(),/unloaded/);
+    await p.goto(origin+"/",{waitUntil:"domcontentloaded"});
     await p.waitForFunction(()=>document.querySelector("#mode-label")?.textContent==="AI narrator ready");
     assert.equal(await p.evaluate(()=>window.__workerCreated),1);
-    await p.evaluate(()=>localStorage.setItem("unwritten-realms-360m-attempt-v1",JSON.stringify({active:true,interruptions:0,phase:"Loading weights"})));
+    // Recreate an unclean shutdown marker after normal pagehide cleanup.
+    await p.evaluate(()=>window.addEventListener("pagehide",()=>localStorage.setItem("unwritten-realms-360m-attempt-v1",JSON.stringify({active:true,interruptions:0,phase:"Loading weights"})),{once:true}));
     await p.reload({waitUntil:"domcontentloaded"});
     assert.match(await p.locator("#ai-status").innerText(),/SAFETY-02/);
     assert.equal(await p.evaluate(()=>window.__workerCreated),0);
     await p.locator("#retry-360m").click();
     await p.waitForFunction(()=>document.querySelector("#mode-label")?.textContent==="AI narrator ready");
     assert.equal(await p.evaluate(()=>window.__workerCreated),1);
-    assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem("unwritten-realms-save-v1")).turn),1);
+    assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem("unwritten-realms-save-v1")).turn),2);
   }finally{await gatedContext.close();}
+  // Exercise the real PC host + browser client protocol. Only the Ollama
+  // computation is stubbed; this is connection/UI evidence, not model evidence.
+  const pcRequests=[];
+  pcHost=createPCHost({port:0,root,fetchImpl:async(url,options={})=>{
+    const endpoint=new URL(url).pathname;
+    if(endpoint==='/api/tags')return Response.json({models:[{name:'qwen3.5:9b',digest:'browser-test-double-digest'}]});
+    if(endpoint==='/api/ps')return Response.json({models:[]});
+    if(endpoint==='/api/version')return Response.json({version:'test-double'});
+    if(endpoint==='/api/chat'){
+      const body=JSON.parse(options.body);pcRequests.push(body);
+      return Response.json({model:'qwen3.5:9b',done:true,done_reason:'stop',message:{role:'assistant',content:body.format?'{"kind":"inspect","target":"chain"}':'The iron chain is attached to the bridge hoist. It supports a heavy stone slab above the east landing.'},prompt_eval_count:120,eval_count:25,load_duration:1000000,total_duration:8000000});
+    }
+    return Response.json({error:'Unexpected upstream endpoint'},404);
+  }});
+  const pcAddress=await pcHost.listen();const pcOrigin='http://127.0.0.1:'+pcAddress.port;
+  const pcContext=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+  try{
+    const p=await pcContext.newPage();p.on('pageerror',e=>errorList.push(String(e)));
+    await p.addInitScript(()=>{
+      window.__gpuWorkers=0;
+      Object.defineProperty(navigator,'gpu',{configurable:true,value:undefined});
+      window.Worker=class{constructor(){window.__gpuWorkers++;throw Error('PC mode must not start a GPU worker');}};
+    });
+    await p.goto(pcOrigin+'/',{waitUntil:'domcontentloaded'});
+    await p.locator('#pc-connection').waitFor({state:'visible'});
+    assert.equal(await p.evaluate(()=>window.__gpuWorkers),0);
+    assert.equal(pcRequests.length,0);
+    await p.locator('#pc-pair-code').fill(pcHost.pairCode);
+    await p.locator('#pc-connect').click();
+    await p.waitForFunction(()=>document.querySelector('#mode-label')?.textContent==='PC narrator connected');
+    assert.equal(pcRequests.length,0,'Pairing/status does not generate or download a model');
+    await p.locator('#action').fill('Approach the bridge');await p.locator('#submit').click();
+    await p.waitForFunction(()=>document.querySelector('#ai-status')?.textContent.includes('Narration complete'));
+    assert.equal(pcRequests.length,1);
+    assert.equal(pcRequests[0].model,'qwen3.5:9b');assert.equal(pcRequests[0].think,false);
+    assert.equal(pcRequests[0].options.num_predict,768);
+    assert.match(await p.locator('.confirmed-result').last().innerText(),/chain/);
+    const pcSave=await p.evaluate(()=>localStorage.getItem('unwritten-realms-save-v1'));
+    await p.goto(pcOrigin+'/ai-lab.html',{waitUntil:'domcontentloaded'});
+    await p.waitForFunction(()=>!!document.querySelector('#lab-profile option[value="pc"]'));
+    await p.locator('#lab-profile').selectOption('pc');
+    await p.locator('#lab-load').click();
+    await p.waitForFunction(()=>document.querySelector('#lab-status')?.dataset.phase==='ready');
+    assert.equal(pcRequests.length,1,'The lab reuses pairing without generating during status checks');
+    await p.locator('#lab-run').click();
+    await p.waitForFunction(()=>document.querySelector('#lab-status')?.textContent.includes('12 cases finished'));
+    assert.equal(await p.locator('.case-result').count(),12);
+    assert.equal(await p.evaluate(()=>window.__gpuWorkers),0);
+    assert.equal(await p.evaluate(()=>localStorage.getItem('unwritten-realms-save-v1')),pcSave);
+    const downloadPromise=p.waitForEvent('download');await p.locator('#lab-export').click();
+    const report=JSON.parse(await readFile(await (await downloadPromise).path(),'utf8'));
+    assert.equal(report.metadata.runtime,'Ollama');assert.equal(report.metadata.modelId,'qwen3.5:9b');
+    assert.equal(report.summary.modelQualified,false);
+    assert.ok(!JSON.stringify(report).includes(pcHost.pairCode));
+  }finally{await pcContext.close();}
   if(errorList.length)throw new Error("Browser JS errors: "+errorList.join(" | "));
-  console.log("Mobile Chromium smoke PASS: story, saves, offline, default narrator startup, mocked generation and crash recovery (not physical iPhone inference).");
+  console.log("Mobile Chromium smoke PASS: story, save failure rollback, offline, default narrator startup, confirmed interpretation, AI lab and export, mocked generation and crash recovery (not physical iPhone inference).");
 } finally {
   if(browser)await browser.close();
+  if(pcHost)await pcHost.close();
   await new Promise(r=>server.close(r));
 }
