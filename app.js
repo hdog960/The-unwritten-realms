@@ -1,7 +1,6 @@
 import { newGame, loadGame, applyAction, promptFor, prompts, SCENES, questStatus, recap } from "./game.js";
 import { cleanNarration } from "./narration.js";
-import { checkModelSupport, resolveAIChoice } from "./ai-safety.js";
-import {detectInterruptedAttempt,beginAttempt,updateAttempt,endAttempt} from "./ai-attempt.js";
+import {detectInterruptedAttempt,beginAttempt,updateAttempt,endAttempt,suspendAttempt} from "./ai-attempt.js";
 
 const STORE = "unwritten-realms-save-v1";
 const UNDO = "unwritten-realms-undo-v1";
@@ -22,42 +21,9 @@ let ready = false;
 let loading = false;
 let busy = false;
 let requestId = 0;
-let activeModel = "light";
-let activeStyle = "normal";
-// A Home Screen app may report a desktop-like user agent; compact/standalone
-// display is safer for choosing the default button than browser identity alone.
-const mobileExperience = navigator.standalone === true ||
-  window.matchMedia("(max-width: 640px)").matches ||
-  window.matchMedia("(pointer: coarse)").matches;
-const aiDevice = {
-  userAgent: navigator.userAgent,
-  platform: navigator.platform,
-  maxTouchPoints: navigator.maxTouchPoints,
-  mobileExperience
-};
-const MOBILE_AI_BUILD = "v0.6.7";
-let mobileAttempt = false;
-let retryAllowed = true;
-let activeBackend = "webgpu";
 const aiAttemptStore=window.localStorage;
-const baseLightLabel = "Lightweight AI · ~118 MB";
-const baseClearLabel = mobileExperience ? "Clearer writing · same small AI" : "Larger AI · ~272 MB (desktop)";
-function resetChoiceLabels() {
-  el("load-ai").textContent = baseLightLabel;
-  el("load-ai-enhanced").textContent = baseClearLabel;
-  el("load-ai").setAttribute("aria-pressed", String(ready && activeStyle === "normal" && activeModel === "light"));
-  el("load-ai-enhanced").setAttribute("aria-pressed", String(ready && (mobileExperience ? activeStyle === "clear" && activeModel === "light" : activeModel === "enhanced")));
-  el("load-ai-mobile").textContent = ready && activeModel==="enhanced"&&activeBackend==="webllm" ? "360M GPU active" : "Try 360M GPU · experimental";
-  el("load-ai-mobile").setAttribute("aria-pressed",String(ready&&activeModel==="enhanced"&&activeBackend==="webllm"));
-  el("load-ai-cpu").textContent = ready&&activeModel==="enhanced"&&activeBackend==="wasm" ? "360M CPU active" : "Use 360M compatibility mode · CPU";
-  el("load-ai-cpu").setAttribute("aria-pressed",String(ready&&activeModel==="enhanced"&&activeBackend==="wasm"));
-  // Safari Home Screen can display a checked box without promptly firing change.
-  // The button remains tappable; startAI checks consent synchronously before
-  // creating any Worker or downloading model weights.
-  el("load-ai-mobile").disabled = loading;
-  el("load-ai-cpu").disabled = loading;
-}
-
+const AI_BUILD="v0.7";
+let retryAllowed=true;
 let loadWatchdog = null;
 const LOAD_STALL_MS = 120000;
 function clearLoadWatchdog() {
@@ -67,7 +33,7 @@ function clearLoadWatchdog() {
 function armLoadWatchdog() {
   clearLoadWatchdog();
   loadWatchdog = setTimeout(() => {
-    if (loading) disableAI("The AI stopped responding during loading. It has been safely turned off. Your saved adventure is unaffected.");
+    if (loading) disableAI("The narrator stopped responding during loading. Retry when ready; your adventure is saved.");
   }, LOAD_STALL_MS);
 }
 
@@ -130,180 +96,89 @@ function setBusy(value) {
   el("action").disabled = value;
   render();
 }
-function setAIStatus(message, isWarning = false) {
-  el("ai-status").textContent = message;
-  el("ai-status").classList.toggle("warning", isWarning);
-  // In a tall iPhone panel the old status was out of sight. Mirror every
-  // experimental attempt next to the button that was tapped.
-  if (mobileAttempt) {
-    const inline = el("mobile-ai-status");
-    inline.textContent = MOBILE_AI_BUILD + " · " + message;
-    inline.classList.toggle("warning", isWarning);
-  }
+function setAIStatus(message, isWarning=false) {
+  el("ai-status").textContent=message;
+  el("ai-status").classList.toggle("warning",isWarning);
+  el("mobile-ai-status").textContent=AI_BUILD+" · "+message;
+  el("mobile-ai-status").classList.toggle("warning",isWarning);
 }
-function disableAI(message = "AI off. The rule-based story engine is ready to play.") {
-  const wasLoading = loading;
+function disableAI(message) {
+  const wasLoading=loading;
   clearLoadWatchdog();
-  ready = false;
-  loading = false;
-  if (worker) { worker.terminate(); worker = null; }
-  if(mobileAttempt)endAttempt(aiAttemptStore,false);
-  if(mobileAttempt&&activeModel==="enhanced"&&wasLoading){retryAllowed=false;el("retry-360m").hidden=false;}
-  for (const pending of awaiting.values()) pending.reject(new Error("AI disabled"));
+  ready=false; loading=false; retryAllowed=false;
+  if(worker){worker.terminate();worker=null;}
+  suspendAttempt(aiAttemptStore);
+  for(const pending of awaiting.values())pending.reject(new Error(message));
   awaiting.clear();
-  activeStyle = "normal";
-  el("mode-label").textContent = "Story engine";
-  for (const id of ["load-ai", "load-ai-enhanced"]) {
-    el(id).hidden = false;
-    el(id).disabled = false;
-  }
-  el("disable-ai").hidden = true;
-  resetChoiceLabels();
-  setAIStatus(message);
+  el("mode-label").textContent="Narrator unavailable";
+  el("retry-360m").hidden=false;
+  el("load-ai-mobile").hidden=true;
+  if(wasLoading)setBusy(false);
+  setAIStatus(message,true);
 }
-function startAI(choice = "light") {
-  if (choice === "mobile-enhanced" || choice==="mobile-cpu") {
-    mobileAttempt = true;
-    setAIStatus(choice==="mobile-cpu"?"360M CPU selected. No WebGPU required…":"360M GPU selected. Checking consent and WebGPU…");
-  } else {
-    mobileAttempt = false;
-    el("mobile-ai-status").textContent = MOBILE_AI_BUILD + " · Experimental AI not started.";
-  }
-  // The only route to 360M is an explicitly acknowledged tap, independent
-  // of whether iPhone Home Screen Safari reports a recognisable user agent.
-  if ((choice === "mobile-enhanced" || choice==="mobile-cpu") && !el("mobile-ai-consent").checked) {
-    setAIStatus("Acknowledge the experimental 360M warning before loading the larger AI.", true);
+function startAI(){
+  if(loading||ready||!retryAllowed||busy)return;
+  if(!("Worker" in window)||!navigator.gpu){
+    el("mode-label").textContent="Narrator unavailable";
+    el("load-ai-mobile").hidden=true;
+    el("retry-360m").hidden=false;
+    setAIStatus("GPU-01: WebGPU is unavailable to this browser. Your saved adventure is still playable; try Safari or a compatible device.",true);
     return;
   }
-  if((choice==="mobile-enhanced"||choice==="mobile-cpu")&&!retryAllowed){
-    setAIStatus("SAFETY-01: A previous 360M attempt was interrupted or failed. Use the explicit one-attempt retry control first. The small AI still works.",true);
-    return;
-  }
-  const selected = resolveAIChoice(choice, aiDevice);
-  const mobileCpu=choice==="mobile-cpu";
-  const requestedBackend=mobileCpu?"wasm":choice==="mobile-enhanced"?"webllm":"webgpu";
-  if (loading) {
-    setAIStatus("AI is already loading. You can cancel with Turn AI off.");
-    return;
-  }
-  if (ready) {
-    if (activeModel === selected.model && activeBackend === requestedBackend) {
-      activeStyle = selected.style;
-      resetChoiceLabels();
-      el("mode-label").textContent = selected.label;
-      setAIStatus(selected.style === "clear"
-        ? "Clear writing enabled. It uses the same lightweight AI with shorter, simpler replies. Try your next action. This is not a larger model."
-        : selected.model === "enhanced" ? "Experimental larger AI (360M) is active."
-        : "Lightweight AI narration enabled. Try your next action.");
-    } else {
-      setAIStatus("To change AI model, tap Turn AI off first. Your adventure will stay saved.", true);
-    }
-    return;
-  }
-  const model = selected.model;
-  const mobileExperimental = (choice === "mobile-enhanced" || choice==="mobile-cpu") && el("mobile-ai-consent").checked;
-  const support = checkModelSupport(model, aiDevice, { experimentalMobile: mobileExperimental });
-  if (!support.allowed) {
-    setAIStatus(support.message, true);
-    return;
-  }
-  if (!("Worker" in window)) {
-    setAIStatus("WORKER-01: Web Workers are unavailable in this Home Screen app. The story engine remains playable.", true);
-    return;
-  }
-  if (!navigator.gpu && !mobileCpu) {
-    setAIStatus("GPU-01: WebGPU is unavailable to this Home Screen app (navigator.gpu missing). The button responded but 360M cannot load here. Try the same game URL in Safari for comparison. Do not delete your shortcut.", true);
-    return;
-  }
-  loading = true;
-  if(mobileExperimental){
-    beginAttempt(aiAttemptStore,mobileCpu?"starting CPU WASM Worker":"starting GPU Worker");
-    retryAllowed=false;
-  }
+  loading=true;retryAllowed=false;
+  el("retry-360m").hidden=true;
+  el("load-ai-mobile").hidden=true;
+  el("mode-label").textContent="Preparing narrator";
+  beginAttempt(aiAttemptStore,"starting GPU Worker");
+  setBusy(true);
   armLoadWatchdog();
-  activeModel = model === "enhanced" ? "enhanced" : "light";
-  activeStyle = selected.style;
-  activeBackend=requestedBackend;
-  el("load-ai").disabled = true;
-  el("load-ai-enhanced").disabled = true;
-  el("load-ai-mobile").disabled = true;
-  el("load-ai-cpu").disabled = true;
-  const loadingButton = choice === "mobile-enhanced" ? el("load-ai-mobile") : mobileCpu ? el("load-ai-cpu") : choice === "clear" ? el("load-ai-enhanced") : el("load-ai");
-  loadingButton.textContent = mobileCpu?"Starting 360M CPU…":activeModel === "enhanced" ? "Checking WebGPU…" : "Loading AI…";
-  el("disable-ai").hidden = false;
-  setAIStatus(mobileCpu?"360M CPU compatibility starting without WebGPU. Loading may be slower." : activeModel === "enhanced" ? "360M GPU selected. Checking WebGPU before any download." : "Starting small local AI (~118 MB of weights). Clear-writing mode keeps this same model. First download may take time.");
-  try {
-    worker = new Worker("./ai-worker.js?v=067", { type: "module" });
-    const activeWorker = worker;
-    worker.onmessageerror = () => { if (worker === activeWorker) disableAI("WORKER-02: AI worker message failed. Your story engine still works."); };
-    worker.onerror = event => {
-      if (worker !== activeWorker) return;
-      console.error("Local AI worker failed", event.message);
-      disableAI("WORKER-03: Local AI worker failed: " + String(event?.message || "module failed").slice(0,120) + ". The story engine still works.");
-    };
-    worker.onmessage = ({ data }) => {
-      if (worker !== activeWorker || !data) return;
-      if (data.type === "stage") {
+  setAIStatus("Preparing your 360M narrator… First use downloads model files; later launches reuse the browser cache.");
+  try{
+    worker=new Worker("./ai-worker.js?v=070",{type:"module"});
+    const activeWorker=worker;
+    worker.onmessageerror=()=>{if(worker===activeWorker)disableAI("WORKER-02: Narrator message failed. Your adventure is saved.");};
+    worker.onerror=event=>{if(worker===activeWorker)disableAI("WORKER-03: "+String(event?.message||"Narrator worker failed").slice(0,150));};
+    worker.onmessage=({data})=>{
+      if(worker!==activeWorker||!data)return;
+      if(data.type==="stage"||data.type==="progress"){
+        if(!loading)return;
         armLoadWatchdog();
-        if(mobileExperimental)updateAttempt(aiAttemptStore,data.message||"loading");
-        setAIStatus("360M · " + String(data.message || "Preparing…").slice(0,150));
-        if (activeModel === "enhanced") loadingButton.textContent = String(data.button || "Preparing 360M…").slice(0,45);
-      } else if (data.type === "progress") {
-        armLoadWatchdog();
-        const part = data.percent != null ? " (" + Math.round(data.percent) + "%)" : "";
-        setAIStatus("Downloading / preparing: " + (data.file || "model") + part);
-        loadingButton.textContent = part ? "Loading AI " + part : "Loading AI…";
-      } else if (data.type === "ready") {
-        activeBackend=data.backend||requestedBackend;
-        if(mobileExperimental){endAttempt(aiAttemptStore,true);retryAllowed=true;el("retry-360m").hidden=true;}
+        const detail=String(data.message||data.file||"Preparing model").slice(0,150);
+        const percent=Number.isFinite(data.percent)?" ("+Math.round(data.percent)+"%)":"";
+        updateAttempt(aiAttemptStore,detail);
+        setAIStatus(detail+percent);
+      }else if(data.type==="ready"&&loading){
+        endAttempt(aiAttemptStore,true);
         clearLoadWatchdog();
-        loading = false;
-        ready = true;
-        el("load-ai").disabled = false;
-        el("load-ai-enhanced").disabled = false;
-        resetChoiceLabels();
-        el("mode-label").textContent = selected.label;
-        setAIStatus(activeStyle === "clear"
-          ? "Clear writing is ON. It uses the small local AI with shorter, simpler replies. Your next typed action will use it."
-          : activeModel === "enhanced" ? (activeBackend==="wasm"?"360M CPU AI loaded! Try an action; replies may be slower.":"360M GPU loaded. Try an action.")
-          : "Local AI loaded. Type an action to use it. You can switch writing style or turn it off.");
-      } else if (data.type === "error") {
-        if(data.id!=null&&mobileAttempt)endAttempt(aiAttemptStore,false);
-        if (data.id != null && awaiting.has(data.id)) {
-          awaiting.get(data.id).reject(new Error(data.message || "Generation failed"));
-          awaiting.delete(data.id);
-        } else {
-          disableAI("MODEL-01: " + String(data.message || "model unsupported").slice(0, 190) + ". Your story engine still works.");
-        }
-      } else if (data.type === "generated") {
-        if(mobileAttempt)endAttempt(aiAttemptStore,true);
-        if (awaiting.has(data.id)) {
-          awaiting.get(data.id).resolve(data.text);
-          awaiting.delete(data.id);
-        }
+        loading=false;ready=true;retryAllowed=true;
+        el("mode-label").textContent="AI narrator ready";
+        setBusy(false);
+        setAIStatus("360M narrator ready. Your next action uses local AI.");
+      }else if(data.type==="error"){
+        disableAI("Narrator error: "+String(data.message||"Unknown error").slice(0,190)+". Your adventure is saved.");
+      }else if(data.type==="generated"&&awaiting.has(data.id)){
+        endAttempt(aiAttemptStore,true);
+        const pending=awaiting.get(data.id);awaiting.delete(data.id);
+        pending.resolve(data.text);
       }
     };
-    worker.postMessage({ type: "init", model: activeModel, mobileExperimental, backend:requestedBackend });
-  } catch (err) {
-    disableAI("WORKER-04: Could not create local AI worker: " + err.message);
-  }
+    worker.postMessage({type:"init"});
+  }catch(error){disableAI("WORKER-04: "+String(error.message||error));}
 }
-function generate(messages, style = "normal") {
-  return new Promise((resolve, reject) => {
-    if (!ready || !worker) { reject(new Error("Local AI not loaded")); return; }
-    const id = ++requestId;
-    const timeout = setTimeout(() => {
-      if (!awaiting.has(id)) return;
-      awaiting.delete(id);
-      reject(new Error("Timed out after two minutes"));
-      disableAI("Local AI was too slow for this device. Using the rule-based story engine.");
-    }, 120000);
-    awaiting.set(id, {
-      resolve: value => { clearTimeout(timeout); resolve(value); },
-      reject: reason => { clearTimeout(timeout); reject(reason); }
+function generate(messages){
+  return new Promise((resolve,reject)=>{
+    if(!ready||!worker){reject(new Error("Narrator not loaded"));return;}
+    const id=++requestId;
+    const timeout=setTimeout(()=>{
+      if(awaiting.has(id))disableAI("Narrator timed out. Your action is saved; retry when ready.");
+    },120000);
+    awaiting.set(id,{
+      resolve:value=>{clearTimeout(timeout);resolve(value);},
+      reject:reason=>{clearTimeout(timeout);reject(reason);}
     });
-    if(mobileAttempt&&activeModel==="enhanced")beginAttempt(aiAttemptStore,"generating");
-    worker.postMessage({ type: "generate", id, messages, style });
+    beginAttempt(aiAttemptStore,"generating");
+    try{worker.postMessage({type:"generate",id,messages});}
+    catch(error){disableAI("Narrator message failed: "+String(error.message||error));}
   });
 }
 async function takeAction(raw) {
@@ -324,7 +199,7 @@ async function takeAction(raw) {
   if (ready) {
     setAIStatus("Your device is narrating the consequences…");
     try {
-      const narration = await generate(promptFor(result, activeStyle), activeStyle);
+      const narration = await generate(promptFor(result));
       const readable = cleanNarration(narration);
       if (readable) {
         const last = state.history[state.history.length - 1];
@@ -346,19 +221,11 @@ el("action").addEventListener("keydown", event => {
     takeAction(el("action").value);
   }
 });
-el("load-ai").addEventListener("click", () => startAI("light"));
-el("load-ai-enhanced").addEventListener("click", () => startAI("clear"));
-el("mobile-ai-consent").addEventListener("change", resetChoiceLabels);
+el("load-ai-mobile").addEventListener("click",startAI);
 el("retry-360m").addEventListener("click",()=>{
   retryAllowed=true;
-  el("retry-360m").hidden=true;
-  el("mobile-ai-consent").checked=false;
-  mobileAttempt=true;
-  setAIStatus("One experimental retry permitted. Check the risk box again before tapping. No model has loaded.",true);
+  startAI();
 });
-el("load-ai-mobile").addEventListener("click", () => startAI("mobile-enhanced"));
-el("load-ai-cpu").addEventListener("click", () => startAI("mobile-cpu"));
-el("disable-ai").addEventListener("click", () => disableAI());
 for (const button of document.querySelectorAll("[data-panel]")) {
   button.addEventListener("click", () => {
     const panel = button.dataset.panel;
@@ -450,15 +317,13 @@ window.__unwrittenBoot?.connected();
 const previousAI=detectInterruptedAttempt(aiAttemptStore);
 if(previousAI.wasInterrupted||previousAI.interruptions>0){
   retryAllowed=false;
+  el("load-ai-mobile").hidden=true;
   el("retry-360m").hidden=false;
-  mobileAttempt=true;
-  setAIStatus("SAFETY-02: Previous 360M load did not finish (last stage: "+previousAI.phase+"). Safari may have restarted due to memory, or the page may have been closed. Nothing was restarted. Small AI stays available.",true);
+  el("mode-label").textContent="Narrator paused";
+  setAIStatus("SAFETY-02: Previous narrator attempt was interrupted (last stage: "+previousAI.phase+"). Your adventure is safe. Retry when ready.",true);
 }else{
-  el("mobile-ai-status").textContent = MOBILE_AI_BUILD + " controls connected. 360M CPU compatibility is recommended; nothing starts without a tap.";
+  startAI();
 }
-// The checkbox + experimental button are always in the HTML, including
-// on iPhone Home Screen apps with unexpected navigator.platform values.
-resetChoiceLabels();
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("./sw.js").catch(() => {});

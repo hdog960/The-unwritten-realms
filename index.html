@@ -85,7 +85,7 @@
 <main class="shell">
   <header class="topbar">
     <div class="brand"><span class="brandmark" aria-hidden="true">✧</span><div><small>A living story</small><strong>THE UNWRITTEN REALMS</strong></div></div>
-    <div class="status"><span class="dot"></span><span id="mode-label">Story engine</span></div>
+    <div class="status"><span class="dot"></span><span id="mode-label">Preparing narrator</span></div>
   </header>
   <section class="intro" aria-label="Game title">
     <div class="eyebrow" id="chapter-label">Chapter I · The Hollow Road</div>
@@ -112,33 +112,20 @@
     </div>
   </section>
   <nav class="tools" aria-label="Game options">
-    <button class="tool" type="button" data-panel="ai" aria-pressed="true">✦ Local AI</button>
+    <button class="tool" type="button" data-panel="ai" aria-pressed="true">✦ Narrator</button>
     <button class="tool" type="button" data-panel="character">Character</button>
     <button class="tool" type="button" data-panel="journal">Quest &amp; journal</button>
     <button class="tool" type="button" data-panel="map">Map</button>
     <button class="tool" type="button" data-panel="help">Help</button>
   </nav>
   <section id="panel-ai" class="panel">
-    <h3>✦ Optional on-device AI</h3>
-    <p><strong>Choose a free narrator.</strong> On phones, the standard options use the smaller 135M model. Desktop layouts retain a direct larger option. The clearly marked 360M experiment below remains available with explicit approval, even if your Home Screen app reports a desktop browser. No paid API is used.</p>
-    <div class="ai-choices">
-      <button class="tool" type="button" id="load-ai">Lightweight AI · ~118 MB</button>
-      <button class="primary" type="button" id="load-ai-enhanced">Clearer writing · same small AI</button>
-      <button class="tool" type="button" id="disable-ai" hidden>Turn AI off</button>
-    </div>
-    <p id="model-compatibility" class="warning">Clearer writing still uses the smaller 135M model. The 360M model is only available through the separate experimental option, after you accept the risk.</p>
-    <fieldset id="mobile-ai-experiment" class="ai-experiment">
-      <legend>Experimental 360M AI for newer iPhones</legend>
-      <p><strong>Recommended for iPhone:</strong> CPU compatibility runs the 360M model using WebAssembly instead of the WebGPU path that has caused resets. It is slower and downloads about 363 MB of model weights. The optional GPU option may still crash Safari. Export your adventure backup, use Wi-Fi, and confirm consent; neither mode loads automatically.</p>
-      <label><input id="mobile-ai-consent" type="checkbox"> I understand this experiment may crash Safari; load only when I explicitly tap the button.</label>
-      <button class="primary" id="load-ai-cpu" type="button">Use 360M compatibility mode · CPU</button>
-      <button class="tool" id="load-ai-mobile" type="button">Try 360M GPU · experimental</button>
-      <button class="tool" id="retry-360m" type="button" hidden>Allow one 360M retry after interruption</button>
-      <p class="mobile-ai-status" id="mobile-ai-status" role="status" aria-live="polite">v0.6.7 · Startup controller has not run. JavaScript may be blocked.</p>
-      <button class="tool" id="repair-home-app" type="button" hidden>Repair game code (keeps saved adventure)</button>
-    </fieldset>
-    <p>Model downloads only start when you tap a supported option. Extra support files also download. Neither model is guaranteed to understand every action. If its reply looks malformed, the game uses its regular narration instead. Your existing save is kept.</p>
-    <div class="statusline" id="ai-status" role="status">AI off. The rule-based story engine is ready to play.</div>
+    <h3>✦ Your narrator</h3>
+    <p>Powered by a free, on-device 360M AI. First launch downloads the model; later launches reuse cached files when available. No account or paid API needed.</p>
+    <p id="mobile-ai-status" role="status" aria-live="polite">Preparing game controls…</p>
+    <button class="primary" id="load-ai-mobile" type="button">Prepare narrator</button>
+    <button class="primary" id="retry-360m" type="button" hidden>Retry narrator</button>
+    <button class="tool" id="repair-home-app" type="button" hidden>Repair game code (keeps saved adventure)</button>
+    <div class="statusline" id="ai-status" role="status">Preparing your narrator…</div>
   </section>
   <section id="panel-character" class="panel" hidden><h3>Your wanderer</h3><div id="character-info"></div></section>
   <section id="panel-journal" class="panel" hidden>
@@ -156,8 +143,8 @@
     <p id="save-status" role="status" aria-live="polite">Your game saves automatically on this device. Export a backup before clearing browser data.</p>
   </section>
   <section id="panel-map" class="panel" hidden><h3>Explored places</h3><div id="map-info"></div></section>
-  <section id="panel-help" class="panel" hidden><h3>How it works</h3><p>Type what you want to try. Explore the roads, chapel, forest, watchtower and keep. Investigate clues and choose what to do about the moon beacon. Important choices stay in your journal.</p><p><strong>Without AI:</strong> the game accepts any text, but only understands a limited range of intentions. <strong>With local AI:</strong> a small model attempts richer narration of the same rule-based outcomes. It cannot yet understand every imaginable request or change the game's hard-coded mechanics.</p><p>Your adventure autosaves in this browser. Export a backup before clearing browser data. Offline access is best effort after an online first visit; AI model caches can be evicted by Safari.</p></section>
-  <p class="footer">THE UNWRITTEN REALMS · Prototype v0.6.7 · Free to play · No API keys</p>
+  <section id="panel-help" class="panel" hidden><h3>How it works</h3><p>Type what you want to try. Explore the roads, chapel, forest, watchtower and keep. Investigate clues and choose what to do about the moon beacon. Important choices stay in your journal.</p><p>The 360M narrator enriches rule-based outcomes. It cannot yet understand every imaginable request or change tracked mechanics. If the narrator is unavailable, the saved adventure remains playable with verified game text.</p><p>Your adventure autosaves in this browser. Export a backup before clearing browser data. Offline access is best effort after an online first visit; AI model caches can be evicted by Safari.</p></section>
+  <p class="footer">THE UNWRITTEN REALMS · Prototype v0.7 · Free to play · No API keys</p>
 </main>
 <script>
 (function(){
@@ -165,12 +152,12 @@
  var repair=document.getElementById("repair-home-app");
  var button=document.getElementById("load-ai-mobile");
  var ready=false;
- function failed(message){if(ready)return;status.textContent="v0.6.7 · "+message;repair.hidden=false;}
+ function failed(message){if(ready)return;status.textContent="v0.7 · "+message;repair.hidden=false;}
  window.__unwrittenBoot={
-  connected:function(){ready=true;repair.hidden=true;status.textContent="v0.6.7 controls connected. Tap 360M to check WebGPU.";},
+  connected:function(){ready=true;repair.hidden=true;status.textContent="v0.7 controls connected. Preparing your narrator…";},
   failed:failed
  };
- status.textContent="v0.6.7 startup controller active. Loading game controls…";
+ status.textContent="v0.7 startup controller active. Loading game controls…";
  button.addEventListener("click",function(event){
   if(ready)return;
   event.preventDefault();event.stopImmediatePropagation();
@@ -184,7 +171,7 @@
  });
  repair.addEventListener("click",async function(){
   repair.disabled=true;
-  status.textContent="v0.6.7 · Repairing app shell without touching saved adventures…";
+  status.textContent="v0.7 · Repairing app shell without touching saved adventures…";
   var home=new URL("./",location.href);
   try {
    if("serviceWorker" in navigator){
@@ -198,12 +185,12 @@
     var keys=await caches.keys();
     for(var j=0;j<keys.length;j++)if(keys[j].indexOf("unwritten-realms-shell-")===0)await caches.delete(keys[j]);
    }
-  }catch(error){status.textContent="v0.6.7 · Repair note: "+String(error.message||error).slice(0,140)+"; refreshing game code…";}
-  location.replace(home.href+"?app-refresh=067");
+  }catch(error){status.textContent="v0.7 · Repair note: "+String(error.message||error).slice(0,140)+"; refreshing game code…";}
+  location.replace(home.href+"?app-refresh=070");
  });
  setTimeout(function(){if(!ready)failed("STARTUP-02: Game module never completed loading. Tap Repair game code below.");},6000);
 })();
 </script>
-<script type="module" src="./app.js?v=067"></script>
+<script type="module" src="./app.js?v=070"></script>
 </body>
 </html>

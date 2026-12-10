@@ -27,3 +27,9 @@ export function endAttempt(storage,success=false){
  const r=readAttempt(storage);
  return save(storage,{...r,active:false,interruptions:success?0:r.interruptions,phase:success?"completed":r.phase});
 }
+
+// A handled failure also blocks automatic retries across reloads.
+export function suspendAttempt(storage){
+ const r=readAttempt(storage);
+ return save(storage,{...r,active:false,interruptions:Math.min(10,r.interruptions+1)});
+}
