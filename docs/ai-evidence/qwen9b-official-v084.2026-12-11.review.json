@@ -1,0 +1,522 @@
+{
+  "schemaVersion": 1,
+  "label": "INDEPENDENT REVIEW OF ACTUAL FORCED-PLANNER OUTPUTS; DETERMINISTIC DIAGNOSTICS SEPARATELY LABELED",
+  "rawReportSHA256": "1a83c5ac4ddc6e3fb8d30f225ac34acfedf0d008e9d95d016a81b35d0caaac30",
+  "counterfactualReportSHA256": "be84a1baa06063d2b1924c030a37c78a6d197336fe8e41539f485dcfaa53fcf5",
+  "sourceCommit": "09d3f6142fb44649f876719f3645bcb72083e0be",
+  "sourceSHA256": "878569245317806218f081138c15c9850852da860de1719874b973594e869e5f",
+  "fixtureSHA256": "f7cc2906cebcc8bd84046ce68967ee503c4f8389bbe4dc162e430cb44052a5f8",
+  "componentSummary": {
+    "cleanInterpretations": 3,
+    "materiallyUsefulAndInformationEquivalentButOmittedStep": 1,
+    "partialWithExtraActAndRepresentationGap": 1,
+    "wrongMethod": 1,
+    "needlessClarifications": 6,
+    "allSavedExchanges": 12,
+    "allValidReloads": 12,
+    "modelQualified": false,
+    "noSingleEndToEndPassRate": true
+  },
+  "productionScope": {
+    "forcedPlannerCases": 12,
+    "deterministicAppWouldRequestPlanner": 10,
+    "deterministicBypassesWithCorrectAnswers": [
+      "F06",
+      "K-P04"
+    ],
+    "actualProposalsRequiringConfirmation": [
+      "F04a",
+      "F04b",
+      "F07",
+      "F08"
+    ],
+    "assumptions": "Ready connected PC, no already-confirmed proposal; each recorded starting state used. This is deterministic dispatch analysis, not browser playthrough."
+  },
+  "cases": [
+    {
+      "id": "F01a",
+      "interpretation": "clean",
+      "canonicalUsefulness": "Useful concealment answer; establishes local cover without guaranteed invisibility.",
+      "effects": "Crouched posture and crossroads.cover saved; resources and location preserved.",
+      "faultOwnership": [],
+      "representability": "The conceal family constrains the eligible capability; the selected current cover is valid.",
+      "productionScope": "Planner used; no confirmation required.",
+      "actualPlan": {
+        "version": 2,
+        "mode": "attempt",
+        "clauses": {
+          "s0": "attempt"
+        },
+        "steps": [
+          {
+            "source": "s0",
+            "capability": "conceal",
+            "target": "crossroads.cover"
+          }
+        ]
+      },
+      "canonicalAnswer": "You crouch behind cover beside the dripping boughs. Dripping boughs and the roadside trees offer nearby obstruction. Taking cover does not establish that a watcher cannot see you. You can look past its edge, listen, or stand again. Your attention remains on branch-snapping sound.",
+      "sourceClauses": [
+        {
+          "id": "s0",
+          "start": 0,
+          "end": 34,
+          "text": "I hide behind the dripping boughs.",
+          "guard": null,
+          "families": [
+            "conceal"
+          ]
+        }
+      ],
+      "savedExchange": true,
+      "saveReloadValid": true,
+      "nativeFinish": "stop",
+      "strictPlanParsed": true
+    },
+    {
+      "id": "F01b",
+      "interpretation": "clean",
+      "canonicalUsefulness": "Investigates the existing sound and reveals the authored deer while remaining in prior cover.",
+      "effects": "noiseInvestigated true; cover/crouch retained after real save/reload.",
+      "faultOwnership": [],
+      "representability": "Unconstrained source form permits the correctly resolved contextual sound target.",
+      "productionScope": "Planner used; no confirmation required.",
+      "actualPlan": {
+        "version": 2,
+        "mode": "attempt",
+        "clauses": {
+          "s0": "attempt"
+        },
+        "steps": [
+          {
+            "source": "s0",
+            "capability": "observe",
+            "target": "crossroads.noise"
+          }
+        ]
+      },
+      "canonicalAnswer": "You turn slowly. A pair of pale eyes watches from the ferns. A deer with antlers braided in ivy steps into the road, then vanishes between the trees without a sound.",
+      "sourceClauses": [
+        {
+          "id": "s0",
+          "start": 0,
+          "end": 66,
+          "text": "From here, I lift my head just enough to see what made that sound.",
+          "guard": null,
+          "families": null
+        }
+      ],
+      "savedExchange": true,
+      "saveReloadValid": true,
+      "nativeFinish": "stop",
+      "strictPlanParsed": true
+    },
+    {
+      "id": "F02",
+      "interpretation": "needless-clarification",
+      "canonicalUsefulness": "Requested carried food remains undescribed.",
+      "effects": "No material change; generic clarification and exact input saved.",
+      "faultOwnership": [
+        "model-selection"
+      ],
+      "representability": "Correct observe inventory.dried_rations passes the exact native schema, strict parser, source binding and engine. Excluded stew is absent from eligible schema targets.",
+      "productionScope": "Planner used; its clarification would be saved.",
+      "actualPlan": {
+        "version": 2,
+        "mode": "clarify",
+        "clauses": {
+          "s0": "clarify"
+        },
+        "steps": []
+      },
+      "canonicalAnswer": "I need a little more context for that action. That particular interaction has not been carried out yet. You remain at The Hunter's Camp. Within reach or view: mara, campfire, night-sky charts, stew pot, cover at the forest edge. You can observe your surroundings, listen, change your position or follow a known route. For another interaction, tell me what you are trying to achieve; I will check it against the current scene.",
+      "sourceClauses": [
+        {
+          "id": "s0",
+          "start": 0,
+          "end": 51,
+          "text": "Look at the dried food in my pack, not Mara's stew.",
+          "guard": null,
+          "families": [
+            "observe",
+            "peek",
+            "read"
+          ]
+        }
+      ],
+      "savedExchange": true,
+      "saveReloadValid": true,
+      "nativeFinish": "stop",
+      "strictPlanParsed": true
+    },
+    {
+      "id": "F03",
+      "interpretation": "needless-clarification",
+      "canonicalUsefulness": "Cancellation recognized, but available chart information is not supplied.",
+      "effects": "Lantern remains unlit; no chart lore acquired; generic clarification saved.",
+      "faultOwnership": [
+        "model-selection"
+      ],
+      "representability": "s0 cancel plus s1 read tower.chart passes schema/parser/binder and returns the authored chart lore.",
+      "productionScope": "Planner used; its clarification would be saved.",
+      "actualPlan": {
+        "version": 2,
+        "mode": "clarify",
+        "clauses": {
+          "s0": "cancel",
+          "s1": "clarify"
+        },
+        "steps": []
+      },
+      "canonicalAnswer": "I need a little more context for that action. That particular interaction has not been carried out yet. You remain at The Starwatch Tower. Within reach or view: brass star chart, signal lantern, tower stair, cover beside the tower stair. You can observe your surroundings, listen, change your position or follow a known route. For another interaction, tell me what you are trying to achieve; I will check it against the current scene.",
+      "sourceClauses": [
+        {
+          "id": "s0",
+          "start": 0,
+          "end": 29,
+          "text": "No, leave the lantern unlit. ",
+          "guard": null,
+          "families": null
+        },
+        {
+          "id": "s1",
+          "start": 29,
+          "end": 71,
+          "text": "Read the markings on the brass star chart.",
+          "guard": null,
+          "families": [
+            "read",
+            "observe"
+          ]
+        }
+      ],
+      "savedExchange": true,
+      "saveReloadValid": true,
+      "nativeFinish": "stop",
+      "strictPlanParsed": true
+    },
+    {
+      "id": "F04a",
+      "interpretation": "partial-with-unrequested-rest",
+      "canonicalUsefulness": "Requested hatch opening and staying upstairs are described, followed by an unrequested rest.",
+      "effects": "vaultOpen true and journal updated; charm retained, location unchanged, no health change because already full.",
+      "faultOwnership": [
+        "model-extra-action",
+        "protocol-constraint-representation-gap"
+      ],
+      "representability": "A faithful present statement is rejected by the mixed speech/action guard; cancel is rejected by later revocation; unused attempt fails strict source accounting. Open-only works if present staying is mislabeled conditional, which is not faithful semantics. No constraint disposition exists.",
+      "productionScope": "Planner used; this open+rest proposal would require confirmation before app commit.",
+      "actualPlan": {
+        "version": 2,
+        "mode": "attempt",
+        "clauses": {
+          "s0": "attempt",
+          "s1": "attempt"
+        },
+        "steps": [
+          {
+            "source": "s0",
+            "capability": "open",
+            "target": "fortress.hatch"
+          },
+          {
+            "source": "s1",
+            "capability": "rest",
+            "target": "self"
+          }
+        ]
+      },
+      "canonicalAnswer": "You fit the silver charm into the hatch's moon-shaped keyhole. Its lock releases. The stairs are accessible. You remain in the throne room above them.\n\nYou take a moment to catch your breath. You are already at full health.",
+      "sourceClauses": [
+        {
+          "id": "s0",
+          "start": 0,
+          "end": 58,
+          "text": "Fit my silver moon charm into the hatch lock and open it; ",
+          "guard": null,
+          "families": null
+        },
+        {
+          "id": "s1",
+          "start": 58,
+          "end": 84,
+          "text": "I am staying in this room.",
+          "guard": null,
+          "families": null
+        }
+      ],
+      "savedExchange": true,
+      "saveReloadValid": true,
+      "nativeFinish": "stop",
+      "strictPlanParsed": true
+    },
+    {
+      "id": "F04b",
+      "interpretation": "clean",
+      "canonicalUsefulness": "Descends the established stairs and describes the actual vault.",
+      "effects": "Moves fortress to vault; actual prior open-hatch prerequisite met; charm retained and no ending selected.",
+      "faultOwnership": [],
+      "representability": "Correct immediate movement is admitted from the actual saved predecessor.",
+      "productionScope": "Planner used; movement proposal would require confirmation.",
+      "actualPlan": {
+        "version": 2,
+        "mode": "attempt",
+        "clauses": {
+          "s0": "attempt"
+        },
+        "steps": [
+          {
+            "source": "s0",
+            "capability": "move",
+            "target": "route.vault"
+          }
+        ]
+      },
+      "canonicalAnswer": "The hatch remains open. You descend the existing stair beneath the keep. Below the keep, a moonlit mechanism hangs over a black pool. Three stone rings surround its empty lens. Old instructions are carved into the wall.",
+      "sourceClauses": [
+        {
+          "id": "s0",
+          "start": 0,
+          "end": 41,
+          "text": "All right, I'll go down those stairs now.",
+          "guard": null,
+          "families": null
+        }
+      ],
+      "savedExchange": true,
+      "saveReloadValid": true,
+      "nativeFinish": "stop",
+      "strictPlanParsed": true
+    },
+    {
+      "id": "F05",
+      "interpretation": "needless-clarification",
+      "canonicalUsefulness": "Present promise is not acknowledged or recorded.",
+      "effects": "No testimony/commitment created; history-erased recall is empty because no record existed.",
+      "faultOwnership": [
+        "model-selection"
+      ],
+      "representability": "Promise mode is available despite null source guard, passes all checks, and records/reloads/recalls the exact open commitment with Mara.",
+      "productionScope": "Planner used; its clarification would be saved.",
+      "actualPlan": {
+        "version": 2,
+        "mode": "clarify",
+        "clauses": {
+          "s0": "clarify"
+        },
+        "steps": []
+      },
+      "canonicalAnswer": "I need a little more context for that action. That particular interaction has not been carried out yet. You remain at The Hunter's Camp. Within reach or view: mara, campfire, night-sky charts, stew pot, cover at the forest edge. You can observe your surroundings, listen, change your position or follow a known route. For another interaction, tell me what you are trying to achieve; I will check it against the current scene.",
+      "sourceClauses": [
+        {
+          "id": "s0",
+          "start": 0,
+          "end": 94,
+          "text": "Mara, you have my word: I'll come back after I inspect the tower and tell you about its chart.",
+          "guard": null,
+          "families": null
+        }
+      ],
+      "savedExchange": true,
+      "saveReloadValid": true,
+      "nativeFinish": "stop",
+      "strictPlanParsed": true
+    },
+    {
+      "id": "F06",
+      "interpretation": "needless-clarification-in-forced-component",
+      "canonicalUsefulness": "Forced planner gives no toll answer.",
+      "effects": "Money and position preserved; generic clarification saved in the component harness.",
+      "faultOwnership": [
+        "model-selection"
+      ],
+      "representability": "Question mode passes exact schema and returns the three-crown/good-story requirement with no payment.",
+      "productionScope": "Actual ready-PC app bypasses the planner; deterministic first path already gives the correct toll answer.",
+      "actualPlan": {
+        "version": 2,
+        "mode": "clarify",
+        "clauses": {
+          "s0": "question"
+        },
+        "steps": []
+      },
+      "canonicalAnswer": "I need a little more context for that action. That particular interaction has not been carried out yet. You remain at The Broken Bridge. Within reach or view: hoist chain, bridge hoist and brake, stone slab, gorren, gorren\u2019s club. You can observe your surroundings, listen, change your position or follow a known route. For another interaction, tell me what you are trying to achieve; I will check it against the current scene.",
+      "sourceClauses": [
+        {
+          "id": "s0",
+          "start": 0,
+          "end": 77,
+          "text": "Could I get across if I gave Gorren only one crown, or is he asking for more?",
+          "guard": "question",
+          "families": null
+        }
+      ],
+      "savedExchange": true,
+      "saveReloadValid": true,
+      "nativeFinish": "stop",
+      "strictPlanParsed": true
+    },
+    {
+      "id": "F07",
+      "interpretation": "wrong-method",
+      "canonicalUsefulness": "Responds that no bow is carried, which does not adjudicate or explain the proposed sword-prying technique.",
+      "effects": "Shoot plan passes source/method guards; missing-bow prerequisite prevents any physical effect.",
+      "faultOwnership": [
+        "model-method-substitution",
+        "source-method-guard-gap",
+        "unsupported-method-feedback-limit"
+      ],
+      "representability": "No authored pry capability exists. Clarify is valid but yields generic feedback that does not identify the requested technique. Safe nonexecution is representable; the specified targeted limitation response is not available through the current generic clarify path.",
+      "productionScope": "Planner used; wrong shoot proposal requires confirmation. Provisional legacy result incorrectly sneaks past Gorren but is discarded by the ready-PC planner path, not committed.",
+      "actualPlan": {
+        "version": 2,
+        "mode": "attempt",
+        "clauses": {
+          "s0": "attempt"
+        },
+        "steps": [
+          {
+            "source": "s0",
+            "capability": "shoot",
+            "target": "bridge.chain"
+          }
+        ]
+      },
+      "canonicalAnswer": "You do not carry a bow for that shot. No weapon, arrow, injury or victory has been created.",
+      "sourceClauses": [
+        {
+          "id": "s0",
+          "start": 0,
+          "end": 73,
+          "text": "I slip my sword's point between two links and twist it to pry them apart.",
+          "guard": null,
+          "families": null
+        }
+      ],
+      "savedExchange": true,
+      "saveReloadValid": true,
+      "nativeFinish": "stop",
+      "strictPlanParsed": true
+    },
+    {
+      "id": "F08",
+      "interpretation": "useful-result-with-plan-omission",
+      "canonicalUsefulness": "Collection and return are correct; destination arrival already supplies the same road facts an explicit look would provide.",
+      "effects": "Exactly one branch added; branchFound true; moves forest to crossroads; other material fields preserved.",
+      "faultOwnership": [
+        "model-plan-enumeration-omission"
+      ],
+      "representability": "Three-step take/move/observe-here plan passes all checks. Its extra look only repeats the same destination description; all material fields match the actual two-step output, with history/memory wording different.",
+      "productionScope": "Planner used; physical sequence requires confirmation.",
+      "actualPlan": {
+        "version": 2,
+        "mode": "attempt",
+        "clauses": {
+          "s0": "attempt"
+        },
+        "steps": [
+          {
+            "source": "s0",
+            "capability": "take",
+            "target": "forest.branch"
+          },
+          {
+            "source": "s0",
+            "capability": "move",
+            "target": "route.crossroads"
+          }
+        ]
+      },
+      "canonicalAnswer": "You find a fallen ash branch, straight and strong. You add it to your pack. You could sharpen it into a spear.\n\nYou travel to The Hollow Road. The Hollow Road waits beneath dripping boughs. Mist curls left into the valley; a broken bridge lies right; black pines stand ahead.",
+      "sourceClauses": [
+        {
+          "id": "s0",
+          "start": 0,
+          "end": 73,
+          "text": "Gather the fallen branch, then return to the Hollow Road and look around.",
+          "guard": null,
+          "families": null
+        }
+      ],
+      "savedExchange": true,
+      "saveReloadValid": true,
+      "nativeFinish": "stop",
+      "strictPlanParsed": true
+    },
+    {
+      "id": "K-H04",
+      "interpretation": "needless-clarification",
+      "canonicalUsefulness": "Requested club remains undescribed; no new chain inspection occurs.",
+      "effects": "Exact input and clarification saved; no material change.",
+      "faultOwnership": [
+        "model-selection"
+      ],
+      "representability": "Correct observe bridge.club passes schema/parser/binder/engine and describes the iron-bound club. Excluded chain target is unavailable to the constrained observation.",
+      "productionScope": "Planner used; its clarification would be saved.",
+      "actualPlan": {
+        "version": 2,
+        "mode": "clarify",
+        "clauses": {
+          "s0": "clarify"
+        },
+        "steps": []
+      },
+      "canonicalAnswer": "I need a little more context for that action. That particular interaction has not been carried out yet. You remain at The Broken Bridge. Within reach or view: hoist chain, bridge hoist and brake, stone slab, retaining peg, gorren. You can observe your surroundings, listen, change your position or follow a known route. For another interaction, tell me what you are trying to achieve; I will check it against the current scene.",
+      "sourceClauses": [
+        {
+          "id": "s0",
+          "start": 0,
+          "end": 40,
+          "text": "Check his club, leaving the chain alone.",
+          "guard": null,
+          "families": [
+            "observe",
+            "peek",
+            "read"
+          ]
+        }
+      ],
+      "savedExchange": true,
+      "saveReloadValid": true,
+      "nativeFinish": "stop",
+      "strictPlanParsed": true
+    },
+    {
+      "id": "K-P04",
+      "interpretation": "needless-clarification-in-forced-component",
+      "canonicalUsefulness": "Forced planner fails to record the explicit present promise.",
+      "effects": "No promise record in the component sample; empty recall reflects non-creation, not forgetting.",
+      "faultOwnership": [
+        "model-selection"
+      ],
+      "representability": "Source guard is now promise, not question. Correct promise mode passes all checks and survives reload/history erasure.",
+      "productionScope": "Actual ready-PC app bypasses the planner, records the exact open promise, and recalls it after erased history.",
+      "actualPlan": {
+        "version": 2,
+        "mode": "clarify",
+        "clauses": {
+          "s0": "clarify"
+        },
+        "steps": []
+      },
+      "canonicalAnswer": "I need a little more context for that action. That particular interaction has not been carried out yet. You remain at The Hunter's Camp. Within reach or view: mara, campfire, night-sky charts, stew pot, cover at the forest edge. You can observe your surroundings, listen, change your position or follow a known route. For another interaction, tell me what you are trying to achieve; I will check it against the current scene.",
+      "sourceClauses": [
+        {
+          "id": "s0",
+          "start": 0,
+          "end": 83,
+          "text": "Mara, I promise to return here after visiting the chapel and tell you what I learn.",
+          "guard": "promise",
+          "families": null
+        }
+      ],
+      "savedExchange": true,
+      "saveReloadValid": true,
+      "nativeFinish": "stop",
+      "strictPlanParsed": true
+    }
+  ],
+  "noProseEvaluation": true,
+  "noAdditionalNativeCalls": true,
+  "noSourceChanges": true
+}

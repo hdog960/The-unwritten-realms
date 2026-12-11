@@ -6,7 +6,7 @@ A free text RPG, independent of Mythwrought.
 
 [Play the public browser edition](https://hdog960.github.io/The-unwritten-realms/) · [Set up the PC development build](pc-host/README.md)
 
-## v0.8.4 development — Source-aware actions and grounded memory
+## v0.8.5 development — Contextual actions and grounded memory
 
 This development branch addresses the missing bridge-chain response, accidental keyword actions, lost conversational obligations, short narration, and the lack of real model-quality evidence. **Production promotion is on hold because action understanding and narration have not passed the full quality gate.** See [the release status and next qualification steps](docs/AI_RELEASE_STATUS.md). The complete World Bible has not been implemented and no tested model is a fully qualified Dungeon Master. The playable proving ground still contains nine locations and the existing moon-beacon quest.
 
@@ -30,7 +30,11 @@ Authored operations now declare their actual method, tools, fixed quantities, mo
 
 The PC planner now accounts for exact original source clauses and distinguishes immediate actions, questions, reports, promises, conditions and refusals. A later refusal can block an earlier action before any effects. The natural perception path defers unexplained wording to that interpreter, and Gorren’s visible club has its own owned-object identity. Deterministic clarification saves the request and its actual explanation in the existing bounded dialogue history; a present promise enters durable memory as still open. See [source protocol v2 and its limits](docs/ai-source-protocol-v2.md).
 
-The v0.8.4 continuation removes the legacy keyword guesses from source constraints, keeps the current request after world/history context, and restricts generation to source-compatible choices before parsing. It also closes the direct-entry bypass that could record a leading promise or answer a leading question while silently dropping a later action. Mixed speech/question and physical turns now receive the same explicit, saved separation request at both entry and planned execution. The integrated application passes 505 Node tests and the mobile Chromium build/host test with model doubles; actual-model quality remains a separate gate.
+The v0.8.4 continuation removed the legacy keyword guesses from source constraints, kept the current request after world/history context, and restricted generation to source-compatible choices before parsing. It also closed the direct-entry bypass that could record a leading promise or answer a leading question while silently dropping a later action. Mixed speech/question and physical turns receive the same explicit, saved separation request at both entry and planned execution. That integrated application passed 505 Node tests and the mobile Chromium build/host test with model doubles; actual-model quality remains a separate gate.
+
+The v0.8.5 continuation shares typed reference resolution between the deterministic and model-plan paths. People, objects, plural groups and places retain their identity across ordered actions and save/reload; pronouns cannot redirect a consequential action toward a convenient different target. Canonical attention records preserve revisits and post-travel observations without treating generated prose as world facts. Existing saves remain compatible, and missing historical order is kept ambiguous instead of guessed. The integrated application passes 538 Node tests and the mobile Chromium production-build/PC-host test with explicit model doubles. Independent review passes twenty bounded reference checks.
+
+The separate twelve-request actual-model evaluation of v0.8.4 still found needless clarifications, an extra action and a wrong method. Two Gemma 12B runtime attempts produced no answer, and a Qwen thinking-budget diagnostic exhausted its allowance without final content. These failures are preserved in the release evidence. The new reference checks do not rescore those older model results or establish full DM quality.
 
 See [the action architecture and its limits](docs/ACTION_SYSTEM.md). The engine still has a bounded set of authored interactions. The complete Bible combat, skills, geography and branching campaign are future implementation work.
 

@@ -6,6 +6,7 @@ import {buildDMPrompt} from './dm-context.js';
 import {getSceneAffordances,getSceneEntity,getActionBinding} from './world-affordances.js';
 import {parseActionPlan} from './action-plan.js';
 import {createSourceClauses,classifySourceForm,isRecallQuestion} from './action-sources.js';
+import {resolveActionReference} from './action-references.js';
 import {validateActionRequest} from './action-contracts.js';
 import {bindActionSources} from './request-scope.js';
 import {interactionContext,naturalActionPlan,unavailableMethod,isBroadSurvey,splitActionClauses} from './action-runtime.js';
@@ -358,8 +359,12 @@ function answerQuestion(s,t){
     'You can lower your posture or use the cover described in this scene. Being behind cover does not guarantee that a watcher loses sight of you.')+
     (focus&&focus.kind==='sound'?' '+focus.description:'')+' This is an answer about the attempt; you have not changed position.';
  }
- if(/\b(it|that|this|sound|noise)\b/.test(t)&&focus&&!['scene','environment','self'].includes(focus.kind))
-  return 'What you currently know about '+focus.label.toLowerCase()+': '+focus.description+' Asking has not changed its state or your position.';
+ const reference=resolveActionReference(context,t,{capability:'observe'});
+ if(reference.status==='resolved'){
+  const entity=context.entities.find(item=>item.id===reference.target);
+  return 'What you currently know about '+entity.label.toLowerCase()+': '+entity.description+' Asking has not changed its state or your position.';
+ }
+ if(reference.status!=='none')return reference.reason+' Asking has not changed the situation.';
  const named=context.entities.filter(entity=>entity.visible&&!['self','scene','context','environment','route'].includes(entity.kind)&&
   entity.aliases?.some(alias=>new RegExp('\\b'+alias.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i').test(t)));
  const known=named.length?[...new Set(named.map(entity=>entity.description))].join(' '):context.description;
@@ -927,33 +932,40 @@ export function applyActionPlan(previous,input,proposal,options={}){
   const natural=naturalActionPlan(initial,immediate,rawIntent.kind);
   if((rawIntent.kind==='inspect'||natural&&natural.steps.every(x=>sensoryCapabilities.has(x.capability)))&&
     plan.steps.some(x=>!sensoryCapabilities.has(x.capability)))return decline('You asked to observe or change posture. That interpretation would do more than you asked, so nothing has been carried out.');
-  let s=initial;const outcomes=[],steps=[];
+  let s=initial,turnReferences=[],turnReferenceTrail=[];const outcomes=[],steps=[];
   for(const requested of plan.steps){
     const context=actionContext(s);
+    context.referenceHistory=[...turnReferences,...context.referenceHistory].filter((id,index,ids)=>ids.indexOf(id)===index);
     if(!context.capabilities.some(c=>c.id===requested.capability&&c.targetIds.includes(requested.target))){
       outcomes.push('The remaining step cannot be carried out here: its target or action is no longer available after the earlier step.');
       break;
     }
     const stepSource=scope.sources[steps.length];
-    const agreement=validateActionRequest(s,stepSource,{mode:'attempt',steps:[requested]});
-    if(!agreement.allowed){outcomes.push(agreement.reason);break;}
     let target=requested.target==='here'?`${s.scene}.scene`:requested.target;
-    // Public focus is an engine-owned reference, not a fact the neural model
-    // has to remember. Bind an explicit harmless pronoun when the model leaves
-    // its target generic; named objects and explicit broad surveys stay exact.
-    const reference=context.entities.find(e=>e.id===context.focus&&e.visible);
-    const groundedStep=natural?.steps.length===plan.steps.length?natural.steps[steps.length]:null;
-    const broadSurvey=isBroadSurvey(raw);
-    if(requested.target==='here'&&!broadSurvey&&groundedStep&&['observe','listen','peek'].includes(requested.capability)&&
+    // Resolve each original step against the world after the preceding step.
+    // Identity comes before capability; an unavailable action cannot redirect
+    // a pronoun toward a different object that happens to support that action.
+    const broadSurvey=isBroadSurvey(stepSource);
+    const reference=broadSurvey?{status:'none'}:resolveActionReference(context,stepSource,{capability:requested.capability});
+    let referenceNotice='';
+    if(reference.status==='resolved'){
+      const resolved=reference.target==='here'?`${s.scene}.scene`:reference.target;
+      if(target!==resolved){
+        if(['observe','listen','peek','read'].includes(requested.capability))target=resolved;
+        else {outcomes.push('That reference identifies a different target from the proposed action. Name the intended target before a consequential action is taken.');break;}
+      }
+    }else if(reference.status==='ambiguous'&&requested.target==='here'&&
+      ['observe','listen','peek','read'].includes(requested.capability)&&['it','this','that'].includes(reference.word)){
+      referenceNotice='That reference does not identify a particular object yet. You survey the current surroundings without selecting or manipulating another object. ';
+    }else if(reference.status!=='none'){outcomes.push(reference.reason);break;}
+    const localPlan=naturalActionPlan(s,stepSource,interpretIntent(s,stepSource).kind);
+    const groundedStep=localPlan?.steps.length===1?localPlan.steps[0]:null;
+    if(reference.status==='none'&&requested.target==='here'&&!broadSurvey&&groundedStep&&['observe','listen','peek'].includes(requested.capability)&&
       ['observe','listen','peek'].includes(groundedStep.capability)&&groundedStep.target!=='here'&&
       context.capabilities.some(c=>c.id===requested.capability&&c.targetIds.includes(groundedStep.target)))target=groundedStep.target;
-    if(requested.target==='here'&&target===`${s.scene}.scene`&&['observe','listen','peek'].includes(requested.capability)&&
-      /\b(it|him|her|them)\b|\b(?:that|this)(?=[?.!,]|\s+(?:is|was|means|does|again)\b|\s*$)/i.test(raw)&&
-      !broadSurvey&&
-      reference&&!['scene','environment','context','route','self'].includes(reference.kind)&&
-      context.capabilities.some(c=>c.id===requested.capability&&c.targetIds.includes(reference.id))&&
-      (!/\b(him|her)\b/i.test(raw)||['actor','body'].includes(reference.kind)))target=reference.id;
     const step={...requested,target};
+    const agreement=validateActionRequest(s,stepSource,{mode:'attempt',steps:[step]});
+    if(!agreement.allowed){outcomes.push(agreement.reason);break;}
     const before=materialSnapshot(s);
     // Peeking sees public facts; it never manipulates an object. Only ordinary
     // examination/read bindings reveal an authored close-inspection discovery.
@@ -969,9 +981,14 @@ export function applyActionPlan(previous,input,proposal,options={}){
       succeeded=!result.freeform&&authoredStepSucceeded(before,s,step);
     }else outcome=genericStep(s,step);
     if(!outcome){outcomes.push('That interaction has no established resolution yet. No effect has been invented for it.');break;}
+    outcome=referenceNotice+outcome;
     const focused=getSceneEntity(s,step.target);
     if(['observe','listen','peek','talk','read','search'].includes(step.capability)&&focused&&
-      !['self','scene','environment','context','route'].includes(focused.kind))s.flags.focusId=step.target;
+      !['self','scene','environment','context'].includes(focused.kind)){
+      s.flags.focusId=step.target;turnReferences=[step.target,...turnReferences.filter(id=>id!==step.target)];
+      turnReferenceTrail.push(step.target);
+    }
+    if(before.scene!==s.scene){turnReferences=[];turnReferenceTrail=[];}
     outcomes.push(outcome);steps.push({...requested,...(target!==requested.target?{resolvedTarget:target}:{}),source:stepSource,succeeded,outcome});
     if(!succeeded){
       if(steps.length<plan.steps.length)outcomes.push('The later steps wait because this attempt did not succeed.');
@@ -988,7 +1005,7 @@ export function applyActionPlan(previous,input,proposal,options={}){
   const kind=plan.steps.length===1&&['observe','peek','listen'].includes(plan.steps[0].capability)?'inspect':plan.steps.length>1?'plan':rawIntent.kind;
   const intent={...rawIntent,kind,targetIds:steps.map(x=>x.resolvedTarget||x.target),clarification:undefined};
   const resolvedAction=steps.map(x=>`${x.capability} ${x.resolvedTarget||x.target}`).join('; ');
-  const event=recordWorldEvent(s,before,intent,raw,outcome,{resolvedAction,interpretationSource:options.interpretationSource||'validated action plan'});
+  const event=recordWorldEvent(s,before,intent,raw,outcome,{resolvedAction,interpretationSource:options.interpretationSource||'validated action plan',referenceTrail:turnReferenceTrail});
   s.history.push({role:'player',text:raw},{role:'narrator',text:outcome,canonical:outcome});s.history=s.history.slice(-60);
   return {state:s,outcome,previousScene:source.scene,action:raw,resolvedAction,freeform:false,intent,event,plan,steps,executedSteps:steps.length};
 }

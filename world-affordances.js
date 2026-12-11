@@ -41,6 +41,9 @@ const LABELS = {
 const PERCEPTION = ['observe','listen','peek'];
 const unique = values => [...new Set(values)];
 export const sceneTargetId = scene => `${scene}.scene`;
+// Authored grammatical identity: a group can be referenced collectively as
+// "it" or plurally as "them". This is data, never inferred from narration.
+const GROUP_REFERENCE = Object.freeze({referenceNumber:'plural',pronouns:Object.freeze(['it','them'])});
 
 function entity(scene, key, label, kind, aliases, description, capabilities = [], extra = {}) {
   const visible = extra.visible !== false;
@@ -59,6 +62,7 @@ const ITEM_ALIASES = {
   'Ash-wood spear': ['spear'], 'Silver moon charm': ['charm','silver charm','relic','amulet'],
   'Charcoal star map': ['map','star map','charcoal map'], 'Dark moon shard': ['shard','moon shard']
 };
+const ITEM_REFERENCES = {'Dried rations':GROUP_REFERENCE};
 export function inventoryTargetId(name) {
   if (Object.hasOwn(ITEM_IDS,name)) return `inventory.${ITEM_IDS[name]}`;
   // Stable across inventory removal/reordering, including arbitrary legacy labels.
@@ -143,18 +147,18 @@ function sceneEntities(scene, flags) {
         'A branch snapped behind you at the fork. Its source is not yet visible or identified.'),
       e('bell','Distant bell','sound',['bell','ringing','three notes'], 'Three bell notes come from the misty valley. The bell itself is not visible from the road.'),
       e('road','Road fork','object',['road','fork','path'], 'The road forks toward the misty valley, bridge and woodland trail.'),
-      e('pines','Black pines','object',['pines','trees','woods','forest'], 'Black pines border the woodland trail ahead.'),
-      e('cover','Cover beside the dripping boughs','cover',['cover','boughs','branches','roadside'], 'Dripping boughs and the roadside trees offer nearby obstruction. Taking cover does not establish that a watcher cannot see you.', ['conceal'])
+      e('pines','Black pines','object',['pines','trees','woods','forest'], 'Black pines border the woodland trail ahead.', [], GROUP_REFERENCE),
+      e('cover','Cover beside the dripping boughs','cover',['cover','boughs','branches','roadside'], 'Dripping boughs and the roadside trees offer nearby obstruction. Taking cover does not establish that a watcher cannot see you.', ['conceal'], GROUP_REFERENCE)
     ];
     case 'valley': return [
       e('reeds','Reeds beside the path','object',['reeds','growth','marsh','rushes'], flags.reedsSearched ?
         'Reeds surround the shallow water and an already-searched, empty cracked clay bowl.' :
-        'Reeds crowd the shallow water beside the path. Something stirs within them; no creature has been identified.', ['search']),
+        'Reeds crowd the shallow water beside the path. Something stirs within them; no creature has been identified.', ['search'], GROUP_REFERENCE),
       e('water','Shallow valley water','object',['water','mud','pool','pond'], 'A cold current stirs the shallow water beside the chapel.'),
       e('bell','Chapel bell','sound',['bell','ringing'], 'A bell tolls from the half-sunken chapel.'),
       e('chapel','Half-sunken chapel','object',['chapel','church','building'], 'The ruined chapel stands beyond the reeds, reachable along the established route.'),
       e('bowl','Cracked clay bowl','object',['bowl','clay bowl'], 'The cracked clay bowl is empty; its three crowns were already taken.', [], {visible:!!flags.reedsSearched}),
-      e('cover','Cover at the reeds','cover',['cover','reeds','rushes','growth'], 'The reeds provide local obstruction beside the shallow water. They do not guarantee concealment.', ['conceal'])
+      e('cover','Cover at the reeds','cover',['cover','reeds','rushes','growth'], 'The reeds provide local obstruction beside the shallow water. They do not guarantee concealment.', ['conceal'], GROUP_REFERENCE)
     ];
     case 'bridge': { const b=bridgeState(flags); return [
       e('chain','Hoist chain','object',['chain','iron chain','rusted chain','links','overhead',
@@ -169,7 +173,7 @@ function sceneEntities(scene, flags) {
       e('peg','Retaining peg','object',['peg','retaining peg','wooden peg'], b.peg, ['shoot','repair','release'], {visible:!!flags.bridgeInspected}),
       e('ogre',flags.ogre==='dead'?'Gorren’s body':'Gorren',''+(flags.ogre==='dead'?'body':'actor'),['ogre','gorren','guard','toll keeper','body'],b.ogre,
         b.present ? ['talk', ...(b.suspended?['warn']:[]), ...(flags.ogre==='guarding'?['pay','distract','shoot','attack','tell_story','sneak']:[])] : [],
-        {visible:flags.ogre!=='fled' && (flags.ogre!=='dead' || (flags.bridgeSlab==='fallen' && flags.ogrePosition==='under-debris'))}),
+        {visible:flags.ogre!=='fled' && (flags.ogre!=='dead' || (flags.bridgeSlab==='fallen' && flags.ogrePosition==='under-debris')),pronouns:['he','him','they','them','it']}),
       e('club','Gorren’s club','object',['club','iron-bound club',"gorren's club","ogre's club",'his club'],
         'Gorren carries an iron-bound club.',[],{visible:b.present,owner:'bridge.ogre'}),
       e('ravine','Ravine','object',['ravine','chasm','water','river','drop'], 'Water crashes below the stone bridge. The missing parapet is a side wall, not a missing section of the deck.', flags.ogre==='guarding'?['distract']:[]),
@@ -177,13 +181,13 @@ function sceneEntities(scene, flags) {
       e('cover','Remaining stone parapet','cover',['cover','parapet','side wall','stone wall'], 'The remaining stone parapet offers obstruction beside the bridge deck. A missing stretch exposes the ravine; it is not a hole in the deck.', ['conceal'])
     ]; }
     case 'forest': return [
-      e('tracks','Tracks toward the tower','object',['tracks','footprints','prints','trail of prints'], 'Tracks climb uphill toward a stone watchtower above the pines.'),
+      e('tracks','Tracks toward the tower','object',['tracks','footprints','prints','trail of prints'], 'Tracks climb uphill toward a stone watchtower above the pines.', [], GROUP_REFERENCE),
       e('smoke','Camp smoke','object',['smoke','campfire','fire'], 'Faint smoke rises from a hunter camp downhill through the trees.'),
-      e('pines','Pine trees','object',['pine','pines','tree','trees','branches'], 'Pines line the forest trail. An old pine can be climbed to look over the nearby camp and tower.', ['climb']),
+      e('pines','Pine trees','object',['pine','pines','tree','trees','branches'], 'Pines line the forest trail. An old pine can be climbed to look over the nearby camp and tower.', ['climb'], GROUP_REFERENCE),
       e('branch','Fallen ash branch','item',['branch','stick','wood','fallen branch'], flags.branchFound ?
         'The strong fallen branch was already gathered; it is not available to collect again.' :
         'Fallen wood lies along the trail. A straight ash branch can be gathered.', ['take'], {visible:!flags.branchFound}),
-      e('cover','Cover between the pines','cover',['cover','pines','trees','trunks'], 'The pine trunks offer local cover along the trail. Whether anyone sees you is not established by crouching here.', ['conceal'])
+      e('cover','Cover between the pines','cover',['cover','pines','trees','trunks'], 'The pine trunks offer local cover along the trail. Whether anyone sees you is not established by crouching here.', ['conceal'], GROUP_REFERENCE)
     ];
     case 'chapel': return [
       e('altar','Collapsed altar','object',['altar','flooded altar'], 'A collapsed altar stands over the open silver reliquary. '+
@@ -198,16 +202,16 @@ function sceneEntities(scene, flags) {
       e('throne','Ruined throne','object',['throne','seat'], 'A ruined throne stands beneath cracked banners; writing is carved into its arm.', ['search','read']),
       e('hatch','Moon-locked hatch','object',['hatch','lock','door','keyhole'], flags.vaultOpen ? 'The hatch is already open; the existing stair descends to the vault.' : 'The hatch beneath the throne is closed and locked with a crescent-moon lock. It may be opened with the silver charm or forced at a cost.', ['open','force']),
       e('stair','Descending spiral stair','object',['stair','stairs','staircase','steps'], 'Pale light rises from the spiral stair beneath the keep. The hatch controls access.'),
-      e('banners','Cracked banners','object',['banner','banners'], 'Old cracked banners hang over the ruined throne room.'),
+      e('banners','Cracked banners','object',['banner','banners'], 'Old cracked banners hang over the ruined throne room.', [], GROUP_REFERENCE),
       e('cover','Cover beside the throne','cover',['cover','throne','seat'], 'The bulk of the ruined throne offers local obstruction. Taking cover does not change whether the hatch is open.', ['conceal'])
     ];
     case 'camp': return [
-      e('mara','Mara','actor',['mara','hunter','woman'], 'Mara tends the campfire with charts of the night sky nearby.', ['talk']),
+      e('mara','Mara','actor',['mara','hunter','woman'], 'Mara tends the campfire with charts of the night sky nearby.', ['talk'], {pronouns:['she','her','they','them']}),
       e('fire','Campfire','object',['fire','campfire','embers'], 'Mara tends the fire at the forest clearing.'),
-      e('charts','Night-sky charts','object',['charts','map','maps','sky chart'], 'Charts of the night sky lie behind Mara. Talking to her can establish what she is willing to share.'),
+      e('charts','Night-sky charts','object',['charts','map','maps','sky chart'], 'Charts of the night sky lie behind Mara. Talking to her can establish what she is willing to share.', [], GROUP_REFERENCE),
       e('pot','Stew pot','object',['pot','stew pot'], flags.stewUsed ? 'The stew pot is empty; the serving was already used.' : 'A pot of stew rests beside Mara.'),
       e('stew','Mara’s stew','item',['stew','soup','food','meal'], 'Mara can serve the remaining stew.', ['eat'], {visible:!flags.stewUsed}),
-      e('cover','Cover at the forest edge','cover',['cover','trees','treeline','forest edge'], 'Trees border the camp clearing. Moving into their local cover does not establish that Mara failed to notice.', ['conceal'])
+      e('cover','Cover at the forest edge','cover',['cover','trees','treeline','forest edge'], 'Trees border the camp clearing. Moving into their local cover does not establish that Mara failed to notice.', ['conceal'], GROUP_REFERENCE)
     ];
     case 'tower': return [
       e('chart','Brass star chart','object',['chart','star chart','brass chart','stars','alignment'], 'A brass star chart points toward the third moon. Its markings can be read.', ['read']),
@@ -217,10 +221,10 @@ function sceneEntities(scene, flags) {
     ];
     case 'vault': return [
       e('beacon','Moon beacon','object',['beacon','mechanism','machine','device','power','moonlight','core'], flags.ending ? `The beacon's fate is already ${flags.ending}; another ending cannot be chosen here.` : 'The moonlit mechanism hangs over a black pool with three stone rings around an empty lens.', flags.ending?[]:['restore','seal','claim']),
-      e('inscriptions','Wall inscriptions','object',['inscriptions','instructions','writing','runes','symbols','wall'], 'Old instructions are carved into the wall and explain the mechanism’s alignment.', ['read']),
-      e('rings','Three stone rings','object',['rings','ring','stone rings'], flags.ending==='sealed' ? 'The three stone rings have been closed around the beacon.' : 'Three stone rings surround the beacon’s lens.'),
+      e('inscriptions','Wall inscriptions','object',['inscriptions','instructions','writing','runes','symbols','wall'], 'Old instructions are carved into the wall and explain the mechanism’s alignment.', ['read'], GROUP_REFERENCE),
+      e('rings','Three stone rings','object',['rings','ring','stone rings'], flags.ending==='sealed' ? 'The three stone rings have been closed around the beacon.' : 'Three stone rings surround the beacon’s lens.', [], GROUP_REFERENCE),
       e('pool','Vault pool','object',['pool','water','black pool'], flags.ending==='restored' ? 'The pool cleared when the beacon was restored.' : 'Water lies beneath the mechanism; it was black before the beacon’s fate was decided.'),
-      e('cover','Stone rings beside the beacon','cover',['cover','rings','stone rings'], 'The stone rings provide some local obstruction beside the mechanism; their open centers do not guarantee concealment.', ['conceal'])
+      e('cover','Stone rings beside the beacon','cover',['cover','rings','stone rings'], 'The stone rings provide some local obstruction beside the mechanism; their open centers do not guarantee concealment.', ['conceal'], GROUP_REFERENCE)
     ];
     default: return [];
   }
@@ -249,7 +253,7 @@ export function getSceneAffordances(state) {
     })),
     ...unique(Array.isArray(state.inventory)?state.inventory.filter(name=>typeof name==='string'):[]).map(name=>({
       id:inventoryTargetId(name),label:name,kind:'item',aliases:unique([name.toLowerCase(),...(Object.hasOwn(ITEM_ALIASES,name)?ITEM_ALIASES[name]:[])]),
-      description:`You carry ${name}.`,visible:true,
+      description:`You carry ${name}.`,visible:true,...(Object.hasOwn(ITEM_REFERENCES,name)?ITEM_REFERENCES[name]:{}),
       capabilities:[...PERCEPTION,...(name==='Dried rations'?['eat']:[]),
         ...(scene==='forest'&&name==='Sturdy branch'?['craft']:[])]
     }))

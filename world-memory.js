@@ -66,6 +66,8 @@ export function validateWorldMemory(memory,{maxTurn=Number.MAX_SAFE_INTEGER}={})
    !Array.isArray(event.entities)||event.entities.length>32||event.entities.some(x=>!safeEntity(x))||!Array.isArray(event.changes)||event.changes.length>132)return false;
   if(Object.hasOwn(event,'resolvedAction')&&!boundedText(event.resolvedAction,400))return false;
   if(Object.hasOwn(event,'interpretationSource')&&!boundedText(event.interpretationSource,128))return false;
+  if(Object.hasOwn(event,'referenceTrail')&&(!Array.isArray(event.referenceTrail)||event.referenceTrail.length>32||
+   event.referenceTrail.some(id=>!safeEntity(id)||!event.entities.includes(id))))return false;
   const fields=new Set();
   for(const change of event.changes){
    if(!plain(change)||typeof change.field!=='string'||!Object.hasOwn(change,'after')||fields.has(change.field)||
@@ -99,11 +101,19 @@ export function recordWorldEvent(state,before,intent,action,outcome,options={}){
    changes.push({field:'flags.'+key,...(before.flags[key]===undefined?{}:{before:before.flags[key]}),after:after.flags[key]??null});
  }
  const speech=['statement','promise'].includes(intent.kind)&&intent.audience?.length;
- if(!changes.length&&!speech)return null;
+ // A resolved compound observation can return to its starting focus while
+ // introducing another real referent in between. Retain its actual ordered
+ // trail, including repeats, even when the final material snapshot is unchanged.
+ // This optional field is backward compatible; decorative prose and rejected
+ // proposals never supply it.
+ const referenceTrail=Array.isArray(options.referenceTrail)?[...options.referenceTrail]:[];
+ const attention=new Set(referenceTrail).size>1;
+ if(!changes.length&&!speech&&!attention)return null;
  const event={id:state.memory.nextId++,turn:state.turn,kind:speech?intent.kind:'world-change',
   scene:before.scene,action,outcome,
   entities:[...new Set([before.scene,after.scene,...(intent.targetIds||[]),...mentionedEntities(action),...(intent.audience||[])])],changes};
  if(options.resolvedAction&&options.resolvedAction!==action){event.resolvedAction=options.resolvedAction;event.interpretationSource=options.interpretationSource||'confirmed-proposal';}
+ if(referenceTrail.length)event.referenceTrail=referenceTrail;
  state.memory.events.push(event);
  if(speech){
   const record={eventId:event.id,text:action,audience:[...intent.audience]};

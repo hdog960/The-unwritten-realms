@@ -1,6 +1,6 @@
-# Natural actions — v0.8.4 development checkpoint
+# Natural actions — v0.8.5 development checkpoint
 
-This checkpoint adds shared quote-aware source forms, complete-request admission before legacy speech handling, source-compatible generation alternatives, and current-request-last prompt ordering. Present promises with embedded question words remain promises; real recall questions use durable memory. The UI and engine share their interpretation-dispatch decision. Mixed speech/question and physical actions are explicitly deferred as a whole when the current event format cannot represent both; no partial promise, report or physical effect is recorded.
+This checkpoint adds shared typed references and ordered canonical attention to the existing source-aware action system. The deterministic path and model-plan execution use the same public identities, original per-step wording and current state. Present promises with embedded question words remain promises; real recall questions use durable memory. Mixed speech/question and physical actions are still explicitly deferred as a whole when the current event format cannot represent both; no partial promise, report or physical effect is recorded.
 
 ## Problem addressed
 
@@ -23,6 +23,12 @@ Schema-1 saves now record posture, local cover, current focus and whether the op
 New saves identify the opening sound as the initial focus. Existing saves gain neutral defaults for newly recorded posture and cover. Unrecorded decorative details, such as a generated ancient oak, are not imported into canon.
 
 The interpreter receives current public facts, posture, cover, focus, and bounded recent canonical action/outcome pairs. Polished display narration never supplies entities, inventory, memories or resolved effects. Consequential memory remains available when the rolling chat history is gone. Scoped action targets are also retrievable through established short entity names, so a pronoun action affecting `bridge.peg` can later answer a question about the peg.
+
+`action-references.js` resolves a person, object, plural group or place before checking whether that identity supports an operation. Authored pronoun and grammatical-number metadata distinguish Gorren from his club, Mara from the stew, and plural charts from a singular object. Explicit object names and possessive phrases retain their target; a contextual person in a leading modifier does not replace the affected object. An unavailable referent cannot become a convenient different target. A uniquely grounded harmless observation may correct a model-selected target; a consequential disagreement requires clarification.
+
+The optional validated `event.referenceTrail` preserves actual ordered focus, including repeated attention such as pot → charts → pot. A travel step clears the old local trail; later observations in the same turn belong to the destination and remain available after reload. Existing saves without the field still load. Their older entity sets are treated as unordered when they lack chronology. Repeating a single inspection adds no extra reference-only event; compound attention involving distinct targets is retained even when final physical state and focus match the starting state. This records resolved interactions, never decorative narration or proposed but rejected targets.
+
+An ambiguous neutral observation may explicitly survey the current surroundings. Its response states that no particular object was identified; it is not reported as fulfillment of the unresolved target. Tool pronouns still require the existing method checks and can need clarification. These are bounded language rules, not a general semantic proof.
 
 ## Interpretation and execution
 
@@ -95,6 +101,8 @@ The PC planner retains its 8,000-character prompt allowance. The host chooses 8,
 The independent natural-action suite contains 102 cases spanning all nine scenes. It covers the reported sequence, saved context, ordinary action families, source-intent boundaries, sequencing, changed objects, physical gates and memory retrieval. It supplies plans directly when testing engine execution; that is deliberately separate from evaluating the model's ability to produce the right plan.
 
 The browser interaction test exercises the production app and PC HTTP host with explicit model doubles. Actual Qwen3.5 9B planning is evaluated separately with frozen source, raw outputs and declared semantic expectations. See [evaluation cases and acceptance criteria](NATURAL_ACTION_EVALUATION.md), [inference evidence](ai-evidence/README.md), and [release status](AI_RELEASE_STATUS.md).
+
+The v0.8.5 reference suite adds 33 cases covering typed identity, grammatical attachment, wrong-target proposals, tools, unavailable targets, compound focus, travel and save/reload. Independent review found and corrected modifier attachment and ordered-history defects before integration. This is deterministic engine evidence; the frozen actual-model results below belong to their recorded earlier source revisions.
 
 The frozen follow-up model run produced 10 valid plans from 10 requests; independent review still found only six of eight new cases useful and one of two repeated regressions correct. The model still missed the referent in the original peek sentence and substituted a physical method for conjuring. Later engine changes are verified by six deterministic replay tests using those recorded plans and by an independent [engine replay review](ai-evidence/action-plan-engine-replay.md). These replays establish the tested repairs without changing the frozen model results or claiming new inference success.
 

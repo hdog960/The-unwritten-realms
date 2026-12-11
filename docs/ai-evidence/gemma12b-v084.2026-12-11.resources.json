@@ -1,0 +1,49 @@
+{
+  "observedUTC": "2026-12-11T01:19:35.239779+00:00",
+  "processCgroup": "0::/\n",
+  "cgroupMounts": [],
+  "cgroupRootExists": false,
+  "cgroupRootEntries": null,
+  "meminfo": "MemTotal:       10206448 kB\nMemFree:         9147324 kB\nMemAvailable:    9052608 kB\nBuffers:            4320 kB\nCached:           145024 kB\nSwapCached:            0 kB\nActive:            72780 kB\nInactive:         510388 kB\nActive(anon):      65924 kB\nInactive(anon):   465816 kB\nActive(file):       6856 kB\nInactive(file):    44572 kB\nUnevictable:       29944 kB\nMlocked:               0 kB\nSwapTotal:             0 kB\nSwapFree:              0 kB\nDirty:               624 kB\nWriteback:             0 kB\nAnonPages:        462480 kB\nMapped:           306032 kB\nShmem:             67996 kB\nKReclaimable:      48132 kB\nSlab:             105976 kB\nSReclaimable:      48132 kB\nSUnreclaim:        57844 kB\nKernelStack:        8384 kB\nPageTables:        19748 kB\nSecPageTables:         0 kB\nNFS_Unstable:          0 kB\nBounce:                0 kB\nWritebackTmp:          0 kB\nCommitLimit:     5103224 kB\nCommitted_AS:    6084292 kB\nVmallocTotal:   34359738367 kB\nVmallocUsed:        9988 kB\nVmallocChunk:          0 kB\nPercpu:             6336 kB\nAnonHugePages:         0 kB\nShmemHugePages:        0 kB\nShmemPmdMapped:        0 kB\nFileHugePages:         0 kB\nFilePmdMapped:         0 kB\nBalloon:               0 kB\nHugePages_Total:       0\nHugePages_Free:        0\nHugePages_Rsvd:        0\nHugePages_Surp:        0\nHugepagesize:       2048 kB\nHugetlb:               0 kB\nDirectMap4k:      202752 kB\nDirectMap2M:    11511808 kB\nDirectMap1G:    16777216 kB\n",
+  "cgroupCounters": {
+    "/sys/fs/cgroup/memory.max": null,
+    "/sys/fs/cgroup/memory.current": null,
+    "/sys/fs/cgroup/memory.peak": null,
+    "/sys/fs/cgroup/memory.events": null,
+    "/sys/fs/cgroup/memory.events.local": null,
+    "/sys/fs/cgroup/memory.swap.max": null,
+    "/sys/fs/cgroup/memory.swap.current": null,
+    "/sys/fs/cgroup/memory/memory.limit_in_bytes": null,
+    "/sys/fs/cgroup/memory/memory.usage_in_bytes": null,
+    "/sys/fs/cgroup/memory/memory.max_usage_in_bytes": null,
+    "/sys/fs/cgroup/memory/memory.failcnt": null,
+    "/sys/fs/cgroup/memory/memory.oom_control": null,
+    "/sys/fs/cgroup/memory/memory.memsw.limit_in_bytes": null,
+    "/sys/fs/cgroup/memory/memory.memsw.usage_in_bytes": null,
+    "/sys/fs/cgroup/memory/memory.memsw.failcnt": null
+  },
+  "kernelLogAccess": {
+    "command": "dmesg --ctime --level=err,warn",
+    "observedExitCode": 1,
+    "observedError": "dmesg: read kernel buffer failed: Operation not permitted"
+  },
+  "causeAssessment": "Killed during first model/context initialization. OOM plausible but not established: cgroup event counters unavailable and kernel logs inaccessible. No cause-specific attribution.",
+  "port11434ConnectResult": 111,
+  "runtimeAllocationAndFailureLines": [
+    "time=2026-12-10T19:16:46.326-06:00 level=INFO source=types.go:50 msg=\"inference compute\" id=cpu library=cpu compute=\"\" name=cpu description=cpu libdirs=ollama driver=\"\" pci_id=\"\" type=\"\" total=\"9.7 GiB\" available=\"8.5 GiB\"",
+    "time=2026-12-10T19:16:46.856-06:00 level=INFO source=sched.go:657 msg=\"system memory\" total=\"9.7 GiB\" free=\"8.4 GiB\" free_swap=\"0 B\"",
+    "common_params_fit_impl: will leave 6903 >= 1024 MiB of system memory, no changes needed",
+    "load_tensors:          CPU model buffer size =  2020.91 MiB",
+    "load_tensors:   CPU_REPACK model buffer size =  5003.44 MiB",
+    "llama_context: n_ctx                 = 8192",
+    "llama_context: n_ctx_seq             = 8192",
+    "llama_context: n_batch               = 1024",
+    "llama_context: n_ubatch              = 1024",
+    "llama_context: n_ctx_seq (8192) < n_ctx_train (262144) -- the full capacity of the model will not be utilized",
+    "llama_context:        CPU  output buffer size =     1.00 MiB",
+    "llama_kv_cache_iswa: creating non-SWA KV cache, size = 8192 cells",
+    "llama_kv_cache:        CPU KV buffer size =   128.00 MiB",
+    "llama_kv_cache_iswa: creating     SWA KV cache, size = 2048 cells",
+    "time=2026-12-10T19:17:05.825-06:00 level=INFO source=sched.go:685 msg=\"Load failed\" model=/workspace/scratch/3b19de806018/ai_work/ollama-models/blobs/sha256-bb722270d54346adc198f213851dbe0207e87c3ecf2a0aff4d92262726215391 error=\"llama-server process has terminated: signal: killed\""
+  ]
+}

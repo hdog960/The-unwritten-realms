@@ -3,6 +3,7 @@
 // catalog. Neither path accepts model-written state or invented scene entities.
 import {getSceneAffordances,getActionBinding,actionContracts} from './world-affordances.js';
 import {explicitExcludedTargets} from './action-sources.js';
+import {canonicalReferenceHistory,resolveActionReference,rememberReference} from './action-references.js';
 
 const PERCEPTION=new Set(['observe','listen','peek']);
 const POSTURE=new Set(['conceal','stand','crouch','lie_down']);
@@ -60,6 +61,7 @@ export function interactionContext(state){
   return {...context,operations:actionContracts(state),posture:state.flags.posture||'standing',
     coverId:publicIds.has(state.flags.coverId)?state.flags.coverId:null,
     focus:publicIds.has(state.flags.focusId)?state.flags.focusId:context.focus,
+    referenceHistory:canonicalReferenceHistory(state,context.entities),
     recent:records.slice(-4)};
 }
 
@@ -79,7 +81,7 @@ function capabilityFor(text){
 
 function unexplainedWords(text){
   return text.replace(/\b(?:now|right now|at this moment)\b/g,'')
-    .replace(/\b(?:i|my|me|we|our|the|a|an|to|at|in|on|from|for|of|out|up|down|over|around|about|and|just|enough|see|what|is|there|please|take|have|get|trying|try|want|can|do|begin|start|once|more|again|back|away|very|as|far|possible|only|carefully|careful|cautiously|cautious|quickly|quietly|slowly|closely|close|briefly|gently|really|better|look|looking|inspect|examine|study|observe|check|scan|investigate|watch|survey|glance|gaze|peek|peer|peep|listen|hear|whole|another|closer|surroundings|surrounding|area|place|scene|cover|hiding|hidden|head|body|eyes|ear|ears|nearby|view|position|standing|crouched|prone|current|raise|lift|poke|stick|tilt|turn|without|leaving|moving|it|him|her|them|his|its|this|that|whatever|toward|towards|hide|conceal|behind|under|inside|within|into|instead|stand|upright|straighten|rise|feet|crouch|squat|kneel|lower|myself|lie|lay|flat|flatten|duck|dive|seek|sight|stay|remain|keep|crawl|stop)\b/g,'')
+    .replace(/\b(?:i|my|me|we|our|the|a|an|to|at|in|on|from|for|of|out|up|down|over|around|about|and|just|enough|see|what|is|here|there|please|take|have|get|trying|try|want|can|do|begin|start|once|more|again|back|away|very|as|far|possible|only|carefully|careful|cautiously|cautious|quickly|quietly|slowly|closely|close|briefly|gently|really|better|look|looking|inspect|examine|study|observe|check|scan|investigate|watch|survey|glance|gaze|peek|peer|peep|listen|hear|whole|another|closer|surroundings|surrounding|area|place|scene|cover|hiding|hidden|head|body|eyes|ear|ears|nearby|view|position|standing|crouched|prone|current|raise|lift|poke|stick|tilt|turn|without|leaving|moving|it|him|her|them|his|its|this|that|whatever|toward|towards|hide|conceal|behind|under|inside|within|into|instead|stand|upright|straighten|rise|feet|crouch|squat|kneel|lower|myself|lie|lay|flat|flatten|duck|dive|seek|sight|stay|remain|keep|crawl|stop)\b/g,'')
     .replace(/[^a-z0-9]/g,'');
 }
 
@@ -120,6 +122,11 @@ function targetFor(context,capability,text){
     if(/\b(behind|under|inside|within)\b/.test(text)&&!named)return null;
     return named?.id||covers[0]?.id||null;
   }
+  if(isBroadSurvey(text)&&allowed.includes('here'))return 'here';
+  const reference=resolveActionReference(context,text,{capability});
+  if(reference.status==='resolved')return reference.target;
+  if(reference.status==='ambiguous'&&['it','this','that'].includes(reference.word)&&allowed.includes('here'))return 'here';
+  if(reference.status!=='none')return null;
   const named=candidates.filter(e=>!['self','context','scene','environment','cover','route'].includes(e.kind))
     .map(e=>({entity:e,length:Math.max(0,...(e.aliases||[]).filter(a=>matches(text,a)).map(a=>a.length))}))
     .filter(x=>x.length>0).sort((a,b)=>b.length-a.length);
@@ -131,8 +138,6 @@ function targetFor(context,capability,text){
     return named[0].entity.id;
   }
   if(/\b(behind me|behind us|back toward the (?:noise|sound)|snapp(?:ed|ing) (?:that |the )?branch)\b/.test(text)&&allowed.includes('crossroads.noise'))return 'crossroads.noise';
-  if(isBroadSurvey(text)&&allowed.includes('here'))return 'here';
-  if(/\b(it|him|her|them|whatever)\b|\b(?:that|this)(?=[?.!,]|\s+(?:is|was|means|does|again)\b|\s*$)/.test(text)&&allowed.includes(context.focus))return context.focus;
   // Only genuinely general observations use the current surroundings. Unknown
   // named objects stay unresolved so they can never become invented canon.
   const remainder=unexplainedWords(text);
@@ -159,7 +164,7 @@ export function naturalActionPlan(state,input,guardedKind){
     if(explicitExcludedTargets(chunk,context.entities).includes(target))return null;
     if(!fullyCovered(context,target,positive))return null;
     steps.push({capability,target});
-    if(PERCEPTION.has(capability)&&target!=='here'&&!target.endsWith('.scene')&&!target.endsWith('.environment'))context.focus=target;
+    if(PERCEPTION.has(capability)&&target!=='here'&&!target.endsWith('.scene')&&!target.endsWith('.environment'))rememberReference(context,target);
   }
   return {mode:'attempt',steps};
 }

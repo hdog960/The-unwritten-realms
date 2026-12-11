@@ -5,7 +5,7 @@ import { dirname, join, posix } from "node:path";
 
 const assets=[
   "index.html", "app.js", "game.js", "narration.js", "ai-safety.js",
-  "ai-attempt.js", "mobile-llm.js", "ai-worker.js", "action-runtime.js", "action-plan.js", "action-contracts.js", "action-sources.js", "request-scope.js", "world-affordances.js", "world-memory.js", "dm-context.js", "dm-review.js", "save-store.js", "pc-client.js",
+  "ai-attempt.js", "mobile-llm.js", "ai-worker.js", "action-runtime.js", "action-references.js", "action-plan.js", "action-contracts.js", "action-sources.js", "request-scope.js", "world-affordances.js", "world-memory.js", "dm-context.js", "dm-review.js", "save-store.js", "pc-client.js",
   "ai-benchmark.js", "ai-lab.html", "ai-lab.js", "ai-lab.css", "sw.js", "manifest.webmanifest", "icon.svg"
 ];
 const required=new Set(assets);

@@ -218,7 +218,8 @@ const inspectedTargets={
 };
 for(const [scene,target] of Object.entries(inspectedTargets)){
  test(`examining a local authored object does not collect or use it in ${scene}`,()=>{
-  const before=at(scene);
+  const initial=at(scene),entity=actionContext(initial).entities.find(item=>item.id===target);
+  const before=perform(initial,'Examine '+entity.label,step('observe',target)).state;
   const result=perform(before,'I examine it carefully',step('observe',target));
   assert.deepEqual(physical(result.state),physical(before));
   if(scene==='valley')assert.equal(result.state.flags.reedsSearched,false);
@@ -506,6 +507,7 @@ test('a remembered promise remains retrievable after history is gone and the sav
 test('a scoped target retains retrievable event history even when the player used only a pronoun',()=>{
  let state=perform(at('bridge'),'I examine the hoist',step('observe','bridge.hoist')).state;
  state=perform(state,'I warn Gorren to step clear',step('warn','bridge.ogre')).state;
+ state=perform(state,'I examine the retaining peg',step('observe','bridge.peg')).state;
  const released=perform(state,'I remove it',step('release','bridge.peg'));
  assert.equal(released.state.flags.bridgeSlab,'fallen');
  assert.ok(released.event);
