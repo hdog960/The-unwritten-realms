@@ -6,11 +6,14 @@ import {networkInterfaces} from 'node:os';
 import {isIP} from 'node:net';
 import {randomBytes,timingSafeEqual} from 'node:crypto';
 
-export const PC_LIMITS=Object.freeze({contextTokens:12288,maxOutputTokens:768,maxPromptChars:8000,templateReserve:512,maxRequestBytes:32768});
+const DEFAULT_CONTEXT_TOKENS=8192,MAX_CONTEXT_TOKENS=12288;
+// contextTokens remains the advertised hard ceiling for existing clients.
+// A generation records the smaller or larger context actually requested.
+export const PC_LIMITS=Object.freeze({contextTokens:MAX_CONTEXT_TOKENS,defaultContextTokens:DEFAULT_CONTEXT_TOKENS,maxContextTokens:MAX_CONTEXT_TOKENS,maxOutputTokens:768,maxPromptChars:8000,maxSchemaChars:8192,templateReserve:512,maxRequestBytes:32768});
 export const PC_MODELS=Object.freeze(['qwen3.5:9b','qwen3.5:4b']);
 const OLLAMA='http://127.0.0.1:11434';
 const repositoryRoot=fileURLToPath(new URL('../',import.meta.url));
-const assets=new Set(['index.html','app.js','game.js','action-runtime.js','action-plan.js','action-contracts.js','request-scope.js','world-affordances.js','world-memory.js','save-store.js','dm-context.js','dm-review.js','narration.js','ai-safety.js','ai-attempt.js','mobile-llm.js','ai-worker.js','ai-benchmark.js','ai-lab.js','ai-lab.html','ai-lab.css','pc-client.js','sw.js','manifest.webmanifest','icon.svg']);
+const assets=new Set(['index.html','app.js','game.js','action-runtime.js','action-plan.js','action-sources.js','action-contracts.js','request-scope.js','world-affordances.js','world-memory.js','save-store.js','dm-context.js','dm-review.js','narration.js','ai-safety.js','ai-attempt.js','mobile-llm.js','ai-worker.js','ai-benchmark.js','ai-lab.js','ai-lab.html','ai-lab.css','pc-client.js','sw.js','manifest.webmanifest','icon.svg']);
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json; charset=utf-8'};
 const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&Object.getPrototypeOf(x)===Object.prototype;
 const exactKeys=(value,allowed)=>plain(value)&&Object.keys(value).every(key=>allowed.includes(key));
@@ -66,8 +69,8 @@ function ollamaFormat(format){
  else if(exactKeys(format,['type','json_schema'])&&format.type==='json_schema'&&exactKeys(format.json_schema,['name','strict','schema']))schema=format.json_schema.schema;
  else throw fail(400,'INVALID_FORMAT','Use a supported JSON response format.');
  if(schema===undefined&&format.type==='json_object')return 'json';
- if(typeof schema==='string'){if(schema.length>4096)throw fail(400,'INVALID_FORMAT','The response schema is too large.');try{schema=JSON.parse(schema);}catch{throw fail(400,'INVALID_FORMAT','The response schema is not valid JSON.');}}
- if(!validSchema(schema)||JSON.stringify(schema).length>4096)throw fail(400,'INVALID_FORMAT','The response schema is unsupported or too large.');
+ if(typeof schema==='string'){if(schema.length>PC_LIMITS.maxSchemaChars)throw fail(400,'INVALID_FORMAT','The response schema is too large.');try{schema=JSON.parse(schema);}catch{throw fail(400,'INVALID_FORMAT','The response schema is not valid JSON.');}}
+ if(!validSchema(schema)||JSON.stringify(schema).length>PC_LIMITS.maxSchemaChars)throw fail(400,'INVALID_FORMAT','The response schema is unsupported or too large.');
  return schema;
 }
 function generationRequest(body,modelId){
@@ -83,16 +86,20 @@ function generationRequest(body,modelId){
  if(body.seed!==undefined&&(!Number.isSafeInteger(body.seed)||body.seed<0||body.seed>2147483647))throw fail(400,'INVALID_SEED','seed must be an integer between 0 and 2147483647.');
  const promptChars=messages.reduce((count,message)=>count+message.content.length,0);
  const promptBytes=messages.reduce((count,message)=>count+Buffer.byteLength(message.content,'utf8'),0);
- if(promptChars>PC_LIMITS.maxPromptChars||promptBytes+maxTokens+PC_LIMITS.templateReserve>PC_LIMITS.contextTokens)throw fail(413,'CONTEXT_TOO_LARGE','The required facts exceed the PC model context budget. No facts were truncated.');
+ const requiredContext=promptBytes+maxTokens+PC_LIMITS.templateReserve;
+ if(promptChars>PC_LIMITS.maxPromptChars||requiredContext>PC_LIMITS.maxContextTokens)throw fail(413,'CONTEXT_TOO_LARGE','The required facts exceed the PC model context budget. No facts were truncated.');
+ // Keep the entire supplied context. Smaller requests need less allocation;
+ // larger ones use the existing ceiling instead of discarding world facts.
+ const contextTokens=requiredContext<=PC_LIMITS.defaultContextTokens?PC_LIMITS.defaultContextTokens:PC_LIMITS.maxContextTokens;
  const format=ollamaFormat(body.responseFormat);
  // Exact IDs, repeated JSON keys and repeated targets are correct in a plan.
  // Narrative diversity penalties must not bias these constrained decisions.
  const structured=format!==undefined;
  const presencePenalty=structured?0:1.5;
- const options={num_ctx:PC_LIMITS.contextTokens,num_predict:maxTokens,temperature,top_p:0.8,presence_penalty:presencePenalty,
+ const options={num_ctx:contextTokens,num_predict:maxTokens,temperature,top_p:0.8,presence_penalty:presencePenalty,
   ...(structured?{repeat_penalty:1}:{}),...(body.seed!==undefined?{seed:body.seed}:{})};
  return {payload:{model:modelId,messages:messages.map(({role,content})=>({role,content})),stream:false,think:false,truncate:false,shift:false,keep_alive:'5m',options,...(format!==undefined?{format}:{})},
-  appliedGeneration:{maxTokens,temperature,topP:0.8,presencePenalty,...(structured?{repeatPenalty:1}:{}),enableThinking:false,contextTokens:PC_LIMITS.contextTokens,maxPromptChars:PC_LIMITS.maxPromptChars,promptChars,promptBytes,templateReserve:PC_LIMITS.templateReserve,...(body.seed!==undefined?{seed:body.seed}:{})}};
+  appliedGeneration:{maxTokens,temperature,topP:0.8,presencePenalty,...(structured?{repeatPenalty:1}:{}),enableThinking:false,contextTokens,maxPromptChars:PC_LIMITS.maxPromptChars,promptChars,promptBytes,templateReserve:PC_LIMITS.templateReserve,...(body.seed!==undefined?{seed:body.seed}:{})}};
 }
 
 // fetchImpl and timeouts are dependency-injection hooks for local unit tests.
@@ -123,7 +130,8 @@ export function createPCHost(options={}){
   const localModel=!!model&&!model.remote_host&&!model.remote_model;
   return {hosted:true,modelId,ready:localModel,available:localModel,loaded:Array.isArray(running?.models)?running.models.some(x=>x.name===modelId||x.model===modelId):null,
    digest:typeof model?.digest==='string'?model.digest:null,ollamaVersion:typeof version==='string'?version:null,
-   contextTokens:PC_LIMITS.contextTokens,maxOutputTokens:PC_LIMITS.maxOutputTokens,maxPromptChars:PC_LIMITS.maxPromptChars,requiresPairing:true,
+   contextTokens:PC_LIMITS.contextTokens,defaultContextTokens:PC_LIMITS.defaultContextTokens,maxContextTokens:PC_LIMITS.maxContextTokens,
+   maxOutputTokens:PC_LIMITS.maxOutputTokens,maxPromptChars:PC_LIMITS.maxPromptChars,requiresPairing:true,
    ...(!localModel?{error:tags?'The selected local model is not installed. Run the PC launcher to download it.':'Ollama is not reachable. Start the Ollama app on the PC.'}:{})};
  }
  const server=http.createServer(async(req,res)=>{
@@ -161,7 +169,8 @@ export function createPCHost(options={}){
     // Discovery must work even while Ollama is offline or still loading. A
     // missing upstream must never look like an ordinary mobile-hosted game.
     json(res,200,{hosted:true,modelId,available:null,ready:null,loaded:null,requiresPairing:true,
-     contextTokens:PC_LIMITS.contextTokens,maxOutputTokens:PC_LIMITS.maxOutputTokens,maxPromptChars:PC_LIMITS.maxPromptChars});return;
+     contextTokens:PC_LIMITS.contextTokens,defaultContextTokens:PC_LIMITS.defaultContextTokens,maxContextTokens:PC_LIMITS.maxContextTokens,
+     maxOutputTokens:PC_LIMITS.maxOutputTokens,maxPromptChars:PC_LIMITS.maxPromptChars});return;
    }
    if(pathname.startsWith('/api/')){
     const authorization=req.headers.authorization;

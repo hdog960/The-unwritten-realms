@@ -1,4 +1,4 @@
-# Natural actions — v0.8.2 development checkpoint
+# Natural actions — v0.8.3 development checkpoint
 
 ## Problem addressed
 
@@ -28,19 +28,21 @@ Ordinary perception and posture have a deterministic fast path that uses the sha
 
 In PC mode, other ordinary typed actions are interpreted before the legacy mechanics can commit a guessed or partial result. Exact authored suggestions and complete deterministic perception/posture plans can resolve directly. Questions, refusals, reports, promises and conditional intentions retain their non-executing boundaries.
 
-The PC model returns only a bounded plan:
+The PC model receives engine-owned slices of the complete original request and returns only a bounded plan. For “I inspect the chain. I listen.”, the two source IDs identify those exact clauses:
 
 ```json
 {
+  "version": 2,
   "mode": "attempt",
+  "clauses": {"s0": "attempt", "s1": "attempt"},
   "steps": [
-    {"capability": "observe", "target": "bridge.chain"},
-    {"capability": "listen", "target": "here"}
+    {"source": "s0", "capability": "observe", "target": "bridge.chain"},
+    {"source": "s1", "capability": "listen", "target": "here"}
   ]
 }
 ```
 
-The output schema has complete, separate attempt and non-attempt variants. Each step is constrained to an exact group of compatible capabilities and targets; legal IDs cannot be combined into an unsupported pair. Structured decisions use neutral repetition settings, separately from narrative sampling. The contract allows one to four ordered steps. Other modes—question, statement, conditional, cancel and clarify—must contain no executable steps. Unknown modes, duplicate JSON keys, extra effects, state patches, unavailable targets and invalid capability/target pairs are rejected. A syntactically valid interpretation is still not proof of correct language understanding.
+The output schema has complete, separate attempt and non-attempt variants. Each step is constrained to an exact group of compatible capabilities and targets; legal IDs cannot be combined into an unsupported pair. Structured decisions use neutral repetition settings, separately from narrative sampling. The contract allows one to four ordered steps. Other modes—question, statement, promise, conditional, cancel and clarify—must contain no executable steps. Unknown modes, duplicate JSON keys, extra effects, state patches, unavailable targets and invalid capability/target pairs are rejected. Production source-aware contexts reject old v1 replies; the legacy context remains available for compatibility adapters and frozen replays. A syntactically valid interpretation is still not proof of correct language understanding. See [the complete v2 protocol](ai-source-protocol-v2.md).
 
 The engine checks each step against the state produced by the previous one. It stops when an attempt fails or a target becomes unavailable. Earlier successful steps remain accurately recorded; the outcome does not pretend that nothing happened. A submission creates one turn, one history pair and at most one aggregate material event. Repeated take/eat steps cannot duplicate a unique item or consumed food. Confirmed dangerous-release rules still require the player's explicit acceptance of the disclosed risk.
 
@@ -72,6 +74,8 @@ An allowed capability/target pair describes a possible operation, not every way 
 
 Independent immediate clauses are bound to their ordered plan steps. Refused and future conditional clauses are excluded from executable source text. Known explicit action families also constrain proposed steps, so a refused attack cannot be selected as the interpretation of an immediate payment. Each step is checked against its own source clause and the state after earlier steps, rather than comparing every initial-state tool requirement with the entire paragraph. Unfamiliar wording still requires model interpretation; deterministic checks do not establish that the model understood it.
 
+The source-aware path also checks later cancellations against earlier proposed actions before any effect. A matching or unresolved revocation asks for clarification; an unrelated known refusal does not cancel a different operation. Every source clause remains accounted for. These bounded checks do not prove that an unfamiliar model interpretation preserves every nuance.
+
 Opening, forcing and descending through the hatch are separate operations. Opening uses the carried silver charm; forcing uses the sword hilt and costs up to three health, with a floor of one. Either opening operation leaves the player upstairs. Descending uses the resulting open passage. A force instruction is not automatically replaced with a charm merely because the charm is carried.
 
 Bow ammunition is spent only when its attack commits. Contract validation happens before expenditure, so spending the last arrow cannot make the same action fail a later inventory check. Restoration likewise requires the actual charm and known alignment. Confirmations expose the method, quantity and relevant cost before a consequential interpreted plan executes.
@@ -82,7 +86,7 @@ A valid question, statement, refusal or conditional plan has zero executable ste
 
 NPC topic responses use speaker-scoped authored knowledge. Asking Mara about the bell, the keep, the charm, the alignment or the stew retains that subject instead of becoming the generic map-giving introduction. Asking about food does not eat it. Unsupported topics receive an honest knowledge limit. Model-interpreted statements resolve their present audience and enter durable testimony as claims, without promoting the claimed events to truth.
 
-The PC planner now has an 8,000-character transport budget and the host requests 12,288 context tokens. The browser's small-model budget is unchanged. Required bridge facts, complete methods and current equipment exceeded the previous 6,000-character allowance. The larger explicit budget keeps those facts whole instead of compressing them into an opaque encoding. The conservative UTF-8 byte, output and template allowance still rejects overflow; this character ceiling is not a tokenizer measurement. Optional memory is admitted or omitted only as whole records. The largest tested essential scene packet is 7,857 characters with a 400-character player request and ten carried items; a concise whole recent record fits at 7,991. Target-PC GPU allocation still needs measurement.
+The PC planner retains its 8,000-character prompt allowance. The host chooses 8,192 context tokens when complete UTF-8 prompt bytes plus the requested output and 512 template reserve fit; otherwise it uses the existing 12,288 ceiling. Overflow still fails explicitly. The browser's small-model budget is unchanged. Optional recent context is admitted or omitted only as whole records. The v2 stress case with ten carried items, eight source clauses and a complete 400-character request measures 7,926 prompt characters, 6,599 schema characters and a 16,478-byte HTTP body. These are measured sizes, not tokenizer or hardware guarantees. Target-PC GPU allocation still needs measurement.
 
 ## Evidence and remaining limits
 

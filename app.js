@@ -35,7 +35,7 @@ let requestId = 0;
 let pcInfo=null,checkingHost=true,pageActive=true,discoveryEpoch=0,pcConnectionEpoch=0;
 const pcClient=createPCClient();
 const aiAttemptStore=storage;
-const AI_BUILD="v0.8.2";
+const AI_BUILD="v0.8.3";
 let retryAllowed=true;
 let loadWatchdog = null;
 const LOAD_STALL_MS = 120000;
@@ -175,7 +175,7 @@ function startAI(){
   armLoadWatchdog();
   setAIStatus("Preparing your 360M narrator… First use downloads model files; later launches reuse the browser cache.");
   try{
-    worker=new Worker("./ai-worker.js?v=082",{type:"module"});
+    worker=new Worker("./ai-worker.js?v=083",{type:"module"});
     const activeWorker=worker;
     worker.onmessageerror=()=>{if(worker===activeWorker)disableAI("WORKER-02: Narrator message failed. Your adventure is saved.");};
     worker.onerror=event=>{if(worker===activeWorker)disableAI("WORKER-03: "+String(event?.message||"Narrator worker failed").slice(0,150));};
@@ -277,16 +277,16 @@ async function takeAction(raw,options={}) {
     setAIStatus("Checking what you mean…");
     try{
       if(pcInfo){
-        const context=actionContext(state);
-        const response=await generate(buildActionPlanPrompt(action,context),{maxTokens:260,temperature:0,responseFormat:actionPlanFormat(context)});
+        const context=actionContext(state,action);
+        const response=await generate(buildActionPlanPrompt(action,context),{maxTokens:512,temperature:0,responseFormat:actionPlanFormat(context)});
         const plan=response.finishReason==='stop'?parseActionPlan(response.text,{context}):null;
         const planned=plan?applyActionPlan(state,action,plan,{interpretationSource:'PC contextual action plan'}):null;
-        if(!planned||planned.freeform||plan.mode==='attempt'&&!planned.executedSteps){
+        if(!planned||planned.freeform||plan.mode==='attempt'&&!planned.executedSteps&&!planned.recordedClarification){
           el('story-message').textContent=planned?.outcome||'The action interpretation was incomplete or did not fit the current scene. Nothing was carried out; your message is still in the box.';
           setAIStatus('No action was committed. You can adjust your message or try again.',true);
           setBusy(false);return;
         }
-        if(actionPlanNeedsConfirmation(state,plan)){
+        if(!planned.recordedClarification&&actionPlanNeedsConfirmation(state,plan)){
           pendingProposal={plan,originalInput:action,command:describeActionPlan(state,plan)};
           el('proposal-text').textContent='I understand this as: '+pendingProposal.command+'. Confirm to attempt these steps in order. Nothing has happened yet.';
           el('action-proposal').hidden=false;setBusy(false);
@@ -322,10 +322,11 @@ async function takeAction(raw,options={}) {
   // An unreviewed draft never replaces this entry, even briefly.
   render();
   el("recap-result").textContent = "";
-  el("story-message").textContent = "Your latest action is saved.";
+  el("story-message").textContent = result.recordedClarification?"Your message and clarification are saved.":"Your latest action is saved.";
   el("narrator-diagnostic").textContent = "";
   el("action").value = "";
-  if (ready) {
+  if(result.recordedClarification)setAIStatus('Your clarification is saved. You can choose a different approach.');
+  if (ready&&!result.recordedClarification) {
     setAIStatus(pcInfo?"Your PC is narrating the consequences…":"Your device is narrating the consequences…");
     try {
       let response;

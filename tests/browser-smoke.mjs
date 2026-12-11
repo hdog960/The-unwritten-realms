@@ -40,7 +40,7 @@ try {
   });
   await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
   await page.waitForFunction(()=>document.querySelector("#mobile-ai-status")?.textContent.includes("GPU-01:"));
-  assert.match(await page.locator(".footer").innerText(),/v0\.8\.2/);
+  assert.match(await page.locator(".footer").innerText(),/v0\.8\.3/);
   assert.match(await page.locator("#location").innerText(),/Hollow Road/);
   assert.match(await page.locator("#mobile-ai-status").innerText(),/GPU-01: WebGPU is unavailable/);
   assert.equal(await page.locator("#repair-home-app").isVisible(),false);
@@ -146,7 +146,7 @@ try {
   try {
     const repairPage=await repairContext.newPage();
     let blockModule=true;
-    await repairPage.route("**/app.js?v=082",route=>blockModule?route.abort():route.continue());
+    await repairPage.route("**/app.js?v=083",route=>blockModule?route.abort():route.continue());
     await repairPage.goto(origin+"/",{waitUntil:"domcontentloaded"});
     assert.match(await repairPage.locator("#mobile-ai-status").innerText(),/v0\.8/);
     await repairPage.evaluate(data=>localStorage.setItem("unwritten-realms-save-v1",data),backup);
@@ -260,7 +260,7 @@ try {
   // computation is stubbed; this is connection/UI evidence, not model evidence.
   const pcRequests=[];
   let pcReviewMode='accept';
-  let pcPlanResponse={mode:'attempt',steps:[{capability:'observe',target:'bridge.chain'}]};
+  let pcPlanResponse={version:2,mode:'attempt',clauses:{s0:'attempt'},steps:[{source:'s0',capability:'observe',target:'bridge.chain'}]};
   pcHost=createPCHost({port:0,root,fetchImpl:async(url,options={})=>{
     const endpoint=new URL(url).pathname;
     if(endpoint==='/api/tags')return Response.json({models:[{name:'qwen3.5:9b',digest:'browser-test-double-digest'}]});
@@ -332,6 +332,9 @@ try {
     const attemptSchema=actionAttemptSchema(planRequest.format);
     assert.ok(attemptSchema.properties.mode.const==='attempt'||attemptSchema.properties.mode.enum?.includes('attempt'));
     assert.equal(attemptSchema.additionalProperties,false);
+    assert.equal(attemptSchema.properties.version.const,2);
+    assert.ok(attemptSchema.properties.clauses.required.includes('s0'));
+    assert.equal(planRequest.options.num_predict,512);
     const planStepSchema=attemptSchema.properties.steps.items;
     const stepVariants=planStepSchema.oneOf||[planStepSchema];
     assert.ok(stepVariants.length>0,'The schema must describe available action-target groups');
@@ -339,6 +342,7 @@ try {
       assert.equal(variant.additionalProperties,false);
       assert.ok(Array.isArray(variant.properties?.capability?.enum));
       assert.ok(Array.isArray(variant.properties?.target?.enum));
+      assert.ok(Array.isArray(variant.properties?.source?.enum));
     }
     const stepCapabilities=new Set(stepVariants.flatMap(variant=>variant.properties.capability.enum));
     const stepTargets=new Set(stepVariants.flatMap(variant=>variant.properties.target.enum));
@@ -359,7 +363,7 @@ try {
 
     // A valid information request can have no executable steps and still be a
     // useful saved exchange. Its absence of effects is not a failed proposal.
-    pcPlanResponse={mode:'question',steps:[]};
+    pcPlanResponse={version:2,mode:'question',clauses:{s0:'question'},steps:[]};
     const inquiry='Any sense of whether that hoist is still holding a load.';
     const beforeInquiry=await savedPCState(),plansBeforeInquiry=pcPlanRequests().length;
     await p.locator('#action').fill(inquiry);await p.locator('#submit').click();
@@ -371,13 +375,28 @@ try {
     assert.match(answered.history.at(-1).canonical,/slab|chain|hoist/);
     assert.deepEqual(physicalPCState(answered),physicalPCState(beforeInquiry));
 
+    // Deterministic method/amount explanations are saved exchanges, not only
+    // transient status messages. No unreviewed model text becomes a fact.
+    pcPlanResponse={version:2,mode:'attempt',clauses:{s0:'attempt'},steps:[{source:'s0',capability:'pay',target:'bridge.ogre'}]};
+    const partialPayment='I pay only two crowns.',beforeClarification=await savedPCState(),requestsBeforeClarification=pcRequests.length;
+    await p.locator('#action').fill(partialPayment);await p.locator('#submit').click();
+    await p.waitForFunction(turn=>document.querySelector('#turn-text')?.textContent===`TURN ${turn}`&&!document.querySelector('#submit')?.disabled,beforeClarification.turn+1);
+    const clarified=await savedPCState();
+    assert.deepEqual(physicalPCState(clarified),physicalPCState(beforeClarification));
+    assert.equal(clarified.history.at(-2).text,partialPayment);
+    assert.match(clarified.history.at(-1).canonical,/3 crowns/);
+    assert.equal(pcRequests.length,requestsBeforeClarification+1,'A clear engine explanation needs no generated replacement');
+    assert.equal(await p.locator('#action-proposal').isVisible(),false);
+    assert.match(await p.locator('#story-message').innerText(),/clarification.*saved/);
+
     // These upstream replies deliberately violate the requested schema. Neither
     // the live UI nor the rule engine may turn them into added effects or items.
     const invalidPlanReplies=[
       ['malformed JSON','{"mode":"attempt","steps":['],
-      ['extra state patch',{mode:'attempt',steps:[{capability:'observe',target:'bridge.chain'}],gold:9999,flags:{ogre:'dead'}}],
-      ['extra step effect',{mode:'attempt',steps:[{capability:'observe',target:'bridge.chain',reward:'Jeweled crown'}]}],
-      ['unavailable target',{mode:'attempt',steps:[{capability:'take',target:'bridge.jeweled_crown'}]}]
+      ['legacy reply under source-bound context',{mode:'attempt',steps:[{capability:'observe',target:'bridge.chain'}]}],
+      ['extra state patch',{version:2,mode:'attempt',clauses:{s0:'attempt'},steps:[{source:'s0',capability:'observe',target:'bridge.chain'}],gold:9999,flags:{ogre:'dead'}}],
+      ['extra step effect',{version:2,mode:'attempt',clauses:{s0:'attempt'},steps:[{source:'s0',capability:'observe',target:'bridge.chain',reward:'Jeweled crown'}]}],
+      ['unavailable target',{version:2,mode:'attempt',clauses:{s0:'attempt'},steps:[{source:'s0',capability:'take',target:'bridge.jeweled_crown'}]}]
     ];
     for(const [label,reply] of invalidPlanReplies){
       pcPlanResponse=reply;
@@ -393,7 +412,7 @@ try {
     // A consequential ordered plan stays pending until the player confirms it.
     // Canceling must keep the save unchanged; confirming executes pay then cross
     // once, as one turn, with the user's original wording retained in history.
-    pcPlanResponse={mode:'attempt',steps:[{capability:'pay',target:'bridge.ogre'},{capability:'move',target:'route.fortress'}]};
+    pcPlanResponse={version:2,mode:'attempt',clauses:{s0:'attempt'},steps:[{source:'s0',capability:'pay',target:'bridge.ogre'},{source:'s0',capability:'move',target:'route.fortress'}]};
     const compoundAction='Settle his demand and continue to the far stronghold.';
     const beforePending=await p.evaluate(()=>localStorage.getItem('unwritten-realms-save-v1'));
     const requestsBeforePending=pcPlanRequests().length;

@@ -20,7 +20,7 @@ You do not need to reinstall Node.js or Ollama, and the existing model download 
 2. In the old **The Unwritten Realms — PC host** window, press **Ctrl+C** to stop that copy.
 3. Extract the complete new development ZIP into a new folder. Keep its files together; do not launch the old shortcut.
 4. Open the new game folder, then its **pc-host** folder, and double-click **Start-PC.cmd** there. Leave Ollama running as before.
-5. Open or refresh the printed PC network address in Safari, and enter the new pairing code. The footer and narrator status should identify **v0.8.2**.
+5. Open or refresh the printed PC network address in Safari, and enter the new pairing code. The footer and narrator status should identify **v0.8.3**.
 
 Using the same PC address and port keeps the same browser save origin. If the network address changes, import your exported save at the new address. The public GitHub Pages shortcut is a separate game address and does not become the PC development build merely because the host is running.
 
@@ -28,7 +28,7 @@ The PC host does not ask for an Ollama account or use cloud model tags. Its only
 
 ## Windows laptop with a 16 GB RTX 3080
 
-For the supplied configuration—**Windows 11 Pro, Intel Core i7-11800H, 16 GB system RAM, and an NVIDIA RTX 3080 Laptop GPU reporting 16,177 MB of dedicated video memory**—the local **Qwen3.5 9B model is the current capacity candidate**. The host now requests 12,288 context tokens so required action descriptions and current equipment fit together; that allocation has not yet been measured on this laptop. The user’s launcher and phone screenshots show a completed model download, a running PC host and PC-build gameplay. Full GPU allocation, sustained response speed and thermal behavior have not been measured on that laptop.
+For the supplied configuration—**Windows 11 Pro, Intel Core i7-11800H, 16 GB system RAM, and an NVIDIA RTX 3080 Laptop GPU reporting 16,177 MB of dedicated video memory**—the local **Qwen3.5 9B model is the current capacity candidate**. The host requests 8,192 context tokens when the complete input and reserved output fit, and 12,288 for larger requests. It keeps the full supplied world facts in either case; these allocations have not yet been measured on this laptop. The user’s launcher and phone screenshots show a completed model download, a running PC host and PC-build gameplay. Full GPU allocation, sustained response speed and thermal behavior have not been measured on that laptop.
 
 The separately reported **8,042 MB of shared graphics memory comes from system RAM**. It does not increase the card's dedicated VRAM to 24 GB. Windows reports these memory categories separately; see [Microsoft's graphics-memory definitions](https://learn.microsoft.com/en-us/windows-hardware/drivers/display/calculating-graphics-memory).
 
@@ -42,7 +42,7 @@ After the first game response, run this read-only check in a PC terminal:
 ollama ps
 ```
 
-Look for `qwen3.5:9b`, **`100% GPU`** under `PROCESSOR`, and **`12288`** under `CONTEXT`. Those fields verify the loaded allocation and context on that machine; a CPU/GPU split means some inference is using system memory. The host explicitly requests 12K, because Ollama's current automatic default for GPUs below 24 GiB is 4K. See the official [context and allocation guide](https://docs.ollama.com/context-length). Keep one game generation active at a time, as the host already enforces. Narrative accuracy remains a separate quality gate.
+Look for `qwen3.5:9b`, **`100% GPU`** under `PROCESSOR`, and **`8192` or `12288`** under `CONTEXT`, depending on the latest request's budget. Those fields verify the loaded allocation and context on that machine; a CPU/GPU split means some inference is using system memory. The host selects 8K or 12K explicitly instead of relying on Ollama's automatic context default. Each generation response records its selected size in `appliedGeneration.contextTokens`. See the official [context and allocation guide](https://docs.ollama.com/context-length). Keep one game generation active at a time, as the host already enforces. Narrative accuracy remains a separate quality gate.
 
 ## If the model is too large for your PC
 
@@ -92,7 +92,11 @@ The browser stores the bearer token in `sessionStorage`, never in the save or a 
 
 `ready` means Ollama is reachable and the selected weights are installed. `loaded` comes from Ollama's running-model list and is `null` if that check fails; it does not promise an already warmed model. Each generation sends **only the provided messages**. No previous server chat is appended.
 
-Generation accepts `messages`, `maxTokens`, optional `responseFormat`, `temperature` and `seed`. Limits: 6,000 prompt characters, 8,192 context tokens, 768 output tokens, and 32 KiB request body. A conservative UTF-8 byte bound reserves room for the output and chat template. The host requests `truncate: false`, `shift: false` and `think: false`; an over-budget request fails without dropping world facts. Narration defaults are temperature 0.7, top-p 0.8 and presence penalty 1.5. Structured JSON requests use presence penalty 0 and repetition penalty 1 so repeated exact identifiers are not discouraged; action interpretation requests temperature 0. Those settings are recorded with each response. Structured output supports JSON mode and bounded JSON schemas, including the game's intent-proposal schema. Model output still needs semantic review; correct formatting does not prove its claims true.
+Host discovery and authenticated status expose `defaultContextTokens: 8192` and `maxContextTokens: 12288`. Their existing `contextTokens` field retains the 12,288-token maximum for compatibility; it does not report a model's current loaded allocation. The generation response's `appliedGeneration.contextTokens` records the context selected for that request.
+
+Generation accepts `messages`, `maxTokens`, optional `responseFormat`, `temperature` and `seed`. Limits: **8,000 prompt characters, 12,288 maximum context tokens, 768 output tokens, and a 32 KiB request body**. The host sums the UTF-8 byte lengths of all message contents, adds `maxTokens` (768 if omitted), and reserves another 512 for the chat template. When that conservative total is at most 8,192, it selects an 8,192-token context; otherwise it selects 12,288. A total above 12,288 or input above the character limit is rejected before contacting Ollama. Non-ASCII text is budgeted by its encoded byte length, not only its character count. Both selections preserve the entire supplied messages; no facts are shortened to fit 8K.
+
+The host requests `truncate: false`, `shift: false` and `think: false`; an over-budget request fails without dropping world facts. Narration defaults are temperature 0.7, top-p 0.8 and presence penalty 1.5. Structured JSON requests use presence penalty 0 and repetition penalty 1 so repeated exact identifiers are not discouraged; action interpretation requests temperature 0. Those settings are recorded with each response. Structured output supports JSON mode and JSON schemas of at most **8,192 serialized characters**, accommodating the game's source-bound v2 intent schema with complete active/inactive variants. The legacy planner still builds schemas within its 4,096-character ceiling. Schema depth, property/alternative counts and the 32 KiB overall request-body limit remain separately bounded. Model output still needs semantic review; correct formatting does not prove its claims true.
 
 Requests time out after three minutes. Cancelling the browser request aborts the corresponding Ollama request. Only one generation runs at a time; another receives a busy error. Errors use `{ "error": "Explanation", "code": "STABLE_CODE" }` without internal stack traces. The game validates state changes and prose formatting; its formatting check does not establish the factual truth of generated prose.
 

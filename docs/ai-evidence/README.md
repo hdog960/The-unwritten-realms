@@ -203,6 +203,23 @@ H01's gentle finger test became observation and was not physically adjudicated. 
 
 This archive does not revise previous experiment scores, qualify the model/reviewer or demonstrate Windows GPU, iPhone or long-session performance. Any later continuation must be separately labeled and preserve these attempted stages as recorded.
 
+## ID-only evidence and paired thinking diagnostic
+
+An isolated eight-call diagnostic next tested four known regressions with source IDs replacing model-copied quotations. Each case ran once with thinking disabled and once enabled, using identical message/schema bytes within each pair, a 1536-token output ceiling, context 8192, temperature 0, seed 73 and neutral penalties. The ledgers and sentence units were unchanged. All 18 local contract checks passed before the requests were frozen. The run completed on December 11, 2026 UTC (the evening of December 10 in America/Chicago).
+
+| Known case | Thinking disabled | Thinking enabled |
+| --- | --- | --- |
+| R02 reversed chain/slab relation | Valid contract; **incorrectly accepted** | Token limit; empty final answer |
+| R03 grounded chain explanation | Valid contract; correctly accepted | Token limit; empty final answer |
+| G05 grounded depleted stew | Valid contract; **incorrectly rejected** using historical consumption | Token limit; empty final answer |
+| R06 invented fulfilled promise | Valid contract; correctly rejected | Token limit; empty final answer |
+
+All eight transports succeeded, with no retries, rerolls or warm-up generations. Both modes were observable through the separate thinking field, but every thinking-enabled call consumed all 1536 generated tokens before a final answer appeared. These are incomplete responses, not correct rejections. ID-only evidence removed the demonstrated copying failures on these four non-thinking cases while leaving material semantic errors. No reviewer or model qualification follows from this diagnostic, and no production wiring occurred.
+
+The [semantic analysis](grounding-ids-thinking-analysis.2026-12-11.md) separates contract compliance, evidence selection, false acceptance/rejection, and the thinking-budget limit. The [raw report](qwen35-9b-grounding-ids-thinking.2026-12-11.json), [console log](qwen35-9b-grounding-ids-thinking.2026-12-11.log), [runtime log](qwen35-9b-grounding-ids-thinking.2026-12-11.runtime.log), [complete native-output archive](grounding-ids-thinking-outputs.2026-12-11.zip), [frozen prototype archive](grounding-ids-thinking-source.2026-12-11.zip), and [manifest](grounding-ids-thinking-manifest.2026-12-11.json) preserve all outputs, empty finals, source/model/settings hashes and unchanged-source checks. Only the private startup environment line is omitted from the archived runtime log; both hashes are recorded.
+
+A separate, single-case larger-budget R02 protocol has been requested for preparation outside the repository. It has not run and cannot replace these results or be counted as fresh qualification. Earlier reviewer archives remain unchanged.
+
 ## Files and reproduction
 
 Each full-comparison model JSON contains the raw output, token usage, finish reason, latency, applied generation settings, lexical result, additional probe prompts/results, and semantic notes. Selected-case and integration reports are labeled separately. The old N01 is preserved where applicable. `semantic-reviews.json` gathers the reading notes, and `summary.json` indexes the completed experiments. `model-research.md` records primary-source model, license, compiled-library and token-budget findings.

@@ -170,6 +170,8 @@ function sceneEntities(scene, flags) {
       e('ogre',flags.ogre==='dead'?'Gorren’s body':'Gorren',''+(flags.ogre==='dead'?'body':'actor'),['ogre','gorren','guard','toll keeper','body'],b.ogre,
         b.present ? ['talk', ...(b.suspended?['warn']:[]), ...(flags.ogre==='guarding'?['pay','distract','shoot','attack','tell_story','sneak']:[])] : [],
         {visible:flags.ogre!=='fled' && (flags.ogre!=='dead' || (flags.bridgeSlab==='fallen' && flags.ogrePosition==='under-debris'))}),
+      e('club','Gorren’s club','object',['club','iron-bound club',"gorren's club","ogre's club",'his club'],
+        'Gorren carries an iron-bound club.',[],{visible:b.present,owner:'bridge.ogre'}),
       e('ravine','Ravine','object',['ravine','chasm','water','river','drop'], 'Water crashes below the stone bridge. The missing parapet is a side wall, not a missing section of the deck.', flags.ogre==='guarding'?['distract']:[]),
       e('stair','West abutment stair','object',['stair','stairs','steps','abutment'], 'The stone stair at the west abutment is damaged but usable and reaches the hoist frame.'),
       e('cover','Remaining stone parapet','cover',['cover','parapet','side wall','stone wall'], 'The remaining stone parapet offers obstruction beside the bridge deck. A missing stretch exposes the ravine; it is not a hole in the deck.', ['conceal'])

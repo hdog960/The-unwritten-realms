@@ -2,6 +2,7 @@
 // Unfamiliar language is interpreted by the structured planner, using this same
 // catalog. Neither path accepts model-written state or invented scene entities.
 import {getSceneAffordances,getActionBinding,actionContracts} from './world-affordances.js';
+import {explicitExcludedTargets} from './action-sources.js';
 
 const PERCEPTION=new Set(['observe','listen','peek']);
 const POSTURE=new Set(['conceal','stand','crouch','lie_down']);
@@ -76,6 +77,36 @@ function capabilityFor(text){
   return null;
 }
 
+function unexplainedWords(text){
+  return text.replace(/\b(?:now|right now|at this moment)\b/g,'')
+    .replace(/\b(?:i|my|me|we|our|the|a|an|to|at|in|on|from|for|of|out|up|down|over|around|about|and|just|enough|see|what|is|there|please|take|have|get|trying|try|want|can|do|begin|start|once|more|again|back|away|very|as|far|possible|only|carefully|careful|cautiously|cautious|quickly|quietly|slowly|closely|close|briefly|gently|really|better|look|looking|inspect|examine|study|observe|check|scan|investigate|watch|survey|glance|gaze|peek|peer|peep|listen|hear|whole|another|closer|surroundings|surrounding|area|place|scene|cover|hiding|hidden|head|body|eyes|ear|ears|nearby|view|position|standing|crouched|prone|current|raise|lift|poke|stick|tilt|turn|without|leaving|moving|it|him|her|them|his|its|this|that|whatever|toward|towards|hide|conceal|behind|under|inside|within|into|instead|stand|upright|straighten|rise|feet|crouch|squat|kneel|lower|myself|lie|lay|flat|flatten|duck|dive|seek|sight|stay|remain|keep|crawl|stop)\b/g,'')
+    .replace(/[^a-z0-9]/g,'');
+}
+
+function fullyCovered(context,target,text){
+  const entity=context.entities.find(item=>item.id===target);
+  let remainder=text;
+  for(const alias of [...(entity?.aliases||[])].sort((a,b)=>b.length-a.length)){
+    remainder=remainder.replace(new RegExp('\\b'+escape(normalize(alias))+'\\b','g'),' ');
+  }
+  // A fast match must account for the whole positive clause. Recognizing one
+  // noun is insufficient when an independent action, another object or an
+  // unexplained qualifier remains. Such requests belong to the PC interpreter.
+  return !unexplainedWords(remainder);
+}
+
+function positivePerceptionClause(context,chunk){
+  const boundary=chunk.match(/\s+(?:without\b|[,;]?\s*not\b|but\s+not\b)/);
+  if(!boundary)return chunk;
+  const positive=chunk.slice(0,boundary.index).trim(),negative=chunk.slice(boundary.index).trim();
+  if(/^(?:without|not)\s+(?:moving|leaving (?:my |the )?(?:cover|position|hiding))[.!?]*$/.test(negative))return positive;
+  // A simple excluded public noun is understood. An arbitrary negative action
+  // is not discarded merely because it follows "without".
+  const noun=negative.replace(/^(?:but\s+)?not\s+(?:(?:the|a|an|my)\s+)?/,'').replace(/[.!?]+$/,'').trim();
+  if(noun!==negative&&context.entities.some(entity=>entity.visible&&entity.aliases?.some(alias=>normalize(alias)===noun)))return positive;
+  return null;
+}
+
 function targetFor(context,capability,text){
   const allowed=context.capabilities.find(c=>c.id===capability)?.targetIds||[];
   if(['stand','crouch','lie_down'].includes(capability))return allowed.includes('self')?'self':null;
@@ -104,7 +135,7 @@ function targetFor(context,capability,text){
   if(/\b(it|him|her|them|whatever)\b|\b(?:that|this)(?=[?.!,]|\s+(?:is|was|means|does|again)\b|\s*$)/.test(text)&&allowed.includes(context.focus))return context.focus;
   // Only genuinely general observations use the current surroundings. Unknown
   // named objects stay unresolved so they can never become invented canon.
-  const remainder=text.replace(/\b(?:now|right now|at this moment)\b/g,'').replace(/\b(?:i|my|me|we|our|the|a|an|to|at|in|on|from|for|of|out|up|down|over|around|about|and|just|enough|see|what|is|there|please|take|have|get|trying|try|want|can|do|begin|start|once|more|again|back|away|very|as|far|possible|only|carefully|careful|cautiously|cautious|quickly|quietly|slowly|closely|close|briefly|gently|really|better|look|looking|inspect|examine|study|observe|check|scan|investigate|watch|survey|glance|gaze|peek|peer|peep|listen|hear|surroundings|surrounding|area|place|scene|cover|hiding|hidden|head|body|eyes|ear|ears|nearby|view|position|standing|crouched|prone|current|raise|lift|poke|stick|tilt|turn|without|leaving|moving)\b/g,'').replace(/[^a-z0-9]/g,'');
+  const remainder=unexplainedWords(text);
   if(remainder)return null;
   if(capability==='peek'&&!/\b(around|surroundings|area|scene)\b/.test(text)&&allowed.includes(context.focus))return context.focus;
   return allowed.includes('here')?'here':allowed.includes(`${context.scene}.scene`)?`${context.scene}.scene`:null;
@@ -122,9 +153,11 @@ export function naturalActionPlan(state,input,guardedKind){
     // A negative qualifier names what must not be done or examined. Keep it
     // in the original request for execution checks, but don't use its nouns
     // as the positive observation target.
-    const positive=chunk.replace(/\s+(?:without\b|[,;]?\s*not\b|but\s+not\b)[\s\S]*$/,'').trim();
+    const positive=positivePerceptionClause(context,chunk);if(positive===null)return null;
     const capability=capabilityFor(positive);if(!capability)return null;
     const target=targetFor(context,capability,positive);if(!target)return null;
+    if(explicitExcludedTargets(chunk,context.entities).includes(target))return null;
+    if(!fullyCovered(context,target,positive))return null;
     steps.push({capability,target});
     if(PERCEPTION.has(capability)&&target!=='here'&&!target.endsWith('.scene')&&!target.endsWith('.environment'))context.focus=target;
   }

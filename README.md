@@ -6,9 +6,9 @@ A free text RPG, independent of Mythwrought.
 
 [Play the public browser edition](https://hdog960.github.io/The-unwritten-realms/) · [Set up the PC development build](pc-host/README.md)
 
-## v0.8.2 development — Action scope, method fidelity and grounded memory
+## v0.8.3 development — Source-aware actions and grounded memory
 
-This development branch addresses the missing bridge-chain response, accidental keyword actions, lost conversational obligations, short narration, and the lack of real model-quality evidence. **Production promotion is on hold because the narration quality gate has not passed.** See [the release status and next qualification steps](docs/AI_RELEASE_STATUS.md). The complete World Bible has not been implemented and no tested model is a fully qualified Dungeon Master. The playable proving ground still contains nine locations and the existing moon-beacon quest.
+This development branch addresses the missing bridge-chain response, accidental keyword actions, lost conversational obligations, short narration, and the lack of real model-quality evidence. **Production promotion is on hold because action understanding and narration have not passed the full quality gate.** See [the release status and next qualification steps](docs/AI_RELEASE_STATUS.md). The complete World Bible has not been implemented and no tested model is a fully qualified Dungeon Master. The playable proving ground still contains nine locations and the existing moon-beacon quest.
 
 ### Two free inference paths
 
@@ -27,6 +27,8 @@ The bridge chain, peg, brake and slab retain their distinct state after negotiat
 The nine scenes now share a public entity and action catalog. Posture, cover, focus and the opening noise survive saving and reloading. Observation, listening and posture changes work across the current world. The PC interpreter can propose up to four ordered steps; the engine revalidates each one, retains successful earlier steps, and stops on physical obstacles or unavailable targets. Harmless interpreted actions can proceed immediately. Newly interpreted consequential plans show concrete commands for confirmation. Questions, quotations, imagined actions and refusals do not commit their embedded effects.
 
 Authored operations now declare their actual method, tools, fixed quantities, movement, prerequisites and costs. A proposal cannot silently turn a one-crown offer into a three-crown payment, substitute a sword for a requested branch, or combine opening a hatch with descending. Conversations retain their subject, and nonexecuting model answers are saved as exchanges. These checks are bounded safeguards, not proof of arbitrary language understanding.
+
+The PC planner now accounts for exact original source clauses and distinguishes immediate actions, questions, reports, promises, conditions and refusals. A later refusal can block an earlier action before any effects. The natural perception path defers unexplained wording to that interpreter, and Gorren’s visible club has its own owned-object identity. Deterministic clarification saves the request and its actual explanation in the existing bounded dialogue history; a present promise enters durable memory as still open. See [source protocol v2 and its limits](docs/ai-source-protocol-v2.md).
 
 See [the action architecture and its limits](docs/ACTION_SYSTEM.md). The engine still has a bounded set of authored interactions. The complete Bible combat, skills, geography and branching campaign are future implementation work.
 

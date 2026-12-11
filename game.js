@@ -5,6 +5,7 @@ export {MAX_SAVE_CHARACTERS} from './world-memory.js';
 import {buildDMPrompt} from './dm-context.js';
 import {getSceneAffordances,getSceneEntity,getActionBinding} from './world-affordances.js';
 import {parseActionPlan} from './action-plan.js';
+import {createSourceClauses} from './action-sources.js';
 import {validateActionRequest} from './action-contracts.js';
 import {bindActionSources} from './request-scope.js';
 import {interactionContext,naturalActionPlan,unavailableMethod,isBroadSurvey,splitActionClauses} from './action-runtime.js';
@@ -790,7 +791,10 @@ function applyLegacyAction(previous, input, options={}) {
   return { state: s, outcome, previousScene: prior, action: raw, resolvedAction:resolvedInput, freeform, intent, event };
 }
 
-export const actionContext=interactionContext;
+export function actionContext(state,input){
+  const context=interactionContext(state);
+  return typeof input==='string'?{...context,sourceText:input,sourceClauses:createSourceClauses(input,{classify:text=>interpretIntent(state,text)})}:context;
+}
 const nonExecutingKinds=new Set(['question','cancelled','statement','promise','conditional','memory','ambiguous']);
 const sensoryCapabilities=new Set(['observe','listen','peek','read','conceal','stand','crouch','lie_down']);
 function immediateInput(intent,raw){
@@ -798,18 +802,27 @@ function immediateInput(intent,raw){
 }
 
 function recordNonExecutingPlan(previous,raw,plan){
-  if(plan.mode==='clarify')return {...rejectedPlan(previous,raw,'I need a little more context for that action. '+freeformOutcome(previous,raw)),plan};
+  if(plan.mode==='clarify')return plan.version===2?recordClarification(previous,raw,'I need a little more context for that action. '+freeformOutcome(previous,raw),plan):{...rejectedPlan(previous,raw,'I need a little more context for that action. '+freeformOutcome(previous,raw)),plan};
   const state=loadGame(previous),before=materialSnapshot(state);
   const kind=plan.mode==='cancel'?'cancelled':plan.mode;
+  const intent={kind,normalized:normalizedInput(raw),question:kind==='question',targetIds:mentionedEntities(raw),
+    audience:['statement','promise'].includes(kind)?audienceFor(state,normalizedInput(raw)):[]};
   const outcome=kind==='question'?answerQuestion(state,normalizedInput(raw)):
     kind==='conditional'?'You describe a conditional intention. You have not carried out its future action or changed your position.':
     kind==='cancelled'?'You choose not to act on that proposal. Your position, possessions and the scene are unchanged.':
+    kind==='promise'?resolveIntent(state,intent,raw):
     'Your words are recorded as a statement, not proof that the described events happened. No physical action has been carried out.';
-  const intent={kind,normalized:normalizedInput(raw),question:kind==='question',targetIds:mentionedEntities(raw),
-    audience:kind==='statement'?audienceFor(state,normalizedInput(raw)):[]};
   state.turn++;const event=recordWorldEvent(state,before,intent,raw,outcome,{interpretationSource:'validated non-executing plan'});
   state.history.push({role:'player',text:raw},{role:'narrator',text:outcome,canonical:outcome});state.history=state.history.slice(-60);
   return {state,action:raw,resolvedAction:raw,previousScene:previous.scene,outcome,freeform:false,intent,event,plan,steps:[],executedSteps:0};
+}
+
+function recordClarification(previous,raw,outcome,plan){
+  const state=loadGame(previous);state.turn++;
+  state.history.push({role:'player',text:raw},{role:'narrator',text:outcome,canonical:outcome});state.history=state.history.slice(-60);
+  return {state,action:raw,resolvedAction:raw,previousScene:previous.scene,outcome,freeform:false,
+    intent:{kind:'clarification',normalized:normalizedInput(raw),targetIds:mentionedEntities(raw)},event:null,
+    plan,steps:[],executedSteps:0,recordedClarification:true,planRejected:true};
 }
 
 function rejectedPlan(previous,raw,outcome){
@@ -891,26 +904,31 @@ export function applyActionPlan(previous,input,proposal,options={}){
   // simulation. Unknown targets or extra model fields cannot alter the save.
   let encoded;
   try{encoded=typeof proposal==='string'?proposal:JSON.stringify(proposal);}catch{return rejectedPlan(initial,raw);}
-  const plan=parseActionPlan(encoded,{context:actionContext(initial)});
+  let version;
+  try{version=JSON.parse(encoded)?.version;}catch{return rejectedPlan(initial,raw);}
+  let planningContext;
+  try{planningContext=actionContext(initial,version===2?raw:undefined);}catch(error){return rejectedPlan(initial,raw,error.message);}
+  const plan=parseActionPlan(encoded,{context:planningContext});
   if(!plan)return rejectedPlan(initial,raw);
+  const decline=reason=>plan.version===2?recordClarification(initial,raw,reason,plan):rejectedPlan(initial,raw,reason);
   const rawIntent=interpretIntent(initial,raw);
   const immediate=immediateInput(rawIntent,raw);
-  if(nonExecutingKinds.has(rawIntent.kind)||
+  if(plan.version!==2&&(nonExecutingKinds.has(rawIntent.kind)||
     /^(?:i\s+)?(?:am not|am only|am just|refuse|considering|imagine|suppose)\b/i.test(immediate)||
-    /^(?:i\s+)?(?:ask|tell|say|promise)\b/i.test(immediate)&&plan.steps.some(x=>!['talk','tell_story'].includes(x.capability))){
+    /^(?:i\s+)?(?:ask|tell|say|promise)\b/i.test(immediate)&&plan.steps.some(x=>!['talk','tell_story'].includes(x.capability)))){
     const result=applyLegacyAction(initial,raw);
     return {...result,executedSteps:0,steps:[],plan};
   }
-  if(plan.mode!=='attempt')return recordNonExecutingPlan(initial,raw,plan);
   const scope=bindActionSources(initial,raw,rawIntent,plan,{classify:interpretIntent});
-  if(!scope.allowed)return rejectedPlan(initial,raw,scope.reason);
+  if(!scope.allowed)return decline(scope.reason);
+  if(plan.mode!=='attempt')return recordNonExecutingPlan(initial,raw,plan);
   const unavailable=unavailableMethod(initial,immediate);
-  if(unavailable)return rejectedPlan(initial,raw,unavailable);
+  if(unavailable)return decline(unavailable);
   // A harmless observation cannot be escalated into spending, travel or harm
   // even if a model supplies a well-formed but semantically wrong plan.
   const natural=naturalActionPlan(initial,immediate,rawIntent.kind);
   if((rawIntent.kind==='inspect'||natural&&natural.steps.every(x=>sensoryCapabilities.has(x.capability)))&&
-    plan.steps.some(x=>!sensoryCapabilities.has(x.capability)))return rejectedPlan(initial,raw,'You asked to observe or change posture. That interpretation would do more than you asked, so nothing has been carried out.');
+    plan.steps.some(x=>!sensoryCapabilities.has(x.capability)))return decline('You asked to observe or change posture. That interpretation would do more than you asked, so nothing has been carried out.');
   let s=initial;const outcomes=[],steps=[];
   for(const requested of plan.steps){
     const context=actionContext(s);
@@ -962,7 +980,7 @@ export function applyActionPlan(previous,input,proposal,options={}){
       break;
     }
   }
-  if(!steps.length)return rejectedPlan(initial,raw,outcomes.join('\n\n'));
+  if(!steps.length)return decline(outcomes.join('\n\n'));
   // One player submission is one turn and one canonical history pair. Substep
   // simulations never leak duplicate history or multiple event turn numbers.
   const source=loadGame(previous),before=materialSnapshot(source);

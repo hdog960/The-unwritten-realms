@@ -41,6 +41,7 @@ test('host defaults to loopback and discovery never waits for an offline model',
  const result=await fixture.request('/api/host-info');const data=await result.json();
  assert.equal(result.status,200);assert.equal(data.hosted,true);assert.equal(data.modelId,'qwen3.5:9b');
  assert.equal(data.available,null);assert.equal(data.maxPromptChars,8000);assert.equal(fixture.calls.length,0);
+ assert.equal(data.defaultContextTokens,8192);assert.equal(data.maxContextTokens,12288);assert.equal(data.contextTokens,12288);
  assert.ok(!JSON.stringify(data).includes(fixture.host.pairCode));
 });
 test('LAN listening requires an explicit operator option',async t=>{
@@ -55,6 +56,7 @@ test('pairing is required before status or inference and tokens are not public',
  const status=await fixture.request('/api/dm/status',{token});const data=await status.json();
  assert.equal(data.ready,true);assert.equal(data.loaded,false);assert.equal(data.digest,'sha256:unit-test-model');
  assert.equal(data.ollamaVersion,'test-version');assert.ok(!JSON.stringify(data).includes(token));
+ assert.equal(data.defaultContextTokens,8192);assert.equal(data.maxContextTokens,12288);assert.equal(data.contextTokens,12288);
 });
 test('foreign origins, rebinding Host values and missing POST origins are rejected',async t=>{
  const fixture=await setup(t);const token=await fixture.pair();
@@ -73,6 +75,7 @@ test('pair-code guessing is bounded and arbitrary tokens remain unauthorized',as
 test('static routes serve game assets but reject host files, repository data and traversal',async t=>{
  const fixture=await setup(t);
  const index=await fixture.request('/');assert.equal(index.status,200);assert.match(index.headers.get('content-type'),/text\/html/);
+ const sources=await fixture.request('/action-sources.js');assert.equal(sources.status,200);assert.match(sources.headers.get('content-type'),/javascript/);
  for(const target of ['/package.json','/.git/config','/pc-host/server.mjs','/pc-host/README.md','/tests/game.test.mjs','/%2e%2e/package.json','/..%5cpackage.json']){
   const result=await rawRequest(fixture.base,target);assert.ok([403,404].includes(result.status),target+': '+result.status);
  }
@@ -100,10 +103,63 @@ test('generation sends bounded fixed-profile settings and reports loading/token 
  const result=await fixture.request('/api/dm/generate',{method:'POST',token,body:{...prompt("Do not shoot the ogre. Inspect the chain."),temperature:0,seed:42}});
  assert.equal(result.status,200);const data=await result.json();const sent=fixture.calls.find(call=>call.url.endsWith('/api/chat')).payload;
  assert.equal(sent.model,'qwen3.5:9b');assert.equal(sent.think,false);assert.equal(sent.stream,false);assert.equal(sent.truncate,false);assert.equal(sent.shift,false);
- assert.equal(sent.options.num_ctx,12288);assert.equal(sent.options.num_predict,256);assert.equal(sent.options.seed,42);assert.equal(sent.options.temperature,0);
+ assert.equal(sent.options.num_ctx,8192);assert.equal(sent.options.num_predict,256);assert.equal(sent.options.seed,42);assert.equal(sent.options.temperature,0);
  assert.equal(sent.messages[1].content,'Do not shoot the ogre. Inspect the chain.');assert.ok(!Object.hasOwn(sent,'tools'));
  assert.equal(data.usage.loadDurationMs,2000);assert.equal(data.usage.prompt_tokens,120);assert.equal(data.usage.completion_tokens,18);
  assert.equal(data.digest,'sha256:unit-test-model');assert.equal(data.appliedGeneration.topP,0.8);assert.equal(data.appliedGeneration.presencePenalty,1.5);
+ assert.equal(data.appliedGeneration.contextTokens,8192);
+});
+test('context selection preserves complete messages on both sides of the 8K boundary',async t=>{
+ const fixture=await setup(t);const token=await fixture.pair();
+ // One system byte plus 6911 user bytes, 768 output tokens and 512 reserve
+ // exactly fit 8192. One more fact byte must select 12288, not be clipped.
+ for(const [userBytes,expectedContext,maxTokens] of [[6911,8192,undefined],[6912,12288,768],[6912,8192,767]]){
+  const content='FIRST_FACT '+ 'x'.repeat(userBytes-21)+' LAST_FACT';
+  assert.equal(Buffer.byteLength(content,'utf8'),userBytes);
+  const messages=[{role:'system',content:'S'},{role:'user',content}];
+  const body={messages,...(maxTokens===undefined?{}:{maxTokens})};
+  const result=await fixture.request('/api/dm/generate',{method:'POST',token,body});assert.equal(result.status,200);
+  const data=await result.json(),sent=fixture.calls.filter(call=>call.url.endsWith('/api/chat')).at(-1).payload;
+  assert.deepEqual(sent.messages,messages,'All provided facts must reach Ollama unchanged');
+  assert.equal(sent.options.num_ctx,expectedContext);assert.equal(data.appliedGeneration.contextTokens,expectedContext);
+  assert.equal(data.appliedGeneration.promptBytes,userBytes+1);assert.equal(sent.options.num_predict,maxTokens??768);
+  assert.equal(sent.truncate,false);assert.equal(sent.shift,false);assert.equal(sent.think,false);
+ }
+});
+test('non-ASCII prompt bytes govern context selection and preserve the hard context boundary',async t=>{
+ const fixture=await setup(t);const token=await fixture.pair();
+ // These prompts remain well below 8000 characters; UTF-8 bytes determine
+ // both the 8192 transition and the maximum safe 12288 allocation.
+ for(const [content,promptBytes,expectedContext] of [
+  ['界'.repeat(2303)+'xy',6912,8192],
+  ['界'.repeat(2303)+'xyz',6913,12288],
+  ['界'.repeat(3669),11008,12288]
+ ]){
+  const messages=[{role:'system',content:'S'},{role:'user',content}];
+  const result=await fixture.request('/api/dm/generate',{method:'POST',token,body:{messages,maxTokens:768}});assert.equal(result.status,200);
+  const data=await result.json(),sent=fixture.calls.filter(call=>call.url.endsWith('/api/chat')).at(-1).payload;
+  assert.deepEqual(sent.messages,messages);assert.equal(sent.options.num_ctx,expectedContext);
+  assert.equal(data.appliedGeneration.contextTokens,expectedContext);assert.equal(data.appliedGeneration.promptBytes,promptBytes);
+  assert.equal(data.appliedGeneration.promptChars,content.length+1);
+ }
+ const beforeCalls=fixture.calls.length;
+ const overBudget={messages:[{role:'system',content:'S'},{role:'user',content:'界'.repeat(3669)+'x'}],maxTokens:768};
+ const original=structuredClone(overBudget);
+ const rejected=await fixture.request('/api/dm/generate',{method:'POST',token,body:overBudget});assert.equal(rejected.status,413);
+ const failure=await rejected.json();assert.equal(failure.code,'CONTEXT_TOO_LARGE');assert.match(failure.error,/No facts were truncated/);
+ assert.equal(fixture.calls.length,beforeCalls,'Oversize input must not reach status checks or inference');assert.deepEqual(overBudget,original);
+});
+test('the 8000-character limit is preserved even when the larger context would fit',async t=>{
+ const fixture=await setup(t);const token=await fixture.pair();
+ const content='START '+ 'x'.repeat(7989)+' END';
+ assert.equal(content.length,7999);
+ const messages=[{role:'system',content:'S'},{role:'user',content}];
+ const accepted=await fixture.request('/api/dm/generate',{method:'POST',token,body:{messages,maxTokens:768}});assert.equal(accepted.status,200);
+ const data=await accepted.json(),sent=fixture.calls.filter(call=>call.url.endsWith('/api/chat')).at(-1).payload;
+ assert.deepEqual(sent.messages,messages);assert.equal(data.appliedGeneration.promptChars,8000);assert.equal(data.appliedGeneration.contextTokens,12288);
+ const beforeCalls=fixture.calls.length;
+ const rejected=await fixture.request('/api/dm/generate',{method:'POST',token,body:{messages:[messages[0],{role:'user',content:content+'!'}],maxTokens:768}});
+ assert.equal(rejected.status,413);assert.equal((await rejected.json()).code,'CONTEXT_TOO_LARGE');assert.equal(fixture.calls.length,beforeCalls);
 });
 test('structured intent output accepts nested JSON schema without granting tools or writes',async t=>{
  const fixture=await setup(t);const token=await fixture.pair();
@@ -126,6 +182,42 @@ test('successive requests never inherit earlier chat from the host',async t=>{
  for(const input of ['OLDER_EVENT_SENTINEL','CURRENT_CANONICAL_ONLY'])assert.equal((await fixture.request('/api/dm/generate',{method:'POST',token,body:prompt(input)})).status,200);
  const last=fixture.calls.filter(call=>call.url.endsWith('/api/chat')).at(-1).payload;
  assert.equal(last.messages.length,2);assert.ok(!JSON.stringify(last).includes('OLDER_EVENT_SENTINEL'));
+});
+test('schema transport accepts exactly 8192 characters and rejects larger formats before upstream calls',async t=>{
+ const fixture=await setup(t);const token=await fixture.pair();
+ const sizedSchema=size=>{
+  const schema={type:'object',properties:Object.fromEntries(Array.from({length:16},(_,i)=>['fact'+i,{type:'string',description:'x'.repeat(400)}])),additionalProperties:false};
+  let remaining=size-JSON.stringify(schema).length;
+  for(const property of Object.values(schema.properties)){
+   const add=Math.min(remaining,512-property.description.length);property.description+='x'.repeat(add);remaining-=add;
+  }
+  assert.equal(remaining,0);assert.equal(JSON.stringify(schema).length,size);return schema;
+ };
+ const schema=sizedSchema(8192);
+ for(const format of [schema,JSON.stringify(schema)]){
+  const result=await fixture.request('/api/dm/generate',{method:'POST',token,body:{...prompt('Inspect the supplied facts.'),responseFormat:{type:'json_object',schema:format}}});
+  assert.equal(result.status,200);assert.deepEqual(fixture.calls.filter(call=>call.url.endsWith('/api/chat')).at(-1).payload.format,schema);
+ }
+ const beforeCalls=fixture.calls.length,larger=sizedSchema(8193);
+ for(const format of [larger,JSON.stringify(larger)]){
+  const result=await fixture.request('/api/dm/generate',{method:'POST',token,body:{...prompt('Inspect the supplied facts.'),responseFormat:{type:'json_object',schema:format}}});
+  assert.equal(result.status,400);assert.equal((await result.json()).code,'INVALID_FORMAT');
+ }
+ assert.equal(fixture.calls.length,beforeCalls);
+});
+test('full v2 source schema with eight clauses and ten carried items reaches Ollama unchanged',async t=>{
+ const fixture=await setup(t);const token=await fixture.pair();
+ let state=applyAction(newGame(),'Approach the bridge').state;state=applyAction(state,'Examine the hoist').state;
+ state.inventory.push('Hunting bow','Arrow','Rope','Sturdy branch','Silver moon charm','Charcoal star map','Dark moon shard');
+ assert.equal(state.inventory.length,10);
+ const raw='I inspect the hoist; I check the chain; I listen; I study the slab; I look around; I check my sword; I observe the ravine; I study the bridge';
+ const context=actionContext(state,raw),format=actionPlanFormat(context),schema=JSON.parse(format.schema);
+ assert.equal(context.sourceClauses.length,8);assert.ok(format.schema.length>4096);assert.ok(format.schema.length<=8192);
+ const messages=buildActionPlanPrompt(raw,context);
+ const result=await fixture.request('/api/dm/generate',{method:'POST',token,body:{messages,maxTokens:512,temperature:0,responseFormat:format}});
+ assert.equal(result.status,200);const sent=fixture.calls.filter(call=>call.url.endsWith('/api/chat')).at(-1).payload;
+ assert.deepEqual(sent.format,schema);assert.deepEqual(sent.messages,messages);assert.equal(sent.think,false);
+ assert.equal(sent.options.presence_penalty,0);assert.equal(sent.options.repeat_penalty,1);
 });
 test('the full bridge action schema reaches Ollama with exact capability-target alternatives',async t=>{
  const fixture=await setup(t);const token=await fixture.pair();

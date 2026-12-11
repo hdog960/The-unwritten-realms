@@ -261,6 +261,7 @@ function assertRequiredFacts(prompt,c,raw){
     const original=c.entities.find(entity=>entity.id===id);
     assert.equal(label,original.label);
     if(description==='See scene description.')assert.ok(c.description.includes(original.description),id);
+    else if(description==='You carry it.')assert.equal(original.description,'You carry '+label+'.',id);
     else assert.equal(description,original.description,id);
   }
   const pairs=new Set(facts.allowed.flatMap(group=>group.capabilities.flatMap(capability=>group.targets.map(target=>capability+'|'+target))));

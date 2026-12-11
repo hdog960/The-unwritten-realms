@@ -1,4 +1,5 @@
 import {getActionBinding,getSceneAffordances} from './world-affordances.js';
+import {commandHead,explicitExcludedTargets} from './action-sources.js';
 
 // This is a bounded source/operation conflict check, not an unrestricted
 // language parser or a permission to execute a plan. The engine still validates
@@ -111,12 +112,43 @@ function stoneConflict(text,positive){
   return noThrow||noise;
 }
 
+function physicalMethodInPerception(state,positive,catalog){
+  // A manner phrase is not evidence of contact. Require a physical command,
+  // a contact-body instrument, or a named object/instrument. This deliberately
+  // leaves unfamiliar descriptive language to the proposal instead of keeping
+  // an ever-growing list of harmless emotions and adverbs.
+  for(const clause of positive.split(/[,;.!?]/)){
+    const head=commandHead(clause);
+    if(/^(?:touch|feel|press|pull|push|test|try(?!\s+to\b)|pry|pick|probe|tap|handle|manipulate)\b/.test(head))return true;
+  }
+  const visibleObjects=new Set(catalog.entities.filter(entity=>entity.visible&&['object','item'].includes(entity.kind)).map(entity=>entity.id));
+  const instruments=toolIndex(state,visibleObjects);
+  for(const match of positive.matchAll(/\b(?:with|using|use)\s+([^,;.!?]*?)(?=[,;.!?]|\b(?:but|then|while|instead)\b|$)/g)){
+    for(const phrase of match[1].split(/\s+and\s+/)){
+      const tool=nounPhrase(phrase);
+      if(instruments.has(tool))return true;
+      if(/^(?:(?:own|bare|naked|both|left|right|two|gloved)\s+)*(?:fingers?|fingertips?|hands?|thumbs?|knuckles?|fists?|feet|foot|toes?|elbows?|knees?|shoulders?)$/.test(tool))return true;
+      if(/(?:^|\s)(?:tools?|devices?|instruments?|implements?|weapons?)$/.test(tool))return true;
+    }
+  }
+  return false;
+}
+
 export function validateActionRequest(state,sourceText,plan){
   if(typeof sourceText!=='string'||!sourceText.trim()||!plan||!Array.isArray(plan.steps))return denied('A complete player request and action plan are required.');
   if(plan.mode!=='attempt')return ['question','statement','conditional','cancel','clarify'].includes(plan.mode)&&!plan.steps.length?
     allowed():denied('This non-action plan cannot contain executable steps.');
   const text=clean(unquoted(sourceText)),positive=positiveText(text),movement=movementConstraint(state,text);
   for(const step of plan.steps){
+    if(['observe','peek','listen','read'].includes(step?.capability)){
+      const catalog=getSceneAffordances(state),target=step.target==='here'?state.scene+'.scene':step.target;
+      if(explicitExcludedTargets(sourceText,catalog.entities).some(id=>id===step.target||id===target))
+        return denied('You explicitly excluded that object or asked to leave it alone. It has not been examined; choose the object you want to attend to.');
+      if(physicalMethodInPerception(state,positive,catalog)){
+        const entity=catalog.entities.find(item=>item.id===target&&item.visible);
+        return denied('Looking or listening does not carry out the physical tool or touch method you described. That physical attempt has not been carried out.'+(entity?' What is established about '+entity.label.toLowerCase()+': '+entity.description:''));
+      }
+    }
     const contract=getActionBinding(state,step?.capability,step?.target)?.contract;
     if(!contract)continue; // Public pair and generic sensory validation belong to the engine.
     if(contract.movement.mode==='travel'&&movement.noTravel||contract.movement.mode==='local'&&movement.stationary)
