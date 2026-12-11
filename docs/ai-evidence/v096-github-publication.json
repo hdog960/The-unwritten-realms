@@ -27,13 +27,14 @@
   "branchUpdateVerified": true,
   "verifiedPullRequest": {
     "number": 11,
+    "title": "v0.9.6: improve investigation; hold deployment for extra AI actions",
     "url": "https://github.com/hdog960/The-unwritten-realms/pull/11",
-    "head": "fa9c25130ec69648e6f76241f58bbf61c1b571a6",
+    "head": "85635b78a48f163899644a1d322e31566e6986c9",
     "base": "2116f597b45cfefe7c7caa986e686dd9891cedb4",
     "state": "open",
     "merged": false
   },
-  "status": "Both runtime candidates are published to the development branch; neither is approved for private installation. This receipt accompanies the subsequent evidence/documentation commit.",
+  "status": "Both runtime candidates and the complete held-installation evidence are published and PR metadata verified at the evidence checkpoint; this receipt is the following documentation checkpoint. Neither candidate is approved for private installation.",
   "productionPromoted": false,
   "privateInstallationPerformed": false,
   "correctedIndependentReviewSHA256": "2211dd0854ae09b822ba008e491c100b7e54329c097bf365d42992d910e5d9ca",
@@ -58,5 +59,14 @@
     "conclusion": null,
     "source": "fetch_commit_workflow_runs for published corrected runtime; later results are not inferred"
   },
-  "scope": "Publication is a development checkpoint, not deployment, production promotion, unrestricted DM qualification, or physical Safari qualification."
+  "scope": "Publication is a development checkpoint, not deployment, production promotion, unrestricted DM qualification, or physical Safari qualification.",
+  "evidenceCommit": {
+    "originalCommit": "1c51397e7f76600318f4433ff9053d1c36c407b5",
+    "publishedCommit": "85635b78a48f163899644a1d322e31566e6986c9",
+    "tree": "aa2078ea1c82f13e53184812b9de3517bb2d62fc",
+    "treeVerified": true
+  },
+  "evidencePublicationCheckpoint": "85635b78a48f163899644a1d322e31566e6986c9",
+  "prUpdateVerified": true,
+  "verifiedUTC": "2026-12-11T23:20:54Z"
 }
