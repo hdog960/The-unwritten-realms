@@ -18,7 +18,7 @@ Selection failure preserves the honest unresolved answer and already valid physi
 
 Runtime and cache identifiers are v0.9.3, query 093 and shell-v29. Both new modules must be included in the build, host asset allowlist and offline cache. The nine-scene proving ground and existing saves remain the scope. PC narration still assembles AI-selected whole authored details around the complete canonical result; this is not unrestricted AI prose or the complete World Bible.
 
-The integrated application passes **785 tests**, with all 88 source/test files unchanged. The [source receipt](ai-evidence/v093-node-verification.json) and [full log](ai-evidence/v093-node-verification.log) preserve that run. The frozen Windows browser gate and independent native evaluation are next. These application checks do not establish semantic model quality or physical phone acceptance.
+The final frozen application at `e82a141138e1e1ed6e27553ccc07ac4612dc5b01` passes **787 tests**, with all 88 source/test files unchanged. The [source receipt](ai-evidence/v093-status-node-verification.json) and [full log](ai-evidence/v093-status-node-verification.log) preserve that run. The Windows preparation/build/browser gate and GitHub quality run 66 also pass. Independent complete-answer review finds **28/28 known regressions complete**, across 51 successful native calls; the [analysis and full archive](ai-evidence/v093-pipeline-analysis.md) preserve the original 27/28 capture separately from this narrow correction and final retest. These results support a bounded private playtest, not unrestricted DM or physical-phone qualification.
 
 ## Preserved v0.9.2 result
 
@@ -30,9 +30,9 @@ The original K02:1 fixture demanded literal `flags.towerSignal === false` while 
 
 The combined reports passed 1,134 segment integrity checks plus four aggregate checks; these establish provenance, not semantic completeness. Sixteen deterministic composition-control executions represent eight unique controls plus eight duplicates, with zero native calls. Qwen's median observed whole turn was 2,530 ms and median composition 675 ms, including evaluation instrumentation. Cleanup unloaded only the owned Qwen model after both segments.
 
-## v0.9.3 frozen qualification plan
+## Completed v0.9.3 qualification protocol
 
-The independent evaluator prepares 28 unique Qwen turns: all 24 v0.9.2 requests as known regressions plus four private fresh turns in two threads. Fresh wording is fixed independently before the source freeze and must not be used to implement the resolver. The evaluation harness explicitly versions support for the new precommit question request and replays production selection against actual intermediate fact frames.
+The original independent evaluator prepared 28 unique Qwen turns: all 24 v0.9.2 requests as known regressions plus four private fresh turns in two threads. Fresh wording is fixed independently before the source freeze and must not be used to implement the resolver. The evaluation harness explicitly versions support for the new precommit question request and replays production selection against actual intermediate fact frames.
 
 - First segment: `N01,N02,N03,N04,H01,H02,H03,H04` — fourteen turns, eight browser contexts.
 - Tail: `H05,J01,J02,K01,K02` plus two new fresh threads — fourteen turns, seven contexts.
@@ -42,10 +42,18 @@ The independent evaluator prepares 28 unique Qwen turns: all 24 v0.9.2 requests 
 
 The clean frozen candidate must pass the Windows preparation/build/browser gate before native dispatch. Preserve the original requests and responses, plans, question frames, unchanged precommit saves, actual predecessors, confirmations, complete displayed answers and all failures. Review every requested answer component, not just valid JSON or unchanged state. The model sees production inputs, not acceptance criteria. Any failure or incomplete run stays labeled as such.
 
+## Current private playtest checkpoint
+
+The exact reviewed 40-file runtime is installed at `C:\Users\Hunter\Documents\UnwrittenRealms\Playtest-v0.9.3`. Desktop shortcuts are `Start Unwritten Realms v0.9.3.cmd` and `Play Unwritten Realms v0.9.3.url`. The host uses port 8793, LAN mode and the existing `qwen3.5:9b`; Ollama remains on loopback. The operator supplied the fresh pairing code privately. Do not put codes or session tokens in public evidence.
+
+Installation verified every source byte. A fresh Edge mobile-size context paired with the actual installed host and answered a known location question using one native question selection and one native composition. It preserved material state, produced the correct location/posture answer and reported zero page errors. The private LAN endpoint separately returned HTTP 200 and v0.9.3. These two operational native calls are separate from the qualification cohort's 51 calls.
+
+Next work should begin with the user's actual playtest observations and the current source. Preserve the original 27/28 finding; the final 28/28 run contains no fresh inputs. Do not rerun completed cohorts or polish minor repetition indefinitely. The remaining product work includes broader authored capabilities/content and better writing, while physical Safari/Home Screen acceptance is still required for production. A live local host is session state: inspect it before restarting, preserve other services, and use the desktop launcher if it has stopped.
+
 ## Playtest and release limits
 
 The portable local default remains installed `qwen3.5:9b` on the MSI. Gemma's prior CUDA out-of-memory result is preserved in [the v0.9.1 analysis](ai-evidence/v091-pipeline-analysis.md); no further Gemma run is planned. Ollama remains on loopback. A separate private-Wi-Fi game host requires no paid API and can serve a concrete development build.
 
-After useful qualification, prepare a desktop launcher and the exact private URL with a fresh pairing code. Keep pairing secrets out of public repository evidence. Preserve unrelated live hosts and firewall settings. A separate preview port creates a separate browser save origin; existing adventures can be exported and restored there. Do not claim that the public Pages shortcut automatically becomes the private PC build.
+The useful qualification, desktop launcher, private URL and fresh pairing handoff are now complete. Keep pairing secrets out of public repository evidence. Preserve unrelated live hosts and firewall settings. A separate preview port creates a separate browser save origin; existing adventures can be exported and restored there. Do not claim that the public Pages shortcut automatically becomes the private PC build.
 
 Desktop Edge does not qualify physical iPhone/Safari, Home Screen behavior, interrupted mobile networking, sustained thermal performance, the broader World Bible or unrestricted Dungeon Master prose. Production promotion remains held until its actual conditions are satisfied.

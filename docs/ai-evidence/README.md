@@ -1,5 +1,11 @@
 # Real local inference evidence
 
+## v0.9.3 useful questions and private playtest
+
+The [v0.9.3 analysis](v093-pipeline-analysis.md) records the new read-only AI question interface and a final **28/28 complete known-regression retest** on `e82a141`, with 51 successful native calls. The original run remains **27/28**, including its explicit-current-state omission. All four original fresh turns passed; the final retest contains zero fresh cases. The exact build passes 787 application tests, Windows application gates and GitHub CI, and is installed as a private MSI playtest with a successful real paired-browser check. Physical Safari and unrestricted DM qualification remain separate.
+
+The [archive](v093-full-pipeline-evidence.zip), [member manifest](v093-full-pipeline-evidence.manifest.json) and [verification receipt](v093-full-pipeline-evidence.receipt.json) preserve all three frozen source versions, the original browser-test failure, both native captures, independent action/narration/integrity reviews, source/transport proofs and installed-copy check. Pairing credentials are excluded.
+
 ## v0.9.2 complete Qwen gameplay evaluation
 
 The [native review](v092-pipeline-analysis.md) records 24 unique turns and 39 successful native requests on the MSI. All twenty known regression turns and two fresh physical turns were complete; two fresh information turns still omitted answers. The exact candidate passed 762 Node tests, the frozen Windows application gate and GitHub CI. Those checks did not qualify semantic completeness. One original literal-false fixture assertion is preserved as a representation defect, separate from the answer omissions.

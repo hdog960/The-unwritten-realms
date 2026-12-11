@@ -64,6 +64,12 @@ Pure information and memory exchanges have no scene padding or fixed follow-up. 
 
 The UI displays the complete canonical result once when it already begins the composed reply. Browser free-prose replies retain a separate recorded-result block when needed. A valid empty selection explicitly says no extra detail was added; it is never counted as added atmosphere.
 
+## v0.9.3 measured checkpoint
+
+The final source `e82a141138e1e1ed6e27553ccc07ac4612dc5b01` passes 787 application tests, the frozen Windows gate and all 28 known-regression action/answer criteria in independent native review. Six actual question batches resolve ten pending questions using their per-source intermediate facts. Seventeen compositions add whole public details; eleven valid empty compositions retain the complete answer. All 280 fidelity checks pass. The [full analysis](ai-evidence/v093-pipeline-analysis.md) preserves the original 27/28 run, the narrow visible-state fact correction and the separately labeled final retest.
+
+The lighting completion card now retains its historical qualification and includes the current visible lantern description when the lantern is actually in the question's captured public catalog. This prevents a correct completion-history answer from omitting the requested current condition. It does not claim an offsite current observation. Minor truthful repetition and a small authored bell-continuity issue remain; the result supports the bounded private playtest, not unrestricted prose or physical-device qualification.
+
 ## What must still be measured
 
 Application tests establish the bounded rendering, state, transport and persistence contracts. Native evaluation must separately assess original intent, unnecessary or missing actions, first-pass versus repaired plans, useful detail selection, empty selections, repetition, material errors in the actual displayed result, response time and continuity after reload.
