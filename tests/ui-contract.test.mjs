@@ -11,11 +11,11 @@ test("all app element IDs exist and retired controls are absent",()=>{
 });
 test("offline shell and release version stay in sync",()=>{
  const sw=file("sw.js"),html=file("index.html"),app=file("app.js");
- assert.match(sw,/unwritten-realms-shell-v25/);
- assert.match(html,/Prototype v0\.8\.9/);
- assert.match(html,/app\.js\?v=089/);
- assert.match(app,/ai-worker\.js\?v=089/);
- for(const name of ["index.html","app.js","game.js","narration.js","ai-safety.js","ai-worker.js","ai-attempt.js","mobile-llm.js","action-runtime.js","action-references.js", "action-plan.js", "world-affordances.js", "world-memory.js","dm-context.js","dm-review.js","save-store.js","ai-benchmark.js","ai-lab.html","ai-lab.js","ai-lab.css","icon.svg"])assert.ok(sw.includes(name),name);
+ assert.match(sw,/unwritten-realms-shell-v26/);
+ assert.match(html,/Prototype v0\.9\.0/);
+ assert.match(html,/app\.js\?v=090/);
+ assert.match(app,/ai-worker\.js\?v=090/);
+ for(const name of ["index.html","app.js","game.js","narration.js","ai-safety.js","ai-worker.js","ai-attempt.js","mobile-llm.js","action-runtime.js","action-references.js", "action-plan.js", "action-interpreter.js", "world-affordances.js", "world-memory.js","dm-context.js","dm-review.js", "dm-composition.js","save-store.js","ai-benchmark.js","ai-lab.html","ai-lab.js","ai-lab.css","icon.svg"])assert.ok(sw.includes(name),name);
  assert.doesNotMatch(sw,/cpu-360/);
  assert.equal(existsSync(new URL("../dist/cpu-360.js",import.meta.url)),false);
 });

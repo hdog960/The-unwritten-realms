@@ -1,11 +1,11 @@
-import { newGame, loadGame, applyAction, applyActionPlan, actionContext, actionPlanNeedsConfirmation, needsActionInterpretation, describeActionPlan, promptFor, prompts, SCENES, questStatus, recap, visibleSceneDetails, sceneKnowledge, canonicalActionForProposal } from "./game.js";
+import { newGame, loadGame, applyAction, actionPlanNeedsConfirmation, needsActionInterpretation, describeActionPlan, promptFor, prompts, SCENES, questStatus, recap, visibleSceneDetails, sceneKnowledge, canonicalActionForProposal } from "./game.js";
 import { inspectNarrationResponse } from "./narration.js";
 import {detectInterruptedAttempt,beginAttempt,updateAttempt,endAttempt,suspendAttempt} from "./ai-attempt.js";
 import {buildInterpretationPrompt,parseInterpretation,interpretationFormat} from "./dm-context.js";
 import {commitSave} from "./save-store.js";
 import {createPCClient,discoverPCHost} from "./pc-client.js";
-import {buildNarrationReviewPrompt,parseNarrationReviewResponse,REVIEW_OPTIONS} from "./dm-review.js";
-import {buildActionPlanPrompt,parseActionPlan,actionPlanFormat} from "./action-plan.js";
+import {buildNarrationComposition,inspectNarrationCompositionResponse} from "./dm-composition.js";
+import {interpretPCAction} from "./action-interpreter.js";
 
 const STORE = "unwritten-realms-save-v1";
 const UNDO = "unwritten-realms-undo-v1";
@@ -35,7 +35,7 @@ let requestId = 0;
 let pcInfo=null,checkingHost=true,pageActive=true,discoveryEpoch=0,pcConnectionEpoch=0;
 const pcClient=createPCClient();
 const aiAttemptStore=storage;
-const AI_BUILD="v0.8.9";
+const AI_BUILD="v0.9.0";
 let retryAllowed=true;
 let loadWatchdog = null;
 const LOAD_STALL_MS = 120000;
@@ -175,7 +175,7 @@ function startAI(){
   armLoadWatchdog();
   setAIStatus("Preparing your 360M narrator… First use downloads model files; later launches reuse the browser cache.");
   try{
-    worker=new Worker("./ai-worker.js?v=089",{type:"module"});
+    worker=new Worker("./ai-worker.js?v=090",{type:"module"});
     const activeWorker=worker;
     worker.onmessageerror=()=>{if(worker===activeWorker)disableAI("WORKER-02: Narrator message failed. Your adventure is saved.");};
     worker.onerror=event=>{if(worker===activeWorker)disableAI("WORKER-03: "+String(event?.message||"Narrator worker failed").slice(0,150));};
@@ -276,10 +276,9 @@ async function takeAction(raw,options={}) {
     setAIStatus("Checking what you mean…");
     try{
       if(pcInfo){
-        const context=actionContext(state,action);
-        const response=await generate(buildActionPlanPrompt(action,context),{maxTokens:512,temperature:0,responseFormat:actionPlanFormat(context)});
-        const plan=response.finishReason==='stop'?parseActionPlan(response.text,{context}):null;
-        const planned=plan?applyActionPlan(state,action,plan,{interpretationSource:'PC contextual action plan'}):null;
+        const interpreted=await interpretPCAction(state,action,{generate,
+          onRepair:()=>setAIStatus('Checking a corrected interpretation before anything is carried out…')});
+        const {plan,planned}=interpreted;
         if(!planned||planned.freeform||plan.mode==='attempt'&&!planned.executedSteps&&!planned.completedClauses&&!planned.recordedClarification){
           el('story-message').textContent=planned?.outcome||'The action interpretation was incomplete or did not fit the current scene. Nothing was carried out; your message is still in the box.';
           setAIStatus('No action was committed. You can adjust your message or try again.',true);
@@ -317,8 +316,8 @@ async function takeAction(raw,options={}) {
   }
   if(!pageActive){setBusy(false);return;}
   if(!commitState(result.state,{undo:true})){setBusy(false);return;}
-  // The saved, authored result is visible while the PC drafts and checks prose.
-  // An unreviewed draft never replaces this entry, even briefly.
+  // The complete saved result is visible while the narrator works. PC narration
+  // selects licensed current details; generated text never becomes a world fact.
   render();
   el("recap-result").textContent = "";
   el("story-message").textContent = result.recordedClarification?"Your message and clarification are saved.":"Your latest action is saved.";
@@ -328,29 +327,25 @@ async function takeAction(raw,options={}) {
   if (ready&&!result.recordedClarification) {
     setAIStatus(pcInfo?"Your PC is narrating the consequences…":"Your device is narrating the consequences…");
     try {
-      let response;
-      const profileId=pcInfo?'pc':'smol360';
-      let sourceMessages=promptFor(result,{profileId});
-      try{response=await generate(sourceMessages);}
-      catch(error){
-        if(!/context.*budget|budget.*context/i.test(error.message))throw error;
-        // Token counts vary by tokenizer. Retry only after removing optional
-        // retrieved records; the confirmed outcome and scene facts stay whole.
-        sourceMessages=promptFor(result,{profileId,omitOptionalMemory:true});
-        response=await generate(sourceMessages);
-      }
-      const checked = inspectNarrationResponse(response);
-      let readable = checked.text;
-      let rejectionReason=checked.reason;
-      if(readable&&pcInfo){
-        setAIStatus("Checking the description against the recorded scene…");
-        const reviewResponse=await generate(buildNarrationReviewPrompt(sourceMessages,readable),REVIEW_OPTIONS);
-        const review=parseNarrationReviewResponse(reviewResponse,readable);
-        if(!review.accepted){
-          readable=null;
-          rejectionReason=review.reason;
+      let checked;
+      if(pcInfo){
+        const composition=buildNarrationComposition(result,sceneKnowledge(result.state));
+        const response=await generate(composition.messages,composition.options);
+        checked=inspectNarrationCompositionResponse(response,composition.context);
+      }else{
+        let response;
+        let sourceMessages=promptFor(result,{profileId:'smol360'});
+        try{response=await generate(sourceMessages);}
+        catch(error){
+          if(!/context.*budget|budget.*context/i.test(error.message))throw error;
+          // Only whole optional memory records are omitted for the small browser
+          // model. The confirmed result and required scene facts stay intact.
+          sourceMessages=promptFor(result,{profileId:'smol360',omitOptionalMemory:true});
+          response=await generate(sourceMessages);
         }
+        checked=inspectNarrationResponse(response);
       }
+      const readable=checked.text,rejectionReason=checked.reason;
       el("narrator-diagnostic").textContent = "";
       if (readable) {
         const narrated=structuredClone(state);

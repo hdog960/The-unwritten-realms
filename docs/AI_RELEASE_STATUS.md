@@ -4,9 +4,9 @@
 
 The user authorized merging and deploying only after quality checks pass and explicitly prioritizes a smart, detailed, free Dungeon Master. Code tests passing does not satisfy the prose-quality requirement. This development build must not be described as a finished or qualified Dungeon Master.
 
-PR #11 contains a working free local-inference path and substantial engine fixes. It remains open for development. The production merge and deployment are held because model proposals can still misinterpret the requested action, factual narration remains unreliable, and the attempted same-model reviewers reject or withhold correct answers. No additional spending or permission request is the blocker.
+PR #11 contains a working free local-inference path and substantial engine fixes. It remains open for development. The last complete native comparison did not qualify action interpretation or free-prose narration. The active v0.9.0 candidate changes PC narration to constrained composition and adds bounded action-plan correction; its fresh native and browser qualification is pending. No additional spending or permission request is the blocker.
 
-The latest implementation checkpoint is **v0.8.9 at `b0c83c10100f8a8fa51aff46fb63cd27b339cd70`**: 695 application tests pass and the frozen Windows Edge preparation/build/browser gate passes with unchanged sources. Later documentation/evidence commits retain the same runtime. The [continuation handoff](AI_CONTINUATION.md) separates this application checkpoint from the still-unqualified model experience.
+The active implementation candidate is **v0.9.0**, with **726 application tests passing** and 79 tested source/test files unchanged during that run. The previous fully recorded application checkpoint remains v0.8.9 at `b0c83c10100f8a8fa51aff46fb63cd27b339cd70`, with its separate Windows gate and source identity. The [continuation handoff](AI_CONTINUATION.md) separates application evidence from native-model results.
 
 ## Established in this development build
 
@@ -16,10 +16,20 @@ The latest implementation checkpoint is **v0.8.9 at `b0c83c10100f8a8fa51aff46fb6
 - The bridge chain, brake, retaining peg and slab have persistent states. Questions and inspections do not execute embedded attacks. Equipment and ammunition are checked. Payment, physical position, warning, lowering, falling and death are distinct.
 - v0.8.1 adds a shared public entity/action catalog across all nine scenes, saved posture/cover/focus, canonical interaction context and bounded plans of up to four ordered steps. Complete schema variants constrain exact capability/target pairs, and each step revalidates current targets and physical gates. Harmless interpretations can proceed; newly interpreted travel and consequential plans require concrete in-game confirmation. Unsupported or malformed plans cannot patch state. See [the action system](ACTION_SYSTEM.md).
 - Later engine guards preserve an established referent when a model proposes a generic observation, add rejection checks for unsupported method substitutions, and answer the demonstrated cover-exposure and irreversible-beacon-choice questions from established rules. These are engine improvements, not evidence that the model's original answers changed.
-- Save failure retains the preceding world state. The authored result is visible while a PC draft and its review are pending. A rejected, uncertain, incomplete or failed review leaves that result intact.
+- Save failure retains the preceding world state. The complete authored result is visible while PC composition is pending. Invalid or incomplete detail selections leave that result intact; arbitrary generated text cannot replace its factual content.
 - The AI Lab records raw candidate output separately from gameplay's review gate and never certifies a model from a keyword score.
 
-The new PC review is still an unsuccessful experiment for quality selection. It is retained in the development branch with the raw failures, not endorsed as a reliable discriminator.
+The earlier PC free-prose reviewer remains an unsuccessful quality-selection experiment. It is retained with the raw failures for research. v0.9.0 uses the separate restricted composition interface in gameplay.
+
+## v0.9.0 composition and action-recovery candidate
+
+PC narration now makes one structured selection of zero to two current public detail cards, with an optional fixed, fact-free follow-up. The renderer preserves the entire confirmed outcome verbatim and in order. It publishes whole licensed detail text only, within the existing 4,096-character save boundary. Its source is the current visible catalog; optional historical claims and private lore are not selectable facts. This deliberately limits prose freedom. Native testing must still assess useful detail choice, repetition, engine-fact correctness and the reading experience. Empty selections are recorded separately from added detail. See [the complete design](AI_COMPOSITION.md).
+
+The planner may receive one correction after a normally completed invalid response or a wholly uncommitted engine rejection. Exact original source clauses, facts, constraints and schema remain unchanged; the rejected response and public feedback are carried as data. A valid clarification, failed physical attempt, completed speech or partial prefix cannot be rerolled. A failed correction preserves an existing specific engine explanation. Consequential plans retain in-game confirmation.
+
+An adjacent same-source crouch followed by conceal at explicitly named cover can reduce to the single authored conceal operation, which already crouches. Original plans and reduction mappings remain distinct. No lone crouch is upgraded, no intervening action is discarded, and no general rollback is introduced. Source completion counts fully completed original clauses. Explicit attached posture-preservation and no-posture restrictions are recognized after unfamiliar action wording; conceal's crouched effect is checked too. Ordinary earlier cancellation remains distinct from a whole-turn prohibition.
+
+The integrated candidate passes **726 tests, zero failures**, including the production build, real host request boundary with model doubles, composition save/reload limits and interpreter orchestration. The [source verification](ai-evidence/v090-node-verification.json) and [complete log](ai-evidence/v090-node-verification.log) are preserved. The source is ready for a separately frozen, varied-scene real browser/host/model cohort; no native v0.9.0 result is claimed at this implementation checkpoint.
 
 ## v0.8.2 continuation
 

@@ -206,6 +206,10 @@ function parseConstraintFragment(raw){
   if(/^(?:(?:do not|don't|never|will not|won't)\s+leave\s+(?:(?:my|the|this|current)\s+)?cover|without leaving\s+(?:(?:my|the|this|current)\s+)?cover|(?:stay|remain|keep)\s+(?:hidden|in cover))$/.test(text))
     return {type:'cover'};
   if((match=text.match(/^(?:stay|remain|keep(?: myself)?)\s+(standing|crouched|prone)$/)))return {type:'posture',posture:match[1]};
+  if((match=text.match(/^(?:(?:do not|don't|never|will not|won't|not)\s+(crouch|stand(?: up)?|lie (?:down|flat|prone))|without\s+(crouching|standing(?: up)?|lying (?:down|flat|prone)))$/))){
+    const action=match[1]||match[2];
+    return {type:'forbidPosture',posture:/^crouch/.test(action)?'crouched':/^stand/.test(action)?'standing':'prone'};
+  }
   if((match=text.match(new RegExp('^(?:spend|pay)\\s+(?:at most|no more than|up to)\\s+('+CONSTRAINT_NUMBER+')\\s+(?:crowns?|coins?)$'))))
     return {type:'maxSpend',amount:constraintNumber(match[1]),paymentHead:text.startsWith('pay ')};
   if((match=text.match(new RegExp("^(?:do not|don't|never|will not|won't)\\s+spend\\s+(?:more than|over)\\s+("+CONSTRAINT_NUMBER+')\\s+(?:crowns?|coins?)$'))))
@@ -243,13 +247,18 @@ export function sourceConstraints(raw,{entities=[]}={}){
     // or effect. The protected outer-form check above still excludes speech,
     // questions, promises and deferred conditions from authoring live rules.
     const parsed=parseConstraintFragment(part);
-    const value=permitted||parsed?.type==='excludeTarget'||zeroMoneyRestriction(constraintHead(part))?parsed:null;
+    const value=permitted||['excludeTarget','posture','forbidPosture'].includes(parsed?.type)||zeroMoneyRestriction(constraintHead(part))?parsed:null;
     if(value)constraints.push({...value,explicitTurn});
     else complete=false;
     if(index===0)permitted=!!value||!!families(part);
   }
   // A bounded offer to pay remains an action, not just a budget declaration.
   if(constraints.some(value=>value.paymentHead&&!explicitTurn))complete=false;
+  // A standalone posture refusal retains ordinary cancellation semantics;
+  // it does not become a prospective ban on a separately requested later act.
+  // An attached refusal constrains its own action; explicit turn scope still
+  // applies to every source through the shared restriction compiler.
+  if(constraints.some(value=>value.type==='forbidPosture'))complete=false;
   return {constraints,complete,explicitTurn,body:text};
 }
 
@@ -539,20 +548,20 @@ export function validateSourcePlan(context,plan){
   if(!plain(plan?.clauses)||Object.keys(plan.clauses).length!==sources.length||sources.some(source=>!Object.hasOwn(plan.clauses,source.id)))
     return {allowed:false,reason:'Every original clause must be accounted for exactly once.'};
   for(const source of sources){
-    if(!sourceDispositionOptions(source).includes(plan.clauses[source.id]))return {allowed:false,reason:'An explicit requested action cannot be dropped or a protected clause turned into an action.'};
+    if(!sourceDispositionOptions(source).includes(plan.clauses[source.id]))return {allowed:false,code:'source_disposition',sourceId:source.id,reason:'An explicit requested action cannot be dropped or a protected clause turned into an action.'};
   }
   const byId=new Map(sources.map(source=>[source.id,source])),used=new Set(),counts=new Map();let previous=-1;
   for(const step of plan.steps||[]){
     const source=byId.get(step.source),index=sources.indexOf(source);
     if(!source||plan.clauses[source.id]!=='attempt')return {allowed:false,reason:'An executable step must cite an immediate original clause.'};
     if(index<previous)return {allowed:false,reason:'The proposed steps change the order of your instructions.'};
-    if(source.families&&!source.families.includes(step.capability))return {allowed:false,reason:'That action differs from the command in its original clause.'};
+    if(source.families&&!source.families.includes(step.capability))return {allowed:false,code:'source_action',sourceId:source.id,reason:'That action differs from the command in its original clause.'};
     counts.set(source.id,(counts.get(source.id)||0)+1);
-    if(source.families&&counts.get(source.id)>1)return {allowed:false,reason:'One explicit command cannot authorize additional or duplicated steps.'};
+    if(source.families&&counts.get(source.id)>1)return {allowed:false,code:'extra_steps',sourceId:source.id,reason:'One explicit command cannot authorize additional or duplicated steps.'};
     used.add(source.id);previous=index;
   }
   for(const source of sources){
-    if(plan.clauses[source.id]==='attempt'&&!used.has(source.id))return {allowed:false,reason:'A requested immediate clause has no proposed action.'};
+    if(plan.clauses[source.id]==='attempt'&&!used.has(source.id))return {allowed:false,code:'missing_action',sourceId:source.id,reason:'A requested immediate clause has no proposed action.'};
   }
   if(plan.mode==='attempt'&&Object.values(plan.clauses).includes('clarify'))return {allowed:false,reason:'An unresolved clause needs clarification before the combined turn can proceed.'};
   if(plan.mode!=='attempt'&&(plan.steps?.length||Object.values(plan.clauses).includes('attempt')))return {allowed:false,reason:'A nonexecuting reply cannot contain an immediate action.'};

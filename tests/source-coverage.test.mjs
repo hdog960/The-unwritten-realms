@@ -466,14 +466,16 @@ test('unfamiliar placement requests expose the existing requirement without narr
   assert.deepEqual(parseActionPlan(JSON.stringify(good),{context}),good);
   const done=applyActionPlan(state,raw,good);
   assert.equal(done.executedSteps,1);assert.equal(done.state.flags.coverId,'valley.cover');assert.equal(done.state.flags.posture,'crouched');
-  // Source-wide atomic execution is deliberately not introduced here. A
-  // preparatory posture that leaves the required placement unfinished stays
-  // guarded even when the model proposes a later conceal operation.
+  // The exact adjacent posture/cover duplicate now uses the authored conceal
+  // operation; no provisional crouch or broad source rollback is introduced.
   const preparatory=v2('attempt',{s0:'attempt'},[step('s0','crouch','self'),...good.steps]);
   assert.deepEqual(parseActionPlan(JSON.stringify(preparatory),{context}),preparatory);
-  const blocked=applyActionPlan(state,raw,preparatory);
-  assert.equal(blocked.executedSteps,0);assert.deepEqual(material(blocked.state),material(state));
-  assert.match(blocked.outcome,/posture alone|requested placement/i);
+  const combined=applyActionPlan(state,raw,preparatory);
+  assert.equal(combined.executedSteps,1);assert.deepEqual(material(combined.state),material(done.state));
+  assert.deepEqual(combined.plan,preparatory);
+  const lone=applyActionPlan(state,raw,v2('attempt',{s0:'attempt'},[step('s0','crouch','self')]));
+  assert.equal(lone.executedSteps,0);assert.deepEqual(material(lone.state),material(state));
+  assert.match(lone.outcome,/posture alone|requested placement/i);
   const compound='I settle behind the reeds and listen for activity.';
   const compoundContext=actionContext(state,compound),two=v2('attempt',{s0:'attempt'},[step('s0','conceal','valley.cover'),step('s0','listen','here')]);
   assert.equal(compoundContext.sourceClauses[0].families,null);

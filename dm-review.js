@@ -1,4 +1,5 @@
-// A second model review is an advisory rejection gate, not semantic proof.
+// Legacy free-prose research: a second model review is an advisory rejection
+// gate, not semantic proof. PC gameplay now uses dm-composition.js instead.
 // The same model can repeat its own mistake. Preserve raw review evidence and
 // evaluate false accepts and false rejects before making any quality claim.
 // This module never changes a draft or the authoritative world state.

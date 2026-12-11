@@ -141,6 +141,24 @@ function physicalMethodInPerception(state,positive,catalog){
   return false;
 }
 
+// Conceal is the authored composite of crouching and entering named local
+// cover. Removing its immediately preceding posture-only duplicate changes
+// neither the requested final position nor a consequential operation. This
+// is not permission to infer a missing conceal step or discard other actions.
+export function normalizeSourcePlacement(state,sourceText,steps){
+  const targets=explicitCoverTargets(sourceText,{entities:getSceneAffordances(state).entities});
+  const publicCovers=new Set(getSceneAffordances(state).capabilities.find(capability=>capability.id==='conceal')?.targetIds||[]);
+  const normalized=[],reductions=[];
+  for(let index=0;index<steps.length;index++){
+    const first=steps[index],next=steps[index+1];
+    if(first?.capability==='crouch'&&first.target==='self'&&next?.capability==='conceal'&&first.source===next.source&&
+      targets.includes(next.target)&&publicCovers.has(next.target)){
+      normalized.push(next);reductions.push({kind:'redundant_crouch_before_conceal',sourceStepIndexes:[index,index+1]});index++;
+    }else normalized.push(first);
+  }
+  return {steps:normalized,reductions};
+}
+
 export function validateActionRequest(state,sourceText,plan){
   if(typeof sourceText!=='string'||!sourceText.trim()||!plan||!Array.isArray(plan.steps))return denied('A complete player request and action plan are required.');
   if(plan.mode!=='attempt')return ['question','statement','conditional','cancel','clarify'].includes(plan.mode)&&!plan.steps.length?
@@ -264,6 +282,8 @@ function operationRestriction(step,rule,contract){
     return 'That action would leave your established cover, contrary to your restriction.';
   if(rule.type==='posture'&&POSTURES[step.capability]&&POSTURES[step.capability]!==rule.posture)
     return 'That action would change the posture you asked to preserve.';
+  if(rule.type==='forbidPosture'&&POSTURES[step.capability]===rule.posture)
+    return 'That action adopts the posture you explicitly refused, including when it is part of entering cover.';
   if(rule.type==='excludeTarget'){
     const involved=rule.targetIds.includes(target)||contract?.method.toolIds.some(id=>rule.targetIds.includes(id));
     if(involved&&(rule.attention||!NONCONTACT.has(step.capability)))
@@ -390,6 +410,7 @@ export function planningRestrictionsFor(context){
       rule.type==='minimumGold'?{retainAtLeast:rule.amount}:
       rule.type==='location'?{stay:rule.scene||'current location at this step',...(rule.stationary?{stationary:true}:{})}:
       rule.type==='cover'?{preserveCover:rule.coverId}:rule.type==='posture'?{preservePosture:rule.posture}:
+      rule.type==='forbidPosture'?{doNotAdoptPosture:rule.posture}:
       rule.type==='excludeTarget'?{[rule.attention?'leaveAlone':'doNotTouch']:rule.targetIds}:
       {forbid:rule.capabilities,...(rule.targetIds.length?{targets:rule.targetIds}:{})})];
     results.push({source:candidate.id,restrictions:descriptions,forbidden});

@@ -42,7 +42,7 @@ try {
   });
   await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
   await page.waitForFunction(()=>document.querySelector("#mobile-ai-status")?.textContent.includes("GPU-01:"));
-  assert.match(await page.locator(".footer").innerText(),/v0\.8\.9/);
+  assert.match(await page.locator(".footer").innerText(),/v0\.9\.0/);
   assert.match(await page.locator("#location").innerText(),/Hollow Road/);
   assert.match(await page.locator("#mobile-ai-status").innerText(),/GPU-01: WebGPU is unavailable/);
   assert.equal(await page.locator("#repair-home-app").isVisible(),false);
@@ -148,7 +148,7 @@ try {
   try {
     const repairPage=await repairContext.newPage();
     let blockModule=true;
-    await repairPage.route("**/app.js?v=089",route=>blockModule?route.abort():route.continue());
+    await repairPage.route("**/app.js?v=090",route=>blockModule?route.abort():route.continue());
     await repairPage.goto(origin+"/",{waitUntil:"domcontentloaded"});
     assert.match(await repairPage.locator("#mobile-ai-status").innerText(),/v0\.8/);
     await repairPage.evaluate(data=>localStorage.setItem("unwritten-realms-save-v1",data),backup);
@@ -261,8 +261,9 @@ try {
   // Exercise the real PC host + browser client protocol. Only the Ollama
   // computation is stubbed; this is connection/UI evidence, not model evidence.
   const pcRequests=[];
-  let pcReviewMode='accept';
-  let pcDraftFinish='stop';
+  let pcCompositionMode='valid';
+  let pcCompositionFinish='stop';
+  const pcPlanQueue=[];
   let pcPlanResponse={version:2,mode:'attempt',clauses:{s0:'attempt'},steps:[{source:'s0',capability:'observe',target:'bridge.chain'}]};
   pcHost=createPCHost({port:0,root,fetchImpl:async(url,options={})=>{
     const endpoint=new URL(url).pathname;
@@ -271,14 +272,19 @@ try {
     if(endpoint==='/api/version')return Response.json({version:'test-double'});
     if(endpoint==='/api/chat'){
       const body=JSON.parse(options.body);pcRequests.push(body);
-      const isReview=Boolean(body.format?.properties?.verdict);
+      const isComposition=Boolean(body.format?.properties?.detail_ids);
       const isPlan=Boolean(actionAttemptSchema(body.format)?.properties?.mode);
-      const review=pcReviewMode==='duplicate'?'{"verdict":"reject","verdict":"accept","issues":[]}':
-        pcReviewMode==='unbound'?'{"verdict":"reject","issues":[{"category":"unsupported_entity","quote":"A silver dragon appears"}]}':
-        pcReviewMode==='reject'?'{"verdict":"reject","issues":[{"category":"physical_relation","quote":"The slab supports the chain"}]}':'{"verdict":"accept","issues":[]}';
-      const prose=pcReviewMode==='accept'?'The iron chain is attached to the bridge hoist. It supports a heavy stone slab above the east landing.':'The slab supports the chain, which hangs loosely over the far side of the bridge.';
-      const planText=typeof pcPlanResponse==='string'?pcPlanResponse:JSON.stringify(pcPlanResponse);
-      return Response.json({model:'qwen3.5:9b',done:true,done_reason:isReview?(pcReviewMode==='truncated'?'length':'stop'):isPlan?'stop':pcDraftFinish,message:{role:'assistant',content:isReview?review:isPlan?planText:body.format?'{"kind":"inspect","target":"chain"}':prose},prompt_eval_count:120,eval_count:25,load_duration:1000000,total_duration:8000000});
+      const detailSchema=body.format?.properties?.detail_ids;
+      const available=detailSchema?.maxItems===0?[]:detailSchema?.items?.enum||[];
+      const choice=available.length?[available[0]]:[];
+      const normal={version:1,detail_ids:choice,follow_up:'continue'};
+      const composition=pcCompositionMode==='duplicate'?'{"version":1,"detail_ids":[],"detail_ids":[],"follow_up":"none"}':
+        pcCompositionMode==='invented'?JSON.stringify({...normal,detail_ids:['invented.dragon']}):
+        pcCompositionMode==='free-text'?JSON.stringify({...normal,text:'The slab supports the chain. A silver dragon appears.'}):JSON.stringify(normal);
+      const prose='The iron chain is attached to the bridge hoist. It supports a heavy stone slab above the east landing.';
+      const currentPlan=isPlan&&pcPlanQueue.length?pcPlanQueue.shift():pcPlanResponse;
+      const planText=typeof currentPlan==='string'?currentPlan:JSON.stringify(currentPlan);
+      return Response.json({model:'qwen3.5:9b',done:true,done_reason:isComposition?(pcCompositionMode==='truncated'?'length':pcCompositionFinish):'stop',message:{role:'assistant',content:isComposition?composition:isPlan?planText:body.format?'{"kind":"inspect","target":"chain"}':prose},prompt_eval_count:120,eval_count:25,load_duration:1000000,total_duration:8000000});
     }
     return Response.json({error:'Unexpected upstream endpoint'},404);
   }});
@@ -301,41 +307,44 @@ try {
     assert.equal(pcRequests.length,0,'Pairing/status does not generate or download a model');
     await p.locator('#action').fill('Approach the bridge');await p.locator('#submit').click();
     await p.waitForFunction(()=>document.querySelector('#ai-status')?.textContent.includes('Narration complete'));
-    assert.equal(pcRequests.length,2,'A PC draft is reviewed before replacing the authored description');
+    assert.equal(pcRequests.length,1,'One typed composition call completes PC narration without a same-model critic');
     assert.equal(pcRequests[0].model,'qwen3.5:9b');assert.equal(pcRequests[0].think,false);
-    assert.equal(pcRequests[0].options.num_predict,768);
-    assert.ok(pcRequests[1].format.properties.verdict);
+    assert.equal(pcRequests[0].options.num_predict,160);
+    assert.ok(pcRequests[0].format.properties.detail_ids);
+    assert.equal(Object.hasOwn(pcRequests[0].format.properties,'text'),false,'The model has no arbitrary prose output field');
     assert.match(await p.locator('.confirmed-result').last().innerText(),/chain/);
-    for(const mode of ['reject','truncated','duplicate','unbound']){
-      pcReviewMode=mode;
-      const beforeReview=pcRequests.length;
+    const arrived=await p.evaluate(()=>JSON.parse(localStorage.getItem('unwritten-realms-save-v1')).history.at(-1));
+    assert.ok(arrived.text.startsWith(arrived.canonical),'All original results remain in their confirmed order');
+    assert.ok(arrived.text.endsWith('What do you do next?'));
+    for(const mode of ['invented','truncated','duplicate','free-text']){
+      pcCompositionMode=mode;
+      const beforeRequests=pcRequests.length;
       await p.locator('#action').fill('Examine the chain');await p.locator('#submit').click();
       await p.waitForFunction(()=>!document.querySelector('#submit')?.disabled);
-      assert.equal(pcRequests.length,beforeReview+2,'Each rejected draft is followed by its own review');
-      assert.ok(pcRequests.at(-1).format?.properties?.verdict);
+      assert.equal(pcRequests.length,beforeRequests+1,'Invalid composition does not trigger a second model or a quality reroll');
+      assert.ok(pcRequests.at(-1).format?.properties?.detail_ids);
       assert.match(await p.locator('#ai-status').innerText(),/saved game result is shown/);
       const last=await p.evaluate(()=>JSON.parse(localStorage.getItem('unwritten-realms-save-v1')).history.at(-1));
-      assert.equal(last.text,last.canonical,'Rejected or incomplete reviews must not publish a draft');
+      assert.equal(last.text,last.canonical,'Invalid or incomplete typed selections cannot replace the saved result');
       assert.ok(!last.text.includes('slab supports the chain'));
+      assert.ok(!last.text.includes('silver dragon'));
     }
-    pcReviewMode='accept';
-    // A polished sentence from a truncated or unspecified completion must not
-    // be published, or sent to a reviewer as if it were the complete draft.
+    pcCompositionMode='valid';
     for(const finishReason of ['length',null]){
-      pcDraftFinish=finishReason;
+      pcCompositionFinish=finishReason;
       const beforeRequests=pcRequests.length;
       const before=await p.evaluate(()=>JSON.parse(localStorage.getItem('unwritten-realms-save-v1')));
       await p.locator('#action').fill('Examine the chain');await p.locator('#submit').click();
       await p.waitForFunction(()=>!document.querySelector('#submit')?.disabled);
-      assert.equal(pcRequests.length,beforeRequests+1,'Incomplete drafts stop before the review call');
+      assert.equal(pcRequests.length,beforeRequests+1,'Incomplete composition stops without a retry');
       const after=await p.evaluate(()=>JSON.parse(localStorage.getItem('unwritten-realms-save-v1')));
       assert.equal(after.turn,before.turn+1,'The resolved action remains saved once');
-      assert.equal(after.history.at(-1).text,after.history.at(-1).canonical,'Incomplete prose cannot replace the saved outcome');
+      assert.equal(after.history.at(-1).text,after.history.at(-1).canonical,'Incomplete composition cannot replace the saved outcome');
       assert.equal(after.scene,before.scene);
       assert.equal(after.gold,before.gold);
       assert.match(await p.locator('#ai-status').innerText(),/saved game result is shown/);
     }
-    pcDraftFinish='stop';
+    pcCompositionFinish='stop';
     const savedPCState=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('unwritten-realms-save-v1')));
     const physicalPCState=s=>({scene:s.scene,hp:s.hp,gold:s.gold,inventory:s.inventory,flags:s.flags,visited:s.visited});
     const pcPlanRequests=()=>pcRequests.filter(request=>actionAttemptSchema(request.format)?.properties?.mode);
@@ -398,7 +407,7 @@ try {
     assert.deepEqual(physicalPCState(answered),physicalPCState(beforeInquiry));
 
     // Deterministic method/amount explanations are saved exchanges, not only
-    // transient status messages. No unreviewed model text becomes a fact.
+    // transient status messages. No model-authored text becomes a fact.
     pcPlanResponse={version:2,mode:'attempt',clauses:{s0:'attempt'},steps:[{source:'s0',capability:'pay',target:'bridge.ogre'}]};
     const partialPayment='I pay only two crowns.',beforeClarification=await savedPCState(),requestsBeforeClarification=pcRequests.length;
     await p.locator('#action').fill(partialPayment);await p.locator('#submit').click();
@@ -407,13 +416,13 @@ try {
     assert.deepEqual(physicalPCState(clarified),physicalPCState(beforeClarification));
     assert.equal(clarified.history.at(-2).text,partialPayment);
     assert.match(clarified.history.at(-1).canonical,/3 crowns/);
-    assert.equal(pcRequests.length,requestsBeforeClarification+1,'A clear engine explanation needs no generated replacement');
+    assert.equal(pcRequests.length,requestsBeforeClarification+2,'One uncommitted planner repair precedes the saved clarification; no narrator replacement follows');
     assert.equal(await p.locator('#action-proposal').isVisible(),false);
     assert.match(await p.locator('#story-message').innerText(),/clarification.*saved/);
 
     // The real entry boundary keeps each part of a complete mixed turn. Only
     // model computation is doubled; dispatch, saving and memory are real.
-    pcReviewMode='reject';
+    pcCompositionMode='invented';
     for(const [mixed,target,promise] of [
       ['I promise Gorren that I will return. Inspect his club.','bridge.club',true],
       ['What would I need to lower the slab? Inspect the hoist.','bridge.hoist',false]
@@ -436,9 +445,23 @@ try {
       assert.equal(savedMixed.history.at(-2).text,mixed);
       assert.equal(pcPlanRequests().length,plansBeforeMixed,'A complete deterministic mixed turn needs no model interpretation');
       assert.equal(await p.locator('#action').inputValue(),'');
-      assert.equal(savedMixed.history.at(-1).text,savedMixed.history.at(-1).canonical,'A rejected draft leaves the whole saved result visible');
+      assert.equal(savedMixed.history.at(-1).text,savedMixed.history.at(-1).canonical,'An invalid composition leaves the whole saved result visible');
     }
-    pcReviewMode='accept';
+    pcCompositionMode='valid';
+
+    // A single structural repair stays inside the same unsaved proposal and
+    // never repeats a completed physical action. Both calls remain observable.
+    pcPlanQueue.push('{"gold":9999}',{version:2,mode:'attempt',clauses:{s0:'attempt'},steps:[{source:'s0',capability:'observe',target:'bridge.chain'}]});
+    const beforeRepair=await savedPCState(),plansBeforeRepair=pcPlanRequests().length;
+    await p.locator('#action').fill(unfamiliarAction);await p.locator('#submit').click();
+    await p.waitForFunction(turn=>document.querySelector('#turn-text')?.textContent===`TURN ${turn}`&&!document.querySelector('#submit')?.disabled,beforeRepair.turn+1);
+    const repaired=await savedPCState();
+    assert.equal(pcPlanRequests().length,plansBeforeRepair+2);
+    assert.equal(pcPlanQueue.length,0);
+    assert.equal(repaired.turn,beforeRepair.turn+1,'Both proposals lead to at most one saved turn');
+    assert.deepEqual(physicalPCState(repaired),physicalPCState(beforeRepair));
+    assert.ok(JSON.parse(pcPlanRequests().at(-1).messages.at(-1).content).repair);
+    assert.ok(repaired.history.at(-1).text.startsWith(repaired.history.at(-1).canonical));
 
     // These upstream replies deliberately violate the requested schema. Neither
     // the live UI nor the rule engine may turn them into added effects or items.
@@ -455,7 +478,7 @@ try {
       const requestsBeforeInvalid=pcPlanRequests().length;
       await p.locator('#action').fill(unfamiliarAction);await p.locator('#submit').click();
       await p.waitForFunction(()=>!document.querySelector('#submit')?.disabled);
-      assert.equal(pcPlanRequests().length,requestsBeforeInvalid+1,`${label}: the malformed reply must be exercised by production interpretation`);
+      assert.equal(pcPlanRequests().length,requestsBeforeInvalid+2,`${label}: one repair is bounded and both invalid responses remain in the call record`);
       assert.equal(await p.locator('#action-proposal').isVisible(),false,`${label}: an invalid plan cannot become a confirmable proposal`);
       assert.deepEqual(physicalPCState(await savedPCState()),physicalPCState(beforeInvalid),`${label}: no model-supplied world effect may be applied`);
     }
@@ -522,7 +545,7 @@ try {
     assert.ok(!JSON.stringify(report).includes(pcHost.pairCode));
   }finally{await pcContext.close();}
   if(errorList.length)throw new Error("Browser JS errors: "+errorList.join(" | "));
-  console.log("Mobile Chromium smoke PASS: story, saved hide/peek context, save failure rollback, offline, default narrator startup, legacy confirmed interpretation, PC structured natural actions, rejected invalid plans, confirmed ordered actions, AI lab and export, mocked generation and crash recovery (not physical iPhone inference or model-quality evidence).");
+  console.log("Mobile Chromium smoke PASS: story, saved hide/peek context, save failure rollback, offline, default narrator startup, legacy confirmed interpretation, PC structured natural actions, licensed narration, rejected invalid compositions/plans, confirmed ordered actions, AI lab and export, mocked generation and crash recovery (not physical iPhone inference or model-quality evidence).");
 } finally {
   if(browser)await browser.close();
   if(pcHost)await pcHost.close();

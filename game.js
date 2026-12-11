@@ -7,7 +7,7 @@ import {getSceneAffordances,getSceneEntity,getActionBinding,currentBellState} fr
 import {parseActionPlan} from './action-plan.js';
 import {createSourceClauses,classifySourceForm,isRecallQuestion} from './action-sources.js';
 import {resolveActionReference} from './action-references.js';
-import {validateActionRequest,compileTurnConstraints,validateTurnConstraints} from './action-contracts.js';
+import {validateActionRequest,compileTurnConstraints,validateTurnConstraints,normalizeSourcePlacement} from './action-contracts.js';
 import {bindActionSources} from './request-scope.js';
 import {interactionContext,naturalActionPlan,unavailableMethod,isBroadSurvey,splitActionClauses} from './action-runtime.js';
 export {actionPlanNeedsConfirmation,describeActionPlan} from './action-runtime.js';
@@ -1086,7 +1086,7 @@ function executeSourceTurn(previous,raw,plan,sources,options){
   const compiled=compileTurnConstraints(previous,raw,sources,plan);
   if(!compiled.allowed)return recordClarification(previous,raw,compiled.reason,plan);
   let state=loadGame(previous),spent={crowns:0,sources:{}},referenceTrail=[];
-  const outcomes=[],steps=[],speech=[],clauseResults=[];
+  const outcomes=[],steps=[],speech=[],clauseResults=[],normalizations=[];
   let stopped=false;
   for(const source of sources){
     const disposition=plan.clauses[source.id],scene=state.scene;
@@ -1112,7 +1112,12 @@ function executeSourceTurn(previous,raw,plan,sources,options){
       if(!delivered){stopped=true;break;}
       continue;
     }
-    const requestedSteps=plan.steps.filter(step=>step.source===source.id);
+    // Validate the original plan and all its restrictions before reducing an
+    // adjacent posture/cover duplicate to the authored conceal operation.
+    // Keep the proposal intact and expose the exact reduction separately.
+    const normalized=normalizeSourcePlacement(state,source.text,plan.steps.filter(step=>step.source===source.id));
+    const requestedSteps=normalized.steps;
+    normalizations.push(...normalized.reductions.map(reduction=>({...reduction,source:source.id})));
     for(const requested of requestedSteps){
       const result=executePhysicalPlan(state,source.text,{version:2,mode:'attempt',clauses:{[source.id]:'attempt'},steps:[requested]},
         {sources:[source.text]},options,interpretIntent(state,source.text));
@@ -1134,11 +1139,15 @@ function executeSourceTurn(previous,raw,plan,sources,options){
     }
     if(stopped)break;
   }
-  const completedClauses=clauseResults.filter(clause=>clause.succeeded&&clause.disposition!=='constraint').length;
+  const completedSourceIds=sources.filter(source=>{
+    const results=clauseResults.filter(clause=>clause.source===source.id);
+    return results.length&&results.every(clause=>clause.succeeded&&clause.disposition!=='constraint');
+  }).map(source=>source.id);
+  const completedClauses=completedSourceIds.length;
   // A declined first operation is still a clarification, not an empty world
   // event. Once a real prefix was completed, retain that prefix explicitly.
   if(stopped&&!completedClauses&&!steps.length)return recordClarification(previous,raw,outcomes.join('\n\n'),plan);
-  if(stopped&&completedClauses)outcomes.push('The earlier completed parts remain in effect. The remaining parts of your request have not been carried out.');
+  if(stopped&&(completedClauses||steps.some(step=>step.succeeded)))outcomes.push('The earlier completed parts remain in effect. The remaining parts of your request have not been carried out.');
   if(!outcomes.length)outcomes.push('You keep the stated restrictions. They do not perform another action or create a new position, item or promise.');
   const outcome=outcomes.join('\n\n');
   if(outcome.length>4096)return recordClarification(previous,raw,'This combined request needs more response space than one saved turn allows. Please split it into shorter turns; no part of this request has been committed.',plan);
@@ -1149,7 +1158,8 @@ function executeSourceTurn(previous,raw,plan,sources,options){
   const resolvedAction=steps.map(step=>`${step.capability} ${step.resolvedTarget||step.target}`).join('; ');
   const event=recordWorldEvent(state,before,intent,raw,outcome,{resolvedAction,interpretationSource:options.interpretationSource||'source-ordered turn',referenceTrail,speech});
   state.history.push({role:'player',text:raw},{role:'narrator',text:outcome,canonical:outcome});state.history=state.history.slice(-60);
-  return {state,action:raw,resolvedAction:resolvedAction||raw,previousScene:origin.scene,outcome,freeform:false,intent,event,plan,steps,executedSteps:steps.length,completedClauses,clauseResults};
+  return {state,action:raw,resolvedAction:resolvedAction||raw,previousScene:origin.scene,outcome,freeform:false,intent,event,plan,steps,executedSteps:steps.length,completedClauses,completedSourceIds,clauseResults,
+    ...(normalizations.length?{normalizations}:{})};
 }
 
 function deterministicSourcePlan(state,sources){

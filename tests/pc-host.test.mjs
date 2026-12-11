@@ -5,8 +5,9 @@ import {mkdtemp,writeFile,mkdir,symlink,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {createPCHost,PC_LIMITS} from '../pc-host/server.mjs';
-import {newGame,applyAction,actionContext} from '../game.js';
+import {newGame,applyAction,actionContext,sceneKnowledge} from '../game.js';
 import {buildActionPlanPrompt,actionPlanFormat} from '../action-plan.js';
+import {buildNarrationComposition} from '../dm-composition.js';
 
 const answer={model:'qwen3.5:9b',message:{role:'assistant',content:'The iron chain remains attached to the hoist.'},done:true,done_reason:'stop',prompt_eval_count:120,eval_count:18,load_duration:2000000000,prompt_eval_duration:300000000,eval_duration:400000000,total_duration:2700000000};
 const response=value=>new Response(JSON.stringify(value),{headers:{'Content-Type':'application/json'}});
@@ -34,6 +35,18 @@ function rawRequest(base,target,headers={}){
   let body='';res.setEncoding('utf8');res.on('data',chunk=>body+=chunk);res.on('end',()=>resolve({status:res.statusCode,body,headers:res.headers}));
  });req.on('error',reject);req.end();});
 }
+
+test('the production composition schema passes the real host request boundary without expanding its allowlist',async t=>{
+ const fixture=await setup(t),token=await fixture.pair();
+ const turn=applyAction(newGame(),'Approach the bridge');
+ const composition=buildNarrationComposition(turn,sceneKnowledge(turn.state));
+ const result=await fixture.request('/api/dm/generate',{method:'POST',token,body:{messages:composition.messages,...composition.options}});
+ assert.equal(result.status,200);
+ const sent=fixture.calls.find(call=>call.url.endsWith('/api/chat')).payload;
+ assert.equal(sent.options.num_predict,160);assert.equal(sent.options.temperature,0);
+ assert.ok(sent.format.properties.detail_ids);
+ assert.deepEqual(sent.messages,composition.messages,'The complete confirmed outcome and offered cards reach the model unchanged');
+});
 
 test('host defaults to loopback and discovery never waits for an offline model',async t=>{
  const fixture=await setup(t,{fetchImpl:()=>{throw new Error('offline');}});
@@ -76,6 +89,7 @@ test('static routes serve game assets but reject host files, repository data and
  const fixture=await setup(t);
  const index=await fixture.request('/');assert.equal(index.status,200);assert.match(index.headers.get('content-type'),/text\/html/);
  const sources=await fixture.request('/action-sources.js');assert.equal(sources.status,200);assert.match(sources.headers.get('content-type'),/javascript/);
+ const composer=await fixture.request('/dm-composition.js');assert.equal(composer.status,200);assert.match(composer.headers.get('content-type'),/javascript/);
  for(const target of ['/package.json','/.git/config','/pc-host/server.mjs','/pc-host/README.md','/tests/game.test.mjs','/%2e%2e/package.json','/..%5cpackage.json']){
   const result=await rawRequest(fixture.base,target);assert.ok([403,404].includes(result.status),target+': '+result.status);
  }

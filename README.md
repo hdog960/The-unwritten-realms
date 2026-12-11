@@ -6,9 +6,11 @@ A free text RPG, independent of Mythwrought.
 
 [Play the public browser edition](https://hdog960.github.io/The-unwritten-realms/) · [Set up the PC development build](pc-host/README.md)
 
-## v0.8.9 development — Complete questions and instruction boundaries
+## v0.9.0 development — Grounded narration and action recovery
 
 This development branch addresses the missing bridge-chain response, accidental keyword actions, lost conversational obligations, short narration, and the lack of real model-quality evidence. **Production promotion is on hold because action understanding and narration have not passed the full quality gate.** See [the release status and next qualification steps](docs/AI_RELEASE_STATUS.md). The complete World Bible has not been implemented and no tested model is a fully qualified Dungeon Master. The playable proving ground still contains nine locations and the existing moon-beacon quest.
+
+The active v0.9.0 candidate changes PC narration to one structured composition call. The AI selects useful current scene details; the game retains every complete confirmed action and answer, adds only whole authored public details, and keeps the result within the save format's limit. The model's prose freedom is deliberately restricted. Action interpretation can make one correction after a wholly uncommitted invalid proposal, with the original request and all guards intact. Existing physical attempts and completed parts are never replayed. See [the composition design and acceptance boundary](docs/AI_COMPOSITION.md). Fresh native qualification for this candidate is pending.
 
 ### Two free inference paths
 
