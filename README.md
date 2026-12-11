@@ -6,7 +6,15 @@ A free text RPG, independent of Mythwrought.
 
 [Play the public browser edition](https://hdog960.github.io/The-unwritten-realms/) · [Set up the PC development build](pc-host/README.md)
 
-## v0.9.4 development — Carried objects and precise food actions
+## v0.9.5 development — Direct contextual actions
+
+The PC game now carries out a submitted action as soon as its interpretation passes the existing world and source checks. Ordinary travel and supported compound turns no longer stop at a second confirmation screen. Each turn still saves once and supports complete-turn Undo; original wording, questions, promises, costs and restrictions retain their meaning.
+
+Contextual understanding now carries a described landmark into a following instruction, resolves local “there” and route references from established attention, and treats a payment amount as elaboration of one payment. Questions about the toll state the actual remaining balance without spending it. A shared sensory check distinguishes explicit looking or turning to identify a source from hearing alone, while preserving listening-only requests and mechanical operations.
+
+This remains a free local-Qwen, nine-scene development build with bounded authored actions and grounded narration. The [release status](docs/AI_RELEASE_STATUS.md), [continuation handoff](docs/AI_CONTINUATION.md), and [evaluation evidence](docs/ai-evidence/README.md) record the actual tests, native-model results, private installation and remaining limitations. The browser-only 360M adapter retains its separate legacy flow. The complete World Bible and unrestricted generated Dungeon Master experience are not finished.
+
+## v0.9.4 checkpoint — Carried objects and precise food actions
 
 The current development slice makes ordinary object interactions respect the actual item and its owner. Carried equipment has authored inspection details, and the charcoal map can be read wherever it is carried. The map shows the keep, chapel and tower without revealing unread inscriptions or granting travel. Player possessions, Mara’s local charts and unavailable objects keep separate identities, including through follow-up references and save/reload.
 
@@ -38,7 +46,7 @@ World events, explicit promises and witnessed player statements are saved separa
 
 The bridge chain, peg, brake and slab retain their distinct state after negotiation, departure, reload, repair or release. Inspection describes their current state. Shots require owned equipment and ammunition; an ordinary arrow cannot sever sound iron links. Questions, negations, reported speech and conditional plans cannot directly commit embedded attacks or payments. Unsafe fictional actions remain possible when their specific danger has been disclosed and deliberately accepted.
 
-The nine scenes now share a public entity and action catalog. Posture, cover, focus and the opening noise survive saving and reloading. Observation, listening and posture changes work across the current world. The PC interpreter can propose up to four ordered steps; the engine revalidates each one, retains successful earlier steps, and stops on physical obstacles or unavailable targets. Harmless interpreted actions can proceed immediately. Newly interpreted consequential plans show concrete commands for confirmation. Questions, quotations, imagined actions and refusals do not commit their embedded effects.
+The nine scenes now share a public entity and action catalog. Posture, cover, focus and the opening noise survive saving and reloading. Observation, listening and posture changes work across the current world. The PC interpreter can propose up to four ordered steps; the engine revalidates each one, retains successful earlier steps, and stops on physical obstacles or unavailable targets. Since v0.9.5, validated PC plans execute directly from the submitted request. Questions, quotations, imagined actions and refusals do not commit their embedded effects.
 
 Authored operations now declare their actual method, tools, fixed quantities, movement, prerequisites and costs. A proposal cannot silently turn a one-crown offer into a three-crown payment, substitute a sword for a requested branch, or combine opening a hatch with descending. Conversations retain their subject, and nonexecuting model answers are saved as exchanges. These checks are bounded safeguards, not proof of arbitrary language understanding.
 

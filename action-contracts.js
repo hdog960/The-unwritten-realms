@@ -1,5 +1,5 @@
 import {getActionBinding,getSceneAffordances} from './world-affordances.js';
-import {commandHead,explicitExcludedTargets,explicitCoverTargets,sourceConstraints,createSourceClauses,validateSourceContext,validateSourcePlan,sourceDispositionOptions,families,outsideQuotes,namedObjectTargets} from './action-sources.js';
+import {commandHead,classifySourceForm,explicitExcludedTargets,explicitCoverTargets,sourceConstraints,createSourceClauses,validateSourceContext,validateSourcePlan,sourceDispositionOptions,families,outsideQuotes,namedObjectTargets} from './action-sources.js';
 import {canonicalReferenceHistory,resolveActionReference} from './action-references.js';
 
 // This is a bounded source/operation conflict check, not an unrestricted
@@ -287,6 +287,38 @@ function physicalMethodInPerception(state,positive,catalog){
   return false;
 }
 
+function requiresVisualPerception(sourceText,entities){
+  // Infer only an explicit method in a present command, never the identity of
+  // a sound or its target. Reports, questions and quoted/negated alternatives
+  // do not establish a body movement that the player is attempting now.
+  if(classifySourceForm(sourceText,{entities}))return false;
+  const text=clean(outsideQuotes(sourceText)),positive=positiveText(text);
+  const heads=positive.split(/[,;.!?]|\b(?:and(?: then)?|then|but|while)\b/)
+    .map(part=>commandHead(part).replace(/^(?:(?:only|just|merely)\s+)+/,''));
+  const noLooking=/\b(?:without|not|never|avoid(?:ing)?|do not|don't|will not|won't)\s+(?:(?:ever|even|by)\s+)?(?:look(?:ing)?|watch(?:ing)?|see(?:ing)?|open(?:ing)?\s+(?:my|our)\s+eyes)\b/.test(text)||
+    /\b(?:my|our)\s+eyes\s+(?:(?:remain|stay|are|kept)\s+)?(?:closed|shut)\b/.test(positive)||
+    heads.some(head=>/^(?:close|shut)\s+(?:my|our)\s+eyes\b/.test(head));
+  // A source that explicitly requests both senses keeps both choices. The
+  // stepper will still apply this rule separately to other original sources;
+  // an independent listening instruction must not inherit an earlier look.
+  const hearing=heads.some(head=>/^(?:listen(?:ing)?|hear(?:ing)?|cock\s+(?:my|our)\s+ears?)\b/.test(head))||
+    /\bto\s+(?:listen|hear)\b|\b(?:by|through)\s+(?:listening|hearing)\b|\bby\s+ear\b|\b(?:with|using)\s+(?:only\s+)?(?:my|our)\s+ears?\b/.test(positive);
+  if(noLooking||hearing)return false;
+  return heads.some(head=>{
+    // Eyes/gaze name the visual instrument. A head/body turn needs a visual
+    // or source-identification purpose; turning a crank, page, another
+    // person's head or one's attention does not match this body grammar.
+    if(/^(?:turn|direct|shift|cast|fix|train|raise|lift|lower)\s+(?:my|our)\s+(?:eyes|gaze)\b/.test(head))return true;
+    const orientation=/^(?:turn|rotate|pivot|swivel|swing|orient)\b\s*/.exec(head);
+    if(!orientation)return false;
+    let purpose=head.slice(orientation[0].length)
+      .replace(/^(?:(?:my|our)\s+(?:head|body|face)|myself|ourselves)\b\s*/,'')
+      .replace(/^(?:(?:around|round|back|left|right)\s+)*/,'');
+    purpose=purpose.replace(/^towards?\s+[^,;.!?]*?\s+(?=to\s)/,'');
+    return /^to\s+(?:(?:look|see|watch|inspect|examine)\b|identify\s+(?:(?:the|its|that|this)\s+)?(?:source|cause)\b|(?:find out|identify)\s+(?:what|who)\s+(?!(?:to|i|we|you|he|she|they|my|our|his|her|their|the|a|an)\b)[a-z]+\b)/.test(purpose);
+  });
+}
+
 // Conceal is the authored composite of crouching and entering named local
 // cover. Removing its immediately preceding posture-only duplicate changes
 // neither the requested final position nor a consequential operation. This
@@ -328,6 +360,8 @@ export function validateActionRequest(state,sourceText,plan,{discourseReferences
     }
     if(['observe','peek','listen','read'].includes(step?.capability)){
       const catalog=getSceneAffordances(state),target=step.target==='here'?state.scene+'.scene':step.target;
+      if(step.capability==='listen'&&requiresVisualPerception(sourceText,catalog.entities))
+        return denied('You asked to look toward or visually identify the source. Listening alone does not carry out that visual method. No observation or discovery has been made; use an available looking action for the original request.');
       if(explicitExcludedTargets(sourceText,catalog.entities).some(id=>id===step.target||id===target))
         return denied('You explicitly excluded that object or asked to leave it alone. It has not been examined; choose the object you want to attend to.');
       if(physicalMethodInPerception(state,positive,catalog)){
@@ -498,6 +532,8 @@ export function planningRestrictionsFor(context){
   const results=[];
   for(const candidate of possible){
     const rules=[],requirements=[];
+    const visual=requiresVisualPerception(candidate.text,entities);
+    if(visual)requirements.push({forbid:['listen']});
     // This is the same explicit placement used by the execution guard. It
     // does not infer an unfamiliar verb's action family or remove preparatory
     // steps from an unknown compound. The complete source remains available.
@@ -565,6 +601,7 @@ export function planningRestrictionsFor(context){
     }
     if(!rules.length&&!requirements.length)continue;
     const forbidden=pairs.filter(step=>{
+      if(visual&&step.capability==='listen')return true;
       const operation=operations.get(step.capability+'|'+step.target);
       const cost=operation?.amount?.unit==='crowns'?operation.amount.value:0;
       return rules.some(rule=>operationRestriction(step,rule,operation)||rule.type==='maxSpend'&&cost>rule.amount);
