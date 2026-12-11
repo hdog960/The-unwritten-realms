@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "archive": "v095-full-pipeline-evidence.zip",
+  "bytes": 2213914,
+  "sha256": "ed81ff07bc5e69801a97bf14750a16588f20fe5d3df09d170e4635f73d74e74b",
+  "manifestSHA256": "db6758041b6d240776652122b6e43c8535ac69b4d056e8cf58a1c9a9f4ff140e",
+  "members": 74,
+  "readbackHashesVerified": true,
+  "sourceCandidatesVerified": [
+    "16bf410f41f759e822fa1a0f76e83b3d4f0b1dec",
+    "286a8c455365f1f1997047963c064cbd25fa5285",
+    "48fa75422fe6ba85685920bd609243d2567d8b9a"
+  ]
+}
