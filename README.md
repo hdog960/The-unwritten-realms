@@ -10,7 +10,9 @@ A free text RPG, independent of Mythwrought.
 
 The current development slice makes ordinary object interactions respect the actual item and its owner. Carried equipment has authored inspection details, and the charcoal map can be read wherever it is carried. The map shows the keep, chapel and tower without revealing unread inscriptions or granting travel. Player possessions, Mara’s local charts and unavailable objects keep separate identities, including through follow-up references and save/reload.
 
-Consumption now uses the same target, ownership and method checks for direct commands and AI plans. Asking for water, taking food, sharing food, or naming someone else’s food cannot silently consume a different meal or heal through the old resting shortcut. Ambiguous food requests retain the choice; completed earlier steps remain accurate when a later action cannot proceed.
+Consumption now uses the same target, ownership and method checks for direct commands and AI plans. Contextual interpretations can understand unfamiliar eating language without being vetoed by a second rigid command parser. Asking for water, taking food, sharing food, or naming someone else’s food cannot silently consume a different meal or heal through the old resting shortcut. Ambiguous food requests retain the choice; completed earlier steps remain accurate when a later action cannot proceed.
+
+Possessive restrictions distinguish your map from Mara’s charts and pot. Unsupported item transfers give a clear explanation instead of becoming unrelated conversations, and unavailable food or drink retains its specific reason. Giving a warning, description, or careful look remains available to the contextual interpreter.
 
 This remains the free local-Qwen, nine-scene development build. The current deployment, tests, native-model results and remaining acceptance conditions are recorded in [the continuation handoff](docs/AI_CONTINUATION.md) and [release status](docs/AI_RELEASE_STATUS.md). The complete World Bible and unrestricted generated DM prose remain outside this checkpoint.
 

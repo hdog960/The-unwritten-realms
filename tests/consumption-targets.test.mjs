@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,applyAction,applyActionPlan,loadGame} from '../game.js';
 import {AFFORDANCE_SCENES} from '../world-affordances.js';
+import {resolveConsumptionRequest} from '../action-contracts.js';
+import {actionPlanNeedsConfirmation} from '../action-runtime.js';
 
 const at=(scene='camp')=>({...newGame(),scene,hp:10});
 const foodState=state=>({scene:state.scene,hp:state.hp,gold:state.gold,
@@ -27,7 +29,9 @@ test('a named unavailable food, drink, or non-food cannot consume a different av
 test('taking, sharing, or asking about food does not authorize eating it',()=>{
   const state=at();
   for(const input of ['Take the stew','Take my food','Share the stew with Mara',
-    'Pick up my rations to eat later','Ask Mara for some stew','Ask Mara to eat my rations']){
+    'Pick up my rations to eat later','Ask Mara for some stew','Ask Mara to eat my rations',
+    'Share my rations','Drop my rations','Offer my rations','Store my rations',
+    'Pass my rations','Lend my rations','Keep my rations']){
     for(const result of [applyAction(state,input),applyActionPlan(state,input,plan('camp.stew')),
       applyActionPlan(state,input,plan('inventory.dried_rations'))]){
       assert.deepEqual(foodState(result.state),foodState(state),input);
@@ -163,5 +167,97 @@ test('questions, promises, reports, refusals, and conditions containing food act
     'If Mara agrees, I will eat the stew.','I ask Mara whether I can eat my rations.']){
     for(const result of [applyAction(state,input),applyActionPlan(state,input,plan('camp.stew')),
       applyActionPlan(state,input,plan('inventory.dried_rations'))])assert.deepEqual(foodState(result.state),foodState(state),input);
+  }
+});
+
+test('contextual food proposals accept unfamiliar verbs while retaining consequential confirmation',()=>{
+  for(const [input,target,gain] of [
+    ['I tuck into my dried rations.','inventory.dried_rations',5],
+    ['I finish the food from my own pack.','inventory.dried_rations',5],
+    ['I savor her stew.','camp.stew',8],
+    ['I help myself to a bowl of her stew and eat it here.','camp.stew',8]
+  ]){
+    const state=at(),proposed=plan(target);
+    assert.equal(resolveConsumptionRequest(state,input).requested,false,'unfamiliar verbs still need interpretation');
+    assert.deepEqual(foodState(applyAction(state,input).state),foodState(state),'the shortcut cannot infer consumption');
+    assert.equal(actionPlanNeedsConfirmation(state,proposed),true,'the interpreted serving/ration still has consequences');
+    for(const proposal of [proposed,{version:2,mode:'attempt',clauses:{s0:'attempt'},
+      steps:[{source:'s0',capability:'eat',target}]}]){
+      const result=applyActionPlan(state,input,proposal);
+      assert.equal(result.state.hp,state.hp+gain,input);
+      assert.equal(result.state.inventory.includes('Dried rations'),target!=='inventory.dried_rations',input);
+      assert.equal(result.state.flags.stewUsed,target==='camp.stew',input);
+      assert.equal(result.executedSteps,1,input);
+      assert.equal(result.state.turn,state.turn+1,input);
+    }
+  }
+});
+
+test('authored descriptors and carried ownership coexist with an independently owned excluded object',()=>{
+  const state=at(),input="Eat the dried food from my own pack; leave Mara's pot alone.";
+  const proposed={version:2,mode:'attempt',clauses:{s0:'attempt',s1:'constraint'},
+    steps:[{source:'s0',capability:'eat',target:'inventory.dried_rations'}]};
+  const result=applyActionPlan(state,input,proposed);
+  assert.equal(result.state.hp,state.hp+5);
+  assert.equal(result.state.inventory.includes('Dried rations'),false);
+  assert.equal(result.state.flags.stewUsed,false,'the other owned object stays untouched');
+  assert.equal(result.executedSteps,1);
+  assert.equal(result.state.turn,state.turn+1);
+  const wrong=applyActionPlan(state,input,{...proposed,steps:[{...proposed.steps[0],target:'camp.stew'}]});
+  assert.deepEqual(foodState(wrong.state),foodState(state),'the model cannot swap that identity');
+});
+
+test('unfamiliar food wording cannot bypass explicit identity, portion, ownership, or method conflicts',()=>{
+  const state=at();
+  for(const input of [
+    'I savor some water.','I finish the bread.','I savor my sword.',
+    'I finish poisoned rations.',"I savor Mara's rations.","I savor Gorren's stew.",
+    'I finish two servings of stew.','I savor a spoonful of stew.',
+    'I help myself to her stew for later.',
+    'I savor my rations without swallowing them.',
+    'I finish the stew but leave it untouched.',
+    'I finish the stew while handing my rations to Mara.',
+    'I help myself to a bowl of her stew and give it to Mara.'
+  ])for(const target of ['camp.stew','inventory.dried_rations']){
+    const result=applyActionPlan(state,input,plan(target));
+    assert.deepEqual(foodState(result.state),foodState(state),input+' -> '+target);
+  }
+  const absent=at('forest');absent.inventory=absent.inventory.filter(item=>item!=='Dried rations');
+  for(const [input,target] of [['I finish my rations.','inventory.dried_rations'],['I savor her stew.','camp.stew']])
+    assert.deepEqual(foodState(applyActionPlan(absent,input,plan(target)).state),foodState(absent));
+});
+
+test('interpreted consumption executes against the actual intermediate inventory and stops on an exhausted target',()=>{
+  const state=at(),requests=['I finish my rations.','I savor her stew.','I finish my rations.'];
+  const result=applyActionPlan(state,requests.join(' '),ordered(requests,
+    ['inventory.dried_rations','camp.stew','inventory.dried_rations']));
+  assert.equal(result.state.hp,state.hp+13);
+  assert.equal(result.state.inventory.includes('Dried rations'),false);
+  assert.equal(result.state.flags.stewUsed,true);
+  assert.equal(result.executedSteps,2);
+  assert.equal(result.state.turn,state.turn+1);
+  assert.match(result.outcome,/earlier completed parts remain in effect|no longer available/i);
+});
+
+test('food recovery retains the shared physical-action housekeeping',()=>{
+  const state=at('bridge');state.flags.ogreDistracted=true;
+  for(const result of [applyAction(state,'Eat my rations.'),
+    applyActionPlan(state,'I finish my rations.',plan('inventory.dried_rations'))]){
+    assert.equal(result.state.hp,state.hp+5);
+    assert.equal(result.state.flags.ogreDistracted,false,'healing still ends the existing brief distraction');
+    assert.equal(result.state.inventory.includes('Dried rations'),false);
+    assert.equal(result.state.turn,state.turn+1);
+  }
+});
+
+test('unavailable samples expose a useful consumption refusal without becoming an eating command',()=>{
+  const state=at();
+  for(const input of ['I take a sip of water, without having any of the stew.',
+    'Have a taste of some water.','Take a bite of my rations.']){
+    const admission=resolveConsumptionRequest(state,input);
+    assert.equal(admission.requested,true,input);
+    assert.equal(admission.allowed,false,input);
+    assert.match(admission.reason,/food or drink|sample|portion/i,input);
+    assert.deepEqual(foodState(applyAction(state,input).state),foodState(state),input);
   }
 });

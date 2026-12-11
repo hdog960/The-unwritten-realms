@@ -1,6 +1,6 @@
 // Resolve ordinary references from public identity and canonical attention,
 // never from generated prose, guessed gender, or unavailable world entities.
-import {commandHead,families,sourceConstraints,explicitExcludedTargets} from './action-sources.js';
+import {commandHead,families,sourceConstraints,explicitExcludedTargets,objectOwnership} from './action-sources.js';
 
 const normalize=value=>String(value).toLowerCase().replace(/[’‘]/g,"'");
 const escape=value=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -100,17 +100,14 @@ function ownedPerceptionReference(context,text,capability,{namedTargets=false}={
   if(leadingReference&&(!['her','this','that'].includes(leadingReference[1])||!leadingReference[2]||
     OBJECT_BOUNDARIES.has(leadingReference[2])||leadingReference[2].endsWith('ly')))return null;
   if(capability==='read')phrase=phrase.replace(/^(?:(?:the|some)\s+)?(?:words|text|writing|markings|letters|inscriptions|notes|runes)\s+(?:on|in)\s+/,'');
-  const carried=/^(?:my|our)\s+/.test(phrase)||/\b(?:in|inside|from)\s+(?:my|our)\s+(?:pack|backpack|bag|inventory)\b/.test(phrase);
   // A player's body, viewpoint and position are not entries in their pack.
   // In particular, peeking one's head out must retain its sensory referent.
-  if(/^(?:my|our)\s+(?:head|body|face|eyes?|ears?|hands?|feet|posture|position|cover|surroundings)\b/.test(phrase))return null;
-  const ownerPrefix=/^(?:my|our)\s+/.test(phrase)?null:phrase.match(/^(?:the\s+)?(his|her|their|[a-z]+(?:\s+[a-z]+)?'s)\s+/)?.[1];
-  let stripped=phrase.replace(/^(?:(?:my|our|the|a|an|this|that)\s+)+/,'');
-  if(ownerPrefix)stripped=stripped.replace(/^(?:his|her|their|[a-z]+(?:\s+[a-z]+)?'s)\s+/,'');
-  stripped=stripped
-    .replace(/\s+(?:in|inside|from)\s+(?:my|our)\s+(?:pack|backpack|bag|inventory)\b.*$/,'')
+  if(/^(?:my|our)\s+(?:own\s+)?(?:head|body|face|eyes?|ears?|hands?|feet|posture|position|cover|surroundings)\b/.test(phrase))return null;
+  const ownership=objectOwnership(context.entities||[],phrase
     .replace(/\s+(?:with|using|without|beside|near|behind|under|above|below|toward|towards|before|after)\b.*$/,'')
-    .replace(/\s+(?:again|now|instead|carefully|closely|briefly|quietly|slowly)$/,'').trim();
+    .replace(/\s+(?:again|now|instead|carefully|closely|briefly|quietly|slowly)$/,'').trim());
+  const carried=ownership.selfNamed,ownerPrefix=ownership.word;
+  let stripped=ownership.name;
   if(!stripped||/^(?:it|them|him|her|this|that|here|there)$/.test(stripped))return null;
   const routeNamed=namedPerception&&/\s+route$/.test(stripped);
   if(routeNamed)stripped=stripped.replace(/\s+route$/,'');
@@ -133,19 +130,12 @@ function ownedPerceptionReference(context,text,capability,{namedTargets=false}={
       namedPerception&&!ownerPrefix?'No current public object matches that named target. No other object has been substituted for it.':
       'No current public object establishes that named possession. Your carried item has not been substituted for it.'});
   if(!carried&&!inventoryMatches.length&&!namedPerception)return null;
-  if(carried&&ownerPrefix)return {status:'ambiguous',kind:'owned-item',candidates:[],reason:'The object has conflicting ownership descriptions. Name which possession you mean.'};
+  if(ownership.status==='ambiguous')return {status:'ambiguous',kind:'owned-item',candidates:[],reason:'The owner of that possession is not uniquely established. Name whose object you mean.'};
+  if(ownership.status==='missing')return missing();
   let candidates=matches.map(match=>match.entity);
   if(carried)candidates=candidates.filter(inventoryScope);
-  else if(ownerPrefix){
-    const ownerName=ownerPrefix.replace(/'s$/,'');
-    const owners=entities.filter(entity=>person(entity)&&
-      (ownerPrefix==='his'?entity.pronouns?.includes('him'):
-        ownerPrefix==='her'?entity.pronouns?.includes('her'):
-        ownerPrefix==='their'?entity.pronouns?.includes('them'):
-        entity.aliases?.some(alias=>normalize(alias)===ownerName)));
-    const ownerIds=new Set(owners.map(entity=>entity.id));
-    candidates=candidates.filter(entity=>!inventoryScope(entity)&&ownerIds.has(entity.owner));
-  }else if(candidates.length===1&&!namedPerception)return null;
+  else if(ownerPrefix)candidates=candidates.filter(entity=>!inventoryScope(entity)&&entity.owner===ownership.owner);
+  else if(candidates.length===1&&!namedPerception)return null;
   if(!candidates.length)return missing();
   if(candidates.length!==1)return {status:'ambiguous',kind:'owned-item',candidates:candidates.map(entity=>entity.id),
     reason:'That name identifies both a carried item and another object here. Specify whose object you mean.'};

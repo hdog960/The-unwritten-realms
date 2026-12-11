@@ -52,6 +52,7 @@ function laterRevocation(state,sources,plan){
 
 export function bindActionSources(state,raw,intent,plan,{classify}={}){
   if(typeof raw!=='string'||!raw.trim()||!plan||!Array.isArray(plan.steps))return deny('The complete request and its proposed steps are needed before acting.');
+  const entities=getSceneAffordances(state).entities;
   if(plan.version===2){
     let sources;
     try{sources=createSourceClauses(raw,{entities:getSceneAffordances(state).entities});}
@@ -79,7 +80,7 @@ export function bindActionSources(state,raw,intent,plan,{classify}={}){
         continue;
       }
       const source=leadingConstraint?leadingConstraint+'; '+text:text;
-      immediate.push({text:source,families:families(text)});leadingConstraint='';
+      immediate.push({text:source,families:families(text,{entities})});leadingConstraint='';
     }
   }
   if(leadingConstraint&&!immediate.length)immediate.push({text:leadingConstraint,families:null});

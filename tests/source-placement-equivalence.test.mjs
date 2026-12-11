@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,applyActionPlan,actionContext} from '../game.js';
 import {parseActionPlan,uncommittedPlanFeedback} from '../action-plan.js';
-import {normalizeSourcePlacement} from '../action-contracts.js';
+import {normalizeSourcePlacement,planningRestrictionsFor} from '../action-contracts.js';
 import {materialSnapshot} from '../world-memory.js';
 
 const at=scene=>({...newGame(),scene});
@@ -45,6 +45,10 @@ test('original refusals and object constraints are validated before any equivale
   assert.equal(denied.executedSteps,0);assert.deepEqual(materialSnapshot(denied.state),materialSnapshot(state));
   assert.match(denied.outcome,/explicitly refused|conflicts/i);
   const untouched=raw.replace(/\.$/,' without touching the reeds.');
+  const restrictions=planningRestrictionsFor(actionContext(state,untouched))[0];
+  assert.deepEqual(restrictions.restrictions.find(rule=>rule.doNotTouch),{doNotTouch:['valley.reeds','valley.cover']});
+  assert.ok(restrictions.forbidden.some(item=>item.capability==='conceal'&&item.target==='valley.cover'));
+  assert.ok(!restrictions.forbidden.some(item=>item.capability==='observe'&&item.target==='valley.reeds'));
   const blocked=applyActionPlan(state,untouched,plan({s0:'attempt'},pair));
   assert.equal(blocked.executedSteps,0);assert.deepEqual(materialSnapshot(blocked.state),materialSnapshot(state));
   assert.match(blocked.outcome,/not to touch|manipulate/i);

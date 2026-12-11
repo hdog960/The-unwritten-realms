@@ -1,5 +1,5 @@
 import {getActionBinding,getSceneAffordances} from './world-affordances.js';
-import {commandHead,explicitExcludedTargets,explicitCoverTargets,sourceConstraints,createSourceClauses,validateSourceContext,validateSourcePlan,sourceDispositionOptions,families,outsideQuotes} from './action-sources.js';
+import {commandHead,explicitExcludedTargets,explicitCoverTargets,sourceConstraints,createSourceClauses,validateSourceContext,validateSourcePlan,sourceDispositionOptions,families,outsideQuotes,namedObjectTargets} from './action-sources.js';
 import {canonicalReferenceHistory,resolveActionReference} from './action-references.js';
 
 // This is a bounded source/operation conflict check, not an unrestricted
@@ -19,35 +19,61 @@ function positiveText(text){
   return text.replace(/\b(?:without|do not|don't|will not|won't|never|not)\b[^,;.]*?(?=[,;.]|\b(?:but|instead|then)\b|$)/g,' ');
 }
 
-// Resolve the complete object of an explicit consumption command against the
-// same public catalog used by the planner. A verb or a food word somewhere in
-// a sentence is not an item identity. Unknown qualifiers, quantities, owners,
-// and methods remain unresolved instead of selecting a convenient food.
+// The direct path recognizes an explicit consumption operation. A contextual
+// plan can interpret an unfamiliar operative verb, but still has to agree with
+// the complete named object, ownership, quantity and method in the source.
+// Neither path chooses a convenient food merely because one is available.
 export function resolveConsumptionRequest(state,sourceText){
+  return consumptionRequest(state,sourceText);
+}
+function consumptionRequest(state,sourceText,{proposed=false}={}){
   const text=clean(unquoted(String(sourceText))),positive=positiveText(text);
   const head=commandHead(positive).trim();
-  const action=head.match(/^(eat|consume|chew|drink|taste|sip|nibble)\b\s*(.*)$/);
-  const reject=reason=>({requested:!!action,allowed:false,target:null,reason});
-  if(!action)return reject('Eating requires an immediate request to consume that food. Taking, sharing, asking, and describing food do not consume it.');
-  if(['taste','sip','nibble'].includes(action[1])||/\bpartially\b/.test(positive))
-    return reject('A small sample does not authorize consuming a whole ration or serving. That portion has no established resolution; no food or health has changed.');
+  const action=head.match(/^(eat|consume|chew|drink|taste|sip|nibble)\b\s*(.*)$/)||
+    head.match(/^(?:take|have)\s+(?:(?:a|one|some)\s+)?(sip|taste|nibble|bite)\b\s*(?:of\s+)?(.*)$/);
+  const reject=reason=>({requested:!!action||proposed,allowed:false,target:null,reason});
+  const unrelated='Taking, storing, sharing, asking about, or describing food does not consume it. That different action has not been replaced with eating.';
+  if(!action&&!proposed)return reject(unrelated);
   const catalog=getSceneAffordances(state),entities=catalog.entities;
+  const family=proposed?families(sourceText,{entities}):null;
+  if(family&&!family.includes('eat'))return reject(unrelated);
+  // These known possession methods may have no executable world operation,
+  // but their absence must not make them eligible for a food substitution.
+  if(proposed&&/^(?:share|give|lend|hand|offer|donate|pass|drop|store|stow|save|keep|pack|carry|put|set)\b/.test(head))
+    return reject(unrelated);
+  // With a model proposal, the unknown first verb supplies meaning through
+  // the normal interpretation/confirmation flow. Strip only grammatical
+  // particles and a reflexive subject before the object; never search farther
+  // along a sentence for a convenient food word or ignore an unknown noun.
+  let object=action?.[2];
+  if(object===undefined)object=head.replace(/^[\p{L}-]+\s+/u,'')
+    .replace(/^(?:(?:myself|ourselves)\s+)?(?:(?:to|into|on|of|off|up|down|at|in)\s+)*/,'');
   // Ordered source slices retain their trailing connector so their exact
   // bytes still cover the original input. It is punctuation, not the object.
-  let phrase=action[2].trim().replace(/(?:[,;]\s*|\s+)(?:and then|then|and)\s*$/,'')
+  let phrase=object.trim().replace(/(?:[,;]\s*|\s+)(?:and then|then|and)\s*$/,'')
     .replace(/[.!?,;]+$/,'').trim();
   // Remove only a complete recognized restriction. An unresolved simultaneous
   // action (for example, handing another item away) must not disappear here.
   const modifier=phrase.match(/\s*[,;]?\s+\b(?:while|but)\s+(.*)$/);
   if(modifier&&sourceConstraints(modifier[1],{entities}).complete)
     phrase=phrase.slice(0,modifier.index).trim();
+  // An unfamiliar leading expression may explicitly finish with consuming
+  // that same object. This is one operation, not permission to drop another
+  // physical action. The local pronoun is checked against the named identity.
+  const elaboration=proposed&&!action?phrase.match(/\s+(?:and(?:\s+then)?|then)\s+(?:(?:i|we)\s+)?(eat|consume|chew|drink)\s+(it|them)(?:\s+(?:here|right now|now))?$/):null;
+  if(elaboration)phrase=phrase.slice(0,elaboration.index).trim();
   phrase=phrase.replace(/\s+(?:again|right now|now|here)[.!?,;]*$/,'').trim();
   // The established rations interaction treats this ordinary indefinite
   // wording as its one authored ration, not as a new fractional inventory.
   phrase=phrase.replace(/^some\s+of\s+/,'');
   let owner=null;
-  const carried=phrase.match(/\s+(?:from|in|out of)\s+(?:my|our)\s+(?:pack|backpack|bag)$/);
+  const carried=phrase.match(/\s+(?:from|in|inside|out of)\s+(?:my|our)\s+(?:own\s+)?(?:pack|backpack|bag|inventory)$/);
   if(carried){owner='self';phrase=phrase.slice(0,carried.index).trim();}
+  // A bowl/serving names the authored whole unit. Unwrap it before resolving
+  // its owner's name, so a serving of her stew retains the same possession.
+  phrase=phrase.replace(/^(?:(?:some|the|a|an|this|that|these|those)\s+)+/,'')
+    .replace(/^(?:one|1)\s+/,'')
+    .replace(/^(?:bowl|serving|portion)\s+of\s+(?:the\s+)?/,'').trim();
   if(/^(?:my|our)\s+/.test(phrase)){owner='self';phrase=phrase.replace(/^(?:my|our)\s+(?:own\s+)?/,'');}
   else {
     const possessive=phrase.match(/^(?:(?:the\s+)?([\p{L} -]+)'s|(her|his|their))\s+/u);
@@ -73,16 +99,38 @@ export function resolveConsumptionRequest(state,sourceText){
     candidates=entities.filter(entity=>entity.visible&&entity.id===reference.target);
   }else candidates=entities.filter(entity=>entity.visible&&
     (!owner||(entity.owner||(entity.id.startsWith('inventory.')?'self':null))===owner)&&
-    [entity.label,...(entity.aliases||[])].some(alias=>clean(alias)===phrase));
+    [entity.label,...(entity.aliases||[])].some(alias=>{
+      const name=clean(alias);
+      if(name===phrase)return true;
+      // Descriptor+noun composition must come from that object's authored
+      // name. "Dried food" identifies dried rations; an unknown condition
+      // such as poisoned food cannot acquire the same consumption effect.
+      if(!phrase.endsWith(' '+name))return false;
+      const descriptors=phrase.slice(0,-name.length).trim().split(/\s+/);
+      const known=new Set(clean(entity.label).replace(/[^\p{L}\p{N} -]/gu,' ').split(/\s+/));
+      return descriptors.length>0&&descriptors.every(word=>known.has(word));
+    }));
   if(candidates.length!==1)return {...reject(candidates.length>1?
     'More than one available item matches that food request. Name which food you want to consume; none has been selected for you.':
-    'No available food matches that complete request and ownership here or in your pack. Nothing has been consumed and your health is unchanged.'),
+    'No available food or drink matches that complete request and ownership here or in your pack. Nothing has been consumed and your health is unchanged.'),
     deferred:/\b(?:and|then|while)\b/.test(phrase)};
   const target=candidates[0];
   if(!target.capabilities.includes('eat'))
     return reject('That object has no established eating interaction. It has not been replaced with another item, and your health is unchanged.');
-  if(action[1]==='drink'&&target.id!=='camp.stew')
+  // One authored ration or serving is indivisible. A model cannot turn a
+  // sample, fractional amount or multiple portions into that complete unit.
+  if(['taste','sip','nibble','bite'].includes(action?.[1])||
+    /\b(?:partially|partly|half|quarter|fraction|sip|sips|taste|nibble|nibbles|bite|bites|mouthful|mouthfuls|spoonful|spoonfuls)\b|\b(?:a\s+little|a\s+bit|part\s+of)\b/.test(positive)||
+    /\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|several|multiple|few|couple)\b/.test(positive)||
+    [...positive.matchAll(/\b\d+(?:[./]\d+)?\b/g)].some(match=>Number(match[0])!==1))
+    return reject('A sample or a different quantity does not authorize consuming one whole ration or serving. That portion has no established resolution; no food or health has changed.');
+  if((action?.[1]==='drink'||elaboration?.[1]==='drink')&&target.id!=='camp.stew')
     return reject('That food has no established drinking interaction. No item has been substituted or consumed, and your health is unchanged.');
+  if(elaboration){
+    const reference=resolveActionReference({...catalog,focus:target.id,referenceHistory:[target.id]},'Eat '+elaboration[2],{capability:'eat'});
+    if(reference.status!=='resolved'||reference.target!==target.id)
+      return reject('That food reference does not identify the named serving or ration. Nothing has been consumed.');
+  }
   // Keep negative methods and object restrictions after extracting the
   // positive target. Their local pronouns refer to that named food; they must
   // not vanish when the direct path uses the same operation as a model plan.
@@ -264,7 +312,7 @@ export function validateActionRequest(state,sourceText,plan){
   const text=clean(unquoted(sourceText)),positive=positiveText(text),movement=movementConstraint(state,text);
   for(const step of plan.steps){
     if(step?.capability==='eat'){
-      const consumption=resolveConsumptionRequest(state,sourceText);
+      const consumption=consumptionRequest(state,sourceText,{proposed:true});
       if(!consumption.allowed)return denied(consumption.reason);
       if(consumption.target!==step.target)
         return denied('That request identifies a different food from the proposed action. No food has been substituted or consumed, and your health is unchanged.');
@@ -319,28 +367,27 @@ const POSTURES={stand:'standing',crouch:'crouched',lie_down:'prone',conceal:'cro
 const constraintFailure=reason=>({allowed:false,reason,rules:[],summary:[]});
 const constraintName=text=>clean(text).trim().replace(/^(?:(?:the|a|an|my|this|that|these|those|current)\s+)+/,'').replace(/[.!?]+$/,'');
 const escapeConstraint=text=>text.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-function restrictionTargets(state,phrase,{exact=true,allowRoutes=false}={}){
-  return catalogRestrictionTargets(getSceneAffordances(state).entities,phrase,{exact,allowRoutes});
-}
 function catalogRestrictionTargets(entities,phrase,{exact=true,allowRoutes=false}={}){
-  const text=constraintName(phrase),matches=[];
-  for(const entity of entities){
-    if(!entity.visible||['context','scene','environment','self'].includes(entity.kind)||entity.kind==='route'&&!allowRoutes)continue;
-    for(const alias of entity.aliases||[]){
-      const name=constraintName(alias);
-      if(exact?text===name:new RegExp('(?<![\\p{L}\\p{N}_])'+escapeConstraint(name)+'(?![\\p{L}\\p{N}_])','u').test(text))matches.push({id:entity.id,length:name.length});
-    }
-  }
-  const longest=Math.max(0,...matches.map(match=>match.length));
-  return [...new Set(matches.filter(match=>match.length===longest).map(match=>match.id))];
+  const resolved=namedObjectTargets(entities,phrase,{exact,allowRoutes});
+  return resolved.status==='resolved'?resolved.targetIds:[];
 }
 function excludedTargets(entities,rule){
-  return rule.targetKind==='route'?entities.filter(entity=>entity.visible&&entity.kind==='route').map(entity=>entity.id):
-    catalogRestrictionTargets(entities,rule.name,{allowRoutes:true});
+  if(rule.targetKind==='route')return entities.filter(entity=>entity.visible&&entity.kind==='route').map(entity=>entity.id);
+  const resolved=namedObjectTargets(entities,rule.name,{allowRoutes:true});
+  if(resolved.status==='resolved')return resolved.targetIds;
+  // A named obstruction and the cover operation offered under that same
+  // catalog name must both remain excluded. This is not a choice between
+  // distinct possessions: require exactly one object and one cover with the
+  // same established owner. Other ambiguous names still need clarification.
+  const candidates=entities.filter(entity=>resolved.targetIds.includes(entity.id));
+  return candidates.length===2&&candidates.some(entity=>entity.kind==='object')&&
+    candidates.some(entity=>entity.kind==='cover')&&candidates[0].owner===candidates[1].owner?resolved.targetIds:[];
 }
 function restrictionCover(entities,coverId,name){
   const covers=entities.filter(entity=>entity.visible!==false&&entity.kind==='cover');
-  const targets=name===undefined?[]:catalogRestrictionTargets(entities,name).filter(id=>covers.some(entity=>entity.id===id));
+  // The restriction itself asks for cover, so an obstruction and the cover
+  // relation it provides are not competing ordinary-object interpretations.
+  const targets=name===undefined?[]:namedObjectTargets(entities,name).targetIds.filter(id=>covers.some(entity=>entity.id===id));
   if(name!==undefined&&targets.length!==1)return {targets,reason:'The cover named in your restriction is not uniquely established here. No other obstruction has been substituted for it.'};
   const cover=covers.find(entity=>entity.id===coverId);
   if(!cover)return {targets,reason:'You have no established cover to preserve. This restriction cannot make you hidden by itself.'};
@@ -468,8 +515,13 @@ export function planningRestrictionsFor(context){
       if(source.guard==='cancel'&&!specs.length&&parsed.explicitTurn){
         const command=commandHead(parsed.body).replace(/^(?:do not|don't|never|will not|won't|refuse to|avoid)\s+/,'');
         const capabilities=families(command);
-        if(capabilities)specs=[{type:'forbidAction',capabilities,
-          targetIds:catalogRestrictionTargets(entities,command,{exact:false,allowRoutes:capabilities.includes('move')}),explicitTurn:true}];
+        if(capabilities){
+          const targets=namedObjectTargets(entities,command,{exact:false,allowRoutes:capabilities.includes('move')});
+          // An unresolved owner is not a targetless ban on every other
+          // person's object. Execution asks for the missing identity instead.
+          if(targets.status==='ambiguous'||targets.explicitOwner&&targets.status!=='resolved')continue;
+          specs=[{type:'forbidAction',capabilities,targetIds:targets.targetIds,explicitTurn:true}];
+        }
       }
       for(const spec of specs){
         let previous;
@@ -561,7 +613,10 @@ export function compileTurnConstraints(initial,raw,sources,plan){
       const command=commandHead(parsed.body).replace(/^(?:do not|don't|never|will not|won't|refuse to|avoid)\s+/,'');
       const deniedFamilies=families(command);
       if(!deniedFamilies)return constraintFailure('A restriction in your request has no established scope or target yet. Please make it explicit before the combined turn proceeds.');
-      specs=[{type:'forbidAction',capabilities:deniedFamilies,targetIds:restrictionTargets(initial,command,{exact:false,allowRoutes:deniedFamilies.includes('move')}),explicitTurn:true}];
+      const targets=namedObjectTargets(getSceneAffordances(initial).entities,command,{exact:false,allowRoutes:deniedFamilies.includes('move')});
+      if(targets.status==='ambiguous'||targets.explicitOwner&&targets.status!=='resolved')
+        return constraintFailure('The object or owner in your restriction is not uniquely established here. No other possession has been substituted for it.');
+      specs=[{type:'forbidAction',capabilities:deniedFamilies,targetIds:targets.targetIds,explicitTurn:true}];
     }
     for(const spec of specs){
       const scope=restrictionScope(spec,standalone,previous,source);

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {newGame,applyAction,applyActionPlan,actionContext,loadGame} from '../game.js';
 import {resolveActionReference} from '../action-references.js';
 import {naturalActionPlan} from '../action-runtime.js';
+import {objectOwnership,namedObjectTargets,explicitExcludedTargets} from '../action-sources.js';
+import {planningRestrictionsFor,compileTurnConstraints} from '../action-contracts.js';
 
 const mapId='inventory.charcoal_star_map';
 const act=(state,text)=>applyAction(state,text).state;
@@ -13,6 +15,12 @@ const propose=(state,text,capability,id)=>applyActionPlan(state,text,{version:2,
 const world=state=>({scene:state.scene,hp:state.hp,gold:state.gold,inventory:state.inventory,
   hunterMap:state.flags.hunterMap,towerLore:state.flags.towerLore,alignmentLearned:state.flags.alignmentLearned,
   ending:state.flags.ending,stewUsed:state.flags.stewUsed,visited:state.visited});
+const scopedPlan=(state,text,steps)=>{
+  const context=actionContext(state,text);
+  return {context,plan:{version:2,mode:'attempt',
+    clauses:Object.fromEntries(context.sourceClauses.map(source=>[source.id,source.guard||'attempt'])),
+    steps:steps.map(([source,capability,target])=>({source:'s'+source,capability,target}))}};
+};
 
 test('explicit carried ownership distinguishes an inventory map from nearby charts',()=>{
   const before=atCamp();
@@ -177,5 +185,131 @@ test('explicit observation and reading cannot substitute a lore-bearing document
     assert.doesNotMatch(result.outcome,/moonlight opens what iron cannot|copied.*alignment|third moon is marked with a silver ring/i,request);
     if(capability==='observe'&&request==='Examine the lantern')assert.deepEqual(target(result),['tower.lantern']);
     else assert.equal(result.executedSteps,0,request);
+  }
+});
+
+test('owned restrictions and perception use the same current owner identity',()=>{
+  const state=atCamp(),context=actionContext(state);
+  for(const [name,id] of [["Mara's charts",'camp.charts'],['Mara’s map','camp.charts'],
+    ["the hunter's pot",'camp.pot'],['her map','camp.charts'],['my map',mapId],
+    ['our own map',mapId],['the map in my own pack',mapId]]){
+    assert.deepEqual(namedObjectTargets(context.entities,name).targetIds,[id],name);
+    assert.equal(resolveActionReference(context,'Inspect '+name,{capability:'observe',namedTargets:true}).target,id,name);
+    assert.deepEqual(explicitExcludedTargets('Inspect the fire, not '+name,context.entities),[id],name);
+  }
+  const read=propose(state,'Read the map in my own pack','read',mapId);
+  assert.deepEqual(target(read),[mapId]);assert.deepEqual(world(read.state),world(state));
+});
+
+test('Mara chart restrictions filter proposed attention while permitting the carried map read',()=>{
+  const before=atCamp(),text="Read my map, leaving Mara's charts alone.";
+  const {context,plan}=scopedPlan(before,text,[[0,'read',mapId]]);
+  const restrictions=planningRestrictionsFor(context);
+  assert.deepEqual(restrictions[0].restrictions,[{leaveAlone:['camp.charts']}]);
+  assert.ok(restrictions[0].forbidden.some(step=>step.capability==='observe'&&step.target==='camp.charts'));
+  assert.ok(!restrictions[0].forbidden.some(step=>step.target===mapId));
+  for(const result of [applyActionPlan(before,text,plan),applyAction(before,'Read my map')]){
+    assert.equal(result.executedSteps,1,result.outcome);assert.deepEqual(target(result),[mapId]);
+    assert.match(result.outcome,/Ashen Keep.*Sunken Chapel.*Starwatch Tower/);
+    assert.deepEqual(world(result.state),world(before));
+  }
+  const extra={...plan,steps:[...plan.steps,{source:'s0',capability:'observe',target:'camp.charts'}]};
+  const blocked=applyActionPlan(before,text,extra);
+  assert.equal(blocked.executedSteps,0);assert.deepEqual(world(blocked.state),world(before));
+  assert.deepEqual(blocked.state.memory,before.memory);
+  // Deterministic replay of the known failed source wording: the second
+  // source must read the established carried referent while keeping position.
+  const recorded="I want to make sense of the charcoal map I'm carrying. Read it where I stand, leaving Mara's charts alone.";
+  const known=scopedPlan(before,recorded,[[0,'read',mapId],[1,'read',mapId]]);
+  const repeated=applyActionPlan(before,recorded,known.plan);
+  assert.equal(repeated.executedSteps,2,repeated.outcome);assert.deepEqual(target(repeated),[mapId,mapId]);
+  assert.deepEqual(world(repeated.state),world(before));
+  assert.equal(repeated.state.flags.posture,before.flags.posture);
+});
+
+test('a restriction on my map never excludes Mara charts with the same map alias',()=>{
+  const before=atCamp();
+  for(const text of ["Inspect Mara's charts, not my map.","Inspect Mara's charts, leaving my map alone."]){
+    const {plan}=scopedPlan(before,text,[[0,'observe','camp.charts']]);
+    const result=applyActionPlan(before,text,plan);
+    assert.equal(result.executedSteps,1,text+' '+result.outcome);
+    assert.deepEqual(target(result),['camp.charts']);assert.deepEqual(world(result.state),world(before));
+    assert.doesNotMatch(result.outcome,/You spread out your charcoal map/);
+  }
+  const text="Leave my map alone. Inspect Mara's charts.",{context,plan}=scopedPlan(before,text,[[1,'observe','camp.charts']]);
+  const compiled=compileTurnConstraints(before,text,context.sourceClauses,plan);
+  assert.equal(compiled.allowed,true,compiled.reason);assert.deepEqual(compiled.rules[0].targetIds,[mapId]);
+  const wrong={...plan,steps:[{source:'s1',capability:'read',target:mapId}]};
+  assert.equal(compileTurnConstraints(before,text,context.sourceClauses,wrong).allowed,false);
+});
+
+test('a locally owned pot restriction preserves carried food consumption and excludes only the pot',()=>{
+  const before=atCamp();before.hp=25;
+  const text="Eat my rations; leave Mara's pot alone.",{context,plan}=scopedPlan(before,text,[[0,'eat','inventory.dried_rations']]);
+  assert.deepEqual(planningRestrictionsFor(context)[0].restrictions,[{leaveAlone:['camp.pot']}]);
+  const result=applyActionPlan(before,text,plan);
+  assert.equal(result.executedSteps,1,result.outcome);assert.equal(result.state.hp,30);
+  assert.equal(result.state.inventory.includes('Dried rations'),false);
+  assert.equal(result.state.flags.stewUsed,false);assert.equal(result.state.scene,before.scene);
+  assert.equal(result.state.inventory.includes('Charcoal star map'),true);
+});
+
+test('missing or ambiguous owners and missing carried items cannot bind a different possession',()=>{
+  const before=atCamp(),context=actionContext(before);
+  for(const name of ["Gorren's map",'his map',"Mara's map in my pack"]){
+    assert.notEqual(namedObjectTargets(context.entities,name).status,'resolved',name);
+    const text='Leave '+name+' alone. Read my map.',{context:scoped,plan}=scopedPlan(before,text,[[1,'read',mapId]]);
+    const result=applyActionPlan(before,text,plan);
+    assert.equal(result.executedSteps,0,name);assert.deepEqual(world(result.state),world(before));
+    assert.equal(compileTurnConstraints(before,text,scoped.sourceClauses,plan).allowed,false);
+    assert.deepEqual(planningRestrictionsFor(scoped),[],'an unresolved owner must not create a ban on every map');
+  }
+  const missing=structuredClone(before);missing.inventory=missing.inventory.filter(item=>item!=='Charcoal star map');
+  const text="Leave my map alone. Inspect Mara's charts.",{plan}=scopedPlan(missing,text,[[1,'observe','camp.charts']]);
+  assert.equal(applyActionPlan(missing,text,plan).executedSteps,0);
+  assert.deepEqual(namedObjectTargets(actionContext(missing).entities,'my map').targetIds,[]);
+  const ambiguous=structuredClone(context);
+  ambiguous.entities.push({id:'camp.other',label:'Another hunter',kind:'actor',visible:true,
+    aliases:['hunter'],pronouns:['she','her','they','them']});
+  for(const name of ["the hunter's map",'her map']){
+    assert.equal(objectOwnership(ambiguous.entities,name).status,'ambiguous',name);
+    assert.equal(resolveActionReference(ambiguous,'Read '+name,{capability:'read'}).status,'ambiguous',name);
+  }
+  const generic='Leave the map alone. Inspect the fire.',bound=scopedPlan(before,generic,[[1,'observe','camp.fire']]);
+  assert.equal(compileTurnConstraints(before,generic,bound.context.sourceClauses,bound.plan).allowed,false);
+});
+
+test('whole-turn action refusals retain owner scope instead of becoming bans on every readable item',()=>{
+  const before=atCamp();
+  for(const [restriction,request,capability,id,excluded] of [
+    ["Mara's map",'Read my map','read',mapId,'camp.charts'],
+    ['my map',"Inspect Mara's charts",'observe','camp.charts',mapId]
+  ]){
+    const text='Never read '+restriction+' during this turn. '+request+'.';
+    const {context,plan}=scopedPlan(before,text,[[1,capability,id]]),rules=planningRestrictionsFor(context);
+    assert.deepEqual(rules[0].restrictions[0].targets,[excluded]);
+    assert.ok(!rules[0].forbidden.some(step=>step.target===id));
+    const result=applyActionPlan(before,text,plan);
+    assert.equal(result.executedSteps,1,result.outcome);assert.deepEqual(target(result),[id]);
+  }
+  const text="Never read Gorren's map during this turn. Read my map.",{context,plan}=scopedPlan(before,text,[[1,'read',mapId]]);
+  assert.deepEqual(planningRestrictionsFor(context),[]);
+  assert.equal(applyActionPlan(before,text,plan).executedSteps,0);
+});
+
+test('owner binding preserves attached source scope, protected speech and sequential attention',()=>{
+  const before=atCamp(),text="Read my map, leaving Mara's charts alone. Inspect Mara's charts.";
+  const {context,plan}=scopedPlan(before,text,[[0,'read',mapId],[1,'observe','camp.charts']]);
+  const compiled=compileTurnConstraints(before,text,context.sourceClauses,plan);
+  assert.equal(compiled.allowed,true,compiled.reason);
+  assert.deepEqual(compiled.rules[0].scope,{kind:'source',sourceId:'s0'});
+  const result=applyActionPlan(before,text,plan);
+  assert.equal(result.executedSteps,2,result.outcome);assert.deepEqual(target(result),[mapId,'camp.charts']);
+  assert.equal(result.state.flags.focusId,'camp.charts');assert.deepEqual(world(result.state),world(before));
+  for(const first of ['I say "Leave my map alone throughout this turn."',
+    "I promise Mara to leave her charts alone.","If I return, I will leave Mara's charts alone."]){
+    const protectedText=first+" Inspect Mara's charts.",bound=scopedPlan(before,protectedText,[[1,'observe','camp.charts']]);
+    const restrictions=compileTurnConstraints(before,protectedText,bound.context.sourceClauses,bound.plan);
+    assert.equal(restrictions.allowed,true,first+' '+restrictions.reason);assert.deepEqual(restrictions.rules,[],first);
   }
 });

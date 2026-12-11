@@ -137,12 +137,39 @@ function takesRoute(head){
   const object=/^take\s+(.+?)(?=\s+(?:and|or|but|then|while|to|into|onto|from|of|off|on|at|in|with|for|along|towards?|through|past|under|over|by|beside|near|behind|above|below|between|beyond|around|next to|within|inside|outside)\b|[,;.!?]|$)/.exec(head)?.[1];
   return !!object&&/^(?:(?:the|a|an|this|that|these|those)\s+)?(?:[a-z-]+\s+){0,4}(?:paths?|trails?|roads?|routes?|stairs|stairways?|staircases?|passages?)$/.test(object);
 }
+function transferFamilies(head,entities){
+  const verb=/^(give|lend|hand|donate)\b\s*(?:over\s+)?/.exec(head);
+  if(!verb)return null;
+  // The requested object, rather than a money word elsewhere in the sentence,
+  // distinguishes a transfer. This also leaves "give a description", "give
+  // a warning", and "give my sword a look" open to contextual interpretation.
+  let object=head.slice(verb[0].length).split(/[,;.!?]|\s+(?:not|without|but|while|and|then)\b/)[0].trim();
+  const recipients=[...new Set(['him','her','them','me','us','you',
+    ...entities.filter(entity=>entity?.visible&&entity.kind==='actor')
+      .flatMap(entity=>[entity.label,...entity.aliases||[]]).map(normalized)
+      .flatMap(name=>name.startsWith('the ')?[name]:[name,'the '+name])])]
+    .sort((a,b)=>b.length-a.length);
+  const recipient=recipients.find(name=>object.startsWith(name+' '));
+  if(recipient)object=object.slice(recipient.length).trim();
+  const purpose=/\s+for\s+(.+)$/.exec(object)?.[1];
+  object=object.replace(/\s+(?:to|for)\s+.+$/,'').replace(/\s+over$/,'').trim();
+  const money=/^(?:(?:all|only|exactly|some|the|my|our|a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+){0,4}(?:crowns?|(?:gold\s+)?coins?|gold|money)$/;
+  if(money.test(object))return ['lend','donate'].includes(verb[1])||purpose&&!/^(?:(?:the|his)\s+)?(?:toll|passage|crossing)$/.test(purpose)?['transfer']:['pay'];
+  const physical=entities.filter(entity=>entity?.visible&&['item','object'].includes(entity.kind));
+  const names=physical.flatMap(entity=>[entity.label,...entity.aliases||[]]).map(normalized);
+  const bare=object.replace(/^(?:(?:the|a|an|some|my|our|your|his|her|their|this|that|these|those|own)\s+)+/,'');
+  const known=names.some(name=>bare===name||bare.endsWith(' '+name)&&
+    !/\b(?:of|about|regarding|concerning|on|for|with)\b/.test(bare.slice(0,-name.length)));
+  // Hand/lend/donate with an unknown object remain unresolved. Only a public
+  // physical object supplies the identity needed to prove this operation.
+  return known?['transfer']:null;
+}
 function families(raw,{entities=[]}={}){
   const head=commandHead(raw);
   // An unresolved or coordinated duration activity is not literal payment or
   // item taking. Keep its full compound choice set for contextual planning.
   if(DURATION_ACTIVITY.test(head)||unresolvedPrefixedCompound(raw))return null;
-  const explicit=HEAD_FAMILIES.find(([pattern])=>pattern.test(head))?.[1]||null;
+  const explicit=HEAD_FAMILIES.find(([pattern])=>pattern.test(head))?.[1]||transferFamilies(head,entities);
   const family=explicit?.includes('take')&&takesRoute(head)?['move']:explicit;
   // A posture-only operation would omit the explicitly requested placement.
   // Use the public cover catalog, not scene-specific sentence aliases. The
@@ -277,13 +304,80 @@ export function sourceConstraints(raw,{entities=[]}={}){
 
 export {outsideQuotes,commandHead,families,protectedSource,splitKnownCommands,stayConstraint};
 
+const ordinaryObjectName=value=>normalized(value).replace(/[.!?]+$/,'').trim()
+  .replace(/^(?:(?:the|a|an|this|that|these|those|current)\s+)+/,'');
+const objectOwner=entity=>entity.owner||(entity.id?.startsWith('inventory.')?'self':null);
+const ownerPronouns={his:'him',her:'her',their:'them'};
+
+// A possessive is part of the public object's identity, not a disposable
+// determiner. Resolve its owner before matching objects or capabilities so an
+// absent or ambiguous owner cannot be replaced with a convenient local item.
+export function objectOwnership(entities,raw){
+  let name=ordinaryObjectName(raw),owner=null,word=null,selfNamed=false;
+  const pack=name.match(/\s+(?:in|inside|from|out of)\s+(?:my|our)\s+(?:own\s+)?(?:pack|backpack|bag|inventory)$/);
+  if(pack){owner='self';selfNamed=true;name=name.slice(0,pack.index).trim();}
+  const personal=name.match(/^(my|our)\s+(?:own\s+)?/);
+  const possessive=!personal&&name.match(/^(his|her|their|[\p{L}][\p{L}\p{N} -]*'s)\s+(?:own\s+)?/u);
+  if(personal){owner='self';selfNamed=true;word=personal[1];name=name.slice(personal[0].length);}
+  else if(possessive){
+    word=possessive[1];name=name.slice(possessive[0].length);
+    const ownerName=word.replace(/'s$/,''),pronoun=ownerPronouns[word];
+    const owners=entities.filter(entity=>entity.visible!==false&&['actor','body'].includes(entity.kind)&&
+      (pronoun?entity.pronouns?.includes(pronoun):[entity.label,...entity.aliases||[]].some(alias=>normalized(alias)===ownerName)));
+    if(owners.length!==1)return {name:ordinaryObjectName(name),owner:null,word,selfNamed,explicit:true,
+      status:owners.length?'ambiguous':'missing'};
+    if(owner&&owner!==owners[0].id)return {name:ordinaryObjectName(name),owner:null,word,selfNamed,explicit:true,status:'ambiguous'};
+    owner=owners[0].id;
+  }
+  return {name:ordinaryObjectName(name),owner,word:word||(selfNamed?'my':null),selfNamed,
+    explicit:!!owner,status:owner?'resolved':'none'};
+}
+
+// Exact restrictions and negative object mentions share the same alias and
+// ownership binding. The inexact form is only for an already recognized
+// whole-turn action refusal; each alias keeps its immediately attached owner.
+export function namedObjectTargets(entities,raw,{exact=true,allowRoutes=false}={}){
+  const text=normalized(raw),matches=[];
+  const identity=exact?objectOwnership(entities,text):null;
+  if(identity&&['missing','ambiguous'].includes(identity.status))return {status:identity.status,targetIds:[],explicitOwner:true};
+  const escapeName=value=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  const ownerNames=entities.filter(entity=>entity.visible!==false&&['actor','body'].includes(entity.kind))
+    .flatMap(entity=>[entity.label,...entity.aliases||[]]).filter(Boolean).map(normalized).sort((a,b)=>b.length-a.length);
+  let explicitOwner=!!identity?.explicit||!exact&&/\b(?:my|our|his|her|their|[\p{L}-]+'s)\s+/u.test(text),unresolvedOwner=null;
+  for(const entity of entities){
+    if(entity.visible===false||['context','scene','environment','self'].includes(entity.kind)||entity.kind==='route'&&!allowRoutes)continue;
+    for(const alias of entity.aliases||[]){
+      const name=ordinaryObjectName(alias);if(!name)continue;
+      const occurrences=exact?(identity.name===name?[{index:0,0:name}]:[]):
+        [...text.matchAll(new RegExp('(?<![\\p{L}\\p{N}_])'+escapeName(name)+'(?![\\p{L}\\p{N}_]|\'s\\b)','gu'))];
+      for(const occurrence of occurrences){
+        let binding=identity;
+        if(!exact){
+          const before=text.slice(0,occurrence.index),after=text.slice(occurrence.index+occurrence[0].length);
+          const knownOwner=ownerNames.find(owner=>new RegExp('(?:^|[^\\p{L}\\p{N}_])'+escapeName(owner)+"'s\\s+(?:own\\s+)?$",'u').test(before));
+          const prefix=knownOwner?knownOwner+"'s ":before.match(/\b((?:my|our|his|her|their|[\p{L}-]+'s)\s+(?:own\s+)?)$/u)?.[1]||'';
+          const suffix=after.match(/^\s+(?:in|inside|from|out of)\s+(?:my|our)\s+(?:own\s+)?(?:pack|backpack|bag|inventory)\b/)?.[0]||'';
+          binding=objectOwnership(entities,prefix+name+suffix);
+        }
+        explicitOwner ||= binding.explicit;
+        if(['missing','ambiguous'].includes(binding.status)){unresolvedOwner=binding.status;continue;}
+        if(binding.owner&&objectOwner(entity)!==binding.owner)continue;
+        matches.push({id:entity.id,length:name.length});
+      }
+    }
+  }
+  if(unresolvedOwner)return {status:unresolvedOwner,targetIds:[],explicitOwner:true};
+  const longest=Math.max(0,...matches.map(match=>match.length));
+  const targetIds=[...new Set(matches.filter(match=>match.length===longest).map(match=>match.id))];
+  return {status:targetIds.length===1?'resolved':targetIds.length>1?'ambiguous':unresolvedOwner||'missing',targetIds,explicitOwner};
+}
+
 export function explicitExcludedTargets(raw,entities){
   const text=normalized(outsideQuotes(raw)),nouns=[];
   for(const match of text.matchAll(/\bnot\s+([^,;.!?]+)|\bleav(?:e|ing)\s+([^,;.!?]+?)\s+alone\b/g)){
-    const noun=(match[1]||match[2]).replace(/^(?:(?:the|a|an|my)\s+)+/,'').trim();
-    nouns.push(noun);
+    nouns.push((match[1]||match[2]).trim());
   }
-  return [...new Set(entities.filter(entity=>entity.visible&&entity.aliases?.some(alias=>nouns.includes(normalized(alias)))).map(entity=>entity.id))];
+  return [...new Set(nouns.flatMap(noun=>namedObjectTargets(entities,noun,{allowRoutes:true}).targetIds))];
 }
 
 export const SOURCE_DISPOSITIONS=Object.freeze(['attempt','question','statement','promise','conditional','cancel','constraint','clarify']);

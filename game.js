@@ -5,7 +5,7 @@ export {MAX_SAVE_CHARACTERS} from './world-memory.js';
 import {buildDMPrompt} from './dm-context.js';
 import {getSceneAffordances,getSceneEntity,getActionBinding,currentBellState} from './world-affordances.js';
 import {parseActionPlan} from './action-plan.js';
-import {createSourceClauses,classifySourceForm,isRecallQuestion,isDescriptiveContext,sourceClauseContent,outsideQuotes} from './action-sources.js';
+import {createSourceClauses,classifySourceForm,isRecallQuestion,isDescriptiveContext,sourceClauseContent,outsideQuotes,families} from './action-sources.js';
 import {resolveActionReference} from './action-references.js';
 import {validateActionRequest,compileTurnConstraints,validateTurnConstraints,normalizeSourcePlacement,resolveConsumptionRequest} from './action-contracts.js';
 import {bindActionSources} from './request-scope.js';
@@ -457,6 +457,19 @@ function topicDialogue(s,sourceText){
  if(actor==='mara')s.flags.campMet=true;
  return topic?topic.reply(s):(actor==='mara'?'Mara':'Gorren')+' has no reliable information to give you about that subject. Your question has not changed the world or transferred anything.';
 }
+function consumeEstablishedFood(s,target){
+ if(target==='inventory.dried_rations'){
+  const index=s.inventory.indexOf('Dried rations');
+  if(index<0)return 'You have no dried rations left in your pack. You have not eaten or recovered health.';
+  const gain=Math.min(5,s.maxHp-s.hp);s.inventory.splice(index,1);s.hp+=gain;
+  return 'You eat your dried rations and recover '+gain+' health. The ration is used up and removed from your pack.';
+ }
+ if(target==='camp.stew'&&s.scene==='camp'&&!s.flags.stewUsed){
+  s.flags.stewUsed=true;const healed=Math.min(8,s.maxHp-s.hp);s.hp+=healed;
+  return "Mara serves a bowl of thick stew. You recover "+healed+" health. She says the old keep's lights began glowing when the bell started ringing.";
+ }
+ return 'That food has no available consumption result. Nothing has been consumed and your health is unchanged.';
+}
 function resolveIntent(s,intent,sourceText=intent.normalized){
  const t=intent.normalized;
  if(intent.kind==='cancelled')return 'You choose not to do that. No movement, attack or spending is committed. You remain at '+location(s)+'.';
@@ -494,17 +507,7 @@ function resolveIntent(s,intent,sourceText=intent.normalized){
  const consumption=resolveConsumptionRequest(s,sourceText);
  if(consumption.requested){
   if(!consumption.allowed)return consumption.reason;
-  if(consumption.target==='inventory.dried_rations'){
-   const index=s.inventory.indexOf('Dried rations');
-   if(index<0)return 'You have no dried rations left in your pack. You have not eaten or recovered health.';
-   const gain=Math.min(5,s.maxHp-s.hp);s.inventory.splice(index,1);s.hp+=gain;
-   return 'You eat your dried rations and recover '+gain+' health. The ration is used up and removed from your pack.';
-  }
-  if(consumption.target==='camp.stew'){
-   s.flags.stewUsed=true;const healed=Math.min(8,s.maxHp-s.hp);s.hp+=healed;
-   return "Mara serves a bowl of thick stew. You recover "+healed+" health. She says the old keep's lights began glowing when the bell started ringing.";
-  }
-  return 'That food has no authored consumption result. Nothing has been consumed and your health is unchanged.';
+  return consumeEstablishedFood(s,consumption.target);
  }
  if(s.scene==='bridge'&&/\b(warn|warning)\b/.test(t)&&/\b(ogre|gorren|slab|hoist|chain)\b/.test(t)){
   if(!presentActors(s).includes('ogre'))return 'Gorren is no longer here to hear your warning. '+visibleSceneDetails(s);
@@ -867,8 +870,30 @@ function immediateInput(intent,raw){
   return intent.scoped?intent.scoped.filter(part=>!nonExecutingKinds.has(part.intent.kind)).map(part=>part.text).join('; '):raw;
 }
 
+function knownUnavailableOutcome(state,raw){
+  const context=getSceneAffordances(state),sources=createSourceClauses(raw,{entities:context.entities});
+  for(const [index,source] of sources.entries()){
+    if(source.guard)continue;
+    const command=sourceClauseContent(source,sources[index+1]);
+    let reason=null;
+    if(families(command,{entities:context.entities})?.includes('transfer')&&
+      !context.capabilities.some(capability=>capability.id==='transfer'))
+      reason='Giving or lending items is not supported by the current world rules. You keep your belongings; no item has changed hands and no conversation has been started.';
+    const consumption=resolveConsumptionRequest(state,command);
+    if(!reason&&consumption.requested&&!consumption.allowed&&!consumption.deferred)reason=consumption.reason;
+    if(reason)return reason+(sources.length>1?' No part of this combined request has been carried out.':'');
+  }
+  return null;
+}
+
+function clarificationOutcome(state,raw){
+  const known=knownUnavailableOutcome(state,raw);if(known)return known;
+  const combined=createSourceClauses(raw,{entities:getSceneAffordances(state).entities}).length>1;
+  return (combined?'I need to resolve the unclear part before carrying out this combined request. ':'I need a little more context for that action. ')+freeformOutcome(state,raw);
+}
+
 function recordNonExecutingPlan(previous,raw,plan,{withinTurn=false,semanticText=raw}={}){
-  if(plan.mode==='clarify')return plan.version===2?recordClarification(previous,raw,'I need a little more context for that action. '+freeformOutcome(previous,raw),plan):{...rejectedPlan(previous,raw,'I need a little more context for that action. '+freeformOutcome(previous,raw)),plan};
+  if(plan.mode==='clarify')return plan.version===2?recordClarification(previous,raw,clarificationOutcome(previous,raw),plan):{...rejectedPlan(previous,raw,clarificationOutcome(previous,raw)),plan};
   const state=loadGame(previous),before=materialSnapshot(state);
   const questionText=plan.mode==='question'?semanticText:raw;
   const kind=plan.mode==='cancel'?'cancelled':plan.mode==='question'&&isRecallQuestion(questionText,{entities:getSceneAffordances(state).entities})?'memory':plan.mode;
@@ -1052,7 +1077,15 @@ function executePhysicalPlan(previous,raw,plan,scope,options,rawIntent){
     // examination/read bindings reveal an authored close-inspection discovery.
     const binding=step.capability==='peek'?null:getActionBinding(s,step.capability,step.target);
     let outcome,succeeded=true;
-    if(binding){
+    if(step.capability==='eat'){
+      // Source agreement and current public availability were checked above.
+      // The canonical binding executes that identity and retains shared
+      // post-action housekeeping. Reinterpreting the original sentence here
+      // would veto valid model prose that already passed source agreement.
+      const result=applyLegacyAction(s,binding.command,{originalInput:raw,constraintInput:binding.command});
+      s=result.state;outcome=result.outcome;
+      succeeded=!result.freeform&&authoredStepSucceeded(before,s,step);
+    }else if(binding){
       // Only the player's own explicit acceptance can cross the authored
       // dangerous-release disclosure; the model cannot append this consent.
       const command=binding.command+(['release','shoot'].includes(step.capability)&&step.target==='bridge.peg'&&
@@ -1096,7 +1129,7 @@ function executePhysicalPlan(previous,raw,plan,scope,options,rawIntent){
 // reaches saving, undo, narration and the player's visible history.
 function executeSourceTurn(previous,raw,plan,sources,options){
   if(plan.mode==='clarify'||Object.values(plan.clauses).includes('clarify'))
-    return recordClarification(previous,raw,'I need to resolve the unclear part before carrying out this combined request. '+freeformOutcome(previous,raw),plan);
+    return recordClarification(previous,raw,clarificationOutcome(previous,raw),plan);
   if(sources.length===1&&plan.mode!=='attempt'&&plan.mode!=='constraint')return recordNonExecutingPlan(previous,raw,plan);
   const compiled=compileTurnConstraints(previous,raw,sources,plan);
   if(!compiled.allowed)return recordClarification(previous,raw,compiled.reason,plan);
@@ -1239,6 +1272,8 @@ export function applyAction(previous,input,options={}){
     s.turn++;s.history.push({role:'player',text:raw},{role:'narrator',text:unavailable,canonical:unavailable});s.history=s.history.slice(-60);
     return {state:s,outcome:unavailable,previousScene:previous.scene,action:raw,resolvedAction:raw,freeform:false,intent:{...intent,kind:'unsupported'},event:null,executedSteps:0};
   }
+  if(!nonExecutingKinds.has(intent.kind)&&families(immediate,{entities:getSceneAffordances(s).entities})?.includes('transfer'))
+    return recordClarification(s,raw,knownUnavailableOutcome(s,raw)||clarificationOutcome(s,raw),null);
   const plan=naturalActionPlan(s,immediate,intent.kind);
   if(plan)return applyActionPlan(s,raw,plan,options);
   if(!nonExecutingKinds.has(intent.kind)){

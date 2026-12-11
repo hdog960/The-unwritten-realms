@@ -211,7 +211,7 @@ function sceneEntities(scene, flags) {
       e('mara','Mara','actor',['mara','hunter','woman'], 'Mara tends the campfire with charts of the night sky nearby.', ['talk'], {pronouns:['she','her','they','them']}),
       e('fire','Campfire','object',['fire','campfire','embers'], 'Mara tends the fire at the forest clearing.'),
       e('charts','Night-sky charts','object',['charts','map','maps','sky chart'], 'Charts of the night sky lie behind Mara. Talking to her can establish what she is willing to share.', [], {...GROUP_REFERENCE,owner:'camp.mara'}),
-      e('pot','Stew pot','object',['pot','stew pot'], flags.stewUsed ? 'The stew pot is empty; the serving was already used.' : 'A pot of stew rests beside Mara.'),
+      e('pot','Stew pot','object',['pot','stew pot'], flags.stewUsed ? 'The stew pot is empty; the serving was already used.' : 'A pot of stew rests beside Mara.', [], {owner:'camp.mara'}),
       e('stew','Mara’s stew','item',['stew','soup','food','meal'], 'Mara can serve the remaining stew.', ['eat'], {visible:!flags.stewUsed,owner:'camp.mara'}),
       e('cover','Cover at the forest edge','cover',['cover','trees','treeline','forest edge'], 'Trees border the camp clearing. Moving into their local cover does not establish that Mara failed to notice.', ['conceal'], GROUP_REFERENCE)
     ];
