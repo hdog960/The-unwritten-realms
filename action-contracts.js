@@ -191,7 +191,7 @@ const compiledTurns=new WeakSet();
 const NONCONTACT=new Set(['observe','listen','peek','read','talk','tell_story','warn','stand','crouch','lie_down','rest']);
 const POSTURES={stand:'standing',crouch:'crouched',lie_down:'prone',conceal:'crouched',move:'standing'};
 const constraintFailure=reason=>({allowed:false,reason,rules:[],summary:[]});
-const constraintName=text=>clean(text).trim().replace(/^(?:(?:the|a|an|my|this|that|current)\s+)+/,'').replace(/[.!?]+$/,'');
+const constraintName=text=>clean(text).trim().replace(/^(?:(?:the|a|an|my|this|that|these|those|current)\s+)+/,'').replace(/[.!?]+$/,'');
 const escapeConstraint=text=>text.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 function restrictionTargets(state,phrase,{exact=true,allowRoutes=false}={}){
   return catalogRestrictionTargets(getSceneAffordances(state).entities,phrase,{exact,allowRoutes});
@@ -207,6 +207,31 @@ function catalogRestrictionTargets(entities,phrase,{exact=true,allowRoutes=false
   }
   const longest=Math.max(0,...matches.map(match=>match.length));
   return [...new Set(matches.filter(match=>match.length===longest).map(match=>match.id))];
+}
+function restrictionCover(entities,coverId,name){
+  const covers=entities.filter(entity=>entity.visible!==false&&entity.kind==='cover');
+  const targets=name===undefined?[]:catalogRestrictionTargets(entities,name).filter(id=>covers.some(entity=>entity.id===id));
+  if(name!==undefined&&targets.length!==1)return {targets,reason:'The cover named in your restriction is not uniquely established here. No other obstruction has been substituted for it.'};
+  const cover=covers.find(entity=>entity.id===coverId);
+  if(!cover)return {targets,reason:'You have no established cover to preserve. This restriction cannot make you hidden by itself.'};
+  if(targets.length&&targets[0]!==cover.id)return {targets,reason:'You are not behind the cover named in this restriction. Remaining sheltered there cannot move you into it.'};
+  return {targets,cover};
+}
+function sourceEntryCover(initial,sources,steps,scope){
+  let coverId=initial.flags?.coverId;
+  if(scope.kind!=='source')return coverId;
+  const entry=sources.findIndex(source=>source.id===scope.sourceId),entities=getSceneAffordances(initial).entities;
+  for(const step of steps){
+    if(sources.findIndex(source=>source.id===step.source)>=entry)continue;
+    const target=step.resolvedTarget||step.target,contract=getActionBinding(initial,step.capability,target)?.contract;
+    if(step.capability==='stand'||step.capability==='move'||contract?.movement.mode==='travel')coverId=null;
+    if(step.capability==='conceal'&&entities.some(entity=>entity.id===target&&entity.visible&&entity.kind==='cover'))coverId=target;
+    for(const effect of contract?.effects||[])if(effect.type==='local_context'&&Object.hasOwn(effect,'coverId'))coverId=effect.coverId;
+  }
+  // This projection authorizes no effect. Earlier steps still execute through
+  // their real prerequisites, and the per-step check below requires this
+  // obstruction to be present in the actual state before preservation begins.
+  return coverId;
 }
 function appliesTo(rule,source){return rule.scope.kind==='turn'||rule.scope.sourceId===source;}
 function restrictionScope(spec,standalone,previous,source){
@@ -292,7 +317,12 @@ export function planningRestrictionsFor(context){
   const possible=sources.filter(source=>sourceDispositionOptions(source).includes('attempt'));
   const results=[];
   for(const candidate of possible){
-    const rules=[];
+    const rules=[],requirements=[];
+    // This is the same explicit placement used by the execution guard. It
+    // does not infer an unfamiliar verb's action family or remove preparatory
+    // steps from an unknown compound. The complete source remains available.
+    const placement=explicitCoverTargets(candidate.text,{entities});
+    if(placement.length)requirements.push({placementFor:['crouch','conceal'],coverTargets:placement,plainCrouchInsufficient:true});
     for(const [index,source] of sources.entries()){
       // An unknown clause elsewhere might resolve to speech or a question.
       // Only this candidate's own assumed execution, an explicit command or
@@ -330,9 +360,14 @@ export function planningRestrictionsFor(context){
           rule.allowArrival=false;
         }
         if(rule.type==='cover'){
-          const cover=entities.find(entity=>entity.id===context.coverId&&entity.visible!==false&&entity.kind==='cover');
-          if(!cover)continue; // Earlier concealment must be evaluated in sequence.
-          rule.coverId=cover.id;
+          const resolved=restrictionCover(entities,context.coverId,rule.name);
+          if(resolved.reason){
+            // A later source may follow an earlier concealment. Report only
+            // the current fact; do not prune candidates using a guessed state.
+            if(resolved.targets.length===1)requirements.push({preserveCover:resolved.targets[0],currentlyEstablished:false});
+            continue;
+          }
+          rule.coverId=resolved.cover.id;
         }
         if(rule.type==='posture'&&scope.kind==='turn'&&context.posture!==rule.posture)continue;
         if(rule.type==='excludeTarget'){
@@ -343,7 +378,7 @@ export function planningRestrictionsFor(context){
         rules.push(rule);
       }
     }
-    if(!rules.length)continue;
+    if(!rules.length&&!requirements.length)continue;
     const forbidden=pairs.filter(step=>{
       const operation=operations.get(step.capability+'|'+step.target);
       const cost=operation?.amount?.unit==='crowns'?operation.amount.value:0;
@@ -351,12 +386,12 @@ export function planningRestrictionsFor(context){
       // Do not prune minimumGold: an earlier action might supply income. Nor
       // does an absent tool/prerequisite prove a later step cannot use it.
     });
-    const descriptions=rules.map(rule=>rule.type==='maxSpend'?{spendAtMost:rule.amount}:
+    const descriptions=[...requirements,...rules.map(rule=>rule.type==='maxSpend'?{spendAtMost:rule.amount}:
       rule.type==='minimumGold'?{retainAtLeast:rule.amount}:
       rule.type==='location'?{stay:rule.scene||'current location at this step',...(rule.stationary?{stationary:true}:{})}:
       rule.type==='cover'?{preserveCover:rule.coverId}:rule.type==='posture'?{preservePosture:rule.posture}:
       rule.type==='excludeTarget'?{[rule.attention?'leaveAlone':'doNotTouch']:rule.targetIds}:
-      {forbid:rule.capabilities,...(rule.targetIds.length?{targets:rule.targetIds}:{})});
+      {forbid:rule.capabilities,...(rule.targetIds.length?{targets:rule.targetIds}:{})})];
     results.push({source:candidate.id,restrictions:descriptions,forbidden});
   }
   return results;
@@ -410,9 +445,9 @@ export function compileTurnConstraints(initial,raw,sources,plan){
         }else{rule.scene=scope.kind==='turn'?initial.scene:null;rule.allowArrival=false;}
       }
       if(spec.type==='cover'){
-        const cover=getSceneAffordances(initial).entities.find(entity=>entity.id===initial.flags?.coverId&&entity.visible&&entity.kind==='cover');
-        if(!cover)return constraintFailure('You have no established cover to preserve. This restriction cannot make you hidden by itself.');
-        rule.coverId=cover.id;
+        const resolved=restrictionCover(getSceneAffordances(initial).entities,sourceEntryCover(initial,canonical,steps,scope),spec.name);
+        if(resolved.reason)return constraintFailure(resolved.reason);
+        rule.coverId=resolved.cover.id;
       }
       if(spec.type==='posture'&&scope.kind==='turn'&&initial.flags?.posture!==spec.posture)
         return constraintFailure('That posture is not your recorded starting posture; remaining in it cannot establish it retroactively.');
@@ -468,6 +503,7 @@ export function validateTurnConstraints(before,after,step,compiled,spentSoFar={c
     if(!appliesTo(rule,step.source))continue;
     const conflict=stepRestriction(before,step,rule);if(conflict)return fail(conflict);
     if(rule.type==='location'&&after.scene!==(rule.scene??before.scene))return fail('The candidate result would leave the location you asked to preserve.');
+    if(rule.type==='cover'&&before.flags?.coverId!==rule.coverId)return fail('The cover you asked to preserve was not established before this source began.');
     if(rule.type==='cover'&&after.flags?.coverId!==rule.coverId)return fail('The candidate result would leave your established cover.');
     if(rule.type==='posture'&&after.flags?.posture!==rule.posture)return fail('The candidate result would change the posture you asked to preserve.');
     if(rule.type==='maxSpend'&&(rule.scope.kind==='turn'?next.crowns:next.sources[step.source])>rule.amount)

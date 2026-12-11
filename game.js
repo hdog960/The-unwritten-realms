@@ -348,13 +348,27 @@ const currentBalanceQuestions=[
  new RegExp('^what '+balanceResource+' do i (?:have|carry|hold)'+balanceSuffix+'$'),
  new RegExp("^(?:what(?:'s| is| are)|how much is) my (?:(?:current|remaining) )?(?:(?:crown|coin|gold|money|cash) )?(?:balance|funds)"+balanceSuffix+'$')
 ];
+const containerContents='(?:what(?: (?:items|things|supplies|belongings))?|which (?:items|things|supplies|belongings))';
+const carriedContainer='(?:in|inside) (?:my|our) (?:pack|bag|backpack)';
+const currentContainerQuestions=[
+ new RegExp('^'+containerContents+' do i (?:(?:still|currently) )?(?:have|keep|carry)(?: left)? '+carriedContainer+'(?: (?:now|currently))?$'),
+ new RegExp('^'+containerContents+' (?:(?:is|are)(?: still)?|remains?)(?: left)? '+carriedContainer+'(?: (?:now|currently))?$'),
+ new RegExp("^what's (?:still )?"+carriedContainer+'(?: (?:now|currently))?$')
+];
+const inventorySubject='(?:what(?: (?:items|things|equipment|weapons|tools|supplies|belongings|gear))?|which (?:items|things|equipment|weapons|tools|supplies|belongings|gear))';
+const currentInventoryQuestions=[
+ new RegExp('^'+inventorySubject+' (?:am i (?:(?:still|currently) )?(?:carrying|holding)|do i (?:(?:still|currently) )?(?:carry|have|possess)|have i (?:(?:still|currently) )?got)(?: (?:on me|with me))?(?: (?:now|currently|left|remaining))?$'),
+ /^(?:what(?:'s| is| are)|show me|tell me) my (?:current )?(?:inventory|equipment|items|gear|belongings)(?: (?:now|currently))?$/,
+ /^(?:my )?(?:inventory|equipment|items|gear|belongings|pack|bag|backpack)$/
+];
 function answerQuestion(s,t){
  // Match a complete present-possession question, not a currency keyword in
  // an NPC, historical, hypothetical, price or payment question. Composed
  // turns call this against the state at this source's actual position.
  if(currentBalanceQuestions.some(pattern=>pattern.test(t.replace(/[?!.]+$/,''))))
   return 'You currently carry '+s.gold+' crowns. Asking does not spend or transfer any money.';
- if(!balanceTerms.test(t)&&/\b(inventory|backpack|equipment|carry|carrying|my items)\b/.test(t))return 'You carry '+s.inventory.join(', ')+', and '+s.gold+' crowns. Asking does not transfer anything.';
+ if(!balanceTerms.test(t)&&[...currentContainerQuestions,...currentInventoryQuestions].some(pattern=>pattern.test(t.replace(/[?!.]+$/,''))))
+  return (s.inventory.length?'You carry '+s.inventory.join(', ')+', and '+s.gold+' crowns.':'Your pack contains no items. You carry '+s.gold+' crowns.')+' Asking does not transfer anything.';
  if(/\b(?:where am i|what (?:position|posture) am i (?:in|holding)|what(?:'s| is) my (?:position|posture)|am i (?:standing|crouched|crouching|prone|lying down))\b/.test(t)){
   const knowledge=sceneKnowledge(s),cover=knowledge.interaction.cover;
   return 'You are at '+location(s)+'. Your recorded posture is '+knowledge.interaction.posture+'. '+

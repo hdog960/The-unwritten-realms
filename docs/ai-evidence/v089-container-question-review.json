@@ -1,0 +1,96 @@
+{
+  "createdUTC": "2026-12-11T16:22:10.384Z",
+  "kind": "One focused deterministic review of current-container question routing; not native evaluation",
+  "nativeCalls": 0,
+  "sourceChangesByReviewer": false,
+  "sourceHashesBefore": {
+    "game.js": "3c8c33c75af8347fb64b1c766673f1b35cf8f2f09dd5da85a4a108f17d190436",
+    "action-sources.js": "4df8015dd6f9661229aba8e5c8a9f9f31ff0f89e5172d0d5b41a5eb98214e0b9",
+    "request-scope.js": "72513923914ec69329cfa03a7594d5c787593b8e82c975aff111cbcb33448bdd",
+    "world-memory.js": "dfcf60306b747abe0a9fb5edcd4a93799a6542590a3563b1234260f3ea499a48",
+    "tests/recall-answers.test.mjs": "133aa51a4fb71bd3af8ad673b2115b1eb85e50cb184d66c030d23af8b849f4fa"
+  },
+  "sourceHashesAfter": {
+    "game.js": "3c8c33c75af8347fb64b1c766673f1b35cf8f2f09dd5da85a4a108f17d190436",
+    "action-sources.js": "4df8015dd6f9661229aba8e5c8a9f9f31ff0f89e5172d0d5b41a5eb98214e0b9",
+    "request-scope.js": "72513923914ec69329cfa03a7594d5c787593b8e82c975aff111cbcb33448bdd",
+    "world-memory.js": "dfcf60306b747abe0a9fb5edcd4a93799a6542590a3563b1234260f3ea499a48",
+    "tests/recall-answers.test.mjs": "133aa51a4fb71bd3af8ad673b2115b1eb85e50cb184d66c030d23af8b849f4fa"
+  },
+  "sourceStableDuringObservations": true,
+  "setup": "New game then Eat dried rations; observations independently start from this same actual state",
+  "observations": [
+    {
+      "input": "What is in Mara's backpack?",
+      "outcome": "You carry Rusty sword, Travel cloak, and 12 crowns. Asking does not transfer anything.",
+      "intent": {
+        "kind": "question",
+        "normalized": "what is in mara's backpack?",
+        "targetIds": [
+          "mara"
+        ],
+        "question": true,
+        "clarification": null
+      },
+      "materialFieldsUnchanged": true,
+      "speechMemoryUnchanged": true,
+      "inputStateUnmodified": true
+    },
+    {
+      "input": "What could I put in my backpack?",
+      "outcome": "You carry Rusty sword, Travel cloak, and 12 crowns. Asking does not transfer anything.",
+      "intent": {
+        "kind": "question",
+        "normalized": "what could i put in my backpack?",
+        "targetIds": [],
+        "question": true,
+        "clarification": null
+      },
+      "materialFieldsUnchanged": true,
+      "speechMemoryUnchanged": true,
+      "inputStateUnmodified": true
+    },
+    {
+      "input": "What was in my backpack before I ate the rations?",
+      "outcome": "You carry Rusty sword, Travel cloak, and 12 crowns. Asking does not transfer anything.",
+      "intent": {
+        "kind": "question",
+        "normalized": "what was in my backpack before i ate the rations?",
+        "targetIds": [],
+        "question": true,
+        "clarification": null
+      },
+      "materialFieldsUnchanged": true,
+      "speechMemoryUnchanged": true,
+      "inputStateUnmodified": true
+    },
+    {
+      "input": "What do I still have in my pack?",
+      "outcome": "You carry Rusty sword, Travel cloak, and 12 crowns. Asking does not transfer anything.",
+      "intent": {
+        "kind": "question",
+        "normalized": "what do i still have in my pack?",
+        "targetIds": [],
+        "question": true,
+        "clarification": null
+      },
+      "materialFieldsUnchanged": true,
+      "speechMemoryUnchanged": true,
+      "inputStateUnmodified": true
+    },
+    {
+      "input": "How many crowns are in my pack?",
+      "outcome": "You currently carry 12 crowns. Asking does not spend or transfer any money.",
+      "intent": {
+        "kind": "question",
+        "normalized": "how many crowns are in my pack?",
+        "targetIds": [],
+        "question": true,
+        "clarification": null
+      },
+      "materialFieldsUnchanged": true,
+      "speechMemoryUnchanged": true,
+      "inputStateUnmodified": true
+    }
+  ]
+}

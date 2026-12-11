@@ -12,7 +12,10 @@ function quotedSource(raw){
       if(char==='\\'&&i+1<raw.length){chars[++i]=' ';continue;}
       const apostrophe=(char==="'"||char==='’')&&/[\p{L}\p{N}]/u.test(raw[i-1]||'')&&/[\p{L}\p{N}]/u.test(raw[i+1]||'');
       if(!apostrophe&&(char===quote||quote==='“'&&char==='”'||quote==='‘'&&char==='’')){
-        if(/[.!?]/.test(raw[i-1]||''))sentenceEnds.push(i+1);
+        // A closing inner quotation can stand between the sentence mark and
+        // this outer close. Keep that punctuation as a possible outer speech
+        // boundary without exposing any command inside either quotation.
+        if(/[.!?]["'”’]*$/.test(raw.slice(0,i)))sentenceEnds.push(i+1);
         quote=null;
       }
       continue;
@@ -25,12 +28,26 @@ function quotedSource(raw){
 function outsideQuotes(raw){return quotedSource(raw).masked;}
 const DURATION_ACTIVITY=/^(?:spend|take)\s+(?:(?:a|an|one|some|a few|several|\d+)\s+)?(?:moments?|minutes?|seconds?|time)\s+(?:on\s+)?([a-z]+)ing\b(.*)$/;
 
+function presentCommandPrefix(text){
+  const constraints=[];
+  for(let count=0;count<3;count++){
+    // These discourse markers sequence the current request. A physical
+    // condition, reported event or promised future is not a removable aside.
+    const discourse=/^(?:(?:meanwhile|in the meantime|afterwards?|now)|after answering(?: (?:this|that|the question|my question|these questions|those questions|both questions))?)\s*,\s*/.exec(text);
+    const local=/^(?:while|as)\s+(?:i(?:'m| am)|we(?:'re| are))\s+(?:here|there)\s*,\s*/.exec(text);
+    const cover=/^still\s+(?:sheltered|covered|hidden)\s+(?:by|behind|under|within)\s+([^,;.!?]+)\s*,\s*/.exec(text);
+    const prefix=discourse||local||cover;
+    if(!prefix||!text.slice(prefix[0].length).trim())break;
+    if(cover)constraints.push({type:'cover',name:cover[1].trim()});
+    text=text.slice(prefix[0].length);
+  }
+  return {text,constraints};
+}
+
 function commandHead(raw){
   let text=normalized(outsideQuotes(raw));
   text=text.replace(/^(?:and then|then),?\s+/,'');
-  // A present local aside does not add a second action or a future condition.
-  // Do not strip arbitrary "while"/"when" clauses: their conditions matter.
-  text=text.replace(/^(?:while|as)\s+(?:i(?:'m| am)|we(?:'re| are))\s+(?:here|there)\s*,\s*/,'');
+  text=presentCommandPrefix(text).text;
   text=text.replace(/^(?:without|not)\b[^,;]+[,;]\s*/,'');
   text=text.replace(/^please\s+/,'').replace(/^(?:i|we)\s+/,'');
   for(let n=0;n<3;n++)text=text.replace(/^(?:will|try to|attempt to|want to|decide to|choose to|begin to|start to|am going to|please|[a-z]+ly)\s+/,'');
@@ -101,11 +118,23 @@ export function explicitCoverTargets(raw,{entities=[]}={}){
     [entity.label,...entity.aliases||[]].some(alias=>typeof alias==='string'&&
       new RegExp('(?<![\\p{L}\\p{N}_])'+escaped(normalized(alias))+'$','u').test(phrase))).map(entity=>entity.id);
 }
+function unresolvedPrefixedCompound(raw){
+  const original=normalized(outsideQuotes(raw)).replace(/^(?:and then|then),?\s+/,''),prefix=presentCommandPrefix(original);
+  if(prefix.text===original)return false;
+  for(const match of prefix.text.matchAll(/\b(?:and then|then|and|but|while)\s+(?=\S)/g)){
+    const tail=prefix.text.slice(match.index+match[0].length);
+    if(HEAD_FAMILIES.some(([pattern])=>pattern.test(commandHead(tail)))||parseConstraintFragment(tail.replace(turnScopePattern,' ')))continue;
+    // Removing an aside must not turn an unresolved coordinated action or
+    // second object into a one-step quota for just the first recognizable verb.
+    return true;
+  }
+  return false;
+}
 function families(raw,{entities=[]}={}){
   const head=commandHead(raw);
   // An unresolved or coordinated duration activity is not literal payment or
   // item taking. Keep its full compound choice set for contextual planning.
-  if(DURATION_ACTIVITY.test(head))return null;
+  if(DURATION_ACTIVITY.test(head)||unresolvedPrefixedCompound(raw))return null;
   const family=HEAD_FAMILIES.find(([pattern])=>pattern.test(head))?.[1]||null;
   // A posture-only operation would omit the explicitly requested placement.
   // Use the public cover catalog, not scene-specific sentence aliases. The
@@ -205,13 +234,16 @@ export function sourceConstraints(raw,{entities=[]}={}){
   // recursively. Contents of a promise or report cannot author live rules.
   const form=sourceForm(raw,{entities},false);
   if(form&&form!=='cancel')return {constraints:[],complete:false,explicitTurn,body:text};
-  const parts=text.split(/\s*[,;]\s*|\s+(?:and then|then|and|but|while)\s+|\s+(?=without\b)/).filter(part=>part.trim());
-  const constraints=[];let complete=parts.length>0,permitted=true;
+  const prefix=presentCommandPrefix(text);
+  const parts=prefix.text.split(/\s*[,;]\s*|\s+(?:and then|then|and|but|while)\s+|\s+(?=without\b)/).filter(part=>part.trim());
+  const constraints=prefix.constraints.map(value=>({...value,explicitTurn}));let complete=parts.length>0,permitted=true;
   for(const [index,part] of parts.entries()){
-    // A bounded retention modifier is meaningful even when the primary
-    // action uses unfamiliar wording. It does not assign that action a verb
-    // family, target or effect, or widen the other modifier grammars.
-    const value=permitted||zeroMoneyRestriction(constraintHead(part))?parseConstraintFragment(part):null;
+    // Bounded negative object and money restrictions remain meaningful after
+    // an unfamiliar command. They do not assign it a positive method, target
+    // or effect. The protected outer-form check above still excludes speech,
+    // questions, promises and deferred conditions from authoring live rules.
+    const parsed=parseConstraintFragment(part);
+    const value=permitted||parsed?.type==='excludeTarget'||zeroMoneyRestriction(constraintHead(part))?parsed:null;
     if(value)constraints.push({...value,explicitTurn});
     else complete=false;
     if(index===0)permitted=!!value||!!families(part);
@@ -240,6 +272,7 @@ const plain=value=>!!value&&typeof value==='object'&&!Array.isArray(value)&&(Obj
 function sourceHead(raw,entities){
   let head=normalized(outsideQuotes(raw)).replace(/^(?:and then|then),?\s+/,'');
   head=head.replace(new RegExp('^'+TURN_SCOPE+'\\b\\s*,?\\s*'),'');
+  head=presentCommandPrefix(head).text;
   // A vocative is removed only when it is an exact public actor name. Text
   // such as "Mara says, ..." or "If Mara returns, ..." is not a vocative.
   const names=entities.filter(entity=>entity?.visible&&entity.kind==='actor')
@@ -452,12 +485,12 @@ export function createSourceClauses(raw,{entities=[]}={}){
   const boundaries=[0];
   for(let index=0;index<cuts.length-1;index++){
     const start=cuts[index],end=cuts[index+1];
-    const local=masked.slice(start,end);let previous=0;
+    const local=masked.slice(start,end),unresolvedCompound=unresolvedPrefixedCompound(raw.slice(start,end));let previous=0;
     for(const match of local.matchAll(/,\s*(?:(?:and then|then|and|while)\s+)?|\s+(?:and then|then|and|while)\s+/gi)){
       const prefix=raw.slice(start+previous,start+match.index),next=raw.slice(start+match.index+match[0].length,end);
       const guard=classifySourceForm(raw.slice(start+previous,end),{entities});
       const knownNext=families(next,{entities})&&!stayConstraint(next);
-      const knownCommands=!guard&&families(prefix,{entities})&&knownNext;
+      const knownCommands=!guard&&!unresolvedCompound&&families(prefix,{entities})&&knownNext;
       const leadingRestriction=sourceConstraints(prefix,{entities}).complete&&knownNext;
       const restarted=/^,\s*(?:and\s+)?then\s+$/i.test(match[0])&&independentProtectedSequence(prefix,next,{entities});
       const questions=/^(?:,\s*(?:and\s+)?|\s+and\s+)$/i.test(match[0])&&independentQuestionPair(prefix,next,{entities});

@@ -20,6 +20,56 @@ test('pledge recall returns the exact durable promise and its open status',()=>{
  }
 });
 
+test('a combined pledge and pack question answers each part after display history is removed',()=>{
+ let state=act(camp(),'Talk to Mara');
+ assert.ok(state.inventory.includes('Charcoal star map'));
+ const promise='Mara, I promise to bring the map back after I visit the tower.';
+ state=act(state,promise);state.history=[];state=loadGame(JSON.stringify(state));
+ const before=JSON.stringify(state),answer=applyAction(state,'What exactly did I promise Mara, and what do I still have in my pack?');
+ assert.ok(answer.outcome.includes(promise));
+ for(const item of state.inventory)assert.ok(answer.outcome.includes(item),item);
+ assert.ok(answer.outcome.indexOf(promise)<answer.outcome.indexOf('You carry'));
+ assert.equal(answer.state.scene,state.scene);
+ assert.deepEqual(answer.state.inventory,state.inventory);
+ assert.deepEqual(answer.state.flags,state.flags);
+ assert.deepEqual(answer.state.memory.commitments,state.memory.commitments);
+ assert.deepEqual(answer.state.memory.testimony,state.memory.testimony);
+ assert.deepEqual(answer.state.memory.events.slice(0,state.memory.events.length),state.memory.events);
+ assert.deepEqual(answer.state.memory.events.at(-1).changes,[]);
+ assert.equal(JSON.stringify(state),before);
+});
+
+test('present pack and bag contents use actual inventory without inventing contents for an empty pack',()=>{
+ for(const question of ['What do I still have in my pack?','What is inside my bag?','Which items are left in my pack?','What remains in my bag?','What\'s in my pack now?','What is in my backpack?','What do I carry?','What am I carrying?','What is my inventory?','What equipment do I currently carry?','Backpack?','My equipment?']){
+  const state=newGame(),answer=applyAction(state,question);
+  for(const item of state.inventory)assert.ok(answer.outcome.includes(item),question+': '+item);
+  assert.deepEqual(answer.state.inventory,state.inventory);
+  assert.equal(answer.state.gold,state.gold);
+ }
+ const empty=newGame();empty.inventory=[];empty.gold=0;
+ const answer=applyAction(empty,'What is in my pack?');
+ assert.match(answer.outcome,/pack contains no items/);
+ assert.match(answer.outcome,/0 crowns/);
+ assert.doesNotMatch(answer.outcome,/Rusty sword|Travel cloak|Dried rations/);
+ assert.deepEqual(answer.state.inventory,[]);
+});
+
+test('container contents do not override money, historical, hypothetical or another owner questions',()=>{
+ const state=act(newGame(),'Eat my dried rations');
+ const money=applyAction(state,'How many crowns are in my pack?');
+ assert.match(money.outcome,/currently carry 12 crowns/);
+ assert.doesNotMatch(money.outcome,/Rusty sword/);
+ for(const question of ['What was in my pack before I met Mara?','What could I put in my bag?','What is in Mara\'s pack?','How heavy is my pack?',
+  'What is in Mara\'s backpack?','What could I put in my backpack?','What was in my backpack before I ate the rations?',
+  'What did I carry before eating?','What equipment does Mara carry?','What is Mara\'s inventory?']){
+  const answer=applyAction(state,question);
+  assert.doesNotMatch(answer.outcome,/^You carry Rusty sword/,question);
+  assert.deepEqual(answer.state.inventory,state.inventory);
+  assert.deepEqual(answer.state.flags,state.flags);
+  assert.equal(answer.state.gold,state.gold);
+ }
+});
+
 test('commitment recall binds the listener even when the contents name another actor',()=>{
  let state=act(camp(),'I pledge to Mara that I will inspect the tower.');
  state=act(act(act(state,'Return to the forest'),'Return to the road'),'Approach the bridge');

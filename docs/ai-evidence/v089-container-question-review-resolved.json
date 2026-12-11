@@ -1,0 +1,111 @@
+{
+  "createdUTC": "2026-12-11T16:25:59.277Z",
+  "kind": "Single focused verification of the same three P2 reproductions and two positive questions; no new cases",
+  "originalFindingFile": "/workspace/scratch/867a5721f2c6/v089-container-question-review.json",
+  "originalFindingSHA256": "305657c24b19b8957e6aa4b725e3aad6add8bec5791f5664b1bc643ff7519b59",
+  "findingStatus": "resolved for the reviewed P2 cases",
+  "nativeCalls": 0,
+  "sourceChangesByReviewer": false,
+  "sourceHashesBefore": {
+    "game.js": "d7b95f7c1b43b68c07469472109f603ee285efdd8cffe10b7744aa4b916757ad",
+    "action-sources.js": "4df8015dd6f9661229aba8e5c8a9f9f31ff0f89e5172d0d5b41a5eb98214e0b9",
+    "request-scope.js": "72513923914ec69329cfa03a7594d5c787593b8e82c975aff111cbcb33448bdd",
+    "world-memory.js": "dfcf60306b747abe0a9fb5edcd4a93799a6542590a3563b1234260f3ea499a48",
+    "tests/recall-answers.test.mjs": "e8bb439831e7e43f22c5c73e024099465c1ec8219de7020c1d367f1c7d5249cd"
+  },
+  "sourceHashesAfter": {
+    "game.js": "d7b95f7c1b43b68c07469472109f603ee285efdd8cffe10b7744aa4b916757ad",
+    "action-sources.js": "4df8015dd6f9661229aba8e5c8a9f9f31ff0f89e5172d0d5b41a5eb98214e0b9",
+    "request-scope.js": "72513923914ec69329cfa03a7594d5c787593b8e82c975aff111cbcb33448bdd",
+    "world-memory.js": "dfcf60306b747abe0a9fb5edcd4a93799a6542590a3563b1234260f3ea499a48",
+    "tests/recall-answers.test.mjs": "e8bb439831e7e43f22c5c73e024099465c1ec8219de7020c1d367f1c7d5249cd"
+  },
+  "sourceStableDuringObservations": true,
+  "setup": "New game then Eat dried rations; observations independently start from this same actual state",
+  "observations": [
+    {
+      "input": "What is in Mara's backpack?",
+      "priorOutcome": "You carry Rusty sword, Travel cloak, and 12 crowns. Asking does not transfer anything.",
+      "outcome": "The Hollow Road waits beneath dripping boughs. Mist curls left into the valley; a broken bridge lies right; black pines stand ahead. That is what you can establish from the current scene; any further detail is not yet known. Asking has not changed the situation.",
+      "intent": {
+        "kind": "question",
+        "normalized": "what is in mara's backpack?",
+        "targetIds": [
+          "mara"
+        ],
+        "question": true,
+        "clarification": null
+      },
+      "expectedFocusedBehavior": true,
+      "materialFieldsUnchanged": true,
+      "speechMemoryUnchanged": true,
+      "inputStateUnmodified": true
+    },
+    {
+      "input": "What could I put in my backpack?",
+      "priorOutcome": "You carry Rusty sword, Travel cloak, and 12 crowns. Asking does not transfer anything.",
+      "outcome": "The Hollow Road waits beneath dripping boughs. Mist curls left into the valley; a broken bridge lies right; black pines stand ahead. That is what you can establish from the current scene; any further detail is not yet known. Asking has not changed the situation.",
+      "intent": {
+        "kind": "question",
+        "normalized": "what could i put in my backpack?",
+        "targetIds": [],
+        "question": true,
+        "clarification": null
+      },
+      "expectedFocusedBehavior": true,
+      "materialFieldsUnchanged": true,
+      "speechMemoryUnchanged": true,
+      "inputStateUnmodified": true
+    },
+    {
+      "input": "What was in my backpack before I ate the rations?",
+      "priorOutcome": "You carry Rusty sword, Travel cloak, and 12 crowns. Asking does not transfer anything.",
+      "outcome": "The Hollow Road waits beneath dripping boughs. Mist curls left into the valley; a broken bridge lies right; black pines stand ahead. That is what you can establish from the current scene; any further detail is not yet known. Asking has not changed the situation.",
+      "intent": {
+        "kind": "question",
+        "normalized": "what was in my backpack before i ate the rations?",
+        "targetIds": [],
+        "question": true,
+        "clarification": null
+      },
+      "expectedFocusedBehavior": true,
+      "materialFieldsUnchanged": true,
+      "speechMemoryUnchanged": true,
+      "inputStateUnmodified": true
+    },
+    {
+      "input": "What do I still have in my pack?",
+      "priorOutcome": "You carry Rusty sword, Travel cloak, and 12 crowns. Asking does not transfer anything.",
+      "outcome": "You carry Rusty sword, Travel cloak, and 12 crowns. Asking does not transfer anything.",
+      "intent": {
+        "kind": "question",
+        "normalized": "what do i still have in my pack?",
+        "targetIds": [],
+        "question": true,
+        "clarification": null
+      },
+      "expectedFocusedBehavior": true,
+      "materialFieldsUnchanged": true,
+      "speechMemoryUnchanged": true,
+      "inputStateUnmodified": true
+    },
+    {
+      "input": "How many crowns are in my pack?",
+      "priorOutcome": "You currently carry 12 crowns. Asking does not spend or transfer any money.",
+      "outcome": "You currently carry 12 crowns. Asking does not spend or transfer any money.",
+      "intent": {
+        "kind": "question",
+        "normalized": "how many crowns are in my pack?",
+        "targetIds": [],
+        "question": true,
+        "clarification": null
+      },
+      "expectedFocusedBehavior": true,
+      "materialFieldsUnchanged": true,
+      "speechMemoryUnchanged": true,
+      "inputStateUnmodified": true
+    }
+  ],
+  "passed": true,
+  "limitations": "This verifies the five originally reviewed deterministic cases only; it is not native model or general freeform qualification."
+}

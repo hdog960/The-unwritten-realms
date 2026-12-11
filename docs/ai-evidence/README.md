@@ -1,6 +1,18 @@
 # Real local inference evidence
 
-## Latest complete pipeline evaluation: v0.8.7, December 11, 2026
+## Gemma thinking-review component diagnostic
+
+The [independent assessment](gemma-thinking-review-analysis.md) and [complete diagnostic archive](review-thinking-msi-evidence.zip) preserve a separate direct-API attempt with thinking enabled, 4,096 output tokens and 12,288 context tokens. It attempted five known controls: one token-limited response with no verdict, three correct valid verdicts, and one client deadline failure. Nine controls, including all six independently frozen fresh cases, were unattempted. This is a partial diagnostic, not production qualification or an isolated thinking-only comparison.
+
+The [manifest](review-thinking-msi-evidence.manifest.json) and [receipt](review-thinking-msi-evidence.receipt.json) cover 67 verified archive entries. Archive SHA256: `d0bf81824896023884cfa500f8c1ce73875b9c7718caa0b2be4098fcd0f00caf`. Both runner/preparation versions, original raw and compressed results, all required sources and unused cases remain intact. These five attempts are separate from the production comparison below.
+
+## v0.8.8 complete MSI pipeline comparison
+
+Both models completed fourteen known-regression turns, six fresh turns and eight reviewer controls against source `5a9f61be661f4781392e94990e019c2bc5cfb925`, with 56 Qwen and 58 Gemma native calls. All calls stopped normally and both sources remained unchanged. The [independent comparison](v088-pipeline-independent-review.md) separates complete canonical actions, extra or missing actions, saved guard clarifications, narration, reviewer errors and inherited predecessor failures. Qwen published one of sixteen drafts; Gemma withheld all seventeen as uncertain. The fixed controls do not qualify either reviewer.
+
+The [complete v0.8.8 archive](v088-full-pipeline-evidence.zip), [manifest](v088-full-pipeline-evidence.manifest.json) and [receipt](v088-full-pipeline-evidence.receipt.json) preserve the 213 archive entries, both frozen source exports, original native reports and compressed originals, preparation failures and passes, Windows application gates, cleanup, exact-source CI and independent reviews. Archive SHA256: `fb9b85fefab533a74e98c3a52568e1e6d9c48c3d41e2432ce4bbebdf6079e9b1`. The 910 integrity assertions and forty exact canonical/save replays are provenance checks, not new native gameplay samples. Later v0.8.9 repairs and the separate thinking diagnostic do not replace these outputs or scores.
+
+## Prior complete pipeline evaluation: v0.8.7, December 11, 2026
 
 The [independent review](v087-pipeline-independent-review.md) covers the actual production browser, PC host, native planner, engine, writer and reviewer on the MSI. Qwen 9B and Gemma 12B each completed twelve fresh-phrasing turns, two known regressions and four review controls with no native errors and unchanged source. Their 39 and 37 native generations are preserved. Both passed the four controls; both still published material errors in gameplay. Shared source-admission/routing defects and model-specific surplus actions are distinct from factual narration failures and canonical fallback.
 
