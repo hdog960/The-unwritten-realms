@@ -6,6 +6,7 @@ import {commitSave} from "./save-store.js";
 import {createPCClient,discoverPCHost} from "./pc-client.js";
 import {buildNarrationComposition,inspectNarrationCompositionResponse} from "./dm-composition.js";
 import {interpretPCAction} from "./action-interpreter.js";
+import {interpretPCQuestions} from "./question-interpreter.js";
 
 const STORE = "unwritten-realms-save-v1";
 const UNDO = "unwritten-realms-undo-v1";
@@ -32,10 +33,10 @@ let ready = false;
 let loading = false;
 let busy = false;
 let requestId = 0;
-let pcInfo=null,checkingHost=true,pageActive=true,discoveryEpoch=0,pcConnectionEpoch=0;
+let pcInfo=null,checkingHost=true,pageActive=true,discoveryEpoch=0,pcConnectionEpoch=0,turnEpoch=0;
 const pcClient=createPCClient();
 const aiAttemptStore=storage;
-const AI_BUILD="v0.9.2";
+const AI_BUILD="v0.9.3";
 let retryAllowed=true;
 let loadWatchdog = null;
 const LOAD_STALL_MS = 120000;
@@ -175,7 +176,7 @@ function startAI(){
   armLoadWatchdog();
   setAIStatus("Preparing your 360M narrator… First use downloads model files; later launches reuse the browser cache.");
   try{
-    worker=new Worker("./ai-worker.js?v=092",{type:"module"});
+    worker=new Worker("./ai-worker.js?v=093",{type:"module"});
     const activeWorker=worker;
     worker.onmessageerror=()=>{if(worker===activeWorker)disableAI("WORKER-02: Narrator message failed. Your adventure is saved.");};
     worker.onerror=event=>{if(worker===activeWorker)disableAI("WORKER-03: "+String(event?.message||"Narrator worker failed").slice(0,150));};
@@ -268,6 +269,12 @@ async function takeAction(raw,options={}) {
   catch (error) { setAIStatus("Game action error: " + error.message, true); return; }
   if (!result) return;
   setBusy(true);
+  const activeTurn=++turnEpoch,connectionEpoch=pcConnectionEpoch,hosted=Boolean(pcInfo);
+  let expectedState=state;
+  const isCurrent=()=>pageActive&&turnEpoch===activeTurn&&state===expectedState&&
+    (!hosted||pcConnectionEpoch===connectionEpoch);
+  const abandon=()=>{if(turnEpoch===activeTurn)setBusy(false);};
+  let questionNotice=null,questionDiagnostic=null;
   // Free text gets a contextual action plan before the legacy adapter can
   // silently execute just one part. Authored suggestions and validated ordinary
   // perception/posture already have a complete deterministic interpretation.
@@ -277,7 +284,8 @@ async function takeAction(raw,options={}) {
     try{
       if(pcInfo){
         const interpreted=await interpretPCAction(state,action,{generate,
-          onRepair:()=>setAIStatus('Checking a corrected interpretation before anything is carried out…')});
+          onRepair:()=>{if(isCurrent())setAIStatus('Checking a corrected interpretation before anything is carried out…');}});
+        if(!isCurrent()){abandon();return;}
         const {plan,planned}=interpreted;
         if(!planned||planned.freeform||plan.mode==='attempt'&&!planned.executedSteps&&!planned.completedClauses&&!planned.recordedClarification){
           el('story-message').textContent=planned?.outcome||'The action interpretation was incomplete or did not fit the current scene. Nothing was carried out; your message is still in the box.';
@@ -296,6 +304,7 @@ async function takeAction(raw,options={}) {
         // the complete nine-scene planner packet needs the PC context budget.
         const knowledge=sceneKnowledge(state);
         const response=await generate(buildInterpretationPrompt(action,knowledge),{maxTokens:90,temperature:0,responseFormat:interpretationFormat(knowledge)});
+        if(!isCurrent()){abandon();return;}
         const proposal=canonicalActionForProposal(state,parseInterpretation(response.text));
         if(proposal){
           pendingProposal={...proposal,originalInput:action};
@@ -307,6 +316,7 @@ async function takeAction(raw,options={}) {
         }
       }
     }catch(error){
+      if(!isCurrent()){abandon();return;}
       el("narrator-diagnostic").textContent="Interpretation unavailable: "+error.message;
       if(pcInfo){
         el('story-message').textContent='The PC could not finish interpreting this message. No action was carried out; your message is still in the box.';
@@ -314,13 +324,37 @@ async function takeAction(raw,options={}) {
       }
     }
   }
-  if(!pageActive){setBusy(false);return;}
+  if(!isCurrent()){abandon();return;}
+  // Resolve every unsupported information slot in one read-only PC call. The
+  // result is still uncommitted, and any physical plan has already received
+  // its required confirmation. Failed selection keeps its honest fallback and
+  // the valid authored physical outcome; it never retries or repeats an action.
+  if(result.pendingQuestions?.length){
+    if(pcInfo&&ready){
+      setAIStatus('Your PC is answering the remaining questions…');
+      const interpreted=await interpretPCQuestions(result,{generate,isCurrent});
+      if(!isCurrent()||interpreted.cancelled){abandon();return;}
+      result=interpreted.result;
+      if(interpreted.unresolvedCount){
+        questionNotice=interpreted.accepted
+          ?'The available facts did not answer every question. Your turn is saved with the unanswered questions marked for clarification.'
+          :'Question interpretation was unavailable. Your turn is saved; unanswered questions still show a clarification.';
+        questionDiagnostic=interpreted.accepted?'Some questions were not resolved by the available facts.':
+          'Question interpretation unavailable: '+(interpreted.error||interpreted.reason||'No usable selection was returned.');
+      }
+    }else{
+      questionNotice='Connect your PC to interpret the remaining questions. Your turn is saved with those questions marked for clarification.';
+      questionDiagnostic='The PC question interpreter was not connected; no question-selection request was made.';
+    }
+  }
+  if(!isCurrent()){abandon();return;}
   if(!commitState(result.state,{undo:true})){setBusy(false);return;}
+  expectedState=result.state;
   // The complete saved result is visible while the narrator works. PC narration
   // selects licensed current details; generated text never becomes a world fact.
   render();
   el("recap-result").textContent = "";
-  el("story-message").textContent = result.recordedClarification?"Your message and clarification are saved.":"Your latest action is saved.";
+  el("story-message").textContent = questionNotice?"Your turn is saved. Some questions still need clarification.":result.recordedClarification?"Your message and clarification are saved.":"Your latest action is saved.";
   el("narrator-diagnostic").textContent = "";
   el("action").value = "";
   if(result.recordedClarification)setAIStatus('Your clarification is saved. You can choose a different approach.');
@@ -331,18 +365,21 @@ async function takeAction(raw,options={}) {
       if(pcInfo){
         const composition=buildNarrationComposition(result,sceneKnowledge(result.state));
         const response=await generate(composition.messages,composition.options);
+        if(!isCurrent()){abandon();return;}
         checked=inspectNarrationCompositionResponse(response,composition.context);
       }else{
         let response;
         let sourceMessages=promptFor(result,{profileId:'smol360'});
         try{response=await generate(sourceMessages);}
         catch(error){
+          if(!isCurrent()){abandon();return;}
           if(!/context.*budget|budget.*context/i.test(error.message))throw error;
           // Only whole optional memory records are omitted for the small browser
           // model. The confirmed result and required scene facts stay intact.
           sourceMessages=promptFor(result,{profileId:'smol360',omitOptionalMemory:true});
           response=await generate(sourceMessages);
         }
+        if(!isCurrent()){abandon();return;}
         checked=inspectNarrationResponse(response);
       }
       const readable=checked.text,rejectionReason=checked.reason;
@@ -351,19 +388,31 @@ async function takeAction(raw,options={}) {
         const narrated=structuredClone(state);
         const last = narrated.history[narrated.history.length - 1];
         if (last && last.role === "narrator") last.text = readable;
-        if(commitState(narrated))setAIStatus(pcInfo
-          ?checked.contribution==='none'
-            ?"Narration complete. Your recorded result is shown; no extra detail was added."
-            :"Narration complete. Every recorded answer and action remains intact."
-          :"Narration complete. The recorded result remains beneath the description.");
+        if(commitState(narrated)){
+          expectedState=narrated;
+          setAIStatus(pcInfo
+            ?checked.contribution==='none'
+              ?"Narration complete. Your recorded result is shown; no extra detail was added."
+              :"Narration complete. Every recorded answer and action remains intact."
+            :"Narration complete. The recorded result remains beneath the description.");
+        }
         else setAIStatus("The action is saved. Extra narration could not be saved; the recorded result is shown.",true);
        } else {
         el("narrator-diagnostic").textContent="Draft withheld: "+rejectionReason;
         setAIStatus("The description did not pass its checks. Your saved game result is shown.",true);
       }
     } catch (error) {
+      if(!isCurrent()){abandon();return;}
       setAIStatus("AI could not narrate this turn: " + error.message + ". Your action was saved; story-engine outcome shown.", true);
     }
+  }
+  if(!isCurrent()){abandon();return;}
+  // Composition completing is not proof that every requested question was
+  // answered. Preserve an unresolved-question notice through the final UI.
+  if(questionNotice){
+    const existing=el('narrator-diagnostic').textContent;
+    el('narrator-diagnostic').textContent=[questionDiagnostic,existing].filter(Boolean).join(' ');
+    setAIStatus(questionNotice,true);
   }
   setBusy(false);
   el("action").focus({ preventScroll: true });
@@ -378,8 +427,10 @@ el("cancel-proposal").addEventListener("click",()=>{clearProposal();setAIStatus(
 el("pc-pair-form").addEventListener("submit",event=>{event.preventDefault();connectPC();});
 el("pc-disconnect").addEventListener("click",()=>{
   const wasConnecting=loading;
+  turnEpoch++;
   ready=false;pcConnectionEpoch++;pcClient.cancel();el("mode-label").textContent="PC narrator paused";
-  if(wasConnecting){loading=false;setBusy(false);}
+  if(wasConnecting)loading=false;
+  setBusy(false);
   setAIStatus("PC narration paused. Your recorded adventure remains available; connect again when ready.");
 });
 el("action-form").addEventListener("submit", event => { event.preventDefault(); takeAction(el("action").value); });
@@ -511,8 +562,9 @@ async function initializeNarrator(){
 }
 initializeNarrator();
 window.addEventListener("pagehide",()=>{
-  pageActive=false;discoveryEpoch++;
+  pageActive=false;discoveryEpoch++;turnEpoch++;
   if(worker||pcInfo)disableAI("Narrator paused while this page is away. Connect again when you return.",{handledFailure:false});
+  setBusy(false);
 });
 window.addEventListener("pageshow",event=>{
   if(event.persisted){pageActive=true;checkingHost=true;initializeNarrator();}

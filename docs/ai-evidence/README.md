@@ -1,5 +1,19 @@
 # Real local inference evidence
 
+## v0.9.2 complete Qwen gameplay evaluation
+
+The [native review](v092-pipeline-analysis.md) records 24 unique turns and 39 successful native requests on the MSI. All twenty known regression turns and two fresh physical turns were complete; two fresh information turns still omitted answers. The exact candidate passed 762 Node tests, the frozen Windows application gate and GitHub CI. Those checks did not qualify semantic completeness. One original literal-false fixture assertion is preserved as a representation defect, separate from the answer omissions.
+
+The [complete archive](v092-full-pipeline-evidence.zip), [manifest](v092-full-pipeline-evidence.manifest.json) and [receipt](v092-full-pipeline-evidence.receipt.json) contain 104 verified members, including original source, fixture, native reports, gates, failed and passing Node logs, independent audits and cleanup. Archive SHA-256: `5011356109fd8d7b52b40b754b0acd7d7b8b7fb0f83f6cee95cbc2311d949a5f`. Later v0.9.3 question interpretation does not rescore these outputs.
+
+## v0.9.1 native comparison
+
+The [v0.9.1 analysis](v091-pipeline-analysis.md) preserves Qwen's 20 completed turns with two omitted answers, and Gemma's fourteen completed turns followed by a CUDA out-of-memory failure with five turns unattempted. Its [archive](v091-full-pipeline-evidence.zip), [manifest](v091-full-pipeline-evidence.manifest.json) and [receipt](v091-full-pipeline-evidence.receipt.json) keep the exact original evidence. Gemma is not scheduled for another trial in this continuation.
+
+## v0.9.0 composition evaluation
+
+The [v0.9.0 comparison](v090-pipeline-analysis.md) and [archive](v090-full-pipeline-evidence.zip) retain the original composition, action and answer findings that preceded the current repairs. Each later candidate is evaluated separately.
+
 ## v0.8.9 application checkpoint
 
 The [Windows application gate](v089-windows-application-gate.json) and [browser log](v089-windows-browser.log) record successful preparation, production build and mobile-sized Edge gameplay checks at implementation commit `b0c83c10100f8a8fa51aff46fb63cd27b339cd70`. The 35 frozen source files and 19 reused evaluation files remained unchanged. The separate [Node receipt](v089-node-verification.json) and [test log](v089-node-verification.log) record 695 passing tests, zero failures and unchanged source/test hashes.

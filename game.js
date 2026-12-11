@@ -11,6 +11,8 @@ import {validateActionRequest,compileTurnConstraints,validateTurnConstraints,nor
 import {bindActionSources} from './request-scope.js';
 import {interactionContext,naturalActionPlan,unavailableMethod,isBroadSurvey,splitActionClauses} from './action-runtime.js';
 import {readOnlyQuestionIntent,answerCompletionQuestion,questionSubjectMatches} from './question-intents.js';
+import {UNRESOLVED_QUESTION_OUTCOME,pendingQuestionFrame,rebasePendingQuestion} from './read-only-question-facts.js';
+export {applyQuestionSelections} from './read-only-question-facts.js';
 export {actionPlanNeedsConfirmation,describeActionPlan} from './action-runtime.js';
 export const VERSION = 1;
 export const SCENES = {
@@ -420,7 +422,7 @@ function answerQuestion(s,t){
   const named=context.entities.filter(entity=>entity.visible&&!['self','scene','context','environment','route'].includes(entity.kind)&&questionSubjectMatches(query.subject,entity));
   if(named.length)return [...new Set(named.map(entity=>entity.description))].join(' ')+' That is the currently established information; asking has not changed the situation.';
  }
- return 'I cannot identify the recorded detail that question asks for. Ask about your possessions, location, an object’s current state, or an action you completed. Nothing has been carried out by asking.';
+ return UNRESOLVED_QUESTION_OUTCOME;
 }
 function requestConflict(state,input,capability,target){
  const check=validateActionRequest(state,input,{mode:'attempt',steps:[{capability,target}]});
@@ -851,7 +853,9 @@ function applyLegacyAction(previous, input, options={}) {
   const event=recordWorldEvent(s,before,intent,raw,outcome,{resolvedAction:resolvedInput,interpretationSource:options.interpretationSource});
   s.history.push({ role: "player", text: raw }, { role: "narrator", text: outcome, canonical: outcome });
   s.history = s.history.slice(-60);
-  return { state: s, outcome, previousScene: prior, action: raw, resolvedAction:resolvedInput, freeform, intent, event };
+  const pending=['question','memory'].includes(intent.kind)?pendingQuestionFrame(s,{text:raw,outcome}):null;
+  return { state: s, outcome, previousScene: prior, action: raw, resolvedAction:resolvedInput, freeform, intent, event,
+    ...(pending?{pendingQuestions:Object.freeze([pending])}:{}) };
 }
 
 export function actionContext(state,input){
@@ -881,7 +885,9 @@ function recordNonExecutingPlan(previous,raw,plan,{withinTurn=false,semanticText
   if(withinTurn&&kind==='statement')outcome=resolveIntent(state,intent,raw);
   state.turn++;const event=recordWorldEvent(state,before,intent,raw,outcome,{interpretationSource:'validated non-executing plan'});
   state.history.push({role:'player',text:raw},{role:'narrator',text:outcome,canonical:outcome});state.history=state.history.slice(-60);
+  const pending=['question','memory'].includes(kind)?pendingQuestionFrame(state,{text:raw,outcome}):null;
   return {state,action:raw,resolvedAction:raw,previousScene:previous.scene,outcome,freeform:false,intent,event,plan,steps:[],executedSteps:0,
+    ...(pending?{pendingQuestions:Object.freeze([pending])}:{}),
     ...(contextStatement?{contextStatement:true}:{})};
 }
 
@@ -1095,7 +1101,7 @@ function executeSourceTurn(previous,raw,plan,sources,options){
   const compiled=compileTurnConstraints(previous,raw,sources,plan);
   if(!compiled.allowed)return recordClarification(previous,raw,compiled.reason,plan);
   let state=loadGame(previous),spent={crowns:0,sources:{}},referenceTrail=[];
-  const outcomes=[],steps=[],speech=[],clauseResults=[],normalizations=[];
+  const outcomes=[],steps=[],speech=[],clauseResults=[],normalizations=[],pendingQuestions=[];
   let stopped=false;
   for(const [sourceIndex,source] of sources.entries()){
     const disposition=plan.clauses[source.id],scene=state.scene;
@@ -1116,6 +1122,9 @@ function executeSourceTurn(previous,raw,plan,sources,options){
         spent=checked.spentSoFar;
       }
       if(conflict){outcomes.push(conflict);clauseResults.push({source:source.id,disposition,succeeded:false,outcome:conflict});stopped=true;break;}
+      const answerStart=outcomes.join('\n\n').length+(outcomes.length?2:0),clauseIndex=clauseResults.length;
+      if(delivered)for(const frame of result.pendingQuestions||[])pendingQuestions.push(rebasePendingQuestion(frame,
+        {id:'q'+pendingQuestions.length,sourceId:source.id,start:answerStart,clauseIndex,text:source.text}));
       state=result.state;outcomes.push(result.outcome);
       clauseResults.push({source:source.id,disposition,succeeded:delivered,outcome:result.outcome});
       if(delivered&&!result.contextStatement&&['question','statement','promise'].includes(disposition))speech.push({source:source.id,start:source.start,end:source.end,text:source.text,kind:disposition,audience:result.intent.audience||[],scene});
@@ -1169,6 +1178,7 @@ function executeSourceTurn(previous,raw,plan,sources,options){
   const event=recordWorldEvent(state,before,intent,raw,outcome,{resolvedAction,interpretationSource:options.interpretationSource||'source-ordered turn',referenceTrail,speech});
   state.history.push({role:'player',text:raw},{role:'narrator',text:outcome,canonical:outcome});state.history=state.history.slice(-60);
   return {state,action:raw,resolvedAction:resolvedAction||raw,previousScene:origin.scene,outcome,freeform:false,intent,event,plan,steps,executedSteps:steps.length,completedClauses,completedSourceIds,clauseResults,
+    ...(pendingQuestions.length?{pendingQuestions:Object.freeze(pendingQuestions)}:{}),
     ...(normalizations.length?{normalizations}:{})};
 }
 

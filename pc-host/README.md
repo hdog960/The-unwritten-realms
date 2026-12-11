@@ -20,7 +20,7 @@ You do not need to reinstall Node.js or Ollama, and the existing model download 
 2. In the old **The Unwritten Realms — PC host** window, press **Ctrl+C** to stop that copy.
 3. Extract the complete new development ZIP into a new folder. Keep its files together; do not launch the old shortcut.
 4. Open the new game folder, then its **pc-host** folder, and double-click **Start-PC.cmd** there. Leave Ollama running as before.
-5. Open or refresh the printed PC network address in Safari, and enter the new pairing code. The footer and narrator status should identify **v0.9.2**.
+5. Open or refresh the printed PC network address in Safari, and enter the new pairing code. The footer and narrator status should identify **v0.9.3**.
 
 Using the same PC address and port keeps the same browser save origin. If the network address changes, import your exported save at the new address. The public GitHub Pages shortcut is a separate game address and does not become the PC development build merely because the host is running.
 
@@ -63,6 +63,8 @@ Saves remain in the browser where you play. The PC host retains no story history
 The game uses the same grounded engine, persistent world memory and validation rules in both modes. A larger model is a candidate for better narration and understanding; it is not evidence that every action or world-bible rule is implemented. Use the game's AI Lab to evaluate the model on your actual PC. The first reply may include model-loading time; the report records that separately.
 
 In PC gameplay, unfamiliar typed actions first use a structured interpretation of the public scene, saved posture, cover, focus and recent canonical outcomes. Harmless interpretations can resolve immediately; newly interpreted travel or other consequential steps are shown for confirmation. A normally completed but invalid or wholly uncommitted rejected proposal can receive one correction attempt using the engine's explanation. Completed parts, failed physical attempts and valid requests for clarification are not rerolled. Incomplete transport does not trigger a repair. The original request, facts, action constraints and confirmation rules remain in force.
+
+Before saving a turn, unresolved read-only questions may receive one batched local AI interpretation. The model selects exact offered fact IDs or explicitly marks a question unknown. Facts come from the state when that question was asked, including intermediate states within a multi-action turn. A bad or unavailable selection leaves an honest unresolved answer and preserves valid physical actions; it does not repeat the turn or manufacture facts. Pairing credentials are not included in model messages.
 
 The PC narrator uses one structured composition call. The AI selects up to two relevant details from the current public scene; the renderer keeps the complete confirmed result and every answer in order, then adds only those whole authored details and an optional generic follow-up question. It does not publish arbitrary generated prose or ask the same model to certify its own writing. This is a deliberately constrained narrative style, not an unconstrained improvising storyteller. Invalid selections leave the saved result intact. Whole optional details are bounded so narration survives save/reload without truncation.
 

@@ -1,4 +1,4 @@
-# Grounded PC composition — v0.9.1
+# Grounded PC composition and questions — v0.9.3
 
 ## Purpose
 
@@ -29,6 +29,24 @@ The rendered response cannot exceed the existing 4,096-character saved-history l
 Composition runs after the authoritative action is saved. It cannot grant a possession, move the player, fulfill a promise, reveal a secret, manipulate an object or revise a confirmed event. Its context is ordinary serializable data, so archived requests and renders can be independently replayed.
 
 The browser-only 360M narration path retains its existing behavior. The AI Lab and legacy free-prose reviewer remain available for research. Their output is distinct from current PC gameplay composition.
+
+## Read-only questions before saving
+
+v0.9.3 adds a separate interface for information questions the deterministic resolver cannot answer. This runs after a physical plan receives any required confirmation, but before saving its complete result. Each pending question captures whole authored facts at its own position in the ordered turn. Later actions cannot change the facts supplied for an earlier question.
+
+The response contains one selection per question:
+
+```json
+{"version":1,"answers":[{"question_id":"q0","fact_ids":["player.location"],"unknown":false}]}
+```
+
+Only IDs offered in that question's frame are valid. An unknown answer uses an empty list and `unknown:true`. The interface has no prose or action field. Identical fact sets can share a prompt record, but every question keeps its source identity and answer slot. A packet that exceeds its complete budget is refused without cropping required material.
+
+The engine validates the entire selection before replacing exact unresolved slots. It updates canonical display and event text together while preserving all material state, action sentences and already answered questions. Duplicate fallback strings are patched by position, never by a global string replacement. The complete result must fit the existing save boundary; otherwise no answer is replaced.
+
+Only one native question-selection batch is permitted, with no retry. When no eligible facts exist, the game can retain explicit unknown answers without a model call. A failed or unavailable selection keeps the honest fallback alongside any valid action result. Successful later composition does not clear an unresolved-question status. User cancellation before saving prevents late commit; failed saving retains the previous world.
+
+This gives the model a broader way to interpret wording without allowing it to invent world facts. It still depends on correct captured facts and useful model selection. Actual semantic completeness must be assessed from the full question and displayed answer, separately from schema and state checks.
 
 ## One action-plan correction
 

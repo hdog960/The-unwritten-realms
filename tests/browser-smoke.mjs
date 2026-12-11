@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join, resolve, extname, relative, isAbsolute, sep } from "node:path";
 import { chromium } from "playwright";
 import {createPCHost} from '../pc-host/server.mjs';
+import {newGame,applyAction} from '../game.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "dist");
 const buildVersion = "v" + JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8")).version;
@@ -265,6 +266,8 @@ try {
   const pcRequests=[];
   let pcCompositionMode='valid';
   let pcCompositionFinish='stop';
+  let pcCompositionHold=null;
+  let pcQuestionHandler=packet=>({version:1,answers:packet.questions.map(question=>({question_id:question.id,fact_ids:[],unknown:true}))});
   const pcPlanQueue=[];
   let pcPlanResponse={version:2,mode:'attempt',clauses:{s0:'attempt'},steps:[{source:'s0',capability:'observe',target:'bridge.chain'}]};
   pcHost=createPCHost({port:0,root,fetchImpl:async(url,options={})=>{
@@ -275,7 +278,14 @@ try {
     if(endpoint==='/api/chat'){
       const body=JSON.parse(options.body);pcRequests.push(body);
       const isComposition=Boolean(body.format?.properties?.detail_ids);
+      const isQuestionSelection=Boolean(body.format?.properties?.answers);
       const isPlan=Boolean(actionAttemptSchema(body.format)?.properties?.mode);
+      if(isQuestionSelection){
+        const packet=JSON.parse(body.messages.at(-1).content);
+        const selected=await pcQuestionHandler(packet,body);
+        return Response.json({model:'qwen3.5:9b',done:true,done_reason:'stop',message:{role:'assistant',content:typeof selected==='string'?selected:JSON.stringify(selected)},prompt_eval_count:120,eval_count:40,load_duration:1000000,total_duration:8000000});
+      }
+      if(isComposition&&pcCompositionHold)await pcCompositionHold();
       const detailSchema=body.format?.properties?.detail_ids;
       const available=detailSchema?.maxItems===0?[]:detailSchema?.items?.enum||[];
       const choice=available.length?[available[0]]:[];
@@ -539,6 +549,117 @@ try {
     assert.deepEqual(confirmed.memory.commitments.at(-1).audience,['ogre']);
     assert.equal(confirmed.memory.commitments.at(-1).status,'open');
 
+    // The question selector runs once before saving. Only its model computation
+    // is doubled here; source snapshots, validation, persistence and lifecycle
+    // behavior use the actual application and PC host.
+    const defer=()=>{let resolve;const promise=new Promise(done=>{resolve=done;});return {promise,resolve};};
+    const within=async promise=>{let timer;try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Expected question/composition request did not arrive')),10000);})]);}finally{clearTimeout(timer);}};
+    const seedPC=async commands=>{
+      const seeded=commands.reduce((saved,input)=>applyAction(saved,input).state,newGame());
+      await p.evaluate(save=>{localStorage.setItem('unwritten-realms-save-v1',JSON.stringify(save));localStorage.removeItem('unwritten-realms-undo-v1');},seeded);
+      await p.reload({waitUntil:'domcontentloaded'});
+      await p.waitForFunction(()=>document.querySelector('#mode-label')?.textContent==='PC narrator connected');
+      return savedPCState();
+    };
+    const selectQuestionFacts=(packet,choose)=>({version:1,answers:packet.questions.map(question=>{
+      const facts=packet.fact_sets.find(set=>set.id===question.fact_set).facts;
+      const ids=choose(question,facts);
+      return {question_id:question.id,fact_ids:ids,unknown:ids.length===0};
+    })});
+    const questionRequests=()=>pcRequests.filter(request=>request.format?.properties?.answers);
+    pcCompositionMode='empty';
+    const beforeQuestions=await seedPC(['Enter the forest','Climb to the tower','Read the star chart']);
+    const questionSeen=defer(),questionRelease=defer(),questionCount=questionRequests().length;
+    pcQuestionHandler=async packet=>{
+      questionSeen.resolve(packet);await questionRelease.promise;
+      return selectQuestionFacts(packet,question=>/learned/.test(question.text)?['knowledge.tower.chart']:['public.tower.lantern']);
+    };
+    await p.locator('#action').fill('What have I already learned from that chart? Has the lantern been lit?');await p.locator('#submit').click();
+    const questionPacket=await within(questionSeen.promise);
+    assert.equal(questionPacket.questions.length,2);assert.equal(questionPacket.fact_sets.length,1);
+    assert.deepEqual(await savedPCState(),beforeQuestions,'No question reply is committed before its complete batch returns');
+    assert.equal(await p.locator('#action-proposal').isVisible(),false,'A read-only question never asks for consequential confirmation');
+    questionRelease.resolve();await p.waitForFunction(()=>!document.querySelector('#submit')?.disabled);
+    const resolvedQuestions=await savedPCState();
+    assert.equal(questionRequests().length,questionCount+1);
+    assert.match(resolvedQuestions.history.at(-1).canonical,/Moonlight opens what iron cannot/);
+    assert.match(resolvedQuestions.history.at(-1).canonical,/unlit signal lantern/);
+    assert.deepEqual(physicalPCState(resolvedQuestions),physicalPCState(beforeQuestions));
+    assert.equal(Object.hasOwn(resolvedQuestions,'pendingQuestions'),false,'Selector metadata is not persisted as world state');
+    await p.locator('#undo-last').click();assert.deepEqual(await savedPCState(),beforeQuestions,'Undo restores the pre-question save once');
+
+    // A mixed batch retains the unsupported question while answering the other
+    // one. The later composition status must not hide that partial result.
+    pcQuestionHandler=packet=>selectQuestionFacts(packet,(question,facts)=>facts.length?['player.location']:[]);
+    await p.locator('#action').fill('How heavy is my backpack? In which place am I standing?');await p.locator('#submit').click();
+    await p.waitForFunction(()=>!document.querySelector('#submit')?.disabled);
+    const partialQuestions=await savedPCState();
+    assert.match(partialQuestions.history.at(-1).canonical,/cannot identify the recorded detail/);
+    assert.match(partialQuestions.history.at(-1).canonical,/You are at The Starwatch Tower/);
+    assert.match(await p.locator('#ai-status').innerText(),/did not answer every question/);
+
+    // A transport failure cannot discard an already validated physical result
+    // or repeat it. Its unanswered question remains explicit after composition.
+    const beforeMoveQuestion=await seedPC([]);
+    pcQuestionHandler=async()=>{throw Error('Simulated question inference failure');};
+    pcPlanResponse={version:2,mode:'attempt',clauses:{s0:'attempt',s1:'question'},steps:[{source:'s0',capability:'move',target:'route.forest'}]};
+    const failedQuestionCount=questionRequests().length;
+    await p.locator('#action').fill('Take the narrow trail into the pines. In which place am I standing?');await p.locator('#submit').click();
+    await p.locator('#action-proposal').waitFor({state:'visible'});
+    assert.deepEqual(await savedPCState(),beforeMoveQuestion);
+    assert.equal(questionRequests().length,failedQuestionCount,'Physical confirmation precedes the question-selection call');
+    await p.locator('#confirm-proposal').click();await p.waitForFunction(()=>!document.querySelector('#submit')?.disabled);
+    const movedWithClarification=await savedPCState();
+    assert.equal(movedWithClarification.scene,'forest');assert.equal(movedWithClarification.turn,beforeMoveQuestion.turn+1);
+    assert.match(movedWithClarification.history.at(-1).canonical,/You follow the narrow woodland trail/);
+    assert.match(movedWithClarification.history.at(-1).canonical,/cannot identify the recorded detail/);
+    assert.equal(questionRequests().length,failedQuestionCount+1,'A failed question is never rerolled');
+    assert.match(await p.locator('#ai-status').innerText(),/Question interpretation was unavailable/);
+
+    // Primary save failure leaves the old adventure untouched even when the
+    // selector produced a valid answer; no subsequent composition is started.
+    await seedPC([]);
+    pcQuestionHandler=packet=>selectQuestionFacts(packet,()=>['player.location']);
+    const beforeQuestionSaveFailure=await p.evaluate(()=>localStorage.getItem('unwritten-realms-save-v1'));
+    await p.evaluate(()=>{
+      window.__restoreQuestionStorage=Storage.prototype.setItem;
+      Storage.prototype.setItem=function(key,value){if(key==='unwritten-realms-save-v1')throw new DOMException('Test quota failure','QuotaExceededError');return window.__restoreQuestionStorage.call(this,key,value);};
+    });
+    const beforeSaveFailureRequests=pcRequests.length;
+    await p.locator('#action').fill('In which place am I standing?');await p.locator('#submit').click();
+    await p.waitForFunction(()=>!document.querySelector('#submit')?.disabled);
+    assert.equal(await p.evaluate(()=>localStorage.getItem('unwritten-realms-save-v1')),beforeQuestionSaveFailure);
+    assert.match(await p.locator('#save-status').innerText(),/not saved or applied/);
+    assert.equal(pcRequests.length,beforeSaveFailureRequests+1,'A failed primary save stops before optional composition');
+    await p.evaluate(()=>{Storage.prototype.setItem=window.__restoreQuestionStorage;delete window.__restoreQuestionStorage;});
+
+    // A user pause invalidates a still-pending selector even if its upstream
+    // response arrives later. The original save and unsent action remain.
+    const beforeCancelledQuestion=await seedPC([]),cancelSeen=defer(),cancelRelease=defer(),cancelReturned=defer();
+    pcQuestionHandler=async packet=>{cancelSeen.resolve();await cancelRelease.promise;cancelReturned.resolve();return selectQuestionFacts(packet,()=>['player.location']);};
+    await p.locator('#action').fill('In which place am I standing?');await p.locator('#submit').click();
+    await within(cancelSeen.promise);await p.locator('#pc-disconnect').click();
+    cancelRelease.resolve();await within(cancelReturned.promise);
+    await p.waitForFunction(()=>!document.querySelector('#submit')?.disabled);
+    assert.deepEqual(await savedPCState(),beforeCancelledQuestion);
+    assert.equal(await p.locator('#action').inputValue(),'In which place am I standing?');
+    assert.match(await p.locator('#mode-label').innerText(),/paused/);
+
+    // Canceling optional prose after the main commit preserves the canonical
+    // saved turn and suppresses a late composed replacement.
+    await seedPC(['Approach the bridge']);
+    const compositionSeen=defer(),compositionRelease=defer(),compositionReturned=defer();
+    pcCompositionMode='valid';pcCompositionHold=async()=>{compositionSeen.resolve();await compositionRelease.promise;compositionReturned.resolve();};
+    await p.locator('#action').fill('Examine the chain');await p.locator('#submit').click();
+    await within(compositionSeen.promise);
+    const committedBeforePause=await savedPCState();
+    assert.equal(committedBeforePause.history.at(-1).text,committedBeforePause.history.at(-1).canonical);
+    await p.locator('#pc-disconnect').click();compositionRelease.resolve();await within(compositionReturned.promise);
+    await p.waitForFunction(()=>!document.querySelector('#submit')?.disabled);
+    assert.deepEqual(await savedPCState(),committedBeforePause,'Canceling prose cannot roll back or replace the canonical saved action');
+    pcCompositionHold=null;
+    await p.locator('#pc-connect').click();await p.waitForFunction(()=>document.querySelector('#mode-label')?.textContent==='PC narrator connected');
+
     const pcSave=await p.evaluate(()=>localStorage.getItem('unwritten-realms-save-v1'));
     const requestsBeforeLab=pcRequests.length;
     await p.goto(pcOrigin+'/ai-lab.html',{waitUntil:'domcontentloaded'});
@@ -559,7 +680,7 @@ try {
     assert.ok(!JSON.stringify(report).includes(pcHost.pairCode));
   }finally{await pcContext.close();}
   if(errorList.length)throw new Error("Browser JS errors: "+errorList.join(" | "));
-  console.log("Mobile Chromium smoke PASS: story, saved hide/peek context, save failure rollback, offline, default narrator startup, legacy confirmed interpretation, PC structured natural actions, licensed narration, rejected invalid compositions/plans, confirmed ordered actions, AI lab and export, mocked generation and crash recovery (not physical iPhone inference or model-quality evidence).");
+  console.log("Mobile Chromium smoke PASS: story, saved hide/peek context, save failure rollback, offline, default narrator startup, legacy confirmed interpretation, PC structured natural actions, batched authored-fact question answers, question failure/cancellation/undo, licensed narration, rejected invalid compositions/plans, confirmed ordered actions, AI lab and export, mocked generation and crash recovery (not physical iPhone inference or model-quality evidence).");
 } finally {
   if(browser)await browser.close();
   if(pcHost)await pcHost.close();

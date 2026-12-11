@@ -6,11 +6,13 @@ A free text RPG, independent of Mythwrought.
 
 [Play the public browser edition](https://hdog960.github.io/The-unwritten-realms/) · [Set up the PC development build](pc-host/README.md)
 
-## v0.9.2 development — Complete actions and useful answers
+## v0.9.3 development — Read-only AI question interpretation
 
 This development branch addresses the missing bridge-chain response, accidental keyword actions, lost conversational obligations, short narration, and the lack of real model-quality evidence. **Production promotion is on hold because action understanding and narration have not passed the full quality gate.** See [the release status and next qualification steps](docs/AI_RELEASE_STATUS.md). The complete World Bible has not been implemented and no tested model is a fully qualified Dungeon Master. The playable proving ground still contains nine locations and the existing moon-beacon quest.
 
-The active v0.9.2 followup adds typed read-only questions for current possessions, location and completed learning, separates independent question parts, and gives an explicit clarification when it cannot recognize the requested detail. These answers read the actual state without executing the discussed action. PC narration remains one structured composition call: the AI selects useful public details and the renderer retains the whole confirmed result. This deliberately restricts prose freedom. The [v0.9.1 native evaluation](docs/ai-evidence/v091-pipeline-analysis.md) completed Qwen's twenty turns but found two incomplete fresh answers; Gemma completed fourteen turns before a CUDA out-of-memory failure. Qwen remains the default. The current candidate must pass its own frozen application and native checks before a playtest result is claimed. See [the composition design](docs/AI_COMPOSITION.md) and [current continuation status](docs/AI_CONTINUATION.md).
+The active v0.9.3 followup adds one AI interpretation step for information questions the deterministic engine does not recognize. The model selects whole facts the game actually knows; it cannot write arbitrary answers or perform actions through this interface. Each question retains the facts from its position within the ordered turn, so a question before crafting sees the old inventory and a later question sees the new one. Existing typed questions remain immediate. A failed selection keeps an explicit unanswered question alongside any valid physical result.
+
+The [v0.9.2 native evaluation](docs/ai-evidence/v092-pipeline-analysis.md) completed 24 Qwen turns with no native error; manual review found 22 complete answers and two fresh follow-ups that fixed wording patterns could not interpret. v0.9.3 changes that architecture and requires its own application and native qualification. Qwen remains the local default. PC narration still selects useful public details and preserves the complete confirmed result; it does not publish unrestricted AI prose. See [the composition design](docs/AI_COMPOSITION.md) and [current continuation status](docs/AI_CONTINUATION.md).
 
 ### Two free inference paths
 

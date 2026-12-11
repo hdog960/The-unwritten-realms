@@ -4,7 +4,7 @@ import { mkdir, rm, copyFile, readFile, writeFile, access } from "node:fs/promis
 import { dirname, join, posix } from "node:path";
 
 const assets=[
-  "index.html", "app.js", "game.js", "question-intents.js", "narration.js", "ai-safety.js",
+  "index.html", "app.js", "game.js", "question-intents.js", "read-only-question-facts.js", "question-interpreter.js", "narration.js", "ai-safety.js",
   "ai-attempt.js", "mobile-llm.js", "ai-worker.js", "action-runtime.js", "action-references.js", "action-plan.js", "action-interpreter.js", "action-contracts.js", "action-sources.js", "request-scope.js", "world-affordances.js", "world-memory.js", "dm-context.js", "dm-review.js", "dm-composition.js", "save-store.js", "pc-client.js",
   "ai-benchmark.js", "ai-lab.html", "ai-lab.js", "ai-lab.css", "sw.js", "manifest.webmanifest", "icon.svg"
 ];
