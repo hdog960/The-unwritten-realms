@@ -10,6 +10,8 @@ A subsequent six-case trial of a same-model factual reviewer rejected all four b
 
 Later action-planner experiments added a frozen 16-case baseline and a separate follow-up of eight new phrases plus two baseline regressions. Complete response schemas improved contract compliance, but a valid plan still substituted force for an unsupported magical action, and correctly classified questions could remain unanswered. Subsequent engine-only replays close four demonstrated application defects without changing those model outputs or scores. The [action-planner section](#contextual-action-planner-experiments) separates these results; production promotion remains on hold.
 
+The later [frozen v0.8.2 browser evaluation](holistic-browser-v082-analysis.2026-12-10.md) exercised the real production app, PC host and local model. It was interrupted after repeated native runner errors and browser-control degradation: six of 18 player stages were submitted, five produced completed application records, and twelve remain unattempted. The partial run separately exposes model intent errors, engine admission/targeting errors and prose-review problems. No AI prose was published. The original partial evidence and exact evaluated source are preserved; this is not a completed suite or a release qualification.
+
 These are tests of a particular backend, prompt, quantization and generation configuration. They do not establish an intrinsic ceiling for a model family, do not measure broad intelligence, and do not qualify Safari, WebGPU, WebLLM or any iPhone.
 
 ## What was executed
@@ -182,6 +184,24 @@ The [case-level analysis](grounding-review-analysis.2026-12-10.md) distinguishes
 | [Checkpoint manifest](narration-review-checkpoint.2026-12-10.manifest.json) | Artifact/source hashes, model/runtime identity, timestamps, privacy checks and explicit no-rerun declarations |
 
 Both raw reports and run logs are byte-identical copies. Each archived runtime log omits only the startup environment dump, which contained private proxy-network addresses; all subsequent runtime bytes are preserved. The manifest records original and archived hashes separately. The prior narration evidence is unchanged. The baseline's 320-token output ceiling and candidate's 768-token ceiling, along with their different prompts and contracts, prevent interpreting these as a single-variable quality comparison.
+
+## Frozen v0.8.2 browser evaluation — interrupted
+
+The December 10 run used actual mobile Chromium, the production application and PC host, and the same pinned Ollama 0.40.21 `qwen3.5:9b` package. The evaluated source was `0da6b086e0a0d33d31bd8a4a8bffeeb3c19c9efa`; all 29 recorded source hashes match before and after execution. Requests used a 12,288-token context, thinking disabled, and separate planner/draft/reviewer token ceilings retained in the report.
+
+Six stages were submitted once. H01–H04 and H05:1 have completed records; H05:2 records a browser submit-click timeout and a subsequent native HTTP500. The run contains ten native calls, nine captured bridge responses, zero published AI prose and twelve unattempted stages. No retry, reroll, manual model restart or substitute plan was used. Repeated `/tokenize` connection failures and browser degradation prompted the stop. Memory pressure is suspected, but no captured kernel record establishes an OOM kill.
+
+H01's gentle finger test became observation and was not physically adjudicated. H02's model substituted a three-crown payment for a two-crown offer; the engine correctly blocked that amount mismatch. H03's model chose the right observation, but the engine wrongly rejected the cancellation wording. H04's deterministic route answered about the excluded chain rather than the club; its fixture already knew the peg details, so this turn repeated the wrong knowledge rather than newly unlocking it. H05:1 saved a useful canonical question/answer pair before its reviewer request failed. The [case analysis](holistic-browser-v082-analysis.2026-12-10.md) distinguishes these outcomes from prose quality and infrastructure failure. An inapplicable reviewer citation in H01 does not make its entire draft a grounded control.
+
+| Artifact | Contents |
+| --- | --- |
+| [Partial raw report](qwen35-9b-holistic-browser-v082.2026-12-10.json) and [harness log](qwen35-9b-holistic-browser-v082.2026-12-10.log) | Byte-identical originals, including all ten native requests/responses, nine bridge responses, captured UI states and the incomplete-run marker |
+| [Runtime log](qwen35-9b-holistic-browser-v082.2026-12-10.runtime.log) | Only the startup environment/private-proxy line is omitted; all subsequent bytes are preserved |
+| [Interruption receipt](holistic-browser-v082-interruption.2026-12-10.json) | Original errors, stop reason, exit code and unchanged after-stop source hashes |
+| [Frozen source ZIP](holistic-browser-v082-source.2026-12-10.zip) | 29 evaluated source files plus an embedded source manifest |
+| [Checkpoint manifest](holistic-browser-v082-checkpoint.2026-12-10.manifest.json) and [analysis](holistic-browser-v082-analysis.2026-12-10.md) | Original/archive hashes, source/fixture/harness identities, settings, coverage, privacy checks and separate findings by layer |
+
+This archive does not revise previous experiment scores, qualify the model/reviewer or demonstrate Windows GPU, iPhone or long-session performance. Any later continuation must be separately labeled and preserve these attempted stages as recorded.
 
 ## Files and reproduction
 
