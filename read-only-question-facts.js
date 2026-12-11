@@ -79,8 +79,17 @@ export function readOnlyQuestionFacts(state,raw){
     ['vault','seal','moon beacon','sealing the moon beacon'],
     ['vault','claim','moon beacon','claiming the moon beacon']
   ];
-  for(const [scene,operation,subject,label] of progress)if(knownScene(scene))
-    add('progress.'+scene+'.'+operation,'Recorded completion of '+label,answerCompletionQuestion(state,{kind:'completion',operation,subject}));
+  for(const [scene,operation,subject,label] of progress)if(knownScene(scene)){
+    let text=answerCompletionQuestion(state,{kind:'completion',operation,subject});
+    // Completion evidence and the currently visible condition answer different
+    // parts of a lighting question. Keep both on the whole selectable card,
+    // using this source's public catalog rather than a later turn's state.
+    if(scene==='tower'&&operation==='light'){
+      const lantern=entities.find(entity=>entity.id==='tower.lantern');
+      if(lantern)text+=' '+lantern.description;
+    }
+    add('progress.'+scene+'.'+operation,'Recorded completion of '+label,text);
+  }
   return facts;
 }
 

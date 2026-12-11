@@ -92,6 +92,43 @@ test('learned-content facts require actual knowledge and retain the full authore
   assert.deepEqual(materialSnapshot(resolved.result.state),materialSnapshot(result.state));assert.ok(loadGame(resolved.result.state));
 });
 
+test('lighting-completion cards retain the current public condition at both sides of an actual lighting action',()=>{
+  const state=tower(),question='Has the lantern been lit?';
+  const result=compound(state,question+' Light the signal lantern. '+question,[[1,'light','tower.lantern']]);
+  assert.equal(result.pendingQuestions.length,2);assert.equal(result.executedSteps,1);
+  const [before,after]=result.pendingQuestions;
+  const beforeText=fact(before,'progress.tower.light'),afterText=fact(after,'progress.tower.light');
+  assert.match(beforeText,/does not establish lighting/);assert.match(beforeText,/unlit signal lantern/);
+  assert.ok(beforeText.endsWith(fact(before,'public.tower.lantern')));
+  assert.match(afterText,/establishes that the signal lantern was lit/);assert.match(afterText,/already burning/);
+  assert.ok(afterText.endsWith(fact(after,'public.tower.lantern')));
+  const original=JSON.stringify(result),physical=result.clauseResults[1].outcome;
+  const selected=applyQuestionSelections(result,[pick(before,'progress.tower.light'),pick(after,'progress.tower.light')]);
+  assert.equal(selected.ok,true);assert.equal(JSON.stringify(result),original);
+  assert.equal(selected.result.outcome,beforeText+'\n\n'+physical+'\n\n'+afterText);
+  assert.equal(selected.result.clauseResults[1].outcome,physical);assert.equal(selected.result.executedSteps,1);
+  assert.deepEqual(materialSnapshot(selected.result.state),materialSnapshot(result.state));
+  assert.deepEqual(selected.result.event.changes,result.event.changes);
+  assert.equal(state.flags.towerSignal,undefined);assert.equal(selected.result.state.flags.towerSignal,true);
+});
+
+test('a selected unlit completion card saves and reloads without lighting or learning side effects',()=>{
+  const previous=act(tower(),'Read the star chart');
+  const pending=applyAction(previous,'Has the lantern been lit?'),frame=pending.pendingQuestions[0];
+  const selected=applyQuestionSelections(pending,[pick(frame,'progress.tower.light')]);
+  assert.equal(selected.ok,true);assert.match(selected.result.outcome,/No completed action.*unlit signal lantern/);
+  const next=selected.result.state;
+  assert.deepEqual(materialSnapshot(next),materialSnapshot(previous));
+  assert.equal(next.flags.towerSignal,undefined);assert.equal(next.flags.towerLore,true);
+  const values=new Map([['save',JSON.stringify(previous)]]);
+  const storage={setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)};
+  assert.equal(commitSave(storage,next,{key:'save',undoKey:'undo',previous}).ok,true);
+  const reloaded=loadGame(values.get('save'));
+  assert.ok(reloaded);assert.deepEqual(materialSnapshot(reloaded),materialSnapshot(previous));
+  assert.equal(reloaded.history.at(-1).canonical,selected.result.outcome);
+  assert.deepEqual(materialSnapshot(loadGame(values.get('undo'))),materialSnapshot(previous));
+});
+
 test('player statements and decorative history never supply learned facts or NPC inventory',()=>{
   let state=act(forest(),'Follow the smoke');
   state=act(state,'I tell Mara that I read the chart and found the secret emerald password.');
