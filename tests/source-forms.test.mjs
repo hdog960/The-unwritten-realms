@@ -249,20 +249,35 @@ test('cancellation remains distinct from a question and revokes an instrument-fi
   }
 });
 
-test('direct entry saves an honest whole-turn clarification before any mixed speech/question and physical effect',()=>{
+test('direct entry resolves complete mixed turns without dropping independent speech or questions',()=>{
+  for(const [input,record] of [
+    ['I promise Mara that I will listen. Inspect the campfire.','promise'],
+    ['I tell Mara that the path was quiet. Look at the stew pot.','statement'],
+    ['I say, "The road is clear." Then inspect the campfire.','statement'],
+    ['What did I promise Mara? Inspect the campfire.','question'],
+    ['Inspect the campfire. I promise Mara I will return.','promise']
+  ]){
+    const state=camp(),result=applyAction(state,input);
+    assert.equal(result.executedSteps,1,input);assert.equal(result.freeform,false,input);
+    assert.equal(result.state.scene,state.scene,input);
+    assert.deepEqual(result.state.inventory,state.inventory,input);
+    assert.equal(result.state.flags.hunterMap,false,input);
+    assert.equal(result.state.memory.commitments.length,record==='promise'?1:0,input);
+    assert.equal(result.state.memory.testimony.length,record==='question'?0:1,input);
+    if(record!=='question')assert.deepEqual(result.state.memory.testimony[0].audience,['mara'],input);
+    else assert.match(result.outcome,/no recorded promise/i,input);
+    assert.equal(result.state.turn,state.turn+1,input);
+    assert.equal(result.state.history.at(-2).text,input,input);
+    assert.equal(result.state.history.at(-1).canonical,result.outcome,input);
+    assert.equal(loadGame(JSON.stringify(result.state)).history.at(-2).text,input,input);
+    assert.equal(needsActionInterpretation(result,{pcConnected:true}),false,input);
+  }
+});
+
+test('ambiguous reported content still asks for clarification without partial speech or physical effects',()=>{
   for(const [state,input] of [
-    [camp(),'I promise Mara that I will listen. Inspect the campfire.'],
-    [camp(),'I tell Mara that the path was quiet. Look at the stew pot.'],
-    [camp(),'I report that the road is clear. Walk to the forest.'],
-    [camp(),'I say, "The road is clear." Then inspect the campfire.'],
     [camp(),'I report that the clearing is quiet, then inspect the campfire.'],
-    [camp(),'I say that I inspect the campfire, then look at the stew.'],
-    [camp(),'What did I promise Mara? Inspect the campfire.'],
-    [keep(),'Can I open the hatch? Inspect it.'],
-    [keep(),'"Do not open the hatch." Inspect the banners.'],
-    [keep(),'The inscription says, "Do not touch the throne." Inspect the banners.'],
-    [camp(),'Inspect the campfire. I promise Mara I will return.'],
-    [camp(),'Can I eat the stew? Assess the pot from here.']
+    [camp(),'I say that I inspect the campfire, then look at the stew.']
   ]){
     const result=applyAction(state,input);
     assert.equal(result.recordedClarification,true,input);
@@ -275,6 +290,16 @@ test('direct entry saves an honest whole-turn clarification before any mixed spe
     assert.equal(loadGame(JSON.stringify(result.state)).history.at(-2).text,input,input);
     assert.equal(needsActionInterpretation(result,{pcConnected:true}),false,input);
     assert.equal(needsActionInterpretation(result,{pcConnected:false}),false,input);
+  }
+});
+
+test('an unresolved mixed action reaches planning without committing its preceding report or question',()=>{
+  for(const input of ['I report that the road is clear. Walk to the forest.','Can I eat the stew? Assess the pot from here.']){
+    const state=camp(),result=applyAction(state,input);
+    assert.equal(result.executedSteps,0,input);
+    assert.deepEqual(material(result.state),material(state),input);
+    assert.deepEqual(result.state.memory,state.memory,input);
+    assert.equal(needsActionInterpretation(result,{pcConnected:true}),true,input);
   }
 });
 
@@ -306,12 +331,15 @@ test('confirmed legacy interpretation cannot bypass the original mixed request b
   assert.equal(result.state.history.at(-2).text,original);
 });
 
-test('a direct v2 plan cannot execute a positive command while silently dropping a separate question',()=>{
+test('a direct v2 plan answers its separate question before executing the positive command',()=>{
   const state=camp(),input='What did I promise Mara? Inspect the campfire.';
   const result=applyActionPlan(state,input,plan('attempt',{s0:'question',s1:'attempt'},[step('s1','observe','camp.fire')]));
-  assert.equal(result.recordedClarification,true);assert.equal(result.executedSteps,0);
-  assert.deepEqual(material(result.state),material(state));assert.deepEqual(result.state.memory,state.memory);
-  assert.equal(result.state.history.at(-2).text,input);assert.match(result.outcome,/question|separate requests/);
+  assert.equal(result.executedSteps,1);
+  assert.equal(result.state.scene,state.scene);assert.deepEqual(result.state.inventory,state.inventory);
+  assert.equal(result.state.memory.commitments.length,0);
+  assert.equal(result.state.flags.focusId,'camp.fire');
+  assert.equal(result.state.history.at(-2).text,input);assert.match(result.outcome,/no recorded promise/i);
+  assert.ok(result.outcome.indexOf('no recorded promise')<result.outcome.indexOf('careful look'));
   assert.equal(needsActionInterpretation(result,{pcConnected:true}),false);
 });
 

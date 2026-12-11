@@ -43,9 +43,11 @@ test('quoted exclusions do not remove a separate positive target',()=>{
 test('only nonexecuting sources yield no executable decoder branch',()=>{
   for(const raw of ['What would happen if I released the peg?','Do not attack Gorren.','I promise to visit the chapel.']){
     const schema=schemaFor(raw);
-    assert.ok(!schema.oneOf,raw);
-    assert.ok(!schema.properties.mode.enum.includes('attempt'),raw);
-    assert.equal(schema.properties.steps.maxItems,0,raw);
+    for(const variant of schema.oneOf||[schema]){
+      assert.ok(!variant.properties.mode.enum?.includes('attempt'),raw);
+      assert.notEqual(variant.properties.mode.const,'attempt',raw);
+      assert.equal(variant.properties.steps.maxItems,0,raw);
+    }
   }
 });
 
@@ -54,7 +56,10 @@ test('nonexecuting generation modes respect the actual source options',()=>{
     ['I promise to visit the chapel.',['promise','clarify']],
     ['What would happen if I released the peg?',['question','clarify']],
     ['Do not attack Gorren.',['cancel','clarify']]
-  ])assert.deepEqual(schemaFor(raw).properties.mode.enum,modes,raw);
+  ]){
+    const schema=schemaFor(raw);
+    assert.deepEqual([...new Set((schema.oneOf||[schema]).flatMap(variant=>variant.properties.mode.enum))],modes,raw);
+  }
   const known=schemaFor('Inspect the chain.').oneOf.find(variant=>variant.properties.mode.enum);
   assert.deepEqual(known.properties.mode.enum,['clarify']);
 });

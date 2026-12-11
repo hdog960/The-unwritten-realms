@@ -1,13 +1,13 @@
 // The Unwritten Realms — deterministic rules and persistent world state.
 // This engine works without a network or AI. Local AI may embellish its outcomes.
-import {createWorldMemory,validateWorldMemory,validateFlags,validateMaterialSnapshot,materialSnapshot,recordWorldEvent,retrieveWorldMemory,mentionedEntities,MAX_SAVE_CHARACTERS} from './world-memory.js';
+import {createWorldMemory,validateWorldMemory,validateFlags,validateMaterialSnapshot,materialSnapshot,recordWorldEvent,retrieveWorldMemory,mentionedEntities,explicitSpeechRecipients,MAX_SAVE_CHARACTERS} from './world-memory.js';
 export {MAX_SAVE_CHARACTERS} from './world-memory.js';
 import {buildDMPrompt} from './dm-context.js';
 import {getSceneAffordances,getSceneEntity,getActionBinding} from './world-affordances.js';
 import {parseActionPlan} from './action-plan.js';
 import {createSourceClauses,classifySourceForm,isRecallQuestion} from './action-sources.js';
 import {resolveActionReference} from './action-references.js';
-import {validateActionRequest} from './action-contracts.js';
+import {validateActionRequest,compileTurnConstraints,validateTurnConstraints} from './action-contracts.js';
 import {bindActionSources} from './request-scope.js';
 import {interactionContext,naturalActionPlan,unavailableMethod,isBroadSurvey,splitActionClauses} from './action-runtime.js';
 export {actionPlanNeedsConfirmation,describeActionPlan} from './action-runtime.js';
@@ -172,8 +172,8 @@ function presentActors(s){
  return s.scene==='camp'?['mara']:s.scene==='bridge'&&!['fled','dead'].includes(s.flags.ogre)?['ogre']:[];
 }
 function audienceFor(s,t){
- const explicit=mentionedEntities(t).filter(x=>['mara','ogre'].includes(x));
- return presentActors(s).filter(x=>!explicit.length||explicit.includes(x));
+ const recipients=explicitSpeechRecipients(t);
+ return presentActors(s).filter(x=>!recipients.explicit||recipients.ids.includes(x));
 }
 export function interpretIntent(s,input){
  let normalized=normalizedInput(input);
@@ -189,7 +189,7 @@ export function interpretIntent(s,input){
  const formContext={entities:getSceneAffordances(s).entities};
  const form=classifySourceForm(input,formContext);
  if(form==='question'&&isRecallQuestion(input,formContext))return {...record,kind:'memory',question:true};
- if(form==='promise'||form==='statement')return {...record,kind:form,audience:audienceFor(s,normalized)};
+ if(form==='promise'||form==='statement')return {...record,kind:form,audience:audienceFor(s,input)};
  if(form==='question')return {...record,kind:'question',question:true};
  if(form==='conditional')return {...record,kind:'conditional',clarification:'Your condition has not occurred. Name the action you want to take now; no attack or movement has been committed.'};
  if(form==='cancel')return {...record,kind:'cancelled'};
@@ -396,8 +396,8 @@ const DIALOGUE_TOPICS={
 };
 function topicDialogue(s,sourceText){
  const t=normalizedInput(sourceText);
- if(!/\b(?:ask|talk|speak|discuss|question|inquire|enquire)\b/.test(t))return null;
- const actor=audienceFor(s,t)[0];if(!actor)return null;
+ if(!explicitSpeechRecipients(sourceText).explicit&&!/\b(?:ask|talk|speak|discuss|question|inquire|enquire)\b/.test(t))return null;
+ const actor=audienceFor(s,sourceText)[0];if(!actor)return null;
  // A greeting may use the existing introduction. A named topic gets its own
  // answer, including an explicit knowledge limit instead of unrelated gifts.
  if(!/\b(about|regarding|concerning|whether|why|what|who|where|when|how|if)\b/.test(t))return null;
@@ -410,7 +410,11 @@ function resolveIntent(s,intent,sourceText=intent.normalized){
  if(intent.kind==='cancelled')return 'You choose not to do that. No movement, attack or spending is committed. You remain at '+location(s)+'.';
  if(intent.clarification)return intent.clarification;
  if(intent.kind==='memory')return memoryFor(s,t).summary;
- if(intent.kind==='question')return topicDialogue(s,sourceText)||answerQuestion(s,t);
+ if(intent.kind==='question'){
+  if(explicitSpeechRecipients(sourceText).explicit&&!audienceFor(s,sourceText).length)
+   return 'The person you addressed is not present to hear your question. It has not been delivered, and no reply from them has been established.';
+  return topicDialogue(s,sourceText)||answerQuestion(s,t);
+ }
  if(['statement','promise'].includes(intent.kind)){
   if(!intent.audience?.length)return 'The person you addressed is not present to hear you. Your words have not been delivered, and their content has not become a world event.';
   const audience=intent.audience.map(x=>x==='mara'?'Mara':'Gorren').join(' and ');
@@ -804,17 +808,19 @@ function immediateInput(intent,raw){
   return intent.scoped?intent.scoped.filter(part=>!nonExecutingKinds.has(part.intent.kind)).map(part=>part.text).join('; '):raw;
 }
 
-function recordNonExecutingPlan(previous,raw,plan){
+function recordNonExecutingPlan(previous,raw,plan,{withinTurn=false}={}){
   if(plan.mode==='clarify')return plan.version===2?recordClarification(previous,raw,'I need a little more context for that action. '+freeformOutcome(previous,raw),plan):{...rejectedPlan(previous,raw,'I need a little more context for that action. '+freeformOutcome(previous,raw)),plan};
   const state=loadGame(previous),before=materialSnapshot(state);
   const kind=plan.mode==='cancel'?'cancelled':plan.mode==='question'&&isRecallQuestion(raw,{entities:getSceneAffordances(state).entities})?'memory':plan.mode;
   const intent={kind,normalized:normalizedInput(raw),question:kind==='question'||kind==='memory',targetIds:mentionedEntities(raw),
-    audience:['statement','promise'].includes(kind)?audienceFor(state,normalizedInput(raw)):[]};
-  const outcome=kind==='memory'?memoryFor(state,raw).summary:kind==='question'?answerQuestion(state,normalizedInput(raw)):
+    audience:['statement','promise'].includes(kind)||kind==='question'&&(explicitSpeechRecipients(raw).explicit||/\b(?:ask|talk|speak|discuss|inquire|enquire)\b/i.test(raw))?audienceFor(state,raw):[]};
+  let outcome=kind==='memory'?memoryFor(state,raw).summary:kind==='question'?resolveIntent(state,intent,raw):
     kind==='conditional'?'You describe a conditional intention. You have not carried out its future action or changed your position.':
     kind==='cancelled'?'You choose not to act on that proposal. Your position, possessions and the scene are unchanged.':
-    kind==='promise'?resolveIntent(state,intent,raw):
-    'Your words are recorded as a statement, not proof that the described events happened. No physical action has been carried out.';
+    resolveIntent(state,intent,raw);
+  if(withinTurn&&kind==='conditional')outcome='The conditional intention remains unperformed; it does not authorize its future action.';
+  if(withinTurn&&kind==='cancelled')outcome='You leave the refused action unperformed.';
+  if(withinTurn&&kind==='statement')outcome=resolveIntent(state,intent,raw);
   state.turn++;const event=recordWorldEvent(state,before,intent,raw,outcome,{interpretationSource:'validated non-executing plan'});
   state.history.push({role:'player',text:raw},{role:'narrator',text:outcome,canonical:outcome});state.history=state.history.slice(-60);
   return {state,action:raw,resolvedAction:raw,previousScene:previous.scene,outcome,freeform:false,intent,event,plan,steps:[],executedSteps:0};
@@ -924,7 +930,16 @@ export function applyActionPlan(previous,input,proposal,options={}){
   }
   const scope=bindActionSources(initial,raw,rawIntent,plan,{classify:interpretIntent});
   if(!scope.allowed)return decline(scope.reason);
+  if(plan.version===2)return executeSourceTurn(initial,raw,plan,planningContext.sourceClauses,options);
   if(plan.mode!=='attempt')return recordNonExecutingPlan(initial,raw,plan);
+  return executePhysicalPlan(initial,raw,plan,scope,options,rawIntent);
+}
+
+// Existing physical handlers remain the authority. Source turns call this on a
+// private clone for each step, then commit one aggregate turn after all guards.
+function executePhysicalPlan(previous,raw,plan,scope,options,rawIntent){
+  const initial=loadGame(previous),immediate=immediateInput(rawIntent,raw);
+  const decline=reason=>plan.version===2?recordClarification(initial,raw,reason,plan):rejectedPlan(initial,raw,reason);
   const unavailable=unavailableMethod(initial,immediate);
   if(unavailable)return decline(unavailable);
   // A harmless observation cannot be escalated into spending, travel or harm
@@ -1010,6 +1025,103 @@ export function applyActionPlan(previous,input,proposal,options={}){
   return {state:s,outcome,previousScene:source.scene,action:raw,resolvedAction,freeform:false,intent,event,plan,steps,executedSteps:steps.length};
 }
 
+// Source dispositions are an ordered schedule, not one label for the whole
+// message. Every substep is simulated privately. Only this aggregate result
+// reaches saving, undo, narration and the player's visible history.
+function executeSourceTurn(previous,raw,plan,sources,options){
+  if(plan.mode==='clarify'||Object.values(plan.clauses).includes('clarify'))
+    return recordClarification(previous,raw,'I need to resolve the unclear part before carrying out this combined request. '+freeformOutcome(previous,raw),plan);
+  if(sources.length===1&&plan.mode!=='attempt'&&plan.mode!=='constraint')return recordNonExecutingPlan(previous,raw,plan);
+  const compiled=compileTurnConstraints(previous,raw,sources,plan);
+  if(!compiled.allowed)return recordClarification(previous,raw,compiled.reason,plan);
+  let state=loadGame(previous),spent={crowns:0,sources:{}},referenceTrail=[];
+  const outcomes=[],steps=[],speech=[],clauseResults=[];
+  let stopped=false;
+  for(const source of sources){
+    const disposition=plan.clauses[source.id],scene=state.scene;
+    if(disposition==='constraint'){
+      clauseResults.push({source:source.id,disposition,succeeded:true});
+      continue;
+    }
+    if(disposition!=='attempt'){
+      const result=recordNonExecutingPlan(state,source.text,{mode:disposition,steps:[]},{withinTurn:true});
+      const needsAudience=['statement','promise'].includes(disposition)||disposition==='question'&&explicitSpeechRecipients(source.text).explicit;
+      const delivered=!needsAudience||result.intent.audience?.length>0;
+      let conflict=null;
+      const targets=result.intent.audience?.length?result.intent.audience.map(id=>scene+'.'+id):['here'];
+      for(const target of targets){
+        const checked=validateTurnConstraints(state,result.state,{source:source.id,capability:target==='here'?'observe':'talk',target},compiled,spent);
+        if(!checked.allowed){conflict=checked.reason;break;}
+        spent=checked.spentSoFar;
+      }
+      if(conflict){outcomes.push(conflict);clauseResults.push({source:source.id,disposition,succeeded:false,outcome:conflict});stopped=true;break;}
+      state=result.state;outcomes.push(result.outcome);
+      clauseResults.push({source:source.id,disposition,succeeded:delivered,outcome:result.outcome});
+      if(delivered&&['question','statement','promise'].includes(disposition))speech.push({source:source.id,start:source.start,end:source.end,text:source.text,kind:disposition,audience:result.intent.audience||[],scene});
+      if(!delivered){stopped=true;break;}
+      continue;
+    }
+    const requestedSteps=plan.steps.filter(step=>step.source===source.id);
+    for(const requested of requestedSteps){
+      const result=executePhysicalPlan(state,source.text,{version:2,mode:'attempt',clauses:{[source.id]:'attempt'},steps:[requested]},
+        {sources:[source.text]},options,interpretIntent(state,source.text));
+      const executed=result.steps?.[0];
+      if(!executed){
+        outcomes.push((clauseResults.length?'For the next part: ':'')+result.outcome);
+        clauseResults.push({source:source.id,disposition,succeeded:false,outcome:result.outcome});stopped=true;break;
+      }
+      const checked=validateTurnConstraints(state,result.state,{...requested,target:executed.resolvedTarget||requested.target},compiled,spent);
+      if(!checked.allowed){
+        outcomes.push(checked.reason);clauseResults.push({source:source.id,disposition,succeeded:false,outcome:checked.reason});stopped=true;break;
+      }
+      spent=checked.spentSoFar;
+      if(state.scene!==result.state.scene)referenceTrail=[];
+      referenceTrail.push(...(result.event?.referenceTrail||[]));
+      state=result.state;steps.push({...executed,sourceId:source.id});outcomes.push(result.outcome);
+      clauseResults.push({source:source.id,disposition,succeeded:executed.succeeded,outcome:result.outcome});
+      if(!executed.succeeded){stopped=true;break;}
+    }
+    if(stopped)break;
+  }
+  const completedClauses=clauseResults.filter(clause=>clause.succeeded&&clause.disposition!=='constraint').length;
+  // A declined first operation is still a clarification, not an empty world
+  // event. Once a real prefix was completed, retain that prefix explicitly.
+  if(stopped&&!completedClauses&&!steps.length)return recordClarification(previous,raw,outcomes.join('\n\n'),plan);
+  if(stopped&&completedClauses)outcomes.push('The earlier completed parts remain in effect. The remaining parts of your request have not been carried out.');
+  if(!outcomes.length)outcomes.push('You keep the stated restrictions. They do not perform another action or create a new position, item or promise.');
+  const outcome=outcomes.join('\n\n');
+  if(outcome.length>4096)return recordClarification(previous,raw,'This combined request needs more response space than one saved turn allows. Please split it into shorter turns; no part of this request has been committed.',plan);
+  const origin=loadGame(previous),before=materialSnapshot(origin);
+  state.turn=origin.turn+1;state.history=origin.history;state.memory=origin.memory;
+  const kind=steps.length?'plan':speech.some(part=>part.kind==='promise')?'promise':speech.some(part=>part.kind==='statement')?'statement':speech.length?'question':plan.mode==='cancel'?'cancelled':plan.mode;
+  const intent={kind,normalized:normalizedInput(raw),targetIds:steps.map(step=>step.resolvedTarget||step.target),audience:[]};
+  const resolvedAction=steps.map(step=>`${step.capability} ${step.resolvedTarget||step.target}`).join('; ');
+  const event=recordWorldEvent(state,before,intent,raw,outcome,{resolvedAction,interpretationSource:options.interpretationSource||'source-ordered turn',referenceTrail,speech});
+  state.history.push({role:'player',text:raw},{role:'narrator',text:outcome,canonical:outcome});state.history=state.history.slice(-60);
+  return {state,action:raw,resolvedAction:resolvedAction||raw,previousScene:origin.scene,outcome,freeform:false,intent,event,plan,steps,executedSteps:steps.length,completedClauses,clauseResults};
+}
+
+function deterministicSourcePlan(state,sources){
+  let preview=loadGame(state);const clauses={},steps=[];
+  for(const [index,source] of sources.entries()){
+    if(source.guard){if(source.guard==='clarify')return null;clauses[source.id]=source.guard;continue;}
+    // Immutable ranges include the joining words before the next source. They
+    // are not part of this operation's vocabulary. Only recognition uses this
+    // bounded view; method validation, execution and memory retain exact text.
+    const command=(index<sources.length-1?source.text.replace(/\s+(?:and(?:\s+then)?|then|while|but)\s*$/i,''):source.text)
+      .replace(/^(?:and then|then),?\s+/i,'');
+    const intent=interpretIntent(preview,source.text),natural=naturalActionPlan(preview,command,intent.kind);
+    if(!natural)return null;
+    const result=executePhysicalPlan(preview,source.text,natural,{sources:natural.steps.map(()=>source.text)},{},intent);
+    if(result.freeform||result.planRejected||result.steps.some(step=>!step.succeeded))return null;
+    preview=result.state;clauses[source.id]='attempt';
+    steps.push(...natural.steps.map(step=>({...step,source:source.id})));
+  }
+  if(steps.length>4)return null;
+  const dispositions=Object.values(clauses),mode=steps.length?'attempt':dispositions.includes('promise')?'promise':dispositions[0];
+  return {version:2,mode,clauses,steps};
+}
+
 // One dispatch decision is shared with the UI. An engine clarification is a
 // completed, saved answer; asking the planner again must not replace it with a
 // proposal that silently drops a clause the engine cannot record atomically.
@@ -1028,9 +1140,16 @@ export function applyAction(previous,input,options={}){
   catch(error){return recordClarification(s,raw,error.message,null);}
   if(sources.some(source=>source.guard==='clarify'))
     return recordClarification(s,raw,'Your message mixes reported speech with a possible separate instruction. Please send them as separate turns so neither part is lost. No report or physical action has been recorded.',null);
-  if(sources.length>1&&sources.some(source=>['statement','promise','question'].includes(source.guard))&&
-    sources.some(source=>source.guard===null))
-    return recordClarification(s,raw,'Your message combines speech or a question with another instruction. Please send them as separate turns so neither part is lost. No promise, report, or physical action has been recorded.',null);
+  if(sources.length>1||sources.some(source=>source.guard==='constraint')){
+    // A legacy single-command confirmation cannot authorize only part of the
+    // original combined turn. A source-aware plan must cover it completely.
+    if(options.originalInput&&options.interpretationSource)
+      return recordClarification(s,raw,'That single-command interpretation does not cover your complete request. No part has been committed; the whole turn needs a contextual plan.',null);
+    const complete=deterministicSourcePlan(s,sources);
+    if(complete)return applyActionPlan(s,raw,complete,options);
+    const pending=recordClarification(s,raw,'I need to resolve the remaining action before carrying out this combined request. No part has been committed yet.',null);
+    return {...pending,freeform:true,recordedClarification:false,requiresContextualPlan:true,intent:{...pending.intent,kind:'composite'}};
+  }
   if(options.originalInput&&options.interpretationSource)return applyLegacyAction(previous,input,options);
   const intent=interpretIntent(s,raw);
   const immediate=immediateInput(intent,raw);

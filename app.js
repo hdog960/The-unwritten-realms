@@ -35,7 +35,7 @@ let requestId = 0;
 let pcInfo=null,checkingHost=true,pageActive=true,discoveryEpoch=0,pcConnectionEpoch=0;
 const pcClient=createPCClient();
 const aiAttemptStore=storage;
-const AI_BUILD="v0.8.5";
+const AI_BUILD="v0.8.6";
 let retryAllowed=true;
 let loadWatchdog = null;
 const LOAD_STALL_MS = 120000;
@@ -175,7 +175,7 @@ function startAI(){
   armLoadWatchdog();
   setAIStatus("Preparing your 360M narrator… First use downloads model files; later launches reuse the browser cache.");
   try{
-    worker=new Worker("./ai-worker.js?v=085",{type:"module"});
+    worker=new Worker("./ai-worker.js?v=086",{type:"module"});
     const activeWorker=worker;
     worker.onmessageerror=()=>{if(worker===activeWorker)disableAI("WORKER-02: Narrator message failed. Your adventure is saved.");};
     worker.onerror=event=>{if(worker===activeWorker)disableAI("WORKER-03: "+String(event?.message||"Narrator worker failed").slice(0,150));};
@@ -280,13 +280,13 @@ async function takeAction(raw,options={}) {
         const response=await generate(buildActionPlanPrompt(action,context),{maxTokens:512,temperature:0,responseFormat:actionPlanFormat(context)});
         const plan=response.finishReason==='stop'?parseActionPlan(response.text,{context}):null;
         const planned=plan?applyActionPlan(state,action,plan,{interpretationSource:'PC contextual action plan'}):null;
-        if(!planned||planned.freeform||plan.mode==='attempt'&&!planned.executedSteps&&!planned.recordedClarification){
+        if(!planned||planned.freeform||plan.mode==='attempt'&&!planned.executedSteps&&!planned.completedClauses&&!planned.recordedClarification){
           el('story-message').textContent=planned?.outcome||'The action interpretation was incomplete or did not fit the current scene. Nothing was carried out; your message is still in the box.';
           setAIStatus('No action was committed. You can adjust your message or try again.',true);
           setBusy(false);return;
         }
         if(!planned.recordedClarification&&actionPlanNeedsConfirmation(state,plan)){
-          pendingProposal={plan,originalInput:action,command:describeActionPlan(state,plan)};
+          pendingProposal={plan,originalInput:action,command:describeActionPlan(state,plan,action)};
           el('proposal-text').textContent='I understand this as: '+pendingProposal.command+'. Confirm to attempt these steps in order. Nothing has happened yet.';
           el('action-proposal').hidden=false;setBusy(false);
           setAIStatus('Confirm the interpreted action, or describe it another way.');return;

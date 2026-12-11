@@ -6,7 +6,7 @@
 import {splitActionClauses} from './action-runtime.js';
 import {getSceneAffordances} from './world-affordances.js';
 
-import {commandHead,outsideQuotes,families,protectedSource,splitKnownCommands,stayConstraint,createSourceClauses,validateSourcePlan} from './action-sources.js';
+import {commandHead,outsideQuotes,families,protectedSource,splitKnownCommands,stayConstraint,createSourceClauses,validateSourcePlan,sourceConstraints} from './action-sources.js';
 const deny=reason=>({allowed:false,reason,sources:[]});
 const allow=sources=>({allowed:true,reason:null,sources});
 
@@ -31,6 +31,10 @@ function laterRevocation(state,sources,plan){
   const entities=getSceneAffordances(state).entities;
   for(let index=0;index<sources.length;index++){
     const source=sources[index];if(plan.clauses[source.id]!=='cancel')continue;
+    // Present restrictions have their own scoped compiler. Do not downgrade
+    // a known location, object or budget rule to an ambiguous cancellation.
+    const restriction=sourceConstraints(source.text);
+    if(restriction.complete||restriction.explicitTurn)continue;
     const earlier=plan.steps.filter(step=>indexes.get(step.source)<index);if(!earlier.length)continue;
     const head=commandHead(source.text);
     const command=head.replace(/^(?:do not|don't|will not|won't|never|not|refuse to|avoid)\s+/,'');
@@ -55,9 +59,7 @@ export function bindActionSources(state,raw,intent,plan,{classify}={}){
     const result=validateSourcePlan({sourceText:raw,sourceClauses:sources},plan);
     if(!result.allowed)return deny(result.reason);
     const revoked=laterRevocation(state,sources,plan);if(revoked)return deny(revoked);
-    if(plan.mode==='attempt'&&Object.values(plan.clauses).some(disposition=>['promise','statement','question'].includes(disposition)))
-      return deny('Please send the question, promise or report and the physical action as separate requests, so neither part is lost. No commitment or physical action has been recorded yet.');
-    return allow(result.sources);
+    return {...allow(result.sources),schedule:result.schedule};
   }
   if(plan.mode!=='attempt')return !plan.steps.length?allow([]):deny('A question or statement cannot contain executable actions.');
   if(!plan.steps.length||plan.steps.some(step=>typeof step?.capability!=='string'||typeof step?.target!=='string'))return deny('The proposed actions are incomplete. Nothing has been carried out.');

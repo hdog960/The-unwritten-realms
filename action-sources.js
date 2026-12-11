@@ -1,6 +1,6 @@
 // Engine-owned source ranges and bounded explicit-command constraints.
 // Source IDs identify original text; they are never model-written paraphrases.
-const NON_EXECUTING=new Set(['question','cancelled','cancel','statement','promise','conditional','memory','ambiguous','clarify']);
+const NON_EXECUTING=new Set(['question','cancelled','cancel','statement','promise','conditional','constraint','memory','ambiguous','clarify']);
 const normalized=value=>String(value).toLowerCase().replace(/[’‘]/g,"'").trim();
 
 function quotedSource(raw){
@@ -105,24 +105,87 @@ function stayConstraint(raw){
   return /^(?:stay|remain)\b/.test(text)&&! /\b(?:and|then|while)\b/.test(text);
 }
 
+// A bounded grammar for present restrictions, not a model-authored predicate
+// language. The compiler resolves names/anchors against the public world.
+const CONSTRAINT_NUMBER='(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\\d+(?:\\.\\d+)?)';
+const CONSTRAINT_NUMBERS={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12};
+const TURN_SCOPE='(?:(?:during|throughout|for)\\s+(?:this(?: whole| entire)?|the whole|the entire)\\s+(?:turn|request)|(?:this(?: whole| entire)?|the whole|the entire)\\s+turn|in total|overall)';
+const turnScopePattern=new RegExp('\\b'+TURN_SCOPE+'\\b','g');
+const constraintNumber=text=>Object.hasOwn(CONSTRAINT_NUMBERS,text)?CONSTRAINT_NUMBERS[text]:Number(text);
+function constraintHead(raw){
+  return commandHead(raw).replace(/^(?:am|are)\s+/,'')
+    .replace(/^(staying|remaining|keeping|leaving)\b/,word=>({staying:'stay',remaining:'remain',keeping:'keep',leaving:'leave'})[word])
+    .replace(/[.!?]+$/,'').trim();
+}
+function parseConstraintFragment(raw){
+  const text=constraintHead(raw);let match;
+  if(/^(?:stay|remain)\s+(?:here|put|still|where i am|in (?:this|the same) (?:room|place|location))$/.test(text))
+    return {type:'location',anchor:'here',stationary:/\b(?:put|still|where i am)\b/.test(text)};
+  if(/^(?:stay|remain)\s+there$/.test(text))return {type:'location',anchor:'there',stationary:false};
+  if((match=text.match(/^(?:stay|remain)\s+(?:in|inside|within|at)\s+(.+)$/)))
+    return {type:'location',anchor:'named',name:match[1],stationary:false};
+  if(/^(?:(?:do not|don't|never|will not|won't)\s+(?:move|go anywhere)|without moving)$/.test(text))
+    return {type:'location',anchor:'here',stationary:true};
+  if(/^(?:do not|don't|never|will not|won't)\s+(?:leave|exit)\s+(?:here|this (?:room|place|location)|the current (?:room|place|location))$/.test(text))
+    return {type:'location',anchor:'here',stationary:false};
+  if(/^(?:(?:do not|don't|never|will not|won't)\s+leave\s+(?:(?:my|the|this|current)\s+)?cover|without leaving\s+(?:(?:my|the|this|current)\s+)?cover|(?:stay|remain|keep)\s+(?:hidden|in cover))$/.test(text))
+    return {type:'cover'};
+  if((match=text.match(/^(?:stay|remain|keep(?: myself)?)\s+(standing|crouched|prone)$/)))return {type:'posture',posture:match[1]};
+  if((match=text.match(new RegExp('^(?:spend|pay)\\s+(?:at most|no more than|up to)\\s+('+CONSTRAINT_NUMBER+')\\s+(?:crowns?|coins?)$'))))
+    return {type:'maxSpend',amount:constraintNumber(match[1]),paymentHead:text.startsWith('pay ')};
+  if((match=text.match(new RegExp("^(?:do not|don't|never|will not|won't)\\s+spend\\s+(?:more than|over)\\s+("+CONSTRAINT_NUMBER+')\\s+(?:crowns?|coins?)$'))))
+    return {type:'maxSpend',amount:constraintNumber(match[1])};
+  if(/^(?:(?:do not|don't|never|will not|won't)\s+spend\s+(?:any\s+)?(?:crowns?|coins?|money)|keep\s+all\s+(?:of\s+)?my\s+(?:crowns?|coins?|money))$/.test(text))
+    return {type:'maxSpend',amount:0};
+  if((match=text.match(new RegExp('^(?:keep|retain)\\s+(?:at least\\s+)?('+CONSTRAINT_NUMBER+')\\s+(?:crowns?|coins?)$'))))
+    return {type:'minimumGold',amount:constraintNumber(match[1])};
+  if((match=text.match(/^(?:(?:do not|don't|never|will not|won't)\s+(?:touch|handle|manipulate|move|alter|use|disturb)|without\s+(?:touching|handling|manipulating|moving|altering|using|disturbing))\s+(.+)$/))){
+    // "Do not use the charm to unlock it" cancels the instrument-first
+    // action, rather than naming an object called "charm to unlock it".
+    const purpose=match[1].match(/\s+to\s+(.+)$/);
+    if(purpose&&families(purpose[1]))return null;
+    return {type:'excludeTarget',name:match[1],attention:false};
+  }
+  if((match=text.match(/^(?:leave|keep)\s+(.+?)\s+(alone|untouched|undisturbed)$/)))
+    return {type:'excludeTarget',name:match[1],attention:match[2]==='alone'};
+  return null;
+}
+export function sourceConstraints(raw){
+  const masked=normalized(outsideQuotes(raw));
+  const explicitTurn=new RegExp('\\b'+TURN_SCOPE+'\\b').test(masked);
+  const text=masked.replace(turnScopePattern,' ').replace(/^\s*[,;]\s*/,'').trim();
+  const parts=text.split(/\s*[,;]\s*|\s+(?:and then|then|and|but|while)\s+|\s+(?=without\b)/).filter(part=>part.trim());
+  const constraints=[];let complete=parts.length>0,permitted=true;
+  for(const [index,part] of parts.entries()){
+    const value=permitted?parseConstraintFragment(part):null;
+    if(value)constraints.push({...value,explicitTurn});
+    else complete=false;
+    if(index===0)permitted=!!value||!!families(part);
+  }
+  // A bounded offer to pay remains an action, not just a budget declaration.
+  if(constraints.some(value=>value.paymentHead&&!explicitTurn))complete=false;
+  return {constraints,complete,explicitTurn,body:text};
+}
+
 
 export {outsideQuotes,commandHead,families,protectedSource,splitKnownCommands,stayConstraint};
 
 export function explicitExcludedTargets(raw,entities){
   const text=normalized(outsideQuotes(raw)),nouns=[];
-  for(const match of text.matchAll(/\bnot\s+([^,;.!?]+)|\bleav(?:e|ing)\s+([^,;.!?]+?)\s+(?:alone|untouched|undisturbed)\b/g)){
+  for(const match of text.matchAll(/\bnot\s+([^,;.!?]+)|\bleav(?:e|ing)\s+([^,;.!?]+?)\s+alone\b/g)){
     const noun=(match[1]||match[2]).replace(/^(?:(?:the|a|an|my)\s+)+/,'').trim();
     nouns.push(noun);
   }
   return [...new Set(entities.filter(entity=>entity.visible&&entity.aliases?.some(alias=>nouns.includes(normalized(alias)))).map(entity=>entity.id))];
 }
 
-export const SOURCE_DISPOSITIONS=Object.freeze(['attempt','question','statement','promise','conditional','cancel','clarify']);
+export const SOURCE_DISPOSITIONS=Object.freeze(['attempt','question','statement','promise','conditional','cancel','constraint','clarify']);
 export const MAX_SOURCE_CLAUSES=8;
 const plain=value=>!!value&&typeof value==='object'&&!Array.isArray(value)&&(Object.getPrototypeOf(value)===Object.prototype||Object.getPrototypeOf(value)===null);
 
 function sourceHead(raw,entities){
   let head=normalized(outsideQuotes(raw)).replace(/^(?:and then|then),?\s+/,'');
+  head=head.replace(new RegExp('^'+TURN_SCOPE+'\\b\\s*,?\\s*'),'');
   // A vocative is removed only when it is an exact public actor name. Text
   // such as "Mara says, ..." or "If Mara returns, ..." is not a vocative.
   const names=entities.filter(entity=>entity?.visible&&entity.kind==='actor')
@@ -160,6 +223,10 @@ export function classifySourceForm(raw,{entities=[]}={}){
   const head=sourceHead(raw,entities);
   if(!head)return 'statement';
   const personal=head.replace(/^please\s+/,'').replace(/^(?:i|we)\s+(?:(?:hereby|now|[a-z]+ly)\s+)*/,'');
+  // A complete present restriction has a stable engine meaning even when
+  // phrased negatively. Speech, questions and future contents cannot parse as
+  // this bounded grammar and continue through their protected outer forms.
+  if(!/\?$/.test(head)&&sourceConstraints(raw).complete)return 'constraint';
   if(/^(?:(?:am|are)\s+)?(?:don't|do not|never|won't|will not|refuse|avoid|not)\b/.test(personal)||
     /^(?:decide|choose|intend|want|mean|plan|prefer)\s+not\b/.test(personal))return 'cancel';
   if(/\?$/.test(head)||QUESTION_HEAD.test(head)||recallHead(head))return 'question';
@@ -223,9 +290,6 @@ export function createSourceClauses(raw,{entities=[]}={}){
   const ranges=[...new Set(boundaries)].sort((a,b)=>a-b),result=[];
   for(let index=0;index<ranges.length-1;index++){
     const start=ranges[index],end=ranges[index+1],text=raw.slice(start,end);
-    if(stayConstraint(text)&&result.length){
-      const previous=result.at(-1);previous.end=end;previous.text=raw.slice(previous.start,end);continue;
-    }
     result.push({id:'s'+result.length,start,end,text,guard:classifySourceForm(text,{entities}),families:families(text)});
   }
   if(result.length>MAX_SOURCE_CLAUSES)throw new RangeError('The request has more than '+MAX_SOURCE_CLAUSES+' source clauses. Split it into shorter turns; nothing has been carried out.');
@@ -234,7 +298,7 @@ export function createSourceClauses(raw,{entities=[]}={}){
 
 export function sourceDispositionOptions(source){
   if(source.guard)return source.guard==='clarify'?['clarify']:[source.guard,'clarify'];
-  return source.families?['attempt','clarify']:[...SOURCE_DISPOSITIONS];
+  return source.families?['attempt','clarify']:SOURCE_DISPOSITIONS.filter(mode=>mode!=='constraint');
 }
 
 export function validateSourceContext(context){
@@ -282,5 +346,7 @@ export function validateSourcePlan(context,plan){
     return {allowed:false,reason:'A present commitment must not become an ordinary report.'};
   if(plan.mode!=='clarify'&&plan.mode!=='attempt'&&!Object.values(plan.clauses).includes(plan.mode))
     return {allowed:false,reason:'The reply mode does not match any original clause.'};
-  return {allowed:true,reason:null,sources:(plan.steps||[]).map(step=>byId.get(step.source).text)};
+  return {allowed:true,reason:null,sources:(plan.steps||[]).map(step=>byId.get(step.source).text),
+    schedule:sources.map(source=>({source:source.id,start:source.start,end:source.end,text:source.text,
+      disposition:plan.clauses[source.id],steps:(plan.steps||[]).filter(step=>step.source===source.id)}))};
 }

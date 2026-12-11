@@ -2,7 +2,7 @@
 // Unfamiliar language is interpreted by the structured planner, using this same
 // catalog. Neither path accepts model-written state or invented scene entities.
 import {getSceneAffordances,getActionBinding,actionContracts} from './world-affordances.js';
-import {explicitExcludedTargets} from './action-sources.js';
+import {explicitExcludedTargets,createSourceClauses} from './action-sources.js';
 import {canonicalReferenceHistory,resolveActionReference,rememberReference} from './action-references.js';
 
 const PERCEPTION=new Set(['observe','listen','peek']);
@@ -176,13 +176,21 @@ export function actionPlanNeedsConfirmation(state,plan){
   });
 }
 
-export function describeActionPlan(state,plan){
+export function describeActionPlan(state,plan,originalInput){
   const context=getSceneAffordances(state);
-  return plan.steps.map(step=>{
+  const describeStep=step=>{
     const target=context.entities.find(e=>e.id===step.target);
     const binding=getActionBinding(state,step.capability,step.target);
     if(binding)return binding.contract.confirmation;
     const capability=context.capabilities.find(c=>c.id===step.capability);
     return (capability?.label||step.capability.replace(/_/g,' '))+' — '+(target?.label||step.target);
+  };
+  if(plan.version!==2||typeof originalInput!=='string')return plan.steps.map(describeStep).join('; then ');
+  const sources=createSourceClauses(originalInput,{entities:context.entities});
+  return sources.map(source=>{
+    const mode=plan.clauses[source.id];
+    if(mode==='attempt')return plan.steps.filter(step=>step.source===source.id).map(describeStep).join('; then ');
+    const label={promise:'Make this promise',statement:'Say this',question:'Ask this',constraint:'Keep this restriction',cancel:'Leave this refused action unperformed',conditional:'Leave this conditional intention unperformed'}[mode]||'Clarify this';
+    return label+': “'+source.text.trim()+'”';
   }).join('; then ');
 }

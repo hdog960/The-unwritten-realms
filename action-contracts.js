@@ -1,5 +1,5 @@
 import {getActionBinding,getSceneAffordances} from './world-affordances.js';
-import {commandHead,explicitExcludedTargets} from './action-sources.js';
+import {commandHead,explicitExcludedTargets,sourceConstraints,createSourceClauses,validateSourcePlan,families,outsideQuotes} from './action-sources.js';
 
 // This is a bounded source/operation conflict check, not an unrestricted
 // language parser or a permission to execute a plan. The engine still validates
@@ -168,4 +168,174 @@ export function validateActionRequest(state,sourceText,plan){
       return denied('This would '+contract.method.description[0].toLowerCase()+contract.method.description.slice(1)+'. Your requested tool or constraint differs, so that approach has not been resolved and nothing has been changed.');
   }
   return allowed();
+}
+
+// Turn restrictions are compiled only from exact player sources. The language
+// plan selects actions; it cannot submit or weaken these predicates.
+const compiledTurns=new WeakSet();
+const NONCONTACT=new Set(['observe','listen','peek','read','talk','tell_story','warn','stand','crouch','lie_down','rest']);
+const POSTURES={stand:'standing',crouch:'crouched',lie_down:'prone',conceal:'crouched',move:'standing'};
+const constraintFailure=reason=>({allowed:false,reason,rules:[],summary:[]});
+const constraintName=text=>clean(text).trim().replace(/^(?:(?:the|a|an|my|this|that|current)\s+)+/,'').replace(/[.!?]+$/,'');
+const escapeConstraint=text=>text.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+function restrictionTargets(state,phrase,{exact=true,allowRoutes=false}={}){
+  const text=constraintName(phrase),matches=[];
+  for(const entity of getSceneAffordances(state).entities){
+    if(!entity.visible||['context','scene','environment','self'].includes(entity.kind)||entity.kind==='route'&&!allowRoutes)continue;
+    for(const alias of entity.aliases||[]){
+      const name=constraintName(alias);
+      if(exact?text===name:new RegExp('(?<![\\p{L}\\p{N}_])'+escapeConstraint(name)+'(?![\\p{L}\\p{N}_])','u').test(text))matches.push({id:entity.id,length:name.length});
+    }
+  }
+  const longest=Math.max(0,...matches.map(match=>match.length));
+  return [...new Set(matches.filter(match=>match.length===longest).map(match=>match.id))];
+}
+function appliesTo(rule,source){return rule.scope.kind==='turn'||rule.scope.sourceId===source;}
+function explicitSpeechTargets(state,text){
+  const head=clean(outsideQuotes(text)).trim().replace(/^please\s+/,'').replace(/^(?:i|we)\s+/,'');
+  return getSceneAffordances(state).entities.filter(entity=>entity.visible&&entity.kind==='actor'&&
+    [entity.label,...entity.aliases||[]].some(alias=>{
+      const name=escapeConstraint(clean(alias));
+      return new RegExp('^(?:'+name+'\\s*,|(?:promise|tell|ask)\\s+(?:to\\s+)?'+name+'\\b|(?:say|report|speak|talk|swear|pledge)\\s+(?:to|with)\\s+'+name+'\\b)').test(head);
+    })).map(entity=>entity.id);
+}
+function stepRestriction(state,step,rule){
+  const target=step.resolvedTarget||step.target;
+  const contract=getActionBinding(state,step.capability,target)?.contract;
+  if(rule.type==='location'){
+    if(step.capability==='move'||contract?.movement.mode==='travel'){
+      const destination=contract?.movement.destination||target?.replace(/^route\./,'');
+      if(!rule.allowArrival||destination!==rule.scene)return 'That travel conflicts with your instruction to remain at the specified location.';
+    }
+    if(rule.stationary&&contract?.movement.mode==='local')return 'That local movement conflicts with your instruction to keep your position.';
+  }
+  if(rule.type==='cover'&&(['move','stand'].includes(step.capability)||step.capability==='conceal'&&target!==rule.coverId))
+    return 'That action would leave your established cover, contrary to your restriction.';
+  if(rule.type==='posture'&&POSTURES[step.capability]&&POSTURES[step.capability]!==rule.posture)
+    return 'That action would change the posture you asked to preserve.';
+  if(rule.type==='excludeTarget'){
+    const involved=rule.targetIds.includes(target)||contract?.method.toolIds.some(id=>rule.targetIds.includes(id));
+    if(involved&&(rule.attention||!NONCONTACT.has(step.capability)))
+      return rule.attention?'You asked to leave that target alone; this step would interact with it.':
+        'You asked not to touch or manipulate that target; this step uses it physically. Looking and listening remain possible.';
+  }
+  if(rule.type==='forbidAction'&&rule.capabilities.includes(step.capability)&&(!rule.targetIds.length||rule.targetIds.includes(target)))
+    return 'That action conflicts with an explicit refusal elsewhere in this request.';
+  return null;
+}
+
+export function compileTurnConstraints(initial,raw,sources,plan){
+  if(typeof raw!=='string'||!Array.isArray(sources)||!plan||!Array.isArray(plan.steps))return constraintFailure('The complete original sources and plan are required to check restrictions.');
+  let canonical;
+  try{canonical=createSourceClauses(raw,{entities:getSceneAffordances(initial).entities});}
+  catch(error){return constraintFailure(error.message);}
+  if(sources.length!==canonical.length||sources.some((source,index)=>['id','start','end','text'].some(key=>source?.[key]!==canonical[index][key])))
+    return constraintFailure('Restriction sources must be the exact original contiguous ranges.');
+  if(plan.version===2){
+    const validation=validateSourcePlan({sourceText:raw,sourceClauses:canonical},plan);
+    if(!validation.allowed)return constraintFailure(validation.reason);
+  }
+  const immediate=canonical.filter(source=>!source.guard);
+  const steps=plan.steps.map((step,index)=>({...step,source:step.source||
+    (immediate.length===1?immediate[0].id:immediate[index]?.id)}));
+  if(steps.some(step=>!canonical.some(source=>source.id===step.source)))return constraintFailure('Every physical step needs an original source before its restrictions can be checked.');
+  const rules=[];
+  for(const [index,source] of canonical.entries()){
+    const disposition=plan.version===2?plan.clauses[source.id]:source.guard||'attempt';
+    if(['question','statement','promise','conditional','clarify'].includes(disposition))continue;
+    const parsed=sourceConstraints(source.text),previous=canonical.slice(0,index).findLast(candidate=>steps.some(step=>step.source===candidate.id));
+    const standalone=disposition==='constraint'||disposition==='cancel'&&parsed.complete;
+    let specs=parsed.constraints;
+    // An ordinary cancellation withdraws a proposed act; it does not forbid
+    // a new, later instruction. The binder resolves backwards revocations.
+    // Only an explicit turn-wide refusal adds a prospective action ban here.
+    if(disposition==='cancel'&&!specs.length&&steps.length&&parsed.explicitTurn){
+      const command=commandHead(parsed.body).replace(/^(?:do not|don't|never|will not|won't|refuse to|avoid)\s+/,'');
+      const deniedFamilies=families(command);
+      if(!deniedFamilies)return constraintFailure('A restriction in your request has no established scope or target yet. Please make it explicit before the combined turn proceeds.');
+      specs=[{type:'forbidAction',capabilities:deniedFamilies,targetIds:restrictionTargets(initial,command,{exact:false,allowRoutes:deniedFamilies.includes('move')}),explicitTurn:true}];
+    }
+    for(const spec of specs){
+      const scope=spec.explicitTurn||standalone&&!previous?{kind:'turn'}:
+        {kind:'source',sourceId:standalone?previous.id:source.id};
+      const rule={...spec,source:source.id,start:source.start,end:source.end,text:source.text,scope};
+      delete rule.explicitTurn;delete rule.paymentHead;
+      if(spec.type==='location'){
+        if(spec.anchor==='there'){
+          const move=steps.filter(step=>step.capability==='move'&&canonical.findIndex(candidate=>candidate.id===step.source)<=index).at(-1);
+          if(!move||!move.target?.startsWith('route.'))return constraintFailure('“There” does not identify an established destination for this restriction.');
+          rule.scene=move.target.slice(6);rule.allowArrival=true;
+          if(scope.kind==='source')rule.scope={kind:'source',sourceId:move.source};
+        }else if(spec.anchor==='named'){
+          const name=constraintName(spec.name),places=currentPlaces[initial.scene];
+          if(!places||!new RegExp('^(?:'+places+')$').test(name))return constraintFailure('That place is not established as your current location; the restriction cannot silently move you there.');
+          rule.scene=initial.scene;rule.allowArrival=false;
+        }else{rule.scene=scope.kind==='turn'?initial.scene:null;rule.allowArrival=false;}
+      }
+      if(spec.type==='cover'){
+        const cover=getSceneAffordances(initial).entities.find(entity=>entity.id===initial.flags?.coverId&&entity.visible&&entity.kind==='cover');
+        if(!cover)return constraintFailure('You have no established cover to preserve. This restriction cannot make you hidden by itself.');
+        rule.coverId=cover.id;
+      }
+      if(spec.type==='posture'&&scope.kind==='turn'&&initial.flags?.posture!==spec.posture)
+        return constraintFailure('That posture is not your recorded starting posture; remaining in it cannot establish it retroactively.');
+      if(spec.type==='excludeTarget'){
+        rule.targetIds=restrictionTargets(initial,spec.name);
+        if(!rule.targetIds.length)return constraintFailure('The object in your restriction is not uniquely established here. It has not been silently substituted with another target.');
+      }
+      if(['maxSpend','minimumGold'].includes(spec.type)&&(!Number.isFinite(spec.amount)||spec.amount<0||spec.amount>9999))
+        return constraintFailure('That monetary restriction is outside the supported crown range.');
+      if(spec.type==='minimumGold'&&scope.kind==='turn'&&initial.gold<spec.amount)
+        return constraintFailure('You currently have fewer crowns than the amount you asked to retain. No money has been created or spent.');
+      rules.push(rule);
+    }
+  }
+  const spoken=canonical.flatMap(source=>['promise','statement','question'].includes(plan.clauses?.[source.id]||source.guard)?
+    explicitSpeechTargets(initial,source.text).map(target=>({source:source.id,capability:'talk',target})):[]);
+  const ordered=[...steps,...spoken].sort((a,b)=>canonical.findIndex(source=>source.id===a.source)-canonical.findIndex(source=>source.id===b.source));
+  const projected={crowns:0,sources:{},possibleGold:initial.gold};
+  for(const step of ordered){
+    const contract=getActionBinding(initial,step.capability,step.target)?.contract;
+    const cost=contract?.amount?.unit==='crowns'?Math.max(0,contract.amount.value):0;
+    projected.crowns+=cost;projected.sources[step.source]=(projected.sources[step.source]||0)+cost;
+    // An optimistic bound avoids rejecting a retention floor when an earlier
+    // authored operation might supply money. The actual postcheck remains the
+    // authority; projected income never creates a resource or a discovery.
+    projected.possibleGold+=Math.max(0,...(contract?.effects||[]).filter(effect=>effect.type==='resource'&&effect.key==='gold').map(effect=>effect.delta))-cost;
+    for(const rule of rules){
+      if(!appliesTo(rule,step.source))continue;
+      const conflict=stepRestriction(initial,step,rule);if(conflict)return constraintFailure(conflict);
+      if(rule.type==='maxSpend'&&(rule.scope.kind==='turn'?projected.crowns:projected.sources[step.source])>rule.amount)
+        return constraintFailure('The planned fixed costs exceed your '+rule.amount+'-crown spending limit. No part of this turn has been carried out.');
+      if(rule.type==='minimumGold'&&projected.possibleGold<rule.amount)
+        return constraintFailure('The planned fixed costs would leave fewer than the '+rule.amount+' crowns you asked to retain. No part of this turn has been carried out.');
+    }
+  }
+  const compiled={allowed:true,reason:null,rules:rules.map(rule=>Object.freeze({...rule,scope:Object.freeze(rule.scope),
+    ...(rule.targetIds?{targetIds:Object.freeze([...rule.targetIds])}:{}),...(rule.capabilities?{capabilities:Object.freeze([...rule.capabilities])}:{})})),
+    summary:[...new Set(rules.map(rule=>rule.text.trim()))],stepSources:steps.map(step=>step.source),sourceIds:canonical.map(source=>source.id)};
+  Object.freeze(compiled.rules);Object.freeze(compiled.summary);Object.freeze(compiled.stepSources);Object.freeze(compiled.sourceIds);Object.freeze(compiled);
+  compiledTurns.add(compiled);return compiled;
+}
+
+export function validateTurnConstraints(before,after,step,compiled,spentSoFar={crowns:0,sources:{}}){
+  const fail=reason=>({allowed:false,reason,spentSoFar});
+  if(!compiledTurns.has(compiled)||!compiled.allowed)return fail('Only engine-compiled restrictions can authorize a turn result.');
+  if(!step||typeof step.source!=='string'||!compiled.sourceIds.includes(step.source))return fail('The candidate step needs its original source ID for restriction checks.');
+  const priorSources=spentSoFar?.sources||{};
+  if(!Number.isFinite(spentSoFar?.crowns)||spentSoFar.crowns<0||Object.values(priorSources).some(value=>!Number.isFinite(value)||value<0))
+    return fail('The cumulative spending record is invalid.');
+  const spent=Math.max(0,before.gold-after.gold),next={crowns:spentSoFar.crowns+spent,sources:{...priorSources,
+    [step.source]:(priorSources[step.source]||0)+spent}};
+  for(const rule of compiled.rules){
+    if(!appliesTo(rule,step.source))continue;
+    const conflict=stepRestriction(before,step,rule);if(conflict)return fail(conflict);
+    if(rule.type==='location'&&after.scene!==(rule.scene??before.scene))return fail('The candidate result would leave the location you asked to preserve.');
+    if(rule.type==='cover'&&after.flags?.coverId!==rule.coverId)return fail('The candidate result would leave your established cover.');
+    if(rule.type==='posture'&&after.flags?.posture!==rule.posture)return fail('The candidate result would change the posture you asked to preserve.');
+    if(rule.type==='maxSpend'&&(rule.scope.kind==='turn'?next.crowns:next.sources[step.source])>rule.amount)
+      return fail('The candidate result would exceed your '+rule.amount+'-crown spending limit.');
+    if(rule.type==='minimumGold'&&after.gold<rule.amount)return fail('The candidate result would leave fewer crowns than you asked to retain.');
+  }
+  return {allowed:true,reason:null,spentSoFar:next};
 }

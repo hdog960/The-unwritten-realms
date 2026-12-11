@@ -40,7 +40,7 @@ try {
   });
   await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
   await page.waitForFunction(()=>document.querySelector("#mobile-ai-status")?.textContent.includes("GPU-01:"));
-  assert.match(await page.locator(".footer").innerText(),/v0\.8\.5/);
+  assert.match(await page.locator(".footer").innerText(),/v0\.8\.6/);
   assert.match(await page.locator("#location").innerText(),/Hollow Road/);
   assert.match(await page.locator("#mobile-ai-status").innerText(),/GPU-01: WebGPU is unavailable/);
   assert.equal(await page.locator("#repair-home-app").isVisible(),false);
@@ -146,7 +146,7 @@ try {
   try {
     const repairPage=await repairContext.newPage();
     let blockModule=true;
-    await repairPage.route("**/app.js?v=085",route=>blockModule?route.abort():route.continue());
+    await repairPage.route("**/app.js?v=086",route=>blockModule?route.abort():route.continue());
     await repairPage.goto(origin+"/",{waitUntil:"domcontentloaded"});
     assert.match(await repairPage.locator("#mobile-ai-status").innerText(),/v0\.8/);
     await repairPage.evaluate(data=>localStorage.setItem("unwritten-realms-save-v1",data),backup);
@@ -389,24 +389,34 @@ try {
     assert.equal(await p.locator('#action-proposal').isVisible(),false);
     assert.match(await p.locator('#story-message').innerText(),/clarification.*saved/);
 
-    // Exercise the real entry boundary, not only applyActionPlan: a leading
-    // promise/question cannot swallow a later command or create partial speech.
-    for(const mixed of [
-      'I promise Gorren that I will return. Inspect his club.',
-      'What would I need to lower the slab? Inspect the hoist.'
+    // The real entry boundary keeps each part of a complete mixed turn. Only
+    // model computation is doubled; dispatch, saving and memory are real.
+    pcReviewMode='reject';
+    for(const [mixed,target,promise] of [
+      ['I promise Gorren that I will return. Inspect his club.','bridge.club',true],
+      ['What would I need to lower the slab? Inspect the hoist.','bridge.hoist',false]
     ]){
-      const beforeMixed=await savedPCState(),requestsBeforeMixed=pcRequests.length;
+      const beforeMixed=await savedPCState(),plansBeforeMixed=pcPlanRequests().length;
       await p.locator('#action').fill(mixed);await p.locator('#submit').click();
       await p.waitForFunction(turn=>document.querySelector('#turn-text')?.textContent===`TURN ${turn}`&&!document.querySelector('#submit')?.disabled,beforeMixed.turn+1);
       const savedMixed=await savedPCState();
-      assert.deepEqual(physicalPCState(savedMixed),physicalPCState(beforeMixed));
-      assert.deepEqual(savedMixed.memory,beforeMixed.memory,'No partial promise/report may be recorded');
+      for(const key of ['scene','hp','gold','inventory'])assert.deepEqual(savedMixed[key],beforeMixed[key]);
+      assert.equal(savedMixed.flags.focusId,target);
+      assert.equal(savedMixed.flags.bridgeSlab,beforeMixed.flags.bridgeSlab);
+      assert.equal(savedMixed.memory.commitments.length,beforeMixed.memory.commitments.length+(promise?1:0));
+      if(promise){
+        assert.equal(savedMixed.memory.commitments.at(-1).text.trim(),'I promise Gorren that I will return.');
+        assert.deepEqual(savedMixed.memory.commitments.at(-1).audience,['ogre']);
+        assert.equal(savedMixed.memory.commitments.at(-1).status,'open');
+        assert.match(savedMixed.history.at(-1).canonical,/promise/);
+        assert.match(savedMixed.history.at(-1).canonical,/club/);
+      }else assert.match(savedMixed.history.at(-1).canonical,/brake|peg|slab/);
       assert.equal(savedMixed.history.at(-2).text,mixed);
-      assert.match(savedMixed.history.at(-1).canonical,/separate turns/);
-      assert.equal(pcRequests.length,requestsBeforeMixed,'An established whole-turn clarification bypasses planning and prose');
+      assert.equal(pcPlanRequests().length,plansBeforeMixed,'A complete deterministic mixed turn needs no model interpretation');
       assert.equal(await p.locator('#action').inputValue(),'');
-      assert.match(await p.locator('#story-message').innerText(),/clarification.*saved/);
+      assert.equal(savedMixed.history.at(-1).text,savedMixed.history.at(-1).canonical,'A rejected draft leaves the whole saved result visible');
     }
+    pcReviewMode='accept';
 
     // These upstream replies deliberately violate the requested schema. Neither
     // the live UI nor the rule engine may turn them into added effects or items.
@@ -431,8 +441,8 @@ try {
     // A consequential ordered plan stays pending until the player confirms it.
     // Canceling must keep the save unchanged; confirming executes pay then cross
     // once, as one turn, with the user's original wording retained in history.
-    pcPlanResponse={version:2,mode:'attempt',clauses:{s0:'attempt'},steps:[{source:'s0',capability:'pay',target:'bridge.ogre'},{source:'s0',capability:'move',target:'route.fortress'}]};
-    const compoundAction='Settle his demand and continue to the far stronghold.';
+    pcPlanResponse={version:2,mode:'attempt',clauses:{s0:'promise',s1:'attempt'},steps:[{source:'s1',capability:'pay',target:'bridge.ogre'},{source:'s1',capability:'move',target:'route.fortress'}]};
+    const compoundAction='I promise Gorren to return tomorrow. Settle his demand and continue to the far stronghold.';
     const beforePending=await p.evaluate(()=>localStorage.getItem('unwritten-realms-save-v1'));
     const requestsBeforePending=pcPlanRequests().length;
     await p.locator('#action').fill(compoundAction);await p.locator('#submit').click();
@@ -442,6 +452,7 @@ try {
     assert.match(await p.locator('#proposal-text').innerText(),/pay|toll/i);
     assert.match(await p.locator('#proposal-text').innerText(),/3 crowns/i);
     assert.match(await p.locator('#proposal-text').innerText(),/Ashen Keep|fortress/i);
+    assert.match(await p.locator('#proposal-text').innerText(),/promise Gorren to return tomorrow/i);
     await p.locator('#cancel-proposal').click();
     assert.equal(await p.locator('#action-proposal').isVisible(),false);
     assert.equal(await p.evaluate(()=>localStorage.getItem('unwritten-realms-save-v1')),beforePending,'Canceling the compound plan preserves the exact save');
@@ -464,6 +475,10 @@ try {
     assert.match(confirmed.history.at(-1).canonical,/cross|Ashen Keep/i);
     assert.equal(confirmed.memory.events.at(-1).turn,confirmed.turn);
     assert.equal(confirmed.memory.events.filter(event=>event.turn===confirmed.turn).length,1);
+    assert.equal(confirmed.memory.commitments.length,beforeConfirmed.memory.commitments.length+1);
+    assert.equal(confirmed.memory.commitments.at(-1).text.trim(),'I promise Gorren to return tomorrow.');
+    assert.deepEqual(confirmed.memory.commitments.at(-1).audience,['ogre']);
+    assert.equal(confirmed.memory.commitments.at(-1).status,'open');
 
     const pcSave=await p.evaluate(()=>localStorage.getItem('unwritten-realms-save-v1'));
     const requestsBeforeLab=pcRequests.length;

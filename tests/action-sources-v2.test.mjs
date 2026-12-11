@@ -145,12 +145,19 @@ test('reports and absent listeners do not create promises or transfers',()=>{
   assert.deepEqual(snapshot(result.state),snapshot(state));
 });
 
-test('mixed commitment and physical action asks for separate requests without dropping either meaning',()=>{
+test('mixed commitment and physical action preserve both meanings in one ordered turn',()=>{
   const state=camp(),raw='I promise Mara a silver charm. I eat the stew.';
   const result=applyActionPlan(state,raw,v2('attempt',{s0:'promise',s1:'attempt'},[step('s1','eat','camp.stew')]));
-  assert.equal(result.executedSteps,0);assert.deepEqual(snapshot(result.state),snapshot(state));
-  assert.equal(result.state.memory.commitments.length,0);
-  assert.match(result.outcome,/separate|separately/i);assert.match(result.outcome,/promise|commitment/i);
+  assert.equal(result.executedSteps,1);assert.equal(result.state.flags.stewUsed,true);
+  assert.equal(result.state.scene,state.scene);assert.equal(result.state.gold,state.gold);
+  assert.equal(result.state.memory.commitments.length,1);
+  assert.equal(result.state.memory.commitments[0].text.trim(),'I promise Mara a silver charm.');
+  assert.deepEqual(result.state.memory.commitments[0].audience,['mara']);
+  assert.equal(result.state.memory.commitments[0].status,'open');
+  assert.deepEqual(result.state.inventory,state.inventory);
+  assert.match(result.outcome,/promise|commitment/i);assert.match(result.outcome,/stew/i);
+  assert.equal(result.state.history.at(-2).text,raw);
+  assert.equal(result.state.turn,state.turn+1);
 });
 
 test('diagnostic H01: a specified physical test cannot become a visual-only success',()=>{
