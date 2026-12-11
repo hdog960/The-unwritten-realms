@@ -12,7 +12,7 @@ test("all app element IDs exist and retired controls are absent",()=>{
 test("offline shell and release version stay in sync",()=>{
  const sw=file("sw.js"),html=file("index.html"),app=file("app.js");
  const version=JSON.parse(file('package.json')).version,query=version.replaceAll('.','');
- assert.match(sw,/unwritten-realms-shell-v30/);
+ assert.match(sw,/unwritten-realms-shell-v31/);
  assert.ok(html.includes('Prototype v'+version));
  assert.ok(html.includes('app.js?v='+query));
  assert.ok(app.includes('ai-worker.js?v='+query));

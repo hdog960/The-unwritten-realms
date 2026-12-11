@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   newGame, applyAction, applyActionPlan, actionContext, loadGame, memoryFor,
-  needsActionInterpretation, actionPlanNeedsConfirmation, SCENES
+  needsActionInterpretation, SCENES
 } from '../game.js';
 import {parseActionPlan} from '../action-plan.js';
 import {materialSnapshot} from '../world-memory.js';
@@ -437,21 +437,20 @@ test('an unfamiliar physical clause delegates the entire mixed input without par
   assert.equal(needsActionInterpretation(result, {pcConnected: true}), true);
 });
 
-test('confirmation previews are isolated; one confirmed commit, reload and undo retain or remove the whole composite turn', () => {
+test('validated previews are isolated; one commit, reload and undo retain or remove the whole composite turn', () => {
   const before = at('bridge'), promise = 'I promise Gorren to return tomorrow.';
   const f = fixture(before, [speech(promise, 'promise'), act('Pay Gorren three crowns.', 'pay', 'bridge.ogre')]);
-  assert.equal(actionPlanNeedsConfirmation(before, f.plan), true);
   const values = new Map([['save', JSON.stringify(before)]]);
   const storage = {getItem: key => values.get(key), setItem: (key, value) => values.set(key, value), removeItem: key => values.delete(key)};
   const initial = JSON.stringify(before);
   const preview = applyActionPlan(before, f.raw, f.plan);
   assert.equal(JSON.stringify(before), initial);
-  assert.equal(values.get('save'), initial, 'Previewing or declining has not committed the staged promise');
+  assert.equal(values.get('save'), initial, 'Validating the preview has not committed the staged promise');
   assert.equal(values.has('undo'), false);
-  const confirmed = applyAction(before, f.raw, {plan: f.plan, confirmedProposal: true});
+  const confirmed = applyAction(before, f.raw, {plan: f.plan});
   assert.equal(confirmed.state.gold, 9);
   exactNotes(before, confirmed.state, [promise], 'commitments');
-  assert.deepEqual(confirmed.state, preview.state, 'Confirmation resolves the same request against the unchanged live state');
+  assert.deepEqual(confirmed.state, preview.state, 'The validated plan resolves the same request against the unchanged live state');
   assert.deepEqual(commitSave(storage, confirmed.state, {key: 'save', undoKey: 'undo', previous: before}), {ok: true, undoSaved: true});
   const loaded = loadGame(values.get('save'));
   assert.ok(loaded); assert.equal(loaded.gold, 9);

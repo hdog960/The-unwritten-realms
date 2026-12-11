@@ -269,6 +269,7 @@ try {
   let pcCompositionHold=null;
   let pcQuestionHandler=packet=>({version:1,answers:packet.questions.map(question=>({question_id:question.id,fact_ids:[],unknown:true}))});
   const pcPlanQueue=[];
+  let pcPlanHold=null;
   let pcPlanResponse={version:2,mode:'attempt',clauses:{s0:'attempt'},steps:[{source:'s0',capability:'observe',target:'bridge.chain'}]};
   pcHost=createPCHost({port:0,root,fetchImpl:async(url,options={})=>{
     const endpoint=new URL(url).pathname;
@@ -295,6 +296,7 @@ try {
         pcCompositionMode==='invented'?JSON.stringify({...normal,detail_ids:['invented.dragon']}):
         pcCompositionMode==='free-text'?JSON.stringify({...normal,text:'The slab supports the chain. A silver dragon appears.'}):JSON.stringify(normal);
       const prose='The iron chain is attached to the bridge hoist. It supports a heavy stone slab above the east landing.';
+      if(isPlan&&pcPlanHold)await pcPlanHold();
       const currentPlan=isPlan&&pcPlanQueue.length?pcPlanQueue.shift():pcPlanResponse;
       const planText=typeof currentPlan==='string'?currentPlan:JSON.stringify(currentPlan);
       return Response.json({model:'qwen3.5:9b',done:true,done_reason:isComposition?(pcCompositionMode==='truncated'?'length':pcCompositionFinish):'stop',message:{role:'assistant',content:isComposition?composition:isPlan?planText:body.format?'{"kind":"inspect","target":"chain"}':prose},prompt_eval_count:120,eval_count:25,load_duration:1000000,total_duration:8000000});
@@ -318,13 +320,37 @@ try {
     await p.locator('#pc-connect').click();
     await p.waitForFunction(()=>document.querySelector('#mode-label')?.textContent==='PC narrator connected');
     assert.equal(pcRequests.length,0,'Pairing/status does not generate or download a model');
+
+    // The first-turn phone report: a valid contextual movement must run on
+    // submission, with no second permission click. All persistence is real.
+    pcPlanResponse={version:2,mode:'attempt',clauses:{s0:'attempt'},steps:[{source:'s0',capability:'move',target:'route.valley'}]};
+    const beforeRush=await p.evaluate(()=>JSON.parse(localStorage.getItem('unwritten-realms-save-v1')));
+    const rushingAction='I rush toward the ringing bells';
+    await p.locator('#action').fill(rushingAction);await p.locator('#submit').click();
+    await p.waitForFunction(()=>!document.querySelector('#submit')?.disabled);
+    assert.equal(await p.locator('#action-proposal').isVisible(),false,'Understood movement does not need a second approval');
+    const rushed=await p.evaluate(()=>JSON.parse(localStorage.getItem('unwritten-realms-save-v1')));
+    assert.equal(rushed.scene,'valley');assert.equal(rushed.turn,beforeRush.turn+1);
+    assert.equal(rushed.history.at(-2).text,rushingAction);
+    assert.equal(rushed.gold,beforeRush.gold);assert.equal(rushed.hp,beforeRush.hp);assert.deepEqual(rushed.inventory,beforeRush.inventory);
+    assert.equal(pcRequests.length,2,'One planner and one composition resolve the exact reported request');
+    await p.reload({waitUntil:'domcontentloaded'});
+    await p.waitForFunction(()=>document.querySelector('#mode-label')?.textContent==='PC narrator connected');
+    assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem('unwritten-realms-save-v1'))),rushed);
+    await p.locator('[data-panel="journal"]').click();await p.locator('#undo-last').click();
+    assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem('unwritten-realms-save-v1'))),beforeRush,'Undo restores the whole direct movement turn');
+    await p.locator('[data-panel="ai"]').click();
+    pcPlanResponse={version:2,mode:'attempt',clauses:{s0:'attempt'},steps:[{source:'s0',capability:'observe',target:'bridge.chain'}]};
+
+    const arrivalRequestIndex=pcRequests.length;
     await p.locator('#action').fill('Approach the bridge');await p.locator('#submit').click();
     await p.waitForFunction(()=>document.querySelector('#ai-status')?.textContent.includes('Narration complete'));
-    assert.equal(pcRequests.length,1,'One typed composition call completes PC narration without a same-model critic');
-    assert.equal(pcRequests[0].model,'qwen3.5:9b');assert.equal(pcRequests[0].think,false);
-    assert.equal(pcRequests[0].options.num_predict,160);
-    assert.ok(pcRequests[0].format.properties.detail_ids);
-    assert.equal(Object.hasOwn(pcRequests[0].format.properties,'text'),false,'The model has no arbitrary prose output field');
+    assert.equal(pcRequests.length,arrivalRequestIndex+1,'One typed composition call completes PC narration without a same-model critic');
+    const arrivalRequest=pcRequests[arrivalRequestIndex];
+    assert.equal(arrivalRequest.model,'qwen3.5:9b');assert.equal(arrivalRequest.think,false);
+    assert.equal(arrivalRequest.options.num_predict,160);
+    assert.ok(arrivalRequest.format.properties.detail_ids);
+    assert.equal(Object.hasOwn(arrivalRequest.format.properties,'text'),false,'The model has no arbitrary prose output field');
     const arrived=await p.evaluate(()=>JSON.parse(localStorage.getItem('unwritten-realms-save-v1')).history.at(-1));
     assert.ok(arrived.text.startsWith(arrived.canonical),'All original results remain in their confirmed order');
     assert.ok(arrived.text.endsWith('What do you do next?'));
@@ -507,47 +533,36 @@ try {
       assert.deepEqual(physicalPCState(await savedPCState()),physicalPCState(beforeInvalid),`${label}: no model-supplied world effect may be applied`);
     }
 
-    // A consequential ordered plan stays pending until the player confirms it.
-    // Canceling must keep the save unchanged; confirming executes pay then cross
-    // once, as one turn, with the user's original wording retained in history.
+    // A complete ordered request executes once on submission. The same turn
+    // records its promise, pays the actual toll, and then crosses the bridge.
+    // Reload and Undo retain or restore the whole turn without asking again.
     pcPlanResponse={version:2,mode:'attempt',clauses:{s0:'promise',s1:'attempt'},steps:[{source:'s1',capability:'pay',target:'bridge.ogre'},{source:'s1',capability:'move',target:'route.fortress'}]};
     const compoundAction='I promise Gorren to return tomorrow. Settle his demand and continue to the far stronghold.';
-    const beforePending=await p.evaluate(()=>localStorage.getItem('unwritten-realms-save-v1'));
-    const requestsBeforePending=pcPlanRequests().length;
+    const beforeCompound=await savedPCState(),plansBeforeCompound=pcPlanRequests().length;
     await p.locator('#action').fill(compoundAction);await p.locator('#submit').click();
-    await p.locator('#action-proposal').waitFor({state:'visible'});
-    assert.equal(pcPlanRequests().length,requestsBeforePending+1);
-    assert.equal(await p.evaluate(()=>localStorage.getItem('unwritten-realms-save-v1')),beforePending,'A proposed payment and journey cannot execute before confirmation');
-    assert.match(await p.locator('#proposal-text').innerText(),/pay|toll/i);
-    assert.match(await p.locator('#proposal-text').innerText(),/3 crowns/i);
-    assert.match(await p.locator('#proposal-text').innerText(),/Ashen Keep|fortress/i);
-    assert.match(await p.locator('#proposal-text').innerText(),/promise Gorren to return tomorrow/i);
-    await p.locator('#cancel-proposal').click();
+    await p.waitForFunction(()=>!document.querySelector('#submit')?.disabled);
+    const completed=await savedPCState();
+    assert.equal(pcPlanRequests().length,plansBeforeCompound+1,'One complete interpretation drives the entire ordered turn');
     assert.equal(await p.locator('#action-proposal').isVisible(),false);
-    assert.equal(await p.evaluate(()=>localStorage.getItem('unwritten-realms-save-v1')),beforePending,'Canceling the compound plan preserves the exact save');
-
-    await p.locator('#action').fill(compoundAction);await p.locator('#submit').click();
-    await p.locator('#action-proposal').waitFor({state:'visible'});
-    const beforeConfirmed=await savedPCState();
-    const plansBeforeConfirm=pcPlanRequests().length;
-    await p.locator('#confirm-proposal').click();
-    await p.waitForFunction(turn=>document.querySelector('#turn-text')?.textContent===`TURN ${turn}`&&!document.querySelector('#submit')?.disabled,beforeConfirmed.turn+1);
-    const confirmed=await savedPCState();
-    assert.equal(pcPlanRequests().length,plansBeforeConfirm,'Confirming a validated plan must not ask the model to reinterpret it');
-    assert.equal(await p.locator('#action-proposal').isVisible(),false);
-    assert.equal(confirmed.scene,'fortress');
-    assert.equal(confirmed.gold,beforeConfirmed.gold-3);
-    assert.equal(confirmed.flags.ogre,'paid');
-    assert.equal(confirmed.turn,beforeConfirmed.turn+1);
-    assert.equal(confirmed.history.at(-2).text,compoundAction);
-    assert.match(confirmed.history.at(-1).canonical,/three crowns|three-crown/i);
-    assert.match(confirmed.history.at(-1).canonical,/cross|Ashen Keep/i);
-    assert.equal(confirmed.memory.events.at(-1).turn,confirmed.turn);
-    assert.equal(confirmed.memory.events.filter(event=>event.turn===confirmed.turn).length,1);
-    assert.equal(confirmed.memory.commitments.length,beforeConfirmed.memory.commitments.length+1);
-    assert.equal(confirmed.memory.commitments.at(-1).text.trim(),'I promise Gorren to return tomorrow.');
-    assert.deepEqual(confirmed.memory.commitments.at(-1).audience,['ogre']);
-    assert.equal(confirmed.memory.commitments.at(-1).status,'open');
+    assert.equal(completed.scene,'fortress');
+    assert.equal(completed.gold,beforeCompound.gold-3);
+    assert.equal(completed.flags.ogre,'paid');
+    assert.equal(completed.turn,beforeCompound.turn+1);
+    assert.equal(completed.history.at(-2).text,compoundAction);
+    assert.match(completed.history.at(-1).canonical,/three crowns|three-crown/i);
+    assert.match(completed.history.at(-1).canonical,/cross|Ashen Keep/i);
+    assert.equal(completed.memory.events.at(-1).turn,completed.turn);
+    assert.equal(completed.memory.events.filter(event=>event.turn===completed.turn).length,1);
+    assert.equal(completed.memory.commitments.length,beforeCompound.memory.commitments.length+1);
+    assert.equal(completed.memory.commitments.at(-1).text.trim(),'I promise Gorren to return tomorrow.');
+    assert.deepEqual(completed.memory.commitments.at(-1).audience,['ogre']);
+    assert.equal(completed.memory.commitments.at(-1).status,'open');
+    await p.reload({waitUntil:'domcontentloaded'});
+    await p.waitForFunction(()=>document.querySelector('#mode-label')?.textContent==='PC narrator connected');
+    assert.deepEqual(await savedPCState(),completed,'Reload retains one complete interpreted turn');
+    await p.locator('[data-panel="journal"]').click();await p.locator('#undo-last').click();
+    assert.deepEqual(await savedPCState(),beforeCompound,'Undo reverses the payment, journey and promise together');
+    await p.locator('[data-panel="ai"]').click();
 
     // The question selector runs once before saving. Only its model computation
     // is doubled here; source snapshots, validation, persistence and lifecycle
@@ -561,6 +576,40 @@ try {
       await p.waitForFunction(()=>document.querySelector('#mode-label')?.textContent==='PC narrator connected');
       return savedPCState();
     };
+    // Removing the extra approval does not weaken the commit boundary. An
+    // interpreted movement cannot be applied when the primary save fails.
+    const beforeMoveSaveFailure=await seedPC([]);
+    pcPlanResponse={version:2,mode:'attempt',clauses:{s0:'attempt'},steps:[{source:'s0',capability:'move',target:'route.valley'}]};
+    await p.evaluate(()=>{
+      window.__restoreMoveStorage=Storage.prototype.setItem;
+      Storage.prototype.setItem=function(key,value){if(key==='unwritten-realms-save-v1')throw new DOMException('Test quota failure','QuotaExceededError');return window.__restoreMoveStorage.call(this,key,value);};
+    });
+    const requestsBeforeMoveSaveFailure=pcRequests.length;
+    await p.locator('#action').fill(rushingAction);await p.locator('#submit').click();
+    await p.waitForFunction(()=>!document.querySelector('#submit')?.disabled);
+    assert.deepEqual(await savedPCState(),beforeMoveSaveFailure);
+    assert.match(await p.locator('#save-status').innerText(),/not saved or applied/);
+    assert.equal(await p.locator('#action').inputValue(),rushingAction);
+    assert.equal(pcRequests.length,requestsBeforeMoveSaveFailure+1,'A failed direct movement save stops before composition');
+    await p.evaluate(()=>{Storage.prototype.setItem=window.__restoreMoveStorage;delete window.__restoreMoveStorage;});
+
+    // Pausing during interpretation invalidates its eventual result. No late
+    // response may apply an action after the player has paused the PC narrator.
+    const beforePausedMove=await seedPC([]),planSeen=defer(),planRelease=defer(),planReturned=defer();
+    pcPlanHold=async()=>{planSeen.resolve();await planRelease.promise;planReturned.resolve();};
+    const requestsBeforePausedMove=pcRequests.length;
+    await p.locator('#action').fill(rushingAction);await p.locator('#submit').click();
+    await within(planSeen.promise);await p.locator('#pc-disconnect').click();
+    planRelease.resolve();await within(planReturned.promise);
+    await p.waitForFunction(()=>!document.querySelector('#submit')?.disabled);
+    assert.deepEqual(await savedPCState(),beforePausedMove,'A stale planner response cannot save its movement');
+    assert.equal(await p.locator('#action').inputValue(),rushingAction);
+    assert.equal(pcRequests.length,requestsBeforePausedMove+1,'A cancelled interpretation does not compose or retry');
+    assert.match(await p.locator('#mode-label').innerText(),/paused/);
+    pcPlanHold=null;
+    await p.locator('#pc-connect').click();
+    await p.waitForFunction(()=>document.querySelector('#mode-label')?.textContent==='PC narrator connected');
+
     const selectQuestionFacts=(packet,choose)=>({version:1,answers:packet.questions.map(question=>{
       const facts=packet.fact_sets.find(set=>set.id===question.fact_set).facts;
       const ids=choose(question,facts);
@@ -607,10 +656,8 @@ try {
     pcPlanResponse={version:2,mode:'attempt',clauses:{s0:'attempt',s1:'question'},steps:[{source:'s0',capability:'move',target:'route.forest'}]};
     const failedQuestionCount=questionRequests().length;
     await p.locator('#action').fill('Take the narrow trail into the pines. In which place am I standing?');await p.locator('#submit').click();
-    await p.locator('#action-proposal').waitFor({state:'visible'});
-    assert.deepEqual(await savedPCState(),beforeMoveQuestion);
-    assert.equal(questionRequests().length,failedQuestionCount,'Physical confirmation precedes the question-selection call');
-    await p.locator('#confirm-proposal').click();await p.waitForFunction(()=>!document.querySelector('#submit')?.disabled);
+    await p.waitForFunction(()=>!document.querySelector('#submit')?.disabled);
+    assert.equal(await p.locator('#action-proposal').isVisible(),false,'The submitted physical action does not wait for a second approval');
     const movedWithClarification=await savedPCState();
     assert.equal(movedWithClarification.scene,'forest');assert.equal(movedWithClarification.turn,beforeMoveQuestion.turn+1);
     assert.match(movedWithClarification.history.at(-1).canonical,/You follow the narrow woodland trail/);
@@ -682,7 +729,7 @@ try {
     assert.ok(!JSON.stringify(report).includes(pcHost.pairCode));
   }finally{await pcContext.close();}
   if(errorList.length)throw new Error("Browser JS errors: "+errorList.join(" | "));
-  console.log("Mobile Chromium smoke PASS: story, saved hide/peek context, save failure rollback, offline, default narrator startup, legacy confirmed interpretation, PC structured natural actions, batched authored-fact question answers, question failure/cancellation/undo, licensed narration, rejected invalid compositions/plans, confirmed ordered actions, AI lab and export, mocked generation and crash recovery (not physical iPhone inference or model-quality evidence).");
+  console.log("Mobile Chromium smoke PASS: story, saved hide/peek context, save failure rollback, offline, default narrator startup, legacy confirmed interpretation, PC structured natural actions, batched authored-fact question answers, question failure/cancellation/undo, licensed narration, rejected invalid compositions/plans, direct interpreted movement and ordered actions with reload/Undo/save-failure/pause protection, AI lab and export, mocked generation and crash recovery (not physical iPhone inference or model-quality evidence).");
 } finally {
   if(browser)await browser.close();
   if(pcHost)await pcHost.close();

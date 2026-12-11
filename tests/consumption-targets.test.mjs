@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import {newGame,applyAction,applyActionPlan,loadGame} from '../game.js';
 import {AFFORDANCE_SCENES} from '../world-affordances.js';
 import {resolveConsumptionRequest} from '../action-contracts.js';
-import {actionPlanNeedsConfirmation} from '../action-runtime.js';
 
 const at=(scene='camp')=>({...newGame(),scene,hp:10});
 const foodState=state=>({scene:state.scene,hp:state.hp,gold:state.gold,
@@ -180,7 +179,6 @@ test('contextual food proposals accept unfamiliar verbs while retaining conseque
     const state=at(),proposed=plan(target);
     assert.equal(resolveConsumptionRequest(state,input).requested,false,'unfamiliar verbs still need interpretation');
     assert.deepEqual(foodState(applyAction(state,input).state),foodState(state),'the shortcut cannot infer consumption');
-    assert.equal(actionPlanNeedsConfirmation(state,proposed),true,'the interpreted serving/ration still has consequences');
     for(const proposal of [proposed,{version:2,mode:'attempt',clauses:{s0:'attempt'},
       steps:[{source:'s0',capability:'eat',target}]}]){
       const result=applyActionPlan(state,input,proposal);

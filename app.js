@@ -1,4 +1,4 @@
-import { newGame, loadGame, applyAction, actionPlanNeedsConfirmation, needsActionInterpretation, describeActionPlan, promptFor, prompts, SCENES, questStatus, recap, visibleSceneDetails, sceneKnowledge, canonicalActionForProposal } from "./game.js";
+import { newGame, loadGame, applyAction, needsActionInterpretation, promptFor, prompts, SCENES, questStatus, recap, visibleSceneDetails, sceneKnowledge, canonicalActionForProposal } from "./game.js";
 import { inspectNarrationResponse } from "./narration.js";
 import {detectInterruptedAttempt,beginAttempt,updateAttempt,endAttempt,suspendAttempt} from "./ai-attempt.js";
 import {buildInterpretationPrompt,parseInterpretation,interpretationFormat} from "./dm-context.js";
@@ -36,7 +36,7 @@ let requestId = 0;
 let pcInfo=null,checkingHost=true,pageActive=true,discoveryEpoch=0,pcConnectionEpoch=0,turnEpoch=0;
 const pcClient=createPCClient();
 const aiAttemptStore=storage;
-const AI_BUILD="v0.9.4";
+const AI_BUILD="v0.9.5";
 let retryAllowed=true;
 let loadWatchdog = null;
 const LOAD_STALL_MS = 120000;
@@ -176,7 +176,7 @@ function startAI(){
   armLoadWatchdog();
   setAIStatus("Preparing your 360M narrator… First use downloads model files; later launches reuse the browser cache.");
   try{
-    worker=new Worker("./ai-worker.js?v=094",{type:"module"});
+    worker=new Worker("./ai-worker.js?v=095",{type:"module"});
     const activeWorker=worker;
     worker.onmessageerror=()=>{if(worker===activeWorker)disableAI("WORKER-02: Narrator message failed. Your adventure is saved.");};
     worker.onerror=event=>{if(worker===activeWorker)disableAI("WORKER-03: "+String(event?.message||"Narrator worker failed").slice(0,150));};
@@ -280,11 +280,11 @@ async function takeAction(raw,options={}) {
   // perception/posture already have a complete deterministic interpretation.
   const needsPlan=needsActionInterpretation(result,{pcConnected:!!pcInfo,authoredSuggestion:prompts(state).includes(action)});
   if(needsPlan&&ready&&!options.confirmedProposal){
-    setAIStatus("Checking what you mean…");
+    setAIStatus("Reading your action in the current scene…");
     try{
       if(pcInfo){
         const interpreted=await interpretPCAction(state,action,{generate,
-          onRepair:()=>{if(isCurrent())setAIStatus('Checking a corrected interpretation before anything is carried out…');}});
+          onRepair:()=>{if(isCurrent())setAIStatus('Working out how your action fits the scene…');}});
         if(!isCurrent()){abandon();return;}
         const {plan,planned}=interpreted;
         if(!planned||planned.freeform||plan.mode==='attempt'&&!planned.executedSteps&&!planned.completedClauses&&!planned.recordedClarification){
@@ -292,12 +292,10 @@ async function takeAction(raw,options={}) {
           setAIStatus('No action was committed. You can adjust your message or try again.',true);
           setBusy(false);return;
         }
-        if(!planned.recordedClarification&&actionPlanNeedsConfirmation(state,plan)){
-          pendingProposal={plan,originalInput:action,command:describeActionPlan(state,plan,action)};
-          el('proposal-text').textContent='I understand this as: '+pendingProposal.command+'. Confirm to attempt these steps in order. Nothing has happened yet.';
-          el('action-proposal').hidden=false;setBusy(false);
-          setAIStatus('Confirm the interpreted action, or describe it another way.');return;
-        }
+        // Submitting an action is the player's instruction to carry it out.
+        // The contextual plan has already passed the same source, target,
+        // method and current-state rules as direct actions. Adopt that preview
+        // once, then save it through the normal atomic commit/Undo path.
         result=planned;
       }else{
         // Keep the small browser model's bounded compatibility interpreter;
@@ -326,8 +324,8 @@ async function takeAction(raw,options={}) {
   }
   if(!isCurrent()){abandon();return;}
   // Resolve every unsupported information slot in one read-only PC call. The
-  // result is still uncommitted, and any physical plan has already received
-  // its required confirmation. Failed selection keeps its honest fallback and
+  // result is still uncommitted and every physical plan has been validated.
+  // Failed selection keeps its honest fallback and
   // the valid authored physical outcome; it never retries or repeats an action.
   if(result.pendingQuestions?.length){
     if(pcInfo&&ready){

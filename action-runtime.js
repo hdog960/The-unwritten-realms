@@ -6,7 +6,6 @@ import {explicitExcludedTargets,createSourceClauses} from './action-sources.js';
 import {canonicalReferenceHistory,resolveActionReference,rememberReference} from './action-references.js';
 
 const PERCEPTION=new Set(['observe','listen','peek','read']);
-const POSTURE=new Set(['conceal','stand','crouch','lie_down']);
 const GUARDED=new Set(['question','cancelled','statement','promise','conditional','memory','ambiguous']);
 const normalize=value=>String(value).toLowerCase().replace(/[’‘]/g,"'").replace(/\bobseve\b/g,'observe').replace(/\bexmaine\b/g,'examine')
   .replace(/\b(crouching|peeking|listening|looking|hiding)\b/g,word=>({crouching:'crouch',peeking:'peek',listening:'listen',looking:'look',hiding:'hide'}[word]));
@@ -175,11 +174,12 @@ export function naturalActionPlan(state,input,guardedKind){
   return {mode:'attempt',steps};
 }
 
-export function actionPlanNeedsConfirmation(state,plan){
-  return plan?.mode==='attempt'&&plan.steps.some(step=>{
-    if(PERCEPTION.has(step.capability)||POSTURE.has(step.capability)||['talk','read'].includes(step.capability))return false;
-    return getActionBinding(state,step.capability,step.target)?.risk!=='none';
-  });
+// Compatibility for existing callers/evidence runners. Submitting a request
+// authorizes its validated game action; interpreted wording needs no second
+// approval. This helper neither validates nor adopts a plan. Callers must still
+// validate the original sources, current targets, constraints and effects.
+export function actionPlanNeedsConfirmation(_state,_plan){
+  return false;
 }
 
 export function describeActionPlan(state,plan,originalInput){

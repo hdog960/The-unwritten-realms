@@ -1,5 +1,5 @@
 // PC planning is one proposal plus at most one explicit structural/admission
-// repair. Nothing is committed here: the app still owns confirmation and saving.
+// repair. Nothing is committed here: the app owns the single save and Undo.
 import {actionContext,applyActionPlan} from './game.js';
 import {buildActionPlanPrompt,actionPlanFormat,inspectActionPlan,uncommittedPlanFeedback} from './action-plan.js';
 

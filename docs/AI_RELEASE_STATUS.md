@@ -1,5 +1,12 @@
 # AI development status — December 11, 2026
 
+## v0.9.5 candidate — direct PC actions
+
+A player report exposed an application policy defect: a correct interpretation of “I rush toward the ringing bells” still required a second approval. Submitted PC actions now execute directly after the existing source and game-rule checks, with one save and complete-turn Undo. This applies across supported action types, not just the reported sentence. Stronger contextual planner instructions preserve the same public facts and prompt limits. The browser-only 360M adapter is unchanged.
+
+The old confirmation behavior was reproduced in Windows Edge before this change. Integrated application, native-model and private-installation results are pending and must not be inferred from the report's lab scores. The user's uploaded twelve-case AI Lab report is a public development suite, separate from actual gameplay qualification; it reports nine automatic passes and three flagged cases, and independent review found additional unsupported prose details. Production remains held for the established game-quality and physical-device gates.
+
+
 ## Release decision: hold production promotion
 
 The user authorized merging and deploying only after quality checks pass and explicitly prioritizes a smart, detailed, free Dungeon Master. Code tests passing does not satisfy the prose-quality requirement. This development build must not be described as a finished or qualified Dungeon Master.

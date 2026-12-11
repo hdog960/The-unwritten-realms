@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame, applyAction, applyActionPlan, actionContext, actionPlanNeedsConfirmation, loadGame, needsActionInterpretation} from '../game.js';
+import {newGame, applyAction, applyActionPlan, actionContext, loadGame, needsActionInterpretation} from '../game.js';
 import {parseActionPlan} from '../action-plan.js';
 import {materialSnapshot} from '../world-memory.js';
 
@@ -48,7 +48,6 @@ test('the observed money/rations/money request answers both questions without in
   const input = 'How much money am I holding? Consume my dried rations. How much money is left?';
   const plan = orderedPlan(state, input, {capability: 'eat', target: 'inventory.dried_rations'});
   const result = applyActionPlan(state, input, plan);
-  assert.equal(actionPlanNeedsConfirmation(state, plan), true);
   assert.equal(result.planRejected, undefined);
   assert.equal(result.executedSteps, 1);
   assert.equal(result.outcome.match(/12 crowns\b/g)?.length, 2);
@@ -69,7 +68,6 @@ test('money questions in a payment turn read the actual state before and after t
   const input = 'How much money do I have? Pay Gorren three crowns. What is my remaining balance?';
   const plan = orderedPlan(state, input, {capability: 'pay', target: 'bridge.ogre'});
   const result = applyActionPlan(state, input, plan);
-  assert.equal(actionPlanNeedsConfirmation(state, plan), true);
   assert.equal(result.state.gold, 9);
   assert.equal(result.executedSteps, 1);
   assert.ok(result.outcome.indexOf('12 crowns') < result.outcome.indexOf('You toss three crowns'));

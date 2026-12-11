@@ -8,7 +8,13 @@ The user wants functional AI across unfamiliar requests, not a phrase-specific p
 
 Earlier automatic approval review rejected `git push origin HEAD:v071-narration-recovery` because the continuing-development request had not explicitly authorized publishing the new source to a public repository. That rejection remains historical evidence. The subsequent explicit user approval resolved the publication-permission blocker. Branch publication is complete and PR #11 is updated. Current GitHub validation is recorded in [PR #11 checks](https://github.com/hdog960/The-unwritten-realms/pull/11/checks); no CI result is claimed in this static handoff.
 
-## Current v0.9.4 carried-item checkpoint
+## v0.9.5 development: direct contextual actions
+
+The December 11 phone report showed “I rush toward the ringing bells” correctly interpreted as travel to the valley, then stopped by the app's blanket confirmation. The user explicitly rejected that interaction pattern and asked for stronger contextual understanding. That requirement supersedes earlier instructions to confirm every consequential PC plan. The PC path now adopts each validated plan directly through the existing single-save/Undo boundary. The browser-only 360M compatibility adapter is unchanged. Source, ownership, method, quantities, conditions, exclusions and current-world rules remain authoritative.
+
+The planner instructions now favor a clear supported interpretation from public context rather than exact command vocabulary, and avoid treating elaboration as an extra act. The 8,000-character prompt ceiling is unchanged; no required facts were removed. Version/cache identifiers are v0.9.5, query 095 and shell-v31. The first-turn regression was reproduced in Windows Edge against a separate frozen v0.9.4 copy before changing the app. Current application and native evaluation results will be recorded after verification. The user's actual save remains untouched.
+
+## Previous v0.9.4 carried-item checkpoint
 
 The installed runtime is `a56b9378640aa0ec38a1a14e184d58fe6d7d8dd8`, source SHA256 `bc0ceccd9b63d88a1857d5e77feae9d40c8563d754eda02ffbaf82b14f12b884`, with 41 verified runtime files. Runtime/cache identifiers are v0.9.4, query 094 and shell-v30. Existing schema-1 saves and the private browser origin remain unchanged.
 

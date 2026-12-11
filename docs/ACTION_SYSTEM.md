@@ -1,4 +1,4 @@
-# Natural actions — v0.8.6 development checkpoint
+# Natural actions — v0.9.5 direct PC execution
 
 This checkpoint resolves bounded mixed speech, questions, promises, restrictions and physical actions in original source order. The deterministic path and model-plan execution share public identities, original per-step wording and current state. Present promises with embedded question words remain promises; recall uses durable memory. Each submitted request creates one saved turn, with exact individual delivered statements and open commitments attached to its aggregate event. Ambiguous reported content and unsupported actions remain explicit limits.
 
@@ -56,9 +56,9 @@ The engine checks each step against the state produced by the previous one. It s
 
 The source wording also constrains the method. Explicit requests for unimplemented supernatural abilities, such as conjuring a key or teleporting, cannot be replaced with forcing a hatch or ordinary travel. The current method check covers a bounded set of explicit ability verbs and common polite/first-person prefixes, checked against authored capabilities. It is not a general proof that every paraphrase preserves the requested method. Questions about exposing oneself from cover and reversing a beacon decision receive their actual current stakes without executing the hypothetical action.
 
-Harmless PC interpretations can execute immediately. A newly interpreted consequential plan, including novel model-selected travel, is shown as concrete authored commands for confirmation before its effects are applied. Malformed, incomplete or failed PC interpretations leave the save unchanged and retain the user's message. This confirmation is an in-game intent check for consequences, not permission for development work.
+Submitting a PC action is the player's instruction to act. A complete source-bound interpretation runs immediately through the existing engine validation and single-save path, including movement, item interactions and ordered consequences. The app adopts the validated preview once; it does not interpret or execute it again. The prior blanket confirmation was removed after the player reported a clear first-turn movement being needlessly stopped. Undo restores the complete preceding turn. Invalid plans cannot apply effects, and save failure or a stale response still prevents a commit. The compatibility export `actionPlanNeedsConfirmation` returns false; it does not validate a plan or authorize bypassing any engine rule.
 
-The smaller browser 360M model retains its compact compatibility interpreter because the full catalog does not fit its 2,600-character prompt allowance. The deterministic action improvements are shared by both modes; the complete contextual model planner is the PC path.
+The smaller browser 360M model retains its compact compatibility interpreter and its separate proposal confirmation because the full catalog does not fit its 2,600-character prompt allowance. The deterministic action improvements are shared by both modes; the complete contextual model planner is the PC path.
 
 ## Legacy false effects removed
 
