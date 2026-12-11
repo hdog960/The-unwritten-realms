@@ -10,6 +10,7 @@ import {resolveActionReference} from './action-references.js';
 import {validateActionRequest,compileTurnConstraints,validateTurnConstraints,normalizeSourcePlacement} from './action-contracts.js';
 import {bindActionSources} from './request-scope.js';
 import {interactionContext,naturalActionPlan,unavailableMethod,isBroadSurvey,splitActionClauses} from './action-runtime.js';
+import {readOnlyQuestionIntent,answerCompletionQuestion,questionSubjectMatches} from './question-intents.js';
 export {actionPlanNeedsConfirmation,describeActionPlan} from './action-runtime.js';
 export const VERSION = 1;
 export const SCENES = {
@@ -338,49 +339,42 @@ function releaseBridgeSlab(s,t,arrowIndex=-1){
  }else if(presentActors(s).includes('ogre'))consequence=(s.flags.ogreWarned?'Gorren remains clear because you warned him;':'Gorren already stands outside the footprint;')+' his life and your passage agreement are unchanged.';
  return mechanism+' The brake releases and the slab falls onto the east landing. The iron chain goes slack. '+consequence+' A narrow route on foot remains beside the debris.';
 }
-const balanceResource='(?:money|gold|crowns?|coins?|funds|cash)';
-const balanceTerms=new RegExp('\\b(?:'+balanceResource+'|balance)\\b');
-const balanceLocation='(?:on me|in my (?:pack|purse|wallet|pockets?|backpack|inventory))';
-const balanceSuffix='(?: (?:left|remaining|now|currently|right now|in total|'+balanceLocation+'))*';
-const currentBalanceQuestions=[
- new RegExp('^how (?:much|many) '+balanceResource+' (?:do i (?:still )?(?:have|carry|hold)|am i (?:currently )?(?:carrying|holding)|have i (?:still )?got)'+balanceSuffix+'$'),
- new RegExp('^how (?:much|many) '+balanceResource+' (?:(?:is|are) (?:left|remaining|'+balanceLocation+')|remains?)'+balanceSuffix+'$'),
- new RegExp('^what '+balanceResource+' do i (?:have|carry|hold)'+balanceSuffix+'$'),
- new RegExp("^(?:what(?:'s| is| are)|how much is) my (?:(?:current|remaining) )?(?:(?:crown|coin|gold|money|cash) )?(?:balance|funds)"+balanceSuffix+'$')
-];
-const containerContents='(?:what(?: (?:items|things|supplies|belongings))?|which (?:items|things|supplies|belongings))';
-const carriedContainer='(?:in|inside) (?:my|our) (?:pack|bag|backpack)';
-const currentContainerQuestions=[
- new RegExp('^'+containerContents+' do i (?:(?:still|currently) )?(?:have|keep|carry)(?: left)? '+carriedContainer+'(?: (?:now|currently))?$'),
- new RegExp('^'+containerContents+' (?:(?:is|are)(?: still)?|remains?)(?: left)? '+carriedContainer+'(?: (?:now|currently))?$'),
- new RegExp("^what's (?:still )?"+carriedContainer+'(?: (?:now|currently))?$')
-];
-const inventorySubject='(?:what(?: (?:items|things|equipment|weapons|tools|supplies|belongings|gear))?|which (?:items|things|equipment|weapons|tools|supplies|belongings|gear))';
-const currentInventoryQuestions=[
- new RegExp('^'+inventorySubject+' (?:am i (?:(?:still|currently) )?(?:carrying|holding)|do i (?:(?:still|currently) )?(?:carry|have|possess)|have i (?:(?:still|currently) )?got)(?: (?:on me|with me))?(?: (?:now|currently|left|remaining))?$'),
- /^(?:what(?:'s| is| are)|show me|tell me) my (?:current )?(?:inventory|equipment|items|gear|belongings)(?: (?:now|currently))?$/,
- /^(?:my )?(?:inventory|equipment|items|gear|belongings|pack|bag|backpack)$/
-];
-function answerQuestion(s,t){
- const unquoted=outsideQuotes(t);
- if(/^(?:if\b|would\b|will\b|do\b|can\b|could\b)/.test(unquoted)&&
-   /\b(?:would|will|do|can|could)\s+you\s+(?:move|take|send|lead)\s+(?:me|us)\b/.test(unquoted)&&
-   /\b(?:if|ask|asked|asking|question|choose|choice|decide|hypothetical)\b/.test(unquoted))
-  return 'I wait for an explicit movement choice. Asking about a route or describing a hypothetical action does not move you. You remain at '+location(s)+'.';
- // Match a complete present-possession question, not a currency keyword in
- // an NPC, historical, hypothetical, price or payment question. Composed
- // turns call this against the state at this source's actual position.
- if(currentBalanceQuestions.some(pattern=>pattern.test(t.replace(/[?!.]+$/,''))))
-  return 'You currently carry '+s.gold+' crowns. Asking does not spend or transfer any money.';
- if(!balanceTerms.test(t)&&[...currentContainerQuestions,...currentInventoryQuestions].some(pattern=>pattern.test(t.replace(/[?!.]+$/,''))))
-  return (s.inventory.length?'You carry '+s.inventory.join(', ')+', and '+s.gold+' crowns.':'Your pack contains no items. You carry '+s.gold+' crowns.')+' Asking does not transfer anything.';
- if(/\b(?:where am i|what (?:position|posture) am i (?:in|holding)|what(?:'s| is) my (?:position|posture)|am i (?:standing|crouched|crouching|prone|lying down))\b/.test(t)){
+function answerStateQuestion(s,t){
+ const query=readOnlyQuestionIntent(t);
+ if(!query)return null;
+ if(query.kind==='completion'){
+  const context=actionContext(s),reference=resolveActionReference(context,query.subject,{capability:'observe'});
+  if(reference.status==='resolved'){
+   const entity=context.entities.find(item=>item.id===reference.target);
+   return answerCompletionQuestion(s,{...query,subject:entity.label});
+  }
+  if(reference.status!=='none')return reference.reason+' Asking has not repeated or performed any action.';
+  return answerCompletionQuestion(s,query);
+ }
+ if(query.kind==='balance')return 'You currently carry '+s.gold+' crowns. Asking does not spend or transfer any money.';
+ if(query.kind==='inventory')return (s.inventory.length?'You carry '+s.inventory.join(', ')+', and '+s.gold+' crowns.':'Your pack contains no items. You carry '+s.gold+' crowns.')+' Asking does not transfer anything.';
+ if(query.kind==='location'){
   const knowledge=sceneKnowledge(s),cover=knowledge.interaction.cover;
   return 'You are at '+location(s)+'. Your recorded posture is '+knowledge.interaction.posture+'. '+
    (s.scene==='bridge'?knowledge.playerPosition+' ':'')+
    (cover?'You are using '+cover.label.toLowerCase()+' as cover. This does not establish whether a watcher can see you.':'You have not established a position behind cover.')+
    ' Asking has not moved you or changed your posture.';
  }
+ if(query.kind==='possession'){
+  const carried=getSceneAffordances(s).entities.filter(entity=>entity.id.startsWith('inventory.')&&questionSubjectMatches(query.subject,entity));
+  if(carried.length===1)return 'You carry '+carried[0].label+'. Asking has not transferred or consumed it.';
+  return 'Your current inventory does not establish that you carry the item you named. Asking has not added or transferred anything.';
+ }
+ if(query.kind==='scene-description')return actionContext(s).description+' That describes your current surroundings; asking has not changed them.';
+ return null;
+}
+function answerQuestion(s,t){
+ const unquoted=outsideQuotes(t);
+ if(/^(?:if\b|would\b|will\b|do\b|can\b|could\b)/.test(unquoted)&&
+   /\b(?:would|will|do|can|could)\s+you\s+(?:move|take|send|lead)\s+(?:me|us)\b/.test(unquoted)&&
+   /\b(?:if|ask|asked|asking|question|choose|choice|decide|hypothetical)\b/.test(unquoted))
+  return 'I wait for an explicit movement choice. Asking about a route or describing a hypothetical action does not move you. You remain at '+location(s)+'.';
+ const direct=answerStateQuestion(s,t);if(direct!==null)return direct;
  if(/\b(directions|routes?|exits?)\b/.test(t))return 'You are at '+location(s)+'. The established exits lead toward '+SCENES[s.scene].exits+'.';
  if(s.scene==='bridge'){
   if(/\b(shoot|fire|arrow|bow|cut|chain|peg|hoist|slab)\b/.test(t)){
@@ -409,18 +403,24 @@ function answerQuestion(s,t){
     'You can lower your posture or use the cover described in this scene. Being behind cover does not guarantee that a watcher loses sight of you.')+
     (focus&&focus.kind==='sound'?' '+focus.description:'')+' This is an answer about the attempt; you have not changed position.';
  }
- const reference=resolveActionReference(context,t,{capability:'observe'});
- if(reference.status==='resolved'){
-  const entity=context.entities.find(item=>item.id===reference.target);
-  return 'What you currently know about '+entity.label.toLowerCase()+': '+entity.description+' Asking has not changed its state or your position.';
+ const query=readOnlyQuestionIntent(t);
+ // Unknown history is a world-knowledge limit. An unrecognized question is a
+ // language-resolution limit. Neither is answered by unrelated scenery.
+ if(/\b(?:why|cause|caused|reason|who built|when was|how long)\b/.test(unquoted)){
+  const place=/\b(?:this place|this area|this location|here)\b/.test(unquoted)?' at '+location(s):'';
+  return 'The cause or history you are asking about'+place+' is not established by what you currently know. Asking has not changed the situation.';
  }
- if(reference.status!=='none')return reference.reason+' Asking has not changed the situation.';
- const named=context.entities.filter(entity=>entity.visible&&!['self','scene','context','environment','route'].includes(entity.kind)&&
-  entity.aliases?.some(alias=>new RegExp('\\b'+alias.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i').test(t)));
- const known=named.length?[...new Set(named.map(entity=>entity.description))].join(' '):context.description;
- const unknown=/\b(why|cause|caused|reason|who built|when was|how long)\b/.test(t)?' The cause or history you are asking about is not established by what you currently know.':
-  ' That is what you can establish from the current scene; any further detail is not yet known.';
- return known+unknown+' Asking has not changed the situation.';
+ if(query?.kind==='public-facts'){
+  const reference=resolveActionReference(context,query.subject,{capability:'observe'});
+  if(reference.status==='resolved'){
+   const entity=context.entities.find(item=>item.id===reference.target);
+   return 'What you currently know about '+entity.label.toLowerCase()+': '+entity.description+' Asking has not changed its state or your position.';
+  }
+  if(reference.status!=='none')return reference.reason+' Asking has not changed the situation.';
+  const named=context.entities.filter(entity=>entity.visible&&!['self','scene','context','environment','route'].includes(entity.kind)&&questionSubjectMatches(query.subject,entity));
+  if(named.length)return [...new Set(named.map(entity=>entity.description))].join(' ')+' That is the currently established information; asking has not changed the situation.';
+ }
+ return 'I cannot identify the recorded detail that question asks for. Ask about your possessions, location, an object’s current state, or an action you completed. Nothing has been carried out by asking.';
 }
 function requestConflict(state,input,capability,target){
  const check=validateActionRequest(state,input,{mode:'attempt',steps:[{capability,target}]});
@@ -459,7 +459,7 @@ function resolveIntent(s,intent,sourceText=intent.normalized){
  const t=intent.normalized;
  if(intent.kind==='cancelled')return 'You choose not to do that. No movement, attack or spending is committed. You remain at '+location(s)+'.';
  if(intent.clarification)return intent.clarification;
- if(intent.kind==='memory')return memoryFor(s,t).summary;
+ if(intent.kind==='memory')return answerStateQuestion(s,t)||memoryFor(s,t).summary;
  if(intent.kind==='question'){
   if(explicitSpeechRecipients(sourceText).explicit&&!audienceFor(s,sourceText).length)
    return 'The person you addressed is not present to hear your question. It has not been delivered, and no reply from them has been established.';
@@ -872,7 +872,7 @@ function recordNonExecutingPlan(previous,raw,plan,{withinTurn=false,semanticText
   const contextStatement=kind==='statement'&&isDescriptiveContext(raw);
   const intent={kind,normalized:normalizedInput(questionText),question:kind==='question'||kind==='memory',targetIds:mentionedEntities(raw),
     audience:!contextStatement&&(['statement','promise'].includes(kind)||kind==='question'&&(explicitSpeechRecipients(raw).explicit||/\b(?:ask|talk|speak|discuss|inquire|enquire)\b/i.test(raw)))?audienceFor(state,raw):[]};
-  let outcome=kind==='memory'?memoryFor(state,questionText).summary:kind==='question'?resolveIntent(state,intent,questionText):
+  let outcome=['memory','question'].includes(kind)?resolveIntent(state,intent,questionText):
     kind==='conditional'?'You describe a conditional intention. You have not carried out its future action or changed your position.':
     kind==='cancelled'?'You choose not to act on that proposal. Your position, possessions and the scene are unchanged.':
     resolveIntent(state,intent,raw);

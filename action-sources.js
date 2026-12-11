@@ -307,7 +307,7 @@ function sourceHead(raw,entities){
 // An auxiliary alone is not a question: "have a look" and "do a check" are
 // imperatives. Without punctuation, constrain only clear pronoun inversion or
 // a direct information request; unfamiliar noun-subject forms remain open.
-const QUESTION_HEAD=/^(?:(?:where|what|who|whose|which|why|how|explain|describe|tell me)\b|(?:can|could|would|should|may|might|is|are|was|were|do|does|did|have|has|had|will)\s+(?:i|you|we|he|she|it|they|there)\b)/;
+const QUESTION_HEAD=/^(?:(?:where|what|who|whose|which|why|how|explain|describe|summarize|list|tell me|show me|give me a (?:list|summary|rundown))\b|(?:can|could|would|should|may|might|is|are|was|were|do|does|did|have|has|had|will)\s+(?:i|you|we|he|she|it|they|there)\b)/;
 function recallHead(head){
   return /^(?:what did (?:i|we)|when did (?:i|we)|did (?:i|we)|have (?:i|we)|do you remember|remind me|recall|my promises?)\b/.test(head)||
     QUESTION_HEAD.test(head)&&/\b(?:promises?|promised|pledges?|pledged|swear|swore|sworn|commitments?|(?:my|our) word|remember|earlier|yesterday)\b/.test(head);
@@ -399,7 +399,7 @@ function sourceForm(raw,{entities=[]}={},includeConstraints=true){
   if(includeConstraints&&!/\?$/.test(head)&&sourceConstraints(raw,{entities}).complete)return 'constraint';
   if(/^(?:(?:am|are)\s+)?(?:don't|do not|never|won't|will not|refuse|avoid|not)\b/.test(personal)||
     /^(?:decide|choose|intend|want|mean|plan|prefer)\s+not\b/.test(personal))return 'cancel';
-  if(/\?$/.test(head)||QUESTION_HEAD.test(head)||recallHead(head))return 'question';
+  if(/\?$/.test(head)||QUESTION_HEAD.test(head)||NOUN_QUESTION_HEAD.test(head)||recallHead(head))return 'question';
   if(/^(?:promise|pledge|swear)\b/.test(personal))return 'promise';
   const wordCommitment=wordCommitmentForm(head);
   if(wordCommitment)return wordCommitment.kind;
@@ -485,13 +485,15 @@ function independentProtectedSequence(prefix,next,{entities=[]}={}){
     /^(?!The\b|A\b|An\b|I\b|We\b|They\b|You\b)[\p{Lu}][\p{L}\p{M}'’-]*\s+(?!and\b)/u.test(content);
 }
 
+const NOUN_QUESTION_HEAD=/^(?:is|are|was|were|does|did|has|had|can|could|would|should|will)\s+(?:the|this|that|these|those|my|our|your|his|her|its|their)\s+\S/;
+const independentQuestionHead=head=>QUESTION_HEAD.test(head)||NOUN_QUESTION_HEAD.test(head)||recallHead(head);
 function independentQuestionPair(prefix,next,{entities=[]}={}){
   const before=sourceHead(prefix,entities),after=sourceHead(next,entities);
-  if(!QUESTION_HEAD.test(before)&&!recallHead(before))return false;
+  if(!independentQuestionHead(before))return false;
   if(classifySourceForm(next,{entities})!=='question')return false;
   // A repeated question head opens a second information request. The bounded
   // noun-subject inversion here excludes imperatives such as "have a look".
-  return QUESTION_HEAD.test(after)||/^(?:is|are|was|were|do|does|did|have|has|had|can|could|would|should|will)\s+(?:the|this|that|these|those|my|our|your|his|her|its|their)\s+\S/.test(after);
+  return independentQuestionHead(after);
 }
 
 function independentInformationTail(prefix,next,{entities=[]}={}){

@@ -20,7 +20,7 @@ You do not need to reinstall Node.js or Ollama, and the existing model download 
 2. In the old **The Unwritten Realms — PC host** window, press **Ctrl+C** to stop that copy.
 3. Extract the complete new development ZIP into a new folder. Keep its files together; do not launch the old shortcut.
 4. Open the new game folder, then its **pc-host** folder, and double-click **Start-PC.cmd** there. Leave Ollama running as before.
-5. Open or refresh the printed PC network address in Safari, and enter the new pairing code. The footer and narrator status should identify **v0.9.1**.
+5. Open or refresh the printed PC network address in Safari, and enter the new pairing code. The footer and narrator status should identify **v0.9.2**.
 
 Using the same PC address and port keeps the same browser save origin. If the network address changes, import your exported save at the new address. The public GitHub Pages shortcut is a separate game address and does not become the PC development build merely because the host is running.
 
@@ -109,3 +109,5 @@ The bridge follows Ollama's official [chat API](https://docs.ollama.com/api/chat
 ### Separately provisioned development packages
 
 The host and browser now share the same exact model allowlist. `qwen3.5:9b-official-text` and `gemma4:12b-official-text` are explicitly named local development derivatives for reproducible evaluation. They are not public registry tags to pull, automatic replacements, or qualified defaults. Their content-addressed creation recipes and differences from official bundles are preserved in `docs/ai-evidence`. The Gemma derivative omits draft weights, so the host sends `draft_num_predict: 0` and records that setting. Normal startup still selects `qwen3.5:9b`.
+
+The preserved v0.9.1 MSI comparison completed 14 Gemma turns, then its runner failed with a CUDA out-of-memory error at the next attempted turn. Gemma is not qualified for sustained gameplay on this configuration. The current development playtest continues with the installed Qwen default; there is no automatic fallback to Gemma.

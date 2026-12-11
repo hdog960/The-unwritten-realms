@@ -4,7 +4,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 const root=join(dirname(fileURLToPath(import.meta.url)),"..");
-const required=["index.html","app.js","game.js","narration.js","ai-safety.js",
+const required=["index.html","app.js","game.js","question-intents.js","narration.js","ai-safety.js",
  "ai-attempt.js","mobile-llm.js","ai-worker.js","action-runtime.js","action-references.js", "action-plan.js", "action-interpreter.js", "world-affordances.js", "world-memory.js","dm-context.js","dm-review.js", "dm-composition.js","save-store.js","pc-client.js",
  "ai-benchmark.js","ai-lab.html","ai-lab.js","ai-lab.css","sw.js","manifest.webmanifest","icon.svg"];
 test("published Pages artifact contains every required local module and exact source bytes",()=>{

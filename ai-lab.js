@@ -119,7 +119,7 @@ export function createLabController({
         })().catch(error => { if (pcClient === current && !disposed && revision === loadRevision) failed(error); });
         return loaded;
       }
-      const current = createWorker('./ai-worker.js?v=091', {type: 'module'});
+      const current = createWorker('./ai-worker.js?v=092', {type: 'module'});
       worker = current;
       current.onmessage = ({data}) => {
         if (disposed || worker !== current || !data?.type) return;
