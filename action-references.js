@@ -1,6 +1,6 @@
 // Resolve ordinary references from public identity and canonical attention,
 // never from generated prose, guessed gender, or unavailable world entities.
-import {commandHead,families} from './action-sources.js';
+import {commandHead,families,sourceConstraints,explicitExcludedTargets} from './action-sources.js';
 
 const normalize=value=>String(value).toLowerCase().replace(/[’‘]/g,"'");
 const escape=value=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -60,6 +60,101 @@ function operativeReferenceText(raw){
   return text;
 }
 
+// Ownership is part of an object's identity. In particular, a carried map
+// and a local chart may share an alias without becoming interchangeable. This
+// reads only the operative object phrase, never an instrument or a location
+// modifier elsewhere in the request. Unfamiliar wording can still be planned;
+// the bounded resolver settles explicit ownership, carried collisions, and
+// named reading targets before considering which objects are readable.
+function ownedPerceptionReference(context,text,capability,{namedTargets=false}={}){
+  if(!['observe','listen','peek','read'].includes(capability))return null;
+  // Listening at a place establishes the listener's position; it does not
+  // name that place as a different sound-producing object.
+  if(capability==='listen'&&/^listen\s+(?:at|from|in|within|beside|near|behind)\b/.test(text))return null;
+  let phrase=text.match(/^(?:read|inspect|examine|study|observe|check|scan|investigate|watch|survey|look|glance|gaze|peek|peer|listen)\s+(?:(?:at|to|toward|towards|over|into|for)\s+)?(.+)$/)?.[1];
+  if(!phrase)phrase=text.match(/^take\s+(?:(?:a|another|careful|closer|quick)\s+)*look\s+(?:at\s+)?(.+)$/)?.[1];
+  const explicitPerception=!!phrase;
+  // A new verb followed immediately by an explicit possessive still names an
+  // object. Leading prepositions, questions and reported intentions do not.
+  if(!phrase&&!/^(?:with|without|using|near|beside|behind|from|in|at|on|under|over|before|after|while|when|if|unless|what|who|where|how|why|say|tell|promise|remember|recall)\b/.test(text))
+    phrase=text.match(/^[a-z]+\s+((?:my|our|his|her|their|[a-z]+'s)\s+.+)$/)?.[1];
+  if(!phrase)return null;
+  phrase=phrase.replace(/(?:[,;]\s*|\s+)(?:and then|then|and)\s*$/,'')
+    .replace(/[.!?,;]+$/,'').trim();
+  // A recognized attached restriction is not part of the positive object's
+  // name. It remains in the original source for independent execution checks.
+  for(const boundary of phrase.matchAll(/[,;]\s*|\s+(?:and|but|while)\s+|\s+(?=without\b)/g)){
+    const tail=phrase.slice(boundary.index+boundary[0].length);
+    const restriction=sourceConstraints(tail,{entities:context.entities});
+    if(restriction.complete&&restriction.constraints.length||explicitExcludedTargets(tail,context.entities||[]).length){
+      phrase=phrase.slice(0,boundary.index).trim();break;
+    }
+  }
+  const namedRead=capability==='read'&&/^read\s+/.test(text);
+  const namedPerception=namedRead||namedTargets&&explicitPerception;
+  // Bare manner and positional phrases do not name a separate object. The
+  // existing neutral-reference/focus rules retain those ordinary actions.
+  if(/^(?:(?:carefully|closely|quietly|slowly|briefly|again|now)\s*)+$/.test(phrase)||
+    /^(?:with|using|from|out|past|back|whatever|what|something|anything)\b/.test(phrase)||/^(?:myself|ourselves)$/.test(phrase))return null;
+  const leadingReference=phrase.match(/^(it|them|him|her|this|that|here|there)(?:\s+([a-z]+))?\b/);
+  if(leadingReference&&(!['her','this','that'].includes(leadingReference[1])||!leadingReference[2]||
+    OBJECT_BOUNDARIES.has(leadingReference[2])||leadingReference[2].endsWith('ly')))return null;
+  if(capability==='read')phrase=phrase.replace(/^(?:(?:the|some)\s+)?(?:words|text|writing|markings|letters|inscriptions|notes|runes)\s+(?:on|in)\s+/,'');
+  const carried=/^(?:my|our)\s+/.test(phrase)||/\b(?:in|inside|from)\s+(?:my|our)\s+(?:pack|backpack|bag|inventory)\b/.test(phrase);
+  // A player's body, viewpoint and position are not entries in their pack.
+  // In particular, peeking one's head out must retain its sensory referent.
+  if(/^(?:my|our)\s+(?:head|body|face|eyes?|ears?|hands?|feet|posture|position|cover|surroundings)\b/.test(phrase))return null;
+  const ownerPrefix=/^(?:my|our)\s+/.test(phrase)?null:phrase.match(/^(?:the\s+)?(his|her|their|[a-z]+(?:\s+[a-z]+)?'s)\s+/)?.[1];
+  let stripped=phrase.replace(/^(?:(?:my|our|the|a|an|this|that)\s+)+/,'');
+  if(ownerPrefix)stripped=stripped.replace(/^(?:his|her|their|[a-z]+(?:\s+[a-z]+)?'s)\s+/,'');
+  stripped=stripped
+    .replace(/\s+(?:in|inside|from)\s+(?:my|our)\s+(?:pack|backpack|bag|inventory)\b.*$/,'')
+    .replace(/\s+(?:with|using|without|beside|near|behind|under|above|below|toward|towards|before|after)\b.*$/,'')
+    .replace(/\s+(?:again|now|instead|carefully|closely|briefly|quietly|slowly)$/,'').trim();
+  if(!stripped||/^(?:it|them|him|her|this|that|here|there)$/.test(stripped))return null;
+  const routeNamed=namedPerception&&/\s+route$/.test(stripped);
+  if(routeNamed)stripped=stripped.replace(/\s+route$/,'');
+  const entities=(context.entities||[]).filter(entity=>publicEntity(entity)&&!GENERIC.has(entity.kind)&&
+    (routeNamed?entity.kind==='route':entity.kind!=='route'));
+  const matches=entities.map(entity=>({entity,length:Math.max(0,...(entity.aliases||[])
+    .filter(alias=>new RegExp('^'+escape(normalize(alias))+'(?:$|\\s+(?:of|from|that|which|i|we)\\b)').test(stripped)||
+      namedPerception&&!/\b(?:and|or|of|from|with|in|on|at|to)\b/.test(stripped)&&
+        new RegExp('^(?:[a-z-]+\\s+){1,3}'+escape(normalize(alias))+'$').test(stripped)).map(alias=>alias.length))})).filter(match=>match.length);
+  // A named tree is still the tree, not the separate cover relation offered
+  // by standing behind it. A specifically named parapet can itself be cover.
+  const noncover=matches.filter(match=>match.entity.kind!=='cover');
+  if(noncover.length)matches.splice(0,matches.length,...noncover);
+  if(!matches.length&&!carried&&!ownerPrefix&&
+    (['listen','peek'].includes(capability)||/\b(?:that|which|who)\b/.test(stripped)))return null;
+  const inventoryMatches=matches.filter(match=>match.entity.owner==='self'||match.entity.id.startsWith('inventory.'));
+  const inventoryScope=entity=>entity.owner==='self'||entity.id.startsWith('inventory.');
+  const missing=()=>({status:'missing',word:carried?'my':ownerPrefix,kind:'owned-item',candidates:[],
+    reason:carried?'Your carried items do not establish that named possession. A nearby object has not been substituted for it.':
+      namedPerception&&!ownerPrefix?'No current public object matches that named target. No other object has been substituted for it.':
+      'No current public object establishes that named possession. Your carried item has not been substituted for it.'});
+  if(!carried&&!inventoryMatches.length&&!namedPerception)return null;
+  if(carried&&ownerPrefix)return {status:'ambiguous',kind:'owned-item',candidates:[],reason:'The object has conflicting ownership descriptions. Name which possession you mean.'};
+  let candidates=matches.map(match=>match.entity);
+  if(carried)candidates=candidates.filter(inventoryScope);
+  else if(ownerPrefix){
+    const ownerName=ownerPrefix.replace(/'s$/,'');
+    const owners=entities.filter(entity=>person(entity)&&
+      (ownerPrefix==='his'?entity.pronouns?.includes('him'):
+        ownerPrefix==='her'?entity.pronouns?.includes('her'):
+        ownerPrefix==='their'?entity.pronouns?.includes('them'):
+        entity.aliases?.some(alias=>normalize(alias)===ownerName)));
+    const ownerIds=new Set(owners.map(entity=>entity.id));
+    candidates=candidates.filter(entity=>!inventoryScope(entity)&&ownerIds.has(entity.owner));
+  }else if(candidates.length===1&&!namedPerception)return null;
+  if(!candidates.length)return missing();
+  if(candidates.length!==1)return {status:'ambiguous',kind:'owned-item',candidates:candidates.map(entity=>entity.id),
+    reason:'That name identifies both a carried item and another object here. Specify whose object you mean.'};
+  const entity=candidates[0],allowed=context.capabilities?.find(item=>item.id===capability)?.targetIds;
+  if(capability&&Array.isArray(context.capabilities)&&!allowed?.includes(entity.id))return {status:'unavailable',target:entity.id,kind:'owned-item',candidates:[entity.id],
+    reason:'That reference identifies '+entity.label+', but this action is not available for that target.'};
+  return {status:'resolved',target:entity.id,kind:'owned-item',word:carried?'my':ownerPrefix};
+}
+
 /**
  * Newest-first canonical referents in this visit. An array entry is an
  * unordered group from an older event whose entity set lost target chronology.
@@ -116,12 +211,14 @@ export function rememberReference(context,target){
  * capability. Callers still validate the pair and method against current state.
  * Named objects and possessive/determiner phrases do not acquire a new target.
  */
-export function resolveActionReference(context,raw,{capability}={}){
+export function resolveActionReference(context,raw,{capability,namedTargets=false}={}){
   if(['stand','crouch','lie_down','rest'].includes(capability))return {status:'none'};
   // Instrument-first syntax supplies its target through the operative verb:
   // "use it to open the hatch" refers to the hatch, not to the instrument.
   // The caller keeps the complete original source for method validation.
   const text=operativeReferenceText(String(raw)),references=[];
+  const owned=ownedPerceptionReference(context,text,capability,{namedTargets});
+  if(owned)return owned;
   for(const match of text.matchAll(/\b(him|her|it|them|this|that|here|there)\b/g)){
     const next=text.slice(match.index+match[0].length).trimStart().match(/^([a-z]+)\b/)?.[1];
     if(['her','this','that'].includes(match[1])&&next&&
@@ -159,7 +256,7 @@ export function resolveActionReference(context,raw,{capability}={}){
   if(word==='here'&&capability==='conceal')return {status:'none'};
   const allowed=context.capabilities?.find(item=>item.id===capability)?.targetIds;
   const visible=(context.entities||[]).filter(publicEntity);
-  const resolved=(entity,word,kind)=>allowed&&!allowed.includes(entity.id)?
+  const resolved=(entity,word,kind)=>capability&&Array.isArray(context.capabilities)&&!allowed?.includes(entity.id)?
     {status:'unavailable',target:entity.id,word,kind,reason:'That reference identifies '+entity.label+', but this action is not available for that target.',candidates:[entity.id]}:
     {status:'resolved',target:entity.id,word,kind};
   if(word==='here'){

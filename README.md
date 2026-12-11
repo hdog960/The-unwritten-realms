@@ -6,7 +6,15 @@ A free text RPG, independent of Mythwrought.
 
 [Play the public browser edition](https://hdog960.github.io/The-unwritten-realms/) · [Set up the PC development build](pc-host/README.md)
 
-## v0.9.3 development — Read-only AI question interpretation
+## v0.9.4 development — Carried objects and precise food actions
+
+The current development slice makes ordinary object interactions respect the actual item and its owner. Carried equipment has authored inspection details, and the charcoal map can be read wherever it is carried. The map shows the keep, chapel and tower without revealing unread inscriptions or granting travel. Player possessions, Mara’s local charts and unavailable objects keep separate identities, including through follow-up references and save/reload.
+
+Consumption now uses the same target, ownership and method checks for direct commands and AI plans. Asking for water, taking food, sharing food, or naming someone else’s food cannot silently consume a different meal or heal through the old resting shortcut. Ambiguous food requests retain the choice; completed earlier steps remain accurate when a later action cannot proceed.
+
+This remains the free local-Qwen, nine-scene development build. The current deployment, tests, native-model results and remaining acceptance conditions are recorded in [the continuation handoff](docs/AI_CONTINUATION.md) and [release status](docs/AI_RELEASE_STATUS.md). The complete World Bible and unrestricted generated DM prose remain outside this checkpoint.
+
+## v0.9.3 checkpoint — Read-only AI question interpretation
 
 This development branch addresses the missing bridge-chain response, accidental keyword actions, lost conversational obligations, short narration, and the lack of real model-quality evidence. **The tested v0.9.3 PC build is ready for a private playtest of the nine-scene world. Production promotion remains held for the broader quality and physical-device gates.** See [the release status and next qualification steps](docs/AI_RELEASE_STATUS.md). The complete World Bible has not been implemented and no tested model is a fully qualified Dungeon Master. The playable proving ground still contains nine locations and the existing moon-beacon quest.
 

@@ -1,6 +1,7 @@
 // Public, state-dependent targets for the authored world. This module describes
 // what an action can refer to; game.js remains the authority for its outcome.
 // No generated narration is used as a source of entities or mechanical facts.
+import {inventoryDefinition} from './inventory-catalog.js';
 
 const LOCATIONS = Object.freeze({
   crossroads: 'The Hollow Road', valley: 'The Bell-Mist Valley', bridge: 'The Broken Bridge',
@@ -62,20 +63,10 @@ function entity(scene, key, label, kind, aliases, description, capabilities = []
     description, capabilities: visible ? unique([...PERCEPTION,...capabilities]) : [], visible, ...extra};
 }
 
-const ITEM_IDS = {
-  'Rusty sword': 'rusty_sword', 'Travel cloak': 'travel_cloak', 'Dried rations': 'dried_rations',
-  'Sturdy branch': 'sturdy_branch', 'Ash-wood spear': 'ash_wood_spear', 'Silver moon charm': 'silver_moon_charm',
-  'Charcoal star map': 'charcoal_star_map', 'Dark moon shard': 'dark_moon_shard'
-};
-const ITEM_ALIASES = {
-  'Rusty sword': ['sword','blade'], 'Travel cloak': ['cloak','travel cloak'],
-  'Dried rations': ['rations','ration','food'], 'Sturdy branch': ['branch','stick','wood'],
-  'Ash-wood spear': ['spear'], 'Silver moon charm': ['charm','silver charm','relic','amulet'],
-  'Charcoal star map': ['map','star map','charcoal map'], 'Dark moon shard': ['shard','moon shard']
-};
 const ITEM_REFERENCES = {'Dried rations':GROUP_REFERENCE};
 export function inventoryTargetId(name) {
-  if (Object.hasOwn(ITEM_IDS,name)) return `inventory.${ITEM_IDS[name]}`;
+  const definition=inventoryDefinition(name);
+  if (definition) return `inventory.${definition.id}`;
   // Stable across inventory removal/reordering, including arbitrary legacy labels.
   let hash = 2166136261;
   for (const character of String(name)) { hash ^= character.codePointAt(0); hash = Math.imul(hash,16777619); }
@@ -219,9 +210,9 @@ function sceneEntities(scene, flags) {
     case 'camp': return [
       e('mara','Mara','actor',['mara','hunter','woman'], 'Mara tends the campfire with charts of the night sky nearby.', ['talk'], {pronouns:['she','her','they','them']}),
       e('fire','Campfire','object',['fire','campfire','embers'], 'Mara tends the fire at the forest clearing.'),
-      e('charts','Night-sky charts','object',['charts','map','maps','sky chart'], 'Charts of the night sky lie behind Mara. Talking to her can establish what she is willing to share.', [], GROUP_REFERENCE),
+      e('charts','Night-sky charts','object',['charts','map','maps','sky chart'], 'Charts of the night sky lie behind Mara. Talking to her can establish what she is willing to share.', [], {...GROUP_REFERENCE,owner:'camp.mara'}),
       e('pot','Stew pot','object',['pot','stew pot'], flags.stewUsed ? 'The stew pot is empty; the serving was already used.' : 'A pot of stew rests beside Mara.'),
-      e('stew','Mara’s stew','item',['stew','soup','food','meal'], 'Mara can serve the remaining stew.', ['eat'], {visible:!flags.stewUsed}),
+      e('stew','Mara’s stew','item',['stew','soup','food','meal'], 'Mara can serve the remaining stew.', ['eat'], {visible:!flags.stewUsed,owner:'camp.mara'}),
       e('cover','Cover at the forest edge','cover',['cover','trees','treeline','forest edge'], 'Trees border the camp clearing. Moving into their local cover does not establish that Mara failed to notice.', ['conceal'], GROUP_REFERENCE)
     ];
     case 'tower': return [
@@ -263,9 +254,13 @@ export function getSceneAffordances(state) {
       capabilities:[...PERCEPTION,'move'],visible:true,destination
     })),
     ...unique(Array.isArray(state.inventory)?state.inventory.filter(name=>typeof name==='string'):[]).map(name=>({
-      id:inventoryTargetId(name),label:name,kind:'item',aliases:unique([name.toLowerCase(),...(Object.hasOwn(ITEM_ALIASES,name)?ITEM_ALIASES[name]:[])]),
-      description:`You carry ${name}.`,visible:true,...(Object.hasOwn(ITEM_REFERENCES,name)?ITEM_REFERENCES[name]:{}),
+      id:inventoryTargetId(name),label:name,kind:'item',aliases:unique([name.toLowerCase(),...(inventoryDefinition(name)?.aliases||[])]),
+      description:`You carry ${name}.`,
+      ...(inventoryDefinition(name)?.description?{inspection:`You carry ${name}. `+inventoryDefinition(name).description}:{}),
+      ...(inventoryDefinition(name)?.reading?{reading:inventoryDefinition(name).reading}:{}),
+      visible:true,owner:'self',...(Object.hasOwn(ITEM_REFERENCES,name)?ITEM_REFERENCES[name]:{}),
       capabilities:[...PERCEPTION,...(name==='Dried rations'?['eat']:[]),
+        ...(inventoryDefinition(name)?.reading?['read']:[]),
         ...(scene==='forest'&&name==='Sturdy branch'?['craft']:[])]
     }))
   ];

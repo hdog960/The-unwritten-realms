@@ -7,7 +7,7 @@ import {getSceneAffordances,getSceneEntity,getActionBinding,currentBellState} fr
 import {parseActionPlan} from './action-plan.js';
 import {createSourceClauses,classifySourceForm,isRecallQuestion,isDescriptiveContext,sourceClauseContent,outsideQuotes} from './action-sources.js';
 import {resolveActionReference} from './action-references.js';
-import {validateActionRequest,compileTurnConstraints,validateTurnConstraints,normalizeSourcePlacement} from './action-contracts.js';
+import {validateActionRequest,compileTurnConstraints,validateTurnConstraints,normalizeSourcePlacement,resolveConsumptionRequest} from './action-contracts.js';
 import {bindActionSources} from './request-scope.js';
 import {interactionContext,naturalActionPlan,unavailableMethod,isBroadSurvey,splitActionClauses} from './action-runtime.js';
 import {readOnlyQuestionIntent,answerCompletionQuestion,questionSubjectMatches} from './question-intents.js';
@@ -452,7 +452,7 @@ function topicDialogue(s,sourceText){
  const actor=audienceFor(s,sourceText)[0];if(!actor)return null;
  // A greeting may use the existing introduction. A named topic gets its own
  // answer, including an explicit knowledge limit instead of unrelated gifts.
- if(!/\b(about|regarding|concerning|whether|why|what|who|where|when|how|if)\b/.test(t))return null;
+ if(!/\b(about|regarding|concerning|whether|why|what|who|where|when|how|if)\b/.test(t)&&!/^.*\bask\b.*\bfor\b/.test(t))return null;
  const topic=DIALOGUE_TOPICS[actor]?.find(entry=>entry.terms.test(t));
  if(actor==='mara')s.flags.campMet=true;
  return topic?topic.reply(s):(actor==='mara'?'Mara':'Gorren')+' has no reliable information to give you about that subject. Your question has not changed the world or transferred anything.';
@@ -477,7 +477,7 @@ function resolveIntent(s,intent,sourceText=intent.normalized){
   return 'The person you addressed is not present here. Your words do not reach them, and you have not traveled to their location.';
  if(intent.kind==='talk'&&/^(?:i\s+)?(?:ask|talk|speak|discuss|negotiate|bargain|greet)\b/.test(t)){
   if(s.scene==='bridge'&&/\b(shoot|fire|chain|peg|slab|hoist|pay|paying|toll|crowns?|coins?|cross|attack|fight|kill)\b/.test(t))return answerQuestion(s,t);
-  if(/\bto\s+(?:go|walk|cross|return|leave|attack|shoot|take|give|release|lower|repair|kill)\b/.test(t))
+  if(/\bto\s+(?:go|walk|cross|return|leave|attack|shoot|take|give|release|lower|repair|kill|eat|consume|chew|drink)\b/.test(t))
    return 'You have made a request. No one has yet agreed to perform it, and no movement, transfer or physical action has occurred.';
  }
  if(intent.kind==='talk'){const dialogue=topicDialogue(s,sourceText);if(dialogue)return dialogue;}
@@ -491,11 +491,20 @@ function resolveIntent(s,intent,sourceText=intent.normalized){
   if(s.scene==='camp'&&/\b(mara|hunter|stew|pot)\b/.test(t))return 'You observe Mara beside the campfire. '+(s.flags.stewUsed?'The stew pot has been emptied.':'A pot of stew rests beside her.')+' Observation alone does not take food or begin a bargain.';
   if(s.scene==='chapel'&&/\b(altar|relic|reliquary|charm)\b/.test(t))return arriving(s);
  }
- if(/\b(eat|consume|chew)\b/.test(t)&&/\b(ration|rations)\b/.test(t)){
-  const index=s.inventory.indexOf('Dried rations');
-  if(index<0)return 'You have no dried rations left in your pack. You have not eaten or recovered health.';
-  const gain=Math.min(5,s.maxHp-s.hp);s.inventory.splice(index,1);s.hp+=gain;
-  return 'You eat your dried rations and recover '+gain+' health. The ration is used up and removed from your pack.';
+ const consumption=resolveConsumptionRequest(s,sourceText);
+ if(consumption.requested){
+  if(!consumption.allowed)return consumption.reason;
+  if(consumption.target==='inventory.dried_rations'){
+   const index=s.inventory.indexOf('Dried rations');
+   if(index<0)return 'You have no dried rations left in your pack. You have not eaten or recovered health.';
+   const gain=Math.min(5,s.maxHp-s.hp);s.inventory.splice(index,1);s.hp+=gain;
+   return 'You eat your dried rations and recover '+gain+' health. The ration is used up and removed from your pack.';
+  }
+  if(consumption.target==='camp.stew'){
+   s.flags.stewUsed=true;const healed=Math.min(8,s.maxHp-s.hp);s.hp+=healed;
+   return "Mara serves a bowl of thick stew. You recover "+healed+" health. She says the old keep's lights began glowing when the bell started ringing.";
+  }
+  return 'That food has no authored consumption result. Nothing has been consumed and your health is unchanged.';
  }
  if(s.scene==='bridge'&&/\b(warn|warning)\b/.test(t)&&/\b(ogre|gorren|slab|hoist|chain)\b/.test(t)){
   if(!presentActors(s).includes('ogre'))return 'Gorren is no longer here to hear your warning. '+visibleSceneDetails(s);
@@ -612,13 +621,6 @@ function resolveSpecial(s, t, context) {
     }
   }
   if (s.scene === "camp") {
-    if (/\b(stew|soup|food|eat|drink|hungry)\b/.test(t) && /\b(eat|drink|taste|ask|take|have|share)\b/.test(t)) {
-      if (s.flags.stewUsed) return "Mara smiles apologetically. The pot is empty, but you're welcome to stay by the fire.";
-      s.flags.stewUsed = true;
-      const healed = Math.min(8, s.maxHp - s.hp);
-      s.hp += healed;
-      return "Mara serves a bowl of thick stew. You recover " + healed + " health. She says the old keep's lights began glowing when the bell started ringing.";
-    }
     if (talk) {
       s.flags.campMet = true;
       if (!s.flags.hunterMap) {
@@ -744,7 +746,7 @@ function applyLegacyAction(previous, input, options={}) {
     (has(t, /\bfire\b/) && has(t, /\b(arrow|bolt|bow|crossbow)\b/)));
   const talk = intent.kind==='talk';
   const sneak = has(t, /\b(sneak|hide|creep|slip|distract|duck|crawl)\b/);
-  const rest = has(t, /\b(rest|sleep|heal|eat|bandage)\b/);
+  const rest = has(t, /\b(rest|sleep|heal|bandage)\b/);
   const interpreted=resolveIntent(s,intent,constraintInput);
   const special = interpreted!==null?interpreted:resolveSpecial(s,t,{ movement,gaze,talk,fight,sneak,rest,sourceText:constraintInput });
   if (special !== null) {
@@ -818,9 +820,6 @@ function applyLegacyAction(previous, input, options={}) {
     else outcome = "You search the reeds again, but find only wet stones and the empty clay bowl.";
   } else if (s.scene === "fortress" && (gaze || movement)) {
     outcome = "A cold draft sighs beneath the throne. On its arm is a carved message: 'THE THIRD MOON REMEMBERS.' A locked iron hatch waits below the stairs.";
-  } else if (s.scene === "camp" && has(t, /\b(stew|food|eat|drink)\b/)) {
-    const healed = Math.min(8, 30 - s.hp); s.hp += healed;
-    outcome = "The hunter shares her warm stew. You recover " + healed + " health. Her eyes never leave the dark treeline.";
   } else if (s.scene === "chapel" && gaze) {
     outcome = arriving(s);
   } else if (s.scene === "crossroads" && gaze && has(t, /\b(branch|noise|behind|something|followed)\b/)) {
@@ -910,6 +909,7 @@ function genericStep(s,step){
   const entity=getSceneEntity(s,target);
   if(!entity?.visible)return null;
   const cover=context.entities.find(e=>e.id===s.flags.coverId&&e.kind==='cover');
+  if(step.capability==='read')return typeof entity.reading==='string'&&entity.capabilities.includes('read')?entity.reading:null;
   if(step.capability==='conceal'){
     if(entity.kind!=='cover')return null;
     s.flags.posture='crouched';s.flags.coverId=entity.id;
@@ -942,7 +942,7 @@ function genericStep(s,step){
       return prefix+(discovered?'The ivy-antlered deer has already gone into the trees. The ferns where it appeared are quiet; no new creature is visible.':
         'A pair of pale eyes watches from the ferns behind you. A deer with antlers braided in ivy steps into the road, then vanishes between the trees. That was the source of the snapping branch.');
     }
-    return prefix+entity.description;
+    return prefix+(entity.inspection||entity.description);
   }
   return null;
 }
@@ -1027,7 +1027,7 @@ function executePhysicalPlan(previous,raw,plan,scope,options,rawIntent){
     // Identity comes before capability; an unavailable action cannot redirect
     // a pronoun toward a different object that happens to support that action.
     const broadSurvey=isBroadSurvey(stepSource);
-    const reference=broadSurvey?{status:'none'}:resolveActionReference(context,stepSource,{capability:requested.capability});
+    const reference=broadSurvey?{status:'none'}:resolveActionReference(context,stepSource,{capability:requested.capability,namedTargets:true});
     let referenceNotice='';
     if(reference.status==='resolved'){
       const resolved=reference.target==='here'?`${s.scene}.scene`:reference.target;
@@ -1241,12 +1241,30 @@ export function applyAction(previous,input,options={}){
   }
   const plan=naturalActionPlan(s,immediate,intent.kind);
   if(plan)return applyActionPlan(s,raw,plan,options);
+  if(!nonExecutingKinds.has(intent.kind)){
+    const consumption=resolveConsumptionRequest(s,immediate);
+    if(consumption.requested){
+      if(consumption.allowed)return applyActionPlan(s,raw,{mode:'attempt',steps:[{capability:'eat',target:consumption.target}]},options);
+      const pending=recordClarification(s,raw,consumption.reason,null);
+      return consumption.deferred?{...pending,freeform:true,recordedClarification:false,planRejected:false,intent}:pending;
+    }
+  }
   // Legacy mechanics are a bounded adapter for explicit authored verbs. A
   // phrase merely containing an object or action word cannot execute it. The
   // language planner gets unusual phrasing instead of a false success.
   let command=intent.normalized.replace(/^please\s+/,'').replace(/^(?:i|we)\s+/,'')
     .replace(/^(?:want to|try to|attempt to|decide to|choose to|will)\s+/,'')
     .replace(/^(?:(?:[a-z]+ly|just)\s+){1,3}/,'');
+  if(!nonExecutingKinds.has(intent.kind)&&/^read\b/.test(command)){
+    // Every supported read uses the catalog above. A legacy keyword such as
+    // "map" or "read" cannot replace the requested document with directions
+    // or a different local chart. Unfamiliar wording still reaches the planner.
+    const reference=resolveActionReference(actionContext(s),raw,{capability:'read'});
+    if(['ambiguous','missing','unavailable'].includes(reference.status))
+      return recordClarification(s,raw,reference.reason,null);
+    const pending=recordClarification(s,raw,'I cannot identify a readable document for that request yet. No different document has been read.',null);
+    return {...pending,freeform:true,recordedClarification:false,planRejected:false,intent};
+  }
   const explicit=/^(?:look|inspect|examine|search|study|observe|listen|check|scan|investigate|read|go|walk|head|travel|move|follow|approach|cross|enter|return|leave|descend|climb|visit|sneak|creep|slip|wander|venture|stroll|hike|step|make|explore|run|talk|speak|ask|say|tell|negotiate|bargain|bribe|pay|offer|greet|warn|shoot|fire|attack|fight|strike|stab|slash|swing|kill|hit|charge|lunge|throw|toss|hurl|lob|lower|release|repair|fix|replace|take|grab|pick|collect|steal|loot|open|unlock|force|break|kick|push|smash|gather|find|craft|carve|fashion|build|sharpen|light|ignite|signal|kindle|start|pray|kneel|whisper|sing|seal|close|silence|contain|disable|claim|destroy|shatter|restore|activate|awaken|align|save|rest|sleep|heal|eat|drink|bandage|hide|crouch|duck|stand|lie|smell|touch|feel|inventory|backpack|equipment|status|health|map|directions|quest|objective|mission|journal|recap|help|review)\b/.test(command);
   const canonicalInspection=Object.values(inspectTargets[s.scene]||{}).some(x=>normalizedInput(x)===intent.normalized)||
     s.scene==='bridge'&&/^examine the chain and hoist$/.test(intent.normalized);

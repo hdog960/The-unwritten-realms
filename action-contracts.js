@@ -1,5 +1,6 @@
 import {getActionBinding,getSceneAffordances} from './world-affordances.js';
 import {commandHead,explicitExcludedTargets,explicitCoverTargets,sourceConstraints,createSourceClauses,validateSourceContext,validateSourcePlan,sourceDispositionOptions,families,outsideQuotes} from './action-sources.js';
+import {canonicalReferenceHistory,resolveActionReference} from './action-references.js';
 
 // This is a bounded source/operation conflict check, not an unrestricted
 // language parser or a permission to execute a plan. The engine still validates
@@ -16,6 +17,93 @@ function positiveText(text){
   // Negative clauses remain available in the original string for constraints,
   // but their tools/amounts are not affirmative alternative methods.
   return text.replace(/\b(?:without|do not|don't|will not|won't|never|not)\b[^,;.]*?(?=[,;.]|\b(?:but|instead|then)\b|$)/g,' ');
+}
+
+// Resolve the complete object of an explicit consumption command against the
+// same public catalog used by the planner. A verb or a food word somewhere in
+// a sentence is not an item identity. Unknown qualifiers, quantities, owners,
+// and methods remain unresolved instead of selecting a convenient food.
+export function resolveConsumptionRequest(state,sourceText){
+  const text=clean(unquoted(String(sourceText))),positive=positiveText(text);
+  const head=commandHead(positive).trim();
+  const action=head.match(/^(eat|consume|chew|drink|taste|sip|nibble)\b\s*(.*)$/);
+  const reject=reason=>({requested:!!action,allowed:false,target:null,reason});
+  if(!action)return reject('Eating requires an immediate request to consume that food. Taking, sharing, asking, and describing food do not consume it.');
+  if(['taste','sip','nibble'].includes(action[1])||/\bpartially\b/.test(positive))
+    return reject('A small sample does not authorize consuming a whole ration or serving. That portion has no established resolution; no food or health has changed.');
+  const catalog=getSceneAffordances(state),entities=catalog.entities;
+  // Ordered source slices retain their trailing connector so their exact
+  // bytes still cover the original input. It is punctuation, not the object.
+  let phrase=action[2].trim().replace(/(?:[,;]\s*|\s+)(?:and then|then|and)\s*$/,'')
+    .replace(/[.!?,;]+$/,'').trim();
+  // Remove only a complete recognized restriction. An unresolved simultaneous
+  // action (for example, handing another item away) must not disappear here.
+  const modifier=phrase.match(/\s*[,;]?\s+\b(?:while|but)\s+(.*)$/);
+  if(modifier&&sourceConstraints(modifier[1],{entities}).complete)
+    phrase=phrase.slice(0,modifier.index).trim();
+  phrase=phrase.replace(/\s+(?:again|right now|now|here)[.!?,;]*$/,'').trim();
+  // The established rations interaction treats this ordinary indefinite
+  // wording as its one authored ration, not as a new fractional inventory.
+  phrase=phrase.replace(/^some\s+of\s+/,'');
+  let owner=null;
+  const carried=phrase.match(/\s+(?:from|in|out of)\s+(?:my|our)\s+(?:pack|backpack|bag)$/);
+  if(carried){owner='self';phrase=phrase.slice(0,carried.index).trim();}
+  if(/^(?:my|our)\s+/.test(phrase)){owner='self';phrase=phrase.replace(/^(?:my|our)\s+(?:own\s+)?/,'');}
+  else {
+    const possessive=phrase.match(/^(?:(?:the\s+)?([\p{L} -]+)'s|(her|his|their))\s+/u);
+    if(possessive){
+      const name=possessive[1]?.trim(),pronoun=({her:'her',his:'him',their:'them'})[possessive[2]];
+      const owners=entities.filter(entity=>entity.visible&&entity.kind==='actor'&&
+        (name?(entity.aliases||[]).some(alias=>clean(alias)===name):entity.pronouns?.includes(pronoun)));
+      if(owners.length!==1||owner&&owner!==owners[0].id)
+        return reject('That food owner is not uniquely established here. Another person’s possessions have not been replaced with your food.');
+      owner=owners[0].id;phrase=phrase.slice(possessive[0].length);
+    }
+  }
+  phrase=phrase.replace(/^(?:(?:some|the|a|an|this|that|these|those)\s+)+/,'')
+    .replace(/^(?:one|1)\s+/,'');
+  // The authored operations consume one complete unit. A bowl/serving of stew
+  // names that unit; a bite, half, or multiple portions must not acquire it.
+  phrase=phrase.replace(/^(?:bowl|serving|portion)\s+of\s+(?:the\s+)?/,'').trim();
+  let candidates;
+  if(/^(?:it|them|this|that|these|those)$/.test(phrase)&&!owner){
+    const reference=resolveActionReference({...catalog,
+      referenceHistory:canonicalReferenceHistory(state,entities),focus:state.flags.focusId||catalog.focus},sourceText,{capability:'eat'});
+    if(reference.status!=='resolved')return reject(reference.reason||'The food reference is not established. Name which available food you want to eat.');
+    candidates=entities.filter(entity=>entity.visible&&entity.id===reference.target);
+  }else candidates=entities.filter(entity=>entity.visible&&
+    (!owner||(entity.owner||(entity.id.startsWith('inventory.')?'self':null))===owner)&&
+    [entity.label,...(entity.aliases||[])].some(alias=>clean(alias)===phrase));
+  if(candidates.length!==1)return {...reject(candidates.length>1?
+    'More than one available item matches that food request. Name which food you want to consume; none has been selected for you.':
+    'No available food matches that complete request and ownership here or in your pack. Nothing has been consumed and your health is unchanged.'),
+    deferred:/\b(?:and|then|while)\b/.test(phrase)};
+  const target=candidates[0];
+  if(!target.capabilities.includes('eat'))
+    return reject('That object has no established eating interaction. It has not been replaced with another item, and your health is unchanged.');
+  if(action[1]==='drink'&&target.id!=='camp.stew')
+    return reject('That food has no established drinking interaction. No item has been substituted or consumed, and your health is unchanged.');
+  // Keep negative methods and object restrictions after extracting the
+  // positive target. Their local pronouns refer to that named food; they must
+  // not vanish when the direct path uses the same operation as a model plan.
+  const restrictionTargets=name=>{
+    if(!name.trim())return [target.id];
+    const context={...catalog,focus:target.id,
+      referenceHistory:[target.id,...canonicalReferenceHistory(state,entities)]};
+    const reference=resolveActionReference(context,'Observe '+name,{capability:'observe'});
+    return reference.status==='resolved'?[reference.target]:reference.status==='none'?
+      catalogRestrictionTargets(entities,name):[];
+  };
+  const restrictions=sourceConstraints(sourceText,{entities}).constraints
+    .filter(rule=>rule.type==='excludeTarget').map(rule=>rule.name);
+  for(const match of text.matchAll(/\b(?:without|do not|don't|will not|won't|never|not)\s+(?:(?:actually|fully)\s+)?(?:swallow(?:ing)?|consum(?:e|ing)|eat(?:ing)?|us(?:e|ing)\s+up)\b\s*([^,;.!?]*?)(?=[,;.!?]|\b(?:but|then|instead)\b|$)/g))
+    restrictions.push(match[1].trim());
+  for(const name of restrictions){
+    const targets=restrictionTargets(name);
+    if(!targets.length)return reject('The object in your food restriction is not established. No food has been consumed while that restriction is unresolved.');
+    if(targets.includes(target.id))return reject('Consuming that food would use up the ration or serving, which conflicts with your restriction. Nothing has been consumed and your health is unchanged.');
+  }
+  return {requested:true,allowed:true,target:target.id,reason:null};
 }
 const numberWords={a:1,an:1,zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12};
 const amountPattern=/\b(a|an|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+(?:\.\d+)?)\s+(?:golden\s+)?(?:crowns?|coins?)\b/g;
@@ -175,6 +263,12 @@ export function validateActionRequest(state,sourceText,plan){
     allowed():denied('This non-action plan cannot contain executable steps.');
   const text=clean(unquoted(sourceText)),positive=positiveText(text),movement=movementConstraint(state,text);
   for(const step of plan.steps){
+    if(step?.capability==='eat'){
+      const consumption=resolveConsumptionRequest(state,sourceText);
+      if(!consumption.allowed)return denied(consumption.reason);
+      if(consumption.target!==step.target)
+        return denied('That request identifies a different food from the proposed action. No food has been substituted or consumed, and your health is unchanged.');
+    }
     if(['conceal','crouch'].includes(step?.capability)){
       const entities=getSceneAffordances(state).entities,targets=explicitCoverTargets(sourceText,{entities});
       if(targets.length&&(step.capability==='crouch'||!targets.includes(step.target))){

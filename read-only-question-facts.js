@@ -53,8 +53,8 @@ export function readOnlyQuestionFacts(state,raw){
   add('player.health','Your current health','Your health is '+state.hp+' out of '+state.maxHp+'.');
   add('scene.current','Your current public surroundings',catalog.description);
   for(const entity of entities){
-    if(['self','scene','context','environment'].includes(entity.kind)||entity.id.startsWith('inventory.'))continue;
-    add('public.'+entity.id,entity.label+' — current public facts',entity.description);
+    if(['self','scene','context','environment'].includes(entity.kind))continue;
+    add('public.'+entity.id,entity.label+' — current public facts',entity.inspection||entity.description);
   }
   const knownScene=scene=>state.scene===scene||state.visited.includes(scene);
   if(knownScene('tower')||state.flags.towerLore){

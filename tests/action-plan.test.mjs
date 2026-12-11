@@ -161,7 +161,7 @@ test('the peek request receives actual posture, public sound and canonical actio
   assert.equal(data.current_public_facts.description,c.description);
   assert.deepEqual(data.recent_canonical,c.recent);
   assert.match(prompt[0].content,/moving your head stays local/);
-  assert.match(prompt[0].content,/Harmless observation needs no named target/);
+  assert.match(prompt[0].content,/Unnamed harmless observation: use here/);
   assert.match(prompt[0].content,/clarify consequential acts/);
 });
 

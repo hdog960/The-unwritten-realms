@@ -5,7 +5,7 @@ import {getSceneAffordances,getActionBinding,actionContracts} from './world-affo
 import {explicitExcludedTargets,createSourceClauses} from './action-sources.js';
 import {canonicalReferenceHistory,resolveActionReference,rememberReference} from './action-references.js';
 
-const PERCEPTION=new Set(['observe','listen','peek']);
+const PERCEPTION=new Set(['observe','listen','peek','read']);
 const POSTURE=new Set(['conceal','stand','crouch','lie_down']);
 const GUARDED=new Set(['question','cancelled','statement','promise','conditional','memory','ambiguous']);
 const normalize=value=>String(value).toLowerCase().replace(/[’‘]/g,"'").replace(/\bobseve\b/g,'observe').replace(/\bexmaine\b/g,'examine')
@@ -75,6 +75,7 @@ function capabilityFor(text){
   if(/\b(crouch|squat|kneel|get down|lower myself)\b/.test(text))return 'crouch';
   if(/\b(peek|peer|peep)\b|\b(?:poke|stick|raise|lift|tilt|turn)\s+(?:my|the)\s+head\b/.test(text))return 'peek';
   if(/\b(listen|hear|cock (?:my|an) ear)\b/.test(text))return 'listen';
+  if(/\bread\b/.test(text))return 'read';
   if(/\b(look|inspect|examine|study|observe|check|scan|investigate|watch|survey|glance|gaze)\b/.test(text))return 'observe';
   return null;
 }
@@ -87,7 +88,12 @@ function unexplainedWords(text){
 
 function fullyCovered(context,target,text){
   const entity=context.entities.find(item=>item.id===target);
-  let remainder=text;
+  let remainder=text.replace(/\bread\b/g,'');
+  if(entity?.owner==='self'||entity?.id.startsWith('inventory.'))
+    remainder=remainder.replace(/\b(?:in|inside|from)\s+(?:my|our)\s+(?:pack|backpack|bag|inventory)\b/g,'');
+  const owner=context.entities.find(item=>item.id===entity?.owner);
+  if(owner)for(const alias of owner.aliases||[])
+    remainder=remainder.replace(new RegExp('\\b'+escape(normalize(alias))+"'s\\b",'g'),'');
   for(const alias of [...(entity?.aliases||[])].sort((a,b)=>b.length-a.length)){
     remainder=remainder.replace(new RegExp('\\b'+escape(normalize(alias))+'\\b','g'),' ');
   }
@@ -123,7 +129,7 @@ function targetFor(context,capability,text){
     return named?.id||covers[0]?.id||null;
   }
   if(isBroadSurvey(text)&&allowed.includes('here'))return 'here';
-  const reference=resolveActionReference(context,text,{capability});
+  const reference=resolveActionReference(context,text,{capability,namedTargets:true});
   if(reference.status==='resolved')return reference.target;
   if(reference.status==='ambiguous'&&['it','this','that'].includes(reference.word)&&allowed.includes('here'))return 'here';
   if(reference.status!=='none')return null;
@@ -151,7 +157,7 @@ export function naturalActionPlan(state,input,guardedKind){
   const text=normalize(input).trim();
   // A conditional or quotation cannot be promoted to an order by splitting it.
   if(/\b(if|unless|would|might|could|consider|imagine)\b|["“”]/.test(text))return null;
-  const chunks=text.split(/\s*;\s*|\s+then\s+|\s+(?:and|while)\s+(?=(?:i\s+)?(?:carefully\s+|quietly\s+|slowly\s+)?(?:look|listen|peek|peer|inspect|examine|observe|glance|stand|crouch|hide|lie|lay|raise|lift|turn|poke|stick)\b)/).map(s=>s.trim()).filter(Boolean);
+  const chunks=text.split(/\s*;\s*|\s+then\s+|\s+(?:and|while)\s+(?=(?:i\s+)?(?:carefully\s+|quietly\s+|slowly\s+)?(?:look|listen|peek|peer|read|inspect|examine|observe|glance|stand|crouch|hide|lie|lay|raise|lift|turn|poke|stick)\b)/).map(s=>s.trim()).filter(Boolean);
   if(!chunks.length||chunks.length>4)return null;
   const context=interactionContext(state),steps=[];
   for(const chunk of chunks){
