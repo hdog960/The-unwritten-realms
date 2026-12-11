@@ -334,8 +334,23 @@ function releaseBridgeSlab(s,t,arrowIndex=-1){
  }else if(presentActors(s).includes('ogre'))consequence=(s.flags.ogreWarned?'Gorren remains clear because you warned him;':'Gorren already stands outside the footprint;')+' his life and your passage agreement are unchanged.';
  return mechanism+' The brake releases and the slab falls onto the east landing. The iron chain goes slack. '+consequence+' A narrow route on foot remains beside the debris.';
 }
+const balanceResource='(?:money|gold|crowns?|coins?|funds|cash)';
+const balanceTerms=new RegExp('\\b(?:'+balanceResource+'|balance)\\b');
+const balanceLocation='(?:on me|in my (?:pack|purse|wallet|pockets?|backpack|inventory))';
+const balanceSuffix='(?: (?:left|remaining|now|currently|right now|in total|'+balanceLocation+'))*';
+const currentBalanceQuestions=[
+ new RegExp('^how (?:much|many) '+balanceResource+' (?:do i (?:still )?(?:have|carry|hold)|am i (?:currently )?(?:carrying|holding)|have i (?:still )?got)'+balanceSuffix+'$'),
+ new RegExp('^how (?:much|many) '+balanceResource+' (?:(?:is|are) (?:left|remaining|'+balanceLocation+')|remains?)'+balanceSuffix+'$'),
+ new RegExp('^what '+balanceResource+' do i (?:have|carry|hold)'+balanceSuffix+'$'),
+ new RegExp("^(?:what(?:'s| is| are)|how much is) my (?:(?:current|remaining) )?(?:(?:crown|coin|gold|money|cash) )?(?:balance|funds)"+balanceSuffix+'$')
+];
 function answerQuestion(s,t){
- if(/\b(inventory|backpack|equipment|carry|carrying|my items)\b/.test(t))return 'You carry '+s.inventory.join(', ')+', and '+s.gold+' crowns. Asking does not transfer anything.';
+ // Match a complete present-possession question, not a currency keyword in
+ // an NPC, historical, hypothetical, price or payment question. Composed
+ // turns call this against the state at this source's actual position.
+ if(currentBalanceQuestions.some(pattern=>pattern.test(t.replace(/[?!.]+$/,''))))
+  return 'You currently carry '+s.gold+' crowns. Asking does not spend or transfer any money.';
+ if(!balanceTerms.test(t)&&/\b(inventory|backpack|equipment|carry|carrying|my items)\b/.test(t))return 'You carry '+s.inventory.join(', ')+', and '+s.gold+' crowns. Asking does not transfer anything.';
  if(/\b(where am i|directions|routes?|exits?)\b/.test(t))return 'You are at '+location(s)+'. The established exits lead toward '+SCENES[s.scene].exits+'.';
  if(s.scene==='bridge'){
   if(/\b(shoot|fire|arrow|bow|cut|chain|peg|hoist|slab)\b/.test(t)){

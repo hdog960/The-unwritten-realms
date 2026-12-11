@@ -305,3 +305,11 @@ Both native twelve-request runs use exact v0.8.5 source `2237224d4a543efe12d46a1
 - [Independent analysis and per-case findings](msi-v085-gpu-analysis.2026-12-11.md)
 - [Complete raw/source/review archive](msi-v085-gpu-baselines.2026-12-11.zip)
 - [Archive and source hashes](msi-v085-gpu-baselines.2026-12-11.receipt.json)
+
+## Frozen v0.8.6 MSI comparison
+
+Both native models completed the same ten-request cohort on source `9df749fa8f7201d7b095423fc5313cb3d0d7db54`, with nine actual planner calls and one deterministic request per model. All eighteen native responses stopped normally. The reviewed results establish working mixed-turn and durable-memory paths while preserving a shared engine balance-answer defect, a source-inconsistent colloquial-promise interpretation, and sensory-depth differences. Exact source, evaluation, raw responses, cleanup receipts, twenty per-case reviews and 324 deterministic equivalence checks are archived together. The reports are immutable pre-repair evidence; these inputs become known regressions after review.
+
+- [Original independent comparison and limits](msi-v086-gpu-originals.2026-12-11.analysis.md)
+- [Complete original source, inputs, outputs and review](msi-v086-gpu-originals.2026-12-11.zip)
+- [Archive and constituent hashes](msi-v086-gpu-originals.2026-12-11.receipt.json)

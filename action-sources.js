@@ -215,6 +215,57 @@ function reportedCommandBoundary(raw){
   return false;
 }
 
+// Parse the outer word-giving idiom once for both source protection and
+// recipient binding. A name inside the promised contents is never an address.
+// The recipient after "word to" can instead be an infinitive, so the caller
+// must resolve that optional slot rather than treating any later name as one.
+const WORD_MODIFIERS='(?:(?:hereby|now|[a-z]+ly)\\s+){0,3}';
+const wordGivingHead=new RegExp('^(?:i|we)\\s+'+WORD_MODIFIERS+'(give|gave|(?:am|are|was|were)\\s+'+WORD_MODIFIERS+'(?:not\\s+)?giving|(?:have|had)\\s+(?:not\\s+)?given|(?:will|shall)\\s+'+WORD_MODIFIERS+'(?:not\\s+)?give|(?:am|are)\\s+(?:not\\s+)?going\\s+to\\s+give|(?:plan|intend)\\s+to\\s+give)\\s+','i');
+function wordContentKind(tail,kind){
+  const text=tail.trim();
+  // A temporal phrase before the content defers the declaration itself.
+  // Once "that", a colon or an infinitive starts the content, its future
+  // times and coordinated actions belong to the promise and stay intact.
+  if(/^(?:later|tomorrow|next time|eventually|after|once|when|until)\b/i.test(text))return kind==='promise'?'conditional':kind;
+  return !text||/^[.:,!]/.test(text)||/^(?:that|(?:not\s+)?to)\b/i.test(text)||/^(?:i|we)(?:'ll|\s+will)\b/i.test(text)?kind:null;
+}
+export function wordCommitmentForm(raw){
+  let text=outsideQuotes(String(raw??'')).replace(/[’‘]/g,"'").trim()
+    .replace(/^(?:and then|then),?\s+/i,'').replace(/^please\s+/i,'')
+    .replace(/^i'm\b/i,'I am').replace(/^we're\b/i,'We are')
+    .replace(/^(i|we)'ve\b/i,'$1 have').replace(/^(i|we)'ll\b/i,'$1 will')
+    .replace(/\b(are|is|was|were|have|had)n't\b/gi,'$1 not').replace(/\bwon't\b/gi,'will not');
+  const deferred=/^(?:later|tomorrow|next time|eventually),?\s+/i.exec(text);
+  if(deferred)text=text.slice(deferred[0].length);
+  const giving=wordGivingHead.exec(text);
+  let kind,recipientSlot=null,recipientRequired=false,tail;
+  if(giving){
+    const object=/^(?:(.{1,96}?)\s+)?(?:my|our)\s+word(?:\s+of\s+honou?r)?\b(.*)$/i.exec(text.slice(giving[0].length));
+    if(!object)return null;
+    const verb=normalized(giving[1]);
+    kind=/^(?:gave|was|were|have|had)\b/.test(verb)?'statement':/\bnot\b/.test(verb)?'cancel':
+      /^(?:will|shall|plan|intend)\b|\bgoing to\b/.test(verb)?'conditional':'promise';
+    if(object[1]){recipientSlot=object[1].replace(/^to\s+/i,'').trim();recipientRequired=true;}
+    tail=object[2];
+    if(!recipientSlot){const address=/^\s+to\s+(.+)$/i.exec(tail);if(address)recipientSlot=address[1];}
+  }else{
+    const nominal=/^(?:my|our)\s+word\s+to\s+([^,:;.!?]{1,96}?)(?=\s*(?:[:,.!?]|$)|\s+(?:is|was|will|would|shall|isn't|wasn't)\b)(.*)$/i.exec(text);
+    const possession=/^you\s+(have(?:\s+not)?|had|(?:will|shall)\s+(?:not\s+)?have|(?:do not|don't)\s+have)\s+(?:my|our)\s+word(?:\s+of\s+honou?r)?\b(.*)$/i.exec(text);
+    if(nominal){
+      recipientSlot=nominal[1].trim();recipientRequired=true;tail=nominal[2].trim();
+      const tense=/^(is not|was not|was|(?:will|would|shall)\s+(?:not\s+)?be|is)\b\s*/i.exec(tail);
+      kind=tense?/^was\b|^wasn't\b/i.test(tense[1])?'statement':/\bnot\b|n't\b/i.test(tense[1])?'cancel':/^(?:will|would|shall)\b/i.test(tense[1])?'conditional':'promise':'promise';
+      if(tense)tail=tail.slice(tense[0].length);
+    }else if(possession){
+      kind=/^had$/i.test(possession[1])?'statement':/\bnot\b|\bdon't\b/i.test(possession[1])?'cancel':/^(?:will|shall)\b/i.test(possession[1])?'conditional':'promise';
+      tail=possession[2];
+    }else return null;
+  }
+  kind=wordContentKind(tail,kind);
+  if(!kind)return null;
+  return {kind:deferred&&kind==='promise'?'conditional':kind,recipientSlot,recipientRequired};
+}
+
 // These are narrow outer-form constraints, not a natural-language intent
 // classifier. A keyword inside a promise, quote, report or physical command
 // cannot hard-lock the entire source to a different discourse act. Unknown
@@ -231,6 +282,8 @@ export function classifySourceForm(raw,{entities=[]}={}){
     /^(?:decide|choose|intend|want|mean|plan|prefer)\s+not\b/.test(personal))return 'cancel';
   if(/\?$/.test(head)||QUESTION_HEAD.test(head)||recallHead(head))return 'question';
   if(/^(?:promise|pledge|swear)\b/.test(personal))return 'promise';
+  const wordCommitment=wordCommitmentForm(head);
+  if(wordCommitment)return wordCommitment.kind;
   if(/^(?:say|report|admit|claim\s+(?:that|to)|lie(?!\s+(?:down|flat|prone)\b))\b/.test(personal)||
     /^tell\b/.test(personal)&&(!families(head)?.includes('tell_story')||/["“]/.test(raw))||
     /^(?:i|we)\s+(?:promised|pledged|swore|said|reported|admitted|claimed|told)\b/.test(head))

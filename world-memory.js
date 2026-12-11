@@ -1,6 +1,6 @@
 // Consequential records are retained independently of the rolling chat display.
 // This module does not run a model or infer facts from generated prose.
-import {outsideQuotes} from './action-sources.js';
+import {outsideQuotes,wordCommitmentForm} from './action-sources.js';
 export const MEMORY_VERSION = 1;
 export const MAX_SAVE_CHARACTERS = 4 * 1024 * 1024;
 const copy=value=>JSON.parse(JSON.stringify(value));
@@ -96,6 +96,14 @@ export function explicitSpeechRecipients(raw){
   // A vocative is the address itself, not a sentence such as "Mara says".
   if(slot&&(actorAddress.exec(address)?.[0].length===address.length||
     /^[A-Z][\p{L}'’-]{1,47}(?:\s+[A-Z][\p{L}'’-]{1,47})?$/u.test(address)))return slot;
+ }
+ const commitment=wordCommitmentForm(text);
+ if(commitment?.recipientSlot){
+  const address=commitment.recipientSlot,slot=speechRecipientSlot(address);
+  if(slot)return slot;
+  // An unresolved explicit addressee must not fall back to whoever happens
+  // to be present. "You" and a post-word infinitive still use the audience.
+  if(commitment.recipientRequired&&!/^you$/i.test(address))return {explicit:true,ids:[]};
  }
  text=text.replace(/^please\s+/i,'').replace(/^(?:i|we)\s+/i,'');
  for(let index=0;index<3;index++)text=text.replace(/^(?:please|[a-z]+ly)\s+/i,'');
