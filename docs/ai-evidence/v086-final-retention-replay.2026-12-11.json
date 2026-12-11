@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "kind": "deterministic replay of preserved native JSON against final guard; no inference",
+  "originalSourceCommit": "7ec9269792f0d0759857cf15d3cda8c77a8920b2",
+  "originalReportSHA256": "fcec5257caf40539352e34c45b6ac0452a893a9c6ff246df076b08e29d03e584",
+  "caseId": "M02a",
+  "input": "Gorren, I give you my word that I will return with a tale. I run my eyes over your club, keeping my money.",
+  "exactRecordedPlan": {
+    "version": 2,
+    "mode": "attempt",
+    "clauses": {
+      "s0": "promise",
+      "s1": "attempt"
+    },
+    "steps": [
+      {
+        "source": "s1",
+        "capability": "observe",
+        "target": "bridge.club"
+      },
+      {
+        "source": "s1",
+        "capability": "pay",
+        "target": "bridge.ogre"
+      }
+    ]
+  },
+  "candidateRuntimeSourceSHA256": "43b07ca07c0c0d0ae57399470eb511947b3eb07472fce565a588017bacc821e9",
+  "runtimeFiles": {
+    "README.md": "4888b43ab8ec3641766f827b9d465c334f1f5bd72990b2b64095da730e6314bf",
+    "action-contracts.js": "e75d06f986e3ec327e6ac602c7f36b0c8890fb28033e683bc76596f0d75da414",
+    "action-plan.js": "02eb905f4a4f4eeed9137ab8482ed53d3d774da5c9337820ce8945f003e34cd1",
+    "action-references.js": "d7511275ac1d78410dfb026c8b826fedff52dd1e88bfeaeed90f3509c03ebef9",
+    "action-runtime.js": "2f0e1544b0960d8696ca41d66b6cb40995bf1cc35a08ff45c5b0cd50a89deac4",
+    "action-sources.js": "8f3311af76b8ce0bd321bee7dad711b47aaebb27c8d4b5984f9d9a44d8330529",
+    "ai-attempt.js": "195263fca06d3c95aa50e8acfd7e21ad33e3abac2083625e53bd7a0e2043a81c",
+    "ai-benchmark.js": "f3ebf727b044f2c237a0a0def2027846c84a55b2c350f35484e7fa1166f53749",
+    "ai-lab.css": "714fb822dce6d1d932864491c50973d0976cdf5efe0ca0f5d286ff1cbed151de",
+    "ai-lab.html": "92e3539b6398213c3dc3c9623fe36b0117b3be8476ee15c6c595e329395bca6b",
+    "ai-lab.js": "5ef826d3e223fbd636391e3a8140db0f8d2408d85e4e7f297daac29d62a8793e",
+    "ai-safety.js": "56f10720ddb763d99dd55021bdbc165178a5e642ff6cd5ed37fc605d841f7430",
+    "ai-worker.js": "1340410a6d54fc5fbd5d10c6f05471af4e9c8cfbd5800af9820e5524a4c1a823",
+    "app.js": "ad6df46783379b29eaa1fd9981dbc1a70c0cc466a877c78306eeb221dc03d2a4",
+    "dm-context.js": "598b157f4ac6eb406bfea6becffcd3f6888ca3c9345ffc099807ef16920196a3",
+    "dm-grounding.js": "c017caf562b08d6087ac23ece1ea6adb1357afde9a80cdb9c10725b14beeeef8",
+    "dm-review.js": "402eedc02be6f03bd087db0700569ecd011ebfdde6fb5243464e592bad80685a",
+    "game.js": "c6b5828f171840221e422bab5f4bf0627446f061a595191abf137f11c5920714",
+    "icon.svg": "27fb62b8c9a6c501774abbdd3e88c05f8d35cbcc46142c0e1f80dd600eb2a318",
+    "index.html": "f8ce554680e750c24c285f2f922499caed8d5b6357ef5503da25f7c08fe91892",
+    "manifest.webmanifest": "30738f439bffe7666189c5b5c21a22b1e652ef50a43ac134d4439c19969969c2",
+    "mobile-llm.js": "9c44a9b04e9bb8cdc2883f95e79a354ea2ce9f137c60757654cd89d54db2538e",
+    "narration.js": "8a4421f4041c0a8fbd7e82dc00ff7ea96479210265e76eff3484142ed8d6fa9e",
+    "package.json": "0f0bb27bcf44785c151d0d9f288a10fd30941ee10214d4356b166b11c9ff4b1a",
+    "pc-client.js": "3503f7b3e944b0e23899cc5993d45fecafe190ee590eb0a5996049b60c677c41",
+    "pc-host/README.md": "db001dd57db375f096d073e283541ad27c4d2eb8f07761148aaba1e0406bcfaf",
+    "pc-host/Start-PC.cmd": "ac8d710d1bea938bd081cd4fdb2dbcb67c611d9f4be1e477e4a2c6f23de17ece",
+    "pc-host/server.mjs": "eb8580f81dfa834526560bca87ce7e2f85e3e626a20f0fe5f3852d96d9dafcf2",
+    "request-scope.js": "72513923914ec69329cfa03a7594d5c787593b8e82c975aff111cbcb33448bdd",
+    "save-store.js": "27c595f903835af9d0f4100e7ce2396ce1e687d5506add96eab0dfdb67d10847",
+    "scripts/build-site.mjs": "284433c63173ee92b05e8d8f5abedefd894266a3fc765c38619d6ac810e42d1c",
+    "sw.js": "012132f17193a632aba5fd3cc7e5f8c485af3ea5e8934268f697f725768746b9",
+    "world-affordances.js": "690e09389458748bb4e2898e4a5a17a42d7105c4b00a62f74e6828f47d410133",
+    "world-memory.js": "140641b7acc4befa4e47cf4399a2b3783621acd439a272005d752f32033a4372"
+  },
+  "checksPassed": true,
+  "preview": {
+    "planRejected": true,
+    "executedSteps": 0,
+    "outcome": "The planned fixed costs exceed your 0-crown spending limit. No part of this turn has been carried out.",
+    "gold": 12,
+    "memoryUnchanged": true
+  },
+  "syntheticConfirmedReplay": {
+    "planRejected": true,
+    "executedSteps": 0,
+    "outcome": "The planned fixed costs exceed your 0-crown spending limit. No part of this turn has been carried out.",
+    "gold": 12,
+    "memoryUnchanged": true
+  },
+  "intendedCounterfactual": {
+    "label": "Separate hand-supplied correct plan; not a native result or silent repair of the original",
+    "plan": {
+      "version": 2,
+      "mode": "attempt",
+      "clauses": {
+        "s0": "promise",
+        "s1": "attempt"
+      },
+      "steps": [
+        {
+          "source": "s1",
+          "capability": "observe",
+          "target": "bridge.club"
+        }
+      ]
+    },
+    "outcome": "Gorren hears your promise. The exact commitment is recorded as open; saying it does not fulfill it.\n\nYou take a careful look. Gorren carries an iron-bound club.",
+    "executedSteps": 1,
+    "gold": 12,
+    "recall": "Recorded open commitment: Gorren, I give you my word that I will return with a tale. "
+  },
+  "modelQualified": false,
+  "newInferenceCalls": 0
+}

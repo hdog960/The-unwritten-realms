@@ -112,6 +112,16 @@ The shared source classifier and recipient binder now recognize bounded present 
 
 The repaired application passes **628 Node tests with zero failures**, the static production build, and the mobile Chromium production-build/PC-host smoke test with explicit model doubles. The [separate repaired-source verification receipt](ai-evidence/v086-repaired-application-checks.2026-12-11.json) preserves the logs and exact application/test hashes. Reusing the reviewed ten-request cohort on this source is a known-regression comparison, not another fresh holdout.
 
+The subsequent [known-regression comparison](ai-evidence/msi-v086-gpu-followup.2026-12-11.analysis.md) is frozen at `7ec9269792f0d0759857cf15d3cda8c77a8920b2`. Both models correctly answer the money questions and record/recall the Gorren pledge. The full Gorren request still fails: Qwen adds a three-crown payment despite “keeping my money,” and Gemma talks to Gorren instead of inspecting his club. Synthetic confirmation exposes the actual incorrect payment and changed passage state; no live player approved or spent it. All eighteen native calls stop normally, and all nine plans per model strictly parse. **329 frozen-source replay comparisons** reproduce these results, including the failure. Parsing and replay counts are not semantic scores.
+
+### Final retention-guard repair
+
+The application now enforces complete and attached keep/keeping/retain/retaining money restrictions, including modifiers following unfamiliar action wording. The rule is zero gross spending, so earlier income cannot disguise a later forbidden cost. Quoted, reported, promised, deferred and questioned retention does not become a live restriction. Existing source-local, preceding-action and explicit whole-turn scope remain intact.
+
+The exact recorded Qwen plan is now rejected before any promise, observation or payment, under both preview and synthetic confirmed execution. A separate hand-supplied plan containing only the intended promise and observation still executes and survives save/reload. The [final exact-output replay](ai-evidence/v086-final-retention-replay.2026-12-11.json) preserves this distinction. **No additional native inference was performed after this guard repair.** The original and followup model failures remain unchanged; neither model is qualified.
+
+The final application passes **635 Node tests with zero failures**, the static build, and the mobile Chromium production-build/PC-host smoke test with explicit model doubles. The [final verification receipt](ai-evidence/v086-final-application-checks.2026-12-11.json) records exact runtime/test hashes and separate replay evidence. Further inference must use a separately declared evaluation; these checks do not close the model-semantic, narration or physical-iPhone release gates.
+
 ## Evidence and its limits
 
 The earlier v0.8 checkpoint passed 206 Node tests. The published v0.8.1 development checkpoint passed **358 Node tests with zero failures**, including the expanded natural-action, schema, persistence and host checks. The static asset build is included in that test command. The browser test runs separately in the PR quality workflow; see [PR #11](https://github.com/hdog960/The-unwritten-realms/pull/11) for the current head and run result. The Node result alone does not establish a browser pass.

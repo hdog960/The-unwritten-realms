@@ -297,7 +297,7 @@ Keep consequences, equipment ownership, physical objects, relationships, discove
 
 The existing 360M default has not earned a “qualified DM” label, and a newer model name has not earned one either. Candidate profiles remain experimental until semantic fidelity, useful answers, grounded narration, long-session behavior and the target device have supporting evidence. The bounded planner and subsequent engine replays provide better controls and concrete fixes; they do not remove the demonstrated model and narration limitations. Production merge and deployment remain on hold.
 
-WebLLM's available compiled model IDs and upstream estimated VRAM are documented separately. Compiled-file availability proves that an artifact can be fetched; it does not prove quality, successful initialization on an iPhone or sustained mobile memory safety. The user-approved computer route has real local integration evidence, and the user's screenshots demonstrate model download, Windows-host launch and phone gameplay. GPU allocation, Windows speed, sustained Safari stability and long-playthrough behavior remain unmeasured. Browser application checks run in the PR quality workflow; see [PR #11](https://github.com/hdog960/The-unwritten-realms/pull/11) for the current head and run result. A browser test with model doubles cannot establish live-model quality. Switching to 9B alone does not establish completion.
+WebLLM's available compiled model IDs and upstream estimated VRAM are documented separately. Compiled-file availability proves that an artifact can be fetched; it does not prove quality, successful initialization on an iPhone or sustained mobile memory safety. The user-approved computer route has real local integration evidence, and the user's screenshots demonstrate model download, Windows-host launch and phone gameplay. GPU allocation and Windows planner latency were unmeasured at that earlier CPU-only checkpoint; the later MSI comparisons below now supply those component measurements. Sustained Safari stability and long-playthrough behavior remain unmeasured. Browser application checks run in the PR quality workflow; see [PR #11](https://github.com/hdog960/The-unwritten-realms/pull/11) for the current head and run result. A browser test with model doubles cannot establish live-model quality. Switching to 9B alone does not establish completion.
 # MSI GPU baselines recovered during v0.8.6 continuation
 
 Both native twelve-request runs use exact v0.8.5 source `2237224d4a543efe12d46a16bb28426247168eaa` and the previously reviewed cohort; they contain zero fresh requests. Both complete on the MSI RTX 3080 Laptop GPU under Ollama 0.40.21. All 24 outputs are valid JSON accepted by their generation schemas, but five Gemma replies fail the stricter source/mode consistency checks. Qwen saves seven model-chosen clarifications. Neither model is qualified by these runs. Full raw responses, GPU measurements, frozen source, frozen evaluation, independent semantic review and deterministic replay are preserved together.
@@ -313,3 +313,13 @@ Both native models completed the same ten-request cohort on source `9df749fa8f72
 - [Original independent comparison and limits](msi-v086-gpu-originals.2026-12-11.analysis.md)
 - [Complete original source, inputs, outputs and review](msi-v086-gpu-originals.2026-12-11.zip)
 - [Archive and constituent hashes](msi-v086-gpu-originals.2026-12-11.receipt.json)
+
+## v0.8.6 known-regression followup and final retention repair
+
+The two followup runs use the exact reviewed ten requests on source `7ec9269792f0d0759857cf15d3cda8c77a8920b2`: zero fresh requests, nine native planner calls and one deterministic request per model. Current-money answers and Gorren promise persistence improve, while Qwen adds an unwanted payment and Gemma substitutes conversation for inspection. The archived synthetic-confirmation trace preserves the actual wrong payment, and 329 frozen-source replay comparisons reproduce it. The later retention guard is a separate application repair; replaying the offending output against that guard is not another native model result.
+
+- [Followup findings and remaining failures](msi-v086-gpu-followup.2026-12-11.analysis.md)
+- [Complete followup source, evaluation, outputs and review](msi-v086-gpu-followup.2026-12-11.zip)
+- [Followup archive hashes](msi-v086-gpu-followup.2026-12-11.receipt.json)
+- [Exact native-output replay against the final guard](v086-final-retention-replay.2026-12-11.json)
+- [Final application verification](v086-final-application-checks.2026-12-11.json)

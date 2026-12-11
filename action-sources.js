@@ -112,9 +112,11 @@ const CONSTRAINT_NUMBERS={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7
 const TURN_SCOPE='(?:(?:during|throughout|for)\\s+(?:this(?: whole| entire)?|the whole|the entire)\\s+(?:turn|request)|(?:this(?: whole| entire)?|the whole|the entire)\\s+turn|in total|overall)';
 const turnScopePattern=new RegExp('\\b'+TURN_SCOPE+'\\b','g');
 const constraintNumber=text=>Object.hasOwn(CONSTRAINT_NUMBERS,text)?CONSTRAINT_NUMBERS[text]:Number(text);
+const MONEY_RETENTION=/^(?:keep|retain)\s+(?:all\s+(?:of\s+)?)?my\s+(?:crowns?|coins?|money)$/;
 function constraintHead(raw){
-  return commandHead(raw).replace(/^(?:am|are)\s+/,'')
-    .replace(/^(staying|remaining|keeping|leaving)\b/,word=>({staying:'stay',remaining:'remain',keeping:'keep',leaving:'leave'})[word])
+  const expanded=String(raw).replace(/^i['’]m\s+/i,'I am ').replace(/^we['’]re\s+/i,'We are ');
+  return commandHead(expanded).replace(/^(?:am|are)\s+/,'')
+    .replace(/^(staying|remaining|keeping|retaining|leaving)\b/,word=>({staying:'stay',remaining:'remain',keeping:'keep',retaining:'retain',leaving:'leave'})[word])
     .replace(/[.!?]+$/,'').trim();
 }
 function parseConstraintFragment(raw){
@@ -135,7 +137,7 @@ function parseConstraintFragment(raw){
     return {type:'maxSpend',amount:constraintNumber(match[1]),paymentHead:text.startsWith('pay ')};
   if((match=text.match(new RegExp("^(?:do not|don't|never|will not|won't)\\s+spend\\s+(?:more than|over)\\s+("+CONSTRAINT_NUMBER+')\\s+(?:crowns?|coins?)$'))))
     return {type:'maxSpend',amount:constraintNumber(match[1])};
-  if(/^(?:(?:do not|don't|never|will not|won't)\s+spend\s+(?:any\s+)?(?:crowns?|coins?|money)|keep\s+all\s+(?:of\s+)?my\s+(?:crowns?|coins?|money))$/.test(text))
+  if(/^(?:do not|don't|never|will not|won't)\s+spend\s+(?:any\s+)?(?:crowns?|coins?|money)$/.test(text)||MONEY_RETENTION.test(text))
     return {type:'maxSpend',amount:0};
   if((match=text.match(new RegExp('^(?:keep|retain)\\s+(?:at least\\s+)?('+CONSTRAINT_NUMBER+')\\s+(?:crowns?|coins?)$'))))
     return {type:'minimumGold',amount:constraintNumber(match[1])};
@@ -150,14 +152,21 @@ function parseConstraintFragment(raw){
     return {type:'excludeTarget',name:match[1],attention:match[2]==='alone'};
   return null;
 }
-export function sourceConstraints(raw){
+export function sourceConstraints(raw,{entities=[]}={}){
   const masked=normalized(outsideQuotes(raw));
   const explicitTurn=new RegExp('\\b'+TURN_SCOPE+'\\b').test(masked);
   const text=masked.replace(turnScopePattern,' ').replace(/^\s*[,;]\s*/,'').trim();
+  // Reuse the outer speech/future guard without asking it to parse constraints
+  // recursively. Contents of a promise or report cannot author live rules.
+  const form=sourceForm(raw,{entities},false);
+  if(form&&form!=='cancel')return {constraints:[],complete:false,explicitTurn,body:text};
   const parts=text.split(/\s*[,;]\s*|\s+(?:and then|then|and|but|while)\s+|\s+(?=without\b)/).filter(part=>part.trim());
   const constraints=[];let complete=parts.length>0,permitted=true;
   for(const [index,part] of parts.entries()){
-    const value=permitted?parseConstraintFragment(part):null;
+    // A bounded retention modifier is meaningful even when the primary
+    // action uses unfamiliar wording. It does not assign that action a verb
+    // family, target or effect, or widen the other modifier grammars.
+    const value=permitted||MONEY_RETENTION.test(constraintHead(part))?parseConstraintFragment(part):null;
     if(value)constraints.push({...value,explicitTurn});
     else complete=false;
     if(index===0)permitted=!!value||!!families(part);
@@ -270,14 +279,14 @@ export function wordCommitmentForm(raw){
 // classifier. A keyword inside a promise, quote, report or physical command
 // cannot hard-lock the entire source to a different discourse act. Unknown
 // wording remains model-interpreted; it never inherits a legacy keyword guess.
-export function classifySourceForm(raw,{entities=[]}={}){
+function sourceForm(raw,{entities=[]}={},includeConstraints=true){
   const head=sourceHead(raw,entities);
   if(!head)return 'statement';
   const personal=head.replace(/^please\s+/,'').replace(/^(?:i|we)\s+(?:(?:hereby|now|[a-z]+ly)\s+)*/,'');
   // A complete present restriction has a stable engine meaning even when
   // phrased negatively. Speech, questions and future contents cannot parse as
   // this bounded grammar and continue through their protected outer forms.
-  if(!/\?$/.test(head)&&sourceConstraints(raw).complete)return 'constraint';
+  if(includeConstraints&&!/\?$/.test(head)&&sourceConstraints(raw,{entities}).complete)return 'constraint';
   if(/^(?:(?:am|are)\s+)?(?:don't|do not|never|won't|will not|refuse|avoid|not)\b/.test(personal)||
     /^(?:decide|choose|intend|want|mean|plan|prefer)\s+not\b/.test(personal))return 'cancel';
   if(/\?$/.test(head)||QUESTION_HEAD.test(head)||recallHead(head))return 'question';
@@ -305,6 +314,7 @@ export function classifySourceForm(raw,{entities=[]}={}){
   if(/["“”]/.test(raw)&&!families(raw))return 'statement';
   return null;
 }
+export function classifySourceForm(raw,options={}){return sourceForm(raw,options);}
 
 /** Nonoverlapping UTF-16 ranges over the exact input accepted by the engine. */
 export function createSourceClauses(raw,{entities=[]}={}){

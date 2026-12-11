@@ -25,7 +25,7 @@ function moneyConstraints(text){
     const prefix=text.slice(Math.max(0,match.index-70),match.index);
     const lastVerb=pattern=>[...prefix.matchAll(pattern)].at(-1)?.index??-1;
     const transfer=lastVerb(/\b(?:pay|offer|spend|hand|give|toss|put|set|drop)\b/g);
-    const retained=lastVerb(/\b(?:keep|retain|have|carry|possess|remaining|left)\b/g);
+    const retained=lastVerb(/\b(?:keep(?:ing)?|retain(?:ing)?|have|carry|possess|remaining|left)\b/g);
     if(retained>transfer)continue;
     const value=Object.hasOwn(numberWords,match[1])?numberWords[match[1]]:Number(match[1]);
     const limit=/\b(?:up to|at most|no more than)\s*$/.test(prefix)?'max':
@@ -155,6 +155,9 @@ export function validateActionRequest(state,sourceText,plan){
       return denied('That would change your position, but you asked to stay here. You remain where you are.');
     if(contract.amount?.unit==='crowns'){
       const fixed=contract.amount.value;
+      const restrictions=sourceConstraints(sourceText,{entities:getSceneAffordances(state).entities});
+      if(fixed>0&&restrictions.constraints.some(rule=>rule.type==='maxSpend'&&rule.amount===0))
+        return denied('That payment conflicts with your instruction to keep your money. No crowns have been spent.');
       if(moneyConstraints(positive).some(x=>x.limit==='max'?fixed>x.value:x.limit==='min'?fixed<x.value:fixed!==x.value))
         return denied('Gorren’s toll is '+fixed+' crowns. Paying it would spend a different amount than you requested. Your money stays with you.');
       if(/\b(?:i\s+)?offer\b/.test(positive)&&!/\b(?:pay|spend|hand|give|toss)\b/.test(positive))
@@ -243,7 +246,7 @@ export function compileTurnConstraints(initial,raw,sources,plan){
   for(const [index,source] of canonical.entries()){
     const disposition=plan.version===2?plan.clauses[source.id]:source.guard||'attempt';
     if(['question','statement','promise','conditional','clarify'].includes(disposition))continue;
-    const parsed=sourceConstraints(source.text),previous=canonical.slice(0,index).findLast(candidate=>steps.some(step=>step.source===candidate.id));
+    const parsed=sourceConstraints(source.text,{entities:getSceneAffordances(initial).entities}),previous=canonical.slice(0,index).findLast(candidate=>steps.some(step=>step.source===candidate.id));
     const standalone=disposition==='constraint'||disposition==='cancel'&&parsed.complete;
     let specs=parsed.constraints;
     // An ordinary cancellation withdraws a proposed act; it does not forbid
