@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "observedUTC": "2026-12-11 20:57:45 UTC",
+  "repository": "hdog960/The-unwritten-realms",
+  "branch": "v071-narration-recovery",
+  "pullRequest": 11,
+  "basePublishedCommit": "c3b6fd6e0853ff272effa54e73eec149b901aaf4",
+  "publishedHead": "4a7b474fa7e92d5ff7f62335653509f0ab23dfd8",
+  "publicationMethod": "Authenticated GitHub connector Git Data API, non-forced ref update with expected prior head",
+  "cliResult": "CLI push did not publish: no authenticated Git write credentials were available.",
+  "userAuthorization": "Yes you may, you have approval for anything you need going forward.",
+  "allTreesIdentical": true,
+  "mappings": [
+    {
+      "originalCommit": "a39b272f466caff8f08489bb9eb13aa70a0a6f8c",
+      "publishedCommit": "15b3344c77a57dd419a4ef09ea0c74d2ca1bc9cd",
+      "tree": "f94150124436119eee9578f6534bf48e4d3f29e2",
+      "parent": "c3b6fd6e0853ff272effa54e73eec149b901aaf4",
+      "entryCount": 21
+    },
+    {
+      "originalCommit": "a56b9378640aa0ec38a1a14e184d58fe6d7d8dd8",
+      "publishedCommit": "3f2d8fb234180ec7bdc92cde59a8c7cd12a534d9",
+      "tree": "39e713228932cb968c79028beef0c60ca116637e",
+      "parent": "15b3344c77a57dd419a4ef09ea0c74d2ca1bc9cd",
+      "entryCount": 11
+    },
+    {
+      "originalCommit": "ff2364f925339e92c8c5515f846c77a3490eb83b",
+      "publishedCommit": "907f107bf872164a966c030c490ad0c2228e8a52",
+      "tree": "fbc43bc3bb71e28649a3f09ac677f3a188dd463b",
+      "parent": "3f2d8fb234180ec7bdc92cde59a8c7cd12a534d9",
+      "entryCount": 7
+    },
+    {
+      "originalCommit": "6c7abb90f94130f7cd14b3aa65e622125d10522b",
+      "publishedCommit": "4a7b474fa7e92d5ff7f62335653509f0ab23dfd8",
+      "tree": "79af088307eb6f5d27fd044627b04e8ebffd208f",
+      "parent": "907f107bf872164a966c030c490ad0c2228e8a52",
+      "entryCount": 4
+    }
+  ],
+  "runtimeSourceCommit": "a56b9378640aa0ec38a1a14e184d58fe6d7d8dd8",
+  "runtimePublishedEquivalent": "3f2d8fb234180ec7bdc92cde59a8c7cd12a534d9",
+  "runtimeSourceSHA256": "bc0ceccd9b63d88a1857d5e77feae9d40c8563d754eda02ffbaf82b14f12b884",
+  "mainChanged": false,
+  "productionPromoted": false,
+  "ci": "See PR #11 checks for current GitHub validation; no result inferred from publication."
+}

@@ -6,7 +6,7 @@ The corrected frozen source, `a56b9378640aa0ec38a1a14e184d58fe6d7d8dd8`, is inst
 
 The original twelve-request evaluation remains **seven complete responses, four definite action/intent failures, and one safe but uninformative refusal**. Its nineteen native calls, failed outputs, original frozen source, and independent review are retained separately. The correction and subsequent known-case run do not replace that result or create new fresh language coverage.
 
-The user has explicitly approved ongoing Unwritten Realms work, including public development-branch and PR publication. Authorized publication is underway; completion and current-source GitHub CI remain unverified here. The earlier automatic approval rejection is preserved below as history. Main and the public Pages release remain under the production quality hold.
+The user has explicitly approved ongoing Unwritten Realms work, including public development-branch and PR publication. Publication is complete and PR #11 is updated, with exact tree mappings in the [publication receipt](v094-github-publication.json). Current GitHub validation is recorded in PR #11 checks; no CI result is claimed in this static record. The earlier automatic approval rejection is preserved below as history. Main and the public Pages release remain under the production quality hold.
 
 ## What changed
 
@@ -100,7 +100,7 @@ The final local `npm test` receipt reports 834 tests, 834 passes, zero failures,
 
 Both exact exported sources passed the Windows preparation, build, and production browser gates. The corrected gate is recorded in `application-gate-v094-a56b937.json`; its source hash is identical before and after all three checks. These application gates use explicit model doubles and make zero native calls. Their success is separate from the actual Qwen results above. Each native run also reports its 41 exported source files unchanged from start to finish.
 
-No current-source GitHub Actions success is asserted. The local and Windows evidence is sufficient to describe those executed checks, but it cannot stand in for a remote CI run.
+Current GitHub validation is recorded in [PR #11 checks](https://github.com/hdog960/The-unwritten-realms/pull/11/checks); no CI result is claimed in this static record. The local and Windows evidence describes its own executed checks separately from remote validation.
 
 ## Publication and installation status
 
@@ -108,7 +108,9 @@ Automatic approval review initially rejected the attempted `git push origin HEAD
 
 At the rejected attempt, the remote development branch remained at `c3b6fd6e0853ff272effa54e73eec149b901aaf4`; main remained unchanged. The user subsequently replied: **“Yes you may, you have approval for anything you need going forward.”** This provides standing authority for ongoing Unwritten Realms development, testing, private deployment, and GitHub development-branch/PR publication without repeat permission requests. The historical rejection no longer represents a current permission blocker.
 
-Authorized branch publication and updating the existing development PR are underway. Publication completion and current-source CI must be recorded from their actual receipts; neither is claimed as successful here. The existing production quality and physical-device hold remains in effect.
+After approval, the CLI could not publish because authenticated Git write credentials were unavailable. The authenticated GitHub connector then published four recreated commits through the Git Data API with a non-forced branch update and an expected prior-head check. The [publication receipt](v094-github-publication.json) verifies that every published Git tree is identical to its local original. API commit metadata changes account for the different commit IDs; the frozen native reports keep their original identities.
+
+The corrected tested runtime `a56b9378640aa0ec38a1a14e184d58fe6d7d8dd8` maps to published commit `3f2d8fb234180ec7bdc92cde59a8c7cd12a534d9`, with the same source aggregate. Branch and PR publication were verified at checkpoint `4a7b474fa7e92d5ff7f62335653509f0ab23dfd8`, and PR #11 is updated. Current GitHub validation is recorded in its checks; publication alone supplies no CI result. The existing production quality and physical-device hold remains in effect.
 
 The reviewed source is installed at `Documents/UnwrittenRealms/Playtest-v0.9.4`. `v094-installation.json` verifies all 41 runtime files against the corrected source aggregate. The private host uses the existing port 8793 and browser origin, preserving the existing address and its saves. The installation and live-check receipts both report that browser storage was not touched. Desktop start and play launchers were prepared for this installed copy.
 
@@ -125,8 +127,8 @@ The separate `v094-installed-smoke.json` connection check used the installed cop
 | Separate installed-copy connection and real-model operational check | Passed; one actual Qwen call, zero page errors |
 | Private endpoint check | HTTP 200 on the existing origin and port 8793 |
 | Existing browser saves | Preserved; browser storage untouched |
-| Public development-branch/PR publication | **AUTHORIZED — underway; completion not yet verified here** |
-| Current-source remote CI | **UNVERIFIED — no success claim** |
+| Public development-branch/PR publication | **COMPLETE — four identical commit trees verified; PR #11 updated** |
+| Current GitHub validation | See PR #11 checks; no result claimed in this static record |
 | Physical iPhone/Safari and Home Screen acceptance | **Not performed by these evaluations** |
 
 ## Evidence and remaining scope
@@ -134,6 +136,7 @@ The separate `v094-installed-smoke.json` connection check used the installed cop
 - [Complete original and corrected evidence archive](v094-full-pipeline-evidence.zip)
 - [Archive member hashes](v094-full-pipeline-evidence.manifest.json)
 - [Archive verification receipt](v094-full-pipeline-evidence.receipt.json)
+- [GitHub publication and exact-tree mapping receipt](v094-github-publication.json)
 - [Existing development pull request](https://github.com/hdog960/The-unwritten-realms/pull/11)
 
 **Archive assembly and receipt verification are complete:** 28 outer members and 108 nested frozen-candidate members were verified against their recorded hashes. The archive is 1,215,488 bytes, SHA256 `787aafbce0950d300b71f1241c1859f211c569957cc5ea6c43e6b1e7f434a998`. Both 41-file source manifests and the final 94-file Node snapshot match their recorded identities. No pairing credential is included. The accompanying evidence separates the original and follow-up source exports, independent fixture freezes and lineage, native requests/responses, original and corrected application gates, local verification receipts and logs, and both independent reviews. The four additional operational records are `v094-review-clearance.json`, `v094-installation.json`, `v094-installed-smoke.json`, and `v094-live-check.json`. Their installation and connection evidence does not change the original or follow-up gameplay scores.
