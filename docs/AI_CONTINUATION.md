@@ -4,7 +4,9 @@
 
 Continue from `v071-narration-recovery` in [PR #11](https://github.com/hdog960/The-unwritten-realms/pull/11). The active private playtest is **v0.9.4**, runtime commit `a56b9378640aa0ec38a1a14e184d58fe6d7d8dd8`. Production `main` remains `2116f597b45cfefe7c7caa986e686dd9891cedb4`; production promotion remains held for the established quality and physical-device gates.
 
-The user wants functional AI across unfamiliar requests, not a phrase-specific peek repair. Continue implementation, free local inference and qualification without another general permission request. Preserve existing saves and unrelated services. The private MSI implementation and playtest are authorized. Public branch publication is a separate concrete blocker: automatic approval review rejected `git push origin HEAD:v071-narration-recovery` because continuing development did not explicitly authorize publishing the new source to a public repository. Do not retry through another tool or device before explicit user approval. Finish and preserve private work; physical Safari remains a separate check and must not be inferred from desktop Edge.
+The user wants functional AI across unfamiliar requests, not a phrase-specific peek repair. On December 11, 2026, the user explicitly approved publication and ongoing project work: **“Yes you may, you have approval for anything you need going forward.”** This standing authorization covers ongoing Unwritten Realms development, testing, free local inference, private deployment, and GitHub development-branch/PR publication. Continue that work without repeating permission requests for this approved scope. Preserve existing saves and unrelated services. Production promotion remains held for its existing quality and physical-device requirements; physical Safari must not be inferred from desktop Edge.
+
+Earlier automatic approval review rejected `git push origin HEAD:v071-narration-recovery` because the continuing-development request had not explicitly authorized publishing the new source to a public repository. That rejection remains historical evidence. The subsequent explicit user approval resolves the publication-permission blocker. Authorized branch publication and PR updating are now underway; verify their actual receipt and current-source CI before claiming completion or success.
 
 ## Current v0.9.4 carried-item checkpoint
 
@@ -18,13 +20,13 @@ Food admission preserves the complete requested item, owner, method and quantity
 
 The exact corrected copy is installed at `C:\Users\Hunter\Documents\UnwrittenRealms\Playtest-v0.9.4`. The owned v0.9.3 host PID 15480 was verified and replaced; the current v0.9.4 host PID is 3676, using port 8793 and `qwen3.5:9b`. Both new desktop launch shortcuts exist. The existing private address is `http://192.168.1.64:8793/`; the LAN endpoint returns v0.9.4. A fresh Windows Edge browser paired to the installed copy and completed “Examine my sword” with one actual Qwen composition request, zero page errors, unchanged resources and a truthful authored description. User browser storage was not edited. Keep the new pairing code only in the private handoff and private host output, never this repository.
 
-Use [the v0.9.4 analysis and evidence](ai-evidence/v094-pipeline-analysis.md) for exact source hashes, original failures, retest, installation, and limits. The local work is ready for the user to review; the public development branch and public Pages game have not received these commits. No current-source GitHub CI result is claimed.
+Use [the v0.9.4 analysis and evidence](ai-evidence/v094-pipeline-analysis.md) for exact source hashes, original failures, retest, installation, and limits. The local work and private installation are complete. Public development-branch/PR publication is authorized and underway; its completion and current-source GitHub CI remain unverified in this handoff. The public Pages game remains under the production hold.
 
 ## Next work
 
 Preserve the installed private build and collect actual playtest failures. The remaining duplicate desire/read interpretation is a documented low-severity issue; future repair should preserve source meaning and avoid repeating this twelve-case cohort as fresh evidence. Do not spend another session rerolling unchanged cases or tuning incidental atmospheric repetition. Continue improving general action understanding and useful answers within the nine-scene proving ground before claiming the intended unrestricted Dungeon Master or complete World Bible.
 
-The final pending approval is permission to publish the tested local commits and evidence to the public `v071-narration-recovery` branch / PR #11. Production promotion remains independently held for its existing quality and physical-device requirements. A public development-branch approval does not authorize claiming those gates have passed.
+Complete the authorized publication of the tested commits and evidence to public `v071-narration-recovery` / PR #11, then record the actual published identity and CI result. No renewed permission request is needed for the approved ongoing project work. Production promotion remains independently held for its existing quality and physical-device requirements; authorization does not establish that those gates have passed.
 
 ## Previous v0.9.3 question interpretation
 
