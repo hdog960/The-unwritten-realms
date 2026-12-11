@@ -262,7 +262,7 @@ function parseConstraintFragment(raw){
   if(/^(?:stay|remain)\s+there$/.test(text))return {type:'location',anchor:'there',stationary:false};
   if((match=text.match(/^(?:stay|remain)\s+(?:in|inside|within|at)\s+(.+)$/)))
     return {type:'location',anchor:'named',name:match[1],stationary:false};
-  if(/^(?:(?:do not|don't|never|will not|won't)\s+(?:move|go anywhere)|without moving)$/.test(text))
+  if(/^(?:(?:do not|don't|never|will not|won't)\s+(?:move|go anywhere)|without moving)(?:\s+(?:off|from)\s+(?:this|the same|my current|our current)\s+(?:spot|place|position))?$/.test(text))
     return {type:'location',anchor:'here',stationary:true};
   if(/^(?:do not|don't|never|will not|won't)\s+(?:leave|exit)\s+(?:here|this (?:room|place|location)|the current (?:room|place|location))$/.test(text))
     return {type:'location',anchor:'here',stationary:false};
@@ -281,6 +281,20 @@ function parseConstraintFragment(raw){
     return {type:'maxSpend',amount:0};
   if((match=text.match(new RegExp('^(?:keep|retain)\\s+(?:at least\\s+)?('+CONSTRAINT_NUMBER+')\\s+(?:crowns?|coins?)$'))))
     return {type:'minimumGold',amount:constraintNumber(match[1])};
+  if((match=text.match(/^(?:keep|hold)\s+(?:(?:my|our)\s+)?(?:(?:both|all)\s+)?(?:hands?|fingers?)\s+off\s+(.+)$/)))
+    return excludedTarget(match[1],false);
+  // These are bounded method restrictions, not extra actions or statements
+  // to an NPC. Keeping eyes closed does not manufacture a visual observation;
+  // forbidding close inspection still permits the explicitly requested peek.
+  if(/^listening\s+only$/.test(text))return {type:'onlyAction',capabilities:['listen']};
+  if(/^(?:(?:with|keep|leave)\s+)?(?:my|our)\s+eyes\s+(?:closed|shut)$/.test(text))
+    return {type:'forbidAction',capabilities:['observe','peek','read'],targetIds:[]};
+  if(/^(?:no|without)\s+(?:close|closer|detailed)\s+(?:examination|inspection)$/.test(text))
+    return {type:'forbidAction',capabilities:['observe','read'],targetIds:[]};
+  if(/^(?:(?:no|without)\s+reaching\s+in|(?:do not|don't|never|will not|won't)\s+reach\s+in)$/.test(text))
+    return {type:'noncontact'};
+  if((match=text.match(/^(?:leave|keep)\s+(.+?)\s+unlit$/)))
+    return {type:'forbidAction',capabilities:['light'],name:match[1]};
   if((match=text.match(/^(?:(?:do not|don't|never|will not|won't)\s+(?:touch|handle|manipulate|move|alter|use|disturb)|without\s+(?:touching|handling|manipulating|moving|altering|using|disturbing))\s+(.+)$/))){
     // "Do not use the charm to unlock it" cancels the instrument-first
     // action, rather than naming an object called "charm to unlock it".
@@ -302,7 +316,7 @@ export function sourceConstraints(raw,{entities=[]}={}){
   const form=sourceForm(raw,{entities},false);
   if(form&&form!=='cancel')return {constraints:[],complete:false,explicitTurn,body:text};
   const prefix=presentCommandPrefix(text);
-  const parts=prefix.text.split(/\s*[,;]\s*(?:(?:and then|then|and|but|while)\s+)?|\s+(?:and then|then|and|but|while)\s+|\s+(?=without\b)/).filter(part=>part.trim());
+  const parts=prefix.text.split(/\s*[,;]\s*(?:(?:and then|then|and|but|while)\s+)?|\s+(?:and then|then|and|but|while)\s+|\s+(?=without\b|with\s+(?:my|our)\s+eyes\s+(?:closed|shut)\b)/).filter(part=>part.trim());
   const constraints=prefix.constraints.map(value=>({...value,explicitTurn}));let complete=parts.length>0,permitted=true;
   for(const [index,part] of parts.entries()){
     // Bounded negative object and money restrictions remain meaningful after
@@ -310,7 +324,7 @@ export function sourceConstraints(raw,{entities=[]}={}){
     // or effect. The protected outer-form check above still excludes speech,
     // questions, promises and deferred conditions from authoring live rules.
     const parsed=parseConstraintFragment(part);
-    const value=permitted||['excludeTarget','posture','forbidPosture','location','cover'].includes(parsed?.type)||zeroMoneyRestriction(constraintHead(part))?parsed:null;
+    const value=permitted||['excludeTarget','forbidAction','onlyAction','noncontact','posture','forbidPosture','location','cover'].includes(parsed?.type)||zeroMoneyRestriction(constraintHead(part))?parsed:null;
     if(value)constraints.push({...value,explicitTurn});
     else complete=false;
     if(index===0)permitted=!!value||!!families(part);

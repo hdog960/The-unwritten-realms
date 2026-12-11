@@ -417,6 +417,50 @@ function excludedTargets(entities,rule){
   return candidates.length===2&&candidates.some(entity=>entity.kind==='object')&&
     candidates.some(entity=>entity.kind==='cover')&&candidates[0].owner===candidates[1].owner?resolved.targetIds:[];
 }
+function explicitRestrictionObject(entities,source){
+  if(!source)return null;
+  const parts=clean(outsideQuotes(source.text)).split(/\s*[,;]\s*(?:(?:and then|then|and|but|while)\s+)?|\s+(?:and then|then|and|but|while)\s+|\s+(?=without\b)/)
+    .map(part=>part.trim()).filter(Boolean);
+  let targets=null;
+  for(const part of parts){
+    if(sourceConstraints(part,{entities}).complete)continue;
+    // A protected utterance cannot supply an operative object by stripping
+    // its report, question, promise or future tense down to an inner command.
+    if(classifySourceForm(part,{entities}))return [];
+    let head=commandHead(part).replace(/^(?:(?:only|just|merely)\s+)+/,'');
+    head=head.replace(/^take\s+(?:(?:a|another|careful|closer|quick)\s+)*look\s+(?:at\s+)?/,'inspect ');
+    const object=/^[a-z][a-z-]*\s+(?:(?:at|to|towards?|over|into|on)\s+)?(.+)$/.exec(head)?.[1];
+    if(!object)return [];
+    // Resolve the complete direct object before any location, instrument or
+    // purpose. A box beside a lantern remains an unknown box; a later known
+    // noun cannot become the antecedent merely because it supports an action.
+    const name=object.replace(/[.!?]+$/,'').trim()
+      .replace(/\s+(?:for|with|using|from|beside|near|behind|above|below|at|on|in|of|towards?|through|past|between|beyond|without)\b.*$/,'')
+      .replace(/\s+(?:(?:carefully|closely|quietly|slowly|briefly|again|now)|once more)$/,'').trim();
+    if(/^(?:it|them|him|her|this|that|here|there)$/.test(name))return [];
+    const named=excludedTargets(entities,{name});
+    if(!named.length)return [];
+    if(targets&&JSON.stringify([...targets].sort())!==JSON.stringify([...named].sort()))return [];
+    targets=named;
+  }
+  return targets;
+}
+function sourceRestrictionTargets(entities,rule,source,previous){
+  const word=clean(rule.name||'').trim().replace(/[.!?]+$/,'');
+  if(!/^(?:it|them|him|her|this|that)$/.test(word))return excludedTargets(entities,rule);
+  // Only explicit objects in these original sources establish this local
+  // antecedent. Saved focus, generated prose and proposed targets are absent.
+  const own=explicitRestrictionObject(entities,source);
+  const targets=own===null?explicitRestrictionObject(entities,previous):own;
+  if(!targets?.length)return [];
+  return targets.every(id=>{
+    const entity=entities.find(item=>item.id===id);
+    if(word==='them')return entity?.referenceNumber==='plural'||entity?.pronouns?.includes('them');
+    if(['him','her'].includes(word))return ['actor','body'].includes(entity?.kind)&&entity?.pronouns?.includes(word);
+    if(word==='it')return entity?.referenceNumber!=='plural'||entity?.pronouns?.includes('it');
+    return true;
+  })?targets:[];
+}
 function restrictionCover(entities,coverId,name){
   const covers=entities.filter(entity=>entity.visible!==false&&entity.kind==='cover');
   // The restriction itself asks for cover, so an obstruction and the cover
@@ -464,6 +508,12 @@ function stepRestriction(state,step,rule){
 }
 function operationRestriction(step,rule,contract){
   const target=step.resolvedTarget||step.target;
+  if(rule.type==='onlyAction'&&!rule.capabilities.includes(step.capability))
+    return 'That action conflicts with your instruction to use only the stated sensory method.';
+  // Following a route is not reaching into or handling an object. Stationary
+  // position has its own restriction and must not be inferred from this one.
+  if(rule.type==='noncontact'&&!NONCONTACT.has(step.capability)&&step.capability!=='move')
+    return 'That physical interaction conflicts with your instruction not to reach in or make contact.';
   if(rule.type==='location'){
     if(step.capability==='move'||contract?.movement.mode==='travel'){
       const destination=contract?.movement.destination||target?.replace(/^route\./,'');
@@ -591,8 +641,9 @@ export function planningRestrictionsFor(context){
           rule.coverId=resolved.cover.id;
         }
         if(rule.type==='posture'&&scope.kind==='turn'&&context.posture!==rule.posture)continue;
-        if(rule.type==='excludeTarget'){
-          rule.targetIds=excludedTargets(entities,rule);
+        if(rule.type==='excludeTarget'||rule.type==='forbidAction'&&rule.name){
+          const referencePrevious=previous||possible.filter(item=>sources.indexOf(item)<index).at(-1);
+          rule.targetIds=sourceRestrictionTargets(entities,rule,source,referencePrevious);
           if(!rule.targetIds.length&&rule.targetKind!=='route')continue;
         }
         if(['maxSpend','minimumGold'].includes(rule.type)&&(!Number.isFinite(rule.amount)||rule.amount<0||rule.amount>9999))continue;
@@ -613,6 +664,7 @@ export function planningRestrictionsFor(context){
       rule.type==='location'?{stay:rule.scene||'current location at this step',...(rule.stationary?{stationary:true}:{})}:
       rule.type==='cover'?{preserveCover:rule.coverId}:rule.type==='posture'?{preservePosture:rule.posture}:
       rule.type==='forbidPosture'?{doNotAdoptPosture:rule.posture}:
+      rule.type==='onlyAction'?{only:rule.capabilities}:rule.type==='noncontact'?{noPhysicalContact:true}:
       rule.type==='excludeTarget'?rule.targetKind==='route'?{[rule.attention?'leaveRoutesAlone':'doNotTouchRoutes']:true}:
         {[rule.attention?'leaveAlone':'doNotTouch']:rule.targetIds}:
       {forbid:rule.capabilities,...(rule.targetIds.length?{targets:rule.targetIds}:{})})];
@@ -678,8 +730,8 @@ export function compileTurnConstraints(initial,raw,sources,plan){
       }
       if(spec.type==='posture'&&scope.kind==='turn'&&initial.flags?.posture!==spec.posture)
         return constraintFailure('That posture is not your recorded starting posture; remaining in it cannot establish it retroactively.');
-      if(spec.type==='excludeTarget'){
-        rule.targetIds=excludedTargets(getSceneAffordances(initial).entities,spec);
+      if(spec.type==='excludeTarget'||spec.type==='forbidAction'&&spec.name){
+        rule.targetIds=sourceRestrictionTargets(getSceneAffordances(initial).entities,spec,source,previous);
         if(!rule.targetIds.length&&spec.targetKind!=='route')return constraintFailure('The object in your restriction is not uniquely established here. It has not been silently substituted with another target.');
       }
       if(['maxSpend','minimumGold'].includes(spec.type)&&(!Number.isFinite(spec.amount)||spec.amount<0||spec.amount>9999))

@@ -959,6 +959,16 @@ function authoredDiscoveryReferences(before,state,step){
     return ['valley.bowl','valley.coins'].filter(id=>getSceneEntity(state,id)?.visible);
   return [];
 }
+function authoredOutcomeCoverage(state,step){
+  // Only the authored resolver can declare that an outcome already delivers
+  // an entire current public detail. Snapshot it so later changes remain new.
+  const ids=['observe','search'].includes(step.capability)&&step.target==='valley.reeds'?['valley.bowl','valley.coins']:
+    step.capability==='take'&&step.target==='valley.coins'?['valley.bowl']:
+    step.capability==='observe'&&step.target==='chapel.reliquary'?['chapel.charm']:[];
+  const details=ids.map(id=>getSceneEntity(state,id)).filter(entity=>entity?.visible)
+    .map(({id,description})=>({id,description}));
+  return details.length?{details,factIds:[]}:null;
+}
 function collectReedsReward(s){
   s.flags.reedsInspected=true;
   if(s.flags.reedsSearched)return false;
@@ -1151,7 +1161,9 @@ function executePhysicalPlan(previous,raw,plan,scope,options,rawIntent){
       turnReferences=[id,...turnReferences.filter(previous=>previous!==id)];
       turnReferenceTrail.push(id);
     }
-    outcomes.push(outcome);steps.push({...requested,...(target!==requested.target?{resolvedTarget:target}:{}),source:stepSource,succeeded,outcome});
+    const outcomeCoverage=succeeded?authoredOutcomeCoverage(s,step):null;
+    outcomes.push(outcome);steps.push({...requested,...(target!==requested.target?{resolvedTarget:target}:{}),source:stepSource,succeeded,outcome,
+      ...(outcomeCoverage?{outcomeCoverage}:{})});
     if(!succeeded){
       if(steps.length<plan.steps.length)outcomes.push('The later steps wait because this attempt did not succeed.');
       break;

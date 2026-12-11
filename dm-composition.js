@@ -100,6 +100,38 @@ function representedFacts(texts,variants){
   }
   return represented;
 }
+function completedOutcomeCoverage(result,completed){
+  const details=new Map(),factIds=new Set();
+  for(const step of completed){
+    if(!Object.hasOwn(step,'outcomeCoverage'))continue;
+    const coverage=step.outcomeCoverage;
+    if(!exact(coverage,['details','factIds'])||!Array.isArray(coverage.details)||!Array.isArray(coverage.factIds))
+      throw new TypeError('Composition outcome coverage requires explicit detail snapshots and fact IDs.');
+    const detailIds=new Set(),declaredIds=new Set();
+    for(const detail of coverage.details){
+      if(!exact(detail,['id','description'])||typeof detail.id!=='string'||!idPattern.test(detail.id)||detailIds.has(detail.id)||
+        typeof detail.description!=='string'||!detail.description.trim())
+        throw new TypeError('Composition outcome coverage requires unique detail identities and complete literal descriptions.');
+      detailIds.add(detail.id);
+    }
+    for(const id of coverage.factIds){
+      if(typeof id!=='string'||!idPattern.test(id)||declaredIds.has(id))
+        throw new TypeError('Composition outcome coverage requires unique authored fact IDs.');
+      declaredIds.add(id);
+    }
+    // An authored result declares which public details it has actually told.
+    // Attention, discovery flags and incidental names are not substitutes for
+    // that declaration. It only applies while the full step outcome remains
+    // part of the mandatory narration, never to failed or unperformed steps.
+    if(typeof step.outcome!=='string'||!step.outcome.trim()||!covered(step.outcome,result.outcome))continue;
+    for(const detail of coverage.details){
+      if(!details.has(detail.id))details.set(detail.id,new Set());
+      details.get(detail.id).add(detail.description);
+    }
+    for(const id of coverage.factIds)factIds.add(id);
+  }
+  return {details,factIds};
+}
 function publicDetails(result,knowledge){
   if(!Array.isArray(knowledge.publicEntities))throw new TypeError('Composition requires the current public entity catalog.');
   const ids=new Set(),entities=[];
@@ -115,6 +147,7 @@ function publicDetails(result,knowledge){
     throw new TypeError('Composition facts must describe the completed turn scene.');
   const arrival=typeof result.previousScene==='string'&&typeof currentScene==='string'&&result.previousScene!==currentScene;
   const completed=completedSteps(result);
+  const outcomeCoverage=completedOutcomeCoverage(result,completed);
   const targets=new Set(completed.map(step=>step.resolvedTarget||step.target));
   const observed=new Set(completed.filter(step=>OBSERVATION_CAPABILITIES.has(step.capability))
     .map(step=>step.resolvedTarget||step.target));
@@ -131,6 +164,7 @@ function publicDetails(result,knowledge){
   }
   const represented=[
     [representedFacts([result.outcome],variants),'already-in-outcome'],
+    [outcomeCoverage.factIds,'covered-by-completed-outcome'],
     [representedFacts(previous?[previous]:[],variants),'already-in-previous-narration'],
     [representedFacts(recent,variants),'already-in-recent-narration']
   ];
@@ -144,6 +178,10 @@ function publicDetails(result,knowledge){
     // the same target's generic catalog card as a second answer. This is a
     // presentation policy, not a claim that arbitrary paraphrases are equal.
     else if(observed.has(entity.id))reason='completed-observation-target';
+    // A parent inspection can fully describe newly revealed child entities.
+    // Match the engine's completed snapshot, so a later changed child card
+    // remains eligible even when an earlier step described its former state.
+    else if(outcomeCoverage.details.get(entity.id)?.has(entity.description))reason='covered-by-completed-outcome';
     else if(previous&&covered(entity.description,previous))reason='already-in-previous-narration';
     else if(recent.length&&covered(entity.description,recent.join('\n\n')))reason='already-in-recent-narration';
     if(!reason&&facts){

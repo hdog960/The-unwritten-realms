@@ -101,15 +101,34 @@ test('minimum retention and missing prerequisites retain potentially useful futu
 
 test('source restrictions preserve noncontact observation while excluding physical contact and movement',()=>{
  const state=at('tower'),context=actionContext(state,'I assess the lantern, leaving it untouched.');
- // A pronominal restriction is not uniquely established by this grammar and
- // remains for the authoritative turn resolver rather than guessing here.
- assert.equal(can(context,'s0','light','tower.lantern'),true);
+ // The same original source explicitly identifies one lantern. Its local
+ // pronoun can bind that identity before any proposed operation is selected.
+ assert.equal(can(context,'s0','light','tower.lantern'),false);
+ assert.equal(can(context,'s0','observe','tower.lantern'),true);
  const named=actionContext(state,'I assess the lantern. Leave the lantern untouched.');
  assert.equal(can(named,'s0','light','tower.lantern'),false);
  assert.equal(can(named,'s0','observe','tower.lantern'),true);
  const stay=actionContext(bridge(),'Stay here. I assess my options.');
  assert.equal(can(stay,'s1','move','route.crossroads'),false);
  assert.equal(can(stay,'s1','observe','bridge.club'),true);
+});
+
+test('unknown and ambiguous restriction antecedents stay unfiltered and are rejected by the authoritative resolver',()=>{
+ const state=at('tower');
+ for(const raw of ['I assess a mysterious box beside the lantern, leaving it untouched.',
+  'I assess the lantern and the chart, leaving them untouched.']){
+  const context=actionContext(state,raw);
+  assert.equal(can(context,'s0','light','tower.lantern'),true,raw);
+  assert.equal(can(context,'s0','observe','tower.lantern'),true,raw);
+  for(const capability of ['observe','light']){
+   const result=applyActionPlan(state,raw,{version:2,mode:'attempt',clauses:{s0:'attempt'},
+    steps:[{source:'s0',capability,target:'tower.lantern'}]});
+   assert.equal(result.executedSteps,0,raw+' '+capability);
+   assert.match(result.outcome,/not uniquely established/i);
+   assert.deepEqual(materialSnapshot(result.state),materialSnapshot(state));
+   assert.deepEqual(result.state.memory,state.memory);
+  }
+ }
 });
 
 test('unestablished cover and unknown compound actions are not erased by generation filtering',()=>{
