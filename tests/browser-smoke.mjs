@@ -586,7 +586,9 @@ try {
     assert.match(resolvedQuestions.history.at(-1).canonical,/unlit signal lantern/);
     assert.deepEqual(physicalPCState(resolvedQuestions),physicalPCState(beforeQuestions));
     assert.equal(Object.hasOwn(resolvedQuestions,'pendingQuestions'),false,'Selector metadata is not persisted as world state');
+    await p.locator('[data-panel="journal"]').click();
     await p.locator('#undo-last').click();assert.deepEqual(await savedPCState(),beforeQuestions,'Undo restores the pre-question save once');
+    await p.locator('[data-panel="ai"]').click();
 
     // A mixed batch retains the unsupported question while answering the other
     // one. The later composition status must not hide that partial result.
