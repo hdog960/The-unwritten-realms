@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { dirname, join, resolve, extname } from "node:path";
+import { dirname, join, resolve, extname, relative, isAbsolute, sep } from "node:path";
 import { chromium } from "playwright";
 import {createPCHost} from '../pc-host/server.mjs';
 
@@ -12,7 +12,8 @@ const actionAttemptSchema=format=>format?.oneOf?.find(variant=>variant.propertie
 const server=createServer(async (req,res)=>{
   const path = decodeURIComponent(new URL(req.url,"http://localhost").pathname);
   const filename=resolve(root, "."+ (path === "/" ? "/index.html" : path));
-  if (!filename.startsWith(root+"/")) { res.writeHead(403).end(); return; }
+  const child=relative(root,filename);
+  if (child==='..'||child.startsWith('..'+sep)||isAbsolute(child)) { res.writeHead(403).end(); return; }
   try {
     const info=await stat(filename);
     if (!info.isFile()) throw new Error("not file");
