@@ -323,3 +323,7 @@ The two followup runs use the exact reviewed ten requests on source `7ec9269792f
 - [Followup archive hashes](msi-v086-gpu-followup.2026-12-11.receipt.json)
 - [Exact native-output replay against the final guard](v086-final-retention-replay.2026-12-11.json)
 - [Final application verification](v086-final-application-checks.2026-12-11.json)
+
+## GitHub publication provenance
+
+The [v0.8.6 publication receipt](github-publication.2026-12-11.json) maps the three locally frozen implementation checkpoints to their published GitHub commits. Publication through the connected GitHub API changes commit metadata and IDs; every implementation Git tree was checked for exact equality. Native reports keep their original local checkpoint identities and unchanged failures. The final 635-test application verification and recorded-output replay apply to the last mapped implementation tree; the subsequent publication commit changes only this index and its provenance receipt and adds no native inference.
