@@ -6,7 +6,7 @@ A free text RPG, independent of Mythwrought.
 
 [Play the public browser edition](https://hdog960.github.io/The-unwritten-realms/) · [Set up the PC development build](pc-host/README.md)
 
-## v0.8.3 development — Source-aware actions and grounded memory
+## v0.8.4 development — Source-aware actions and grounded memory
 
 This development branch addresses the missing bridge-chain response, accidental keyword actions, lost conversational obligations, short narration, and the lack of real model-quality evidence. **Production promotion is on hold because action understanding and narration have not passed the full quality gate.** See [the release status and next qualification steps](docs/AI_RELEASE_STATUS.md). The complete World Bible has not been implemented and no tested model is a fully qualified Dungeon Master. The playable proving ground still contains nine locations and the existing moon-beacon quest.
 
@@ -29,6 +29,8 @@ The nine scenes now share a public entity and action catalog. Posture, cover, fo
 Authored operations now declare their actual method, tools, fixed quantities, movement, prerequisites and costs. A proposal cannot silently turn a one-crown offer into a three-crown payment, substitute a sword for a requested branch, or combine opening a hatch with descending. Conversations retain their subject, and nonexecuting model answers are saved as exchanges. These checks are bounded safeguards, not proof of arbitrary language understanding.
 
 The PC planner now accounts for exact original source clauses and distinguishes immediate actions, questions, reports, promises, conditions and refusals. A later refusal can block an earlier action before any effects. The natural perception path defers unexplained wording to that interpreter, and Gorren’s visible club has its own owned-object identity. Deterministic clarification saves the request and its actual explanation in the existing bounded dialogue history; a present promise enters durable memory as still open. See [source protocol v2 and its limits](docs/ai-source-protocol-v2.md).
+
+The v0.8.4 continuation removes the legacy keyword guesses from source constraints, keeps the current request after world/history context, and restricts generation to source-compatible choices before parsing. It also closes the direct-entry bypass that could record a leading promise or answer a leading question while silently dropping a later action. Mixed speech/question and physical turns now receive the same explicit, saved separation request at both entry and planned execution. The integrated application passes 505 Node tests and the mobile Chromium build/host test with model doubles; actual-model quality remains a separate gate.
 
 See [the action architecture and its limits](docs/ACTION_SYSTEM.md). The engine still has a bounded set of authored interactions. The complete Bible combat, skills, geography and branching campaign are future implementation work.
 

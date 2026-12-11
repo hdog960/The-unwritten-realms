@@ -20,7 +20,11 @@ Gorren’s visible iron-bound club is an explicitly owned scene object, `bridge.
 
 Each source clause has an engine-generated ID, an exact `[start, end)` range, and its original text. Positions use JavaScript UTF-16 string indices, so `raw.slice(start, end)` always reproduces the stored slice even with Unicode. The ordered ranges cover the complete accepted input, including punctuation and whitespace. Quoted punctuation is masked during segmentation; quoted commands do not become independent executable clauses.
 
-The prompt carries source pairs once:
+In v0.8.4, source forms no longer inherit a legacy keyword classifier's guess. Narrow outer forms distinguish present promises, reported speech, questions, refusals and deferred conditions. Exact visible-actor vocatives can be recognized without inventing a listener. A question word inside a promise or a speculative adjective inside an observation does not hard-lock the whole source to a question. Auxiliary-looking imperatives and immediate choices remain available; unfamiliar language stays model-interpreted. Completed quoted sentences followed by explicit independent commands are separated while quoted contents and promised future sequences remain protected.
+
+The generation schema now carries only source/capability/target combinations compatible with those constraints and explicit target exclusions. Its nonexecuting mode choices also reflect the actual sources. One known command cannot generate extra steps, and more than four required commands cannot produce a partial executable branch. Strict parsing and execution still revalidate the proposal; decoder restrictions do not prove semantic understanding.
+
+The prompt carries source pairs once, after current world facts and the selected whole canonical history records:
 
 ```json
 {"source_clauses":[["s0","Forget paying him. "],["s1","I inspect the hoist."]]}
@@ -61,7 +65,7 @@ Malformed or incomplete raw model output remains a retry/error path. It is never
 
 The v2 `promise` mode distinguishes a present commitment from a report about past events. The engine records the exact original words as an open commitment for the currently present, addressed audience. Saying the words does not fulfill the commitment, move the player, transfer an item, or establish the claimed events as world truth. An absent listener receives no testimony or commitment record.
 
-Mixed report/promise and physical-action turns receive a useful clarification asking for separate requests. This is deliberate: the current event format cannot faithfully represent both within one turn without either changing the memory format or dropping part of the request. Aggregate speech/action events are outside this revision.
+Mixed report/promise/question and physical-action turns receive an explicit saved clarification asking for separate requests. The direct entry path applies the same boundary before legacy speech handling, and the UI does not send that completed clarification back through the planner. No partial speech or physical effect is committed. This is deliberate: the current event format cannot faithfully represent both within one turn without changing the memory format or dropping part of the request. Aggregate speech/action events are outside this revision.
 
 ## Bounded prompt, schema, output, and context allocation
 

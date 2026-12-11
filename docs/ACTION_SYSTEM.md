@@ -1,4 +1,6 @@
-# Natural actions — v0.8.3 development checkpoint
+# Natural actions — v0.8.4 development checkpoint
+
+This checkpoint adds shared quote-aware source forms, complete-request admission before legacy speech handling, source-compatible generation alternatives, and current-request-last prompt ordering. Present promises with embedded question words remain promises; real recall questions use durable memory. The UI and engine share their interpretation-dispatch decision. Mixed speech/question and physical actions are explicitly deferred as a whole when the current event format cannot represent both; no partial promise, report or physical effect is recorded.
 
 ## Problem addressed
 

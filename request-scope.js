@@ -37,7 +37,9 @@ function laterRevocation(state,sources,plan){
     const refused=command===head?null:families(command);
     if(!refused)return 'Your later cancellation could withdraw an earlier action. Please state what you still want to do; no physical action has been carried out.';
     const matching=earlier.filter(step=>refused.includes(step.capability));if(!matching.length)continue;
-    const targets=namedTargets(command,entities);
+    // Instrument-first wording names a tool before its affected target. The
+    // tool must not be mistaken for a different, explicitly exempted target.
+    const targets=namedTargets(commandHead(command),entities);
     if(!targets.size||matching.some(step=>targets.has(step.target)||step.target==='here'&&targets.has(state.scene+'.scene')))
       return 'Your later refusal conflicts with an earlier requested action. It has not been carried out. Please state which action you still want to take.';
   }
@@ -48,13 +50,13 @@ export function bindActionSources(state,raw,intent,plan,{classify}={}){
   if(typeof raw!=='string'||!raw.trim()||!plan||!Array.isArray(plan.steps))return deny('The complete request and its proposed steps are needed before acting.');
   if(plan.version===2){
     let sources;
-    try{sources=createSourceClauses(raw,{classify:typeof classify==='function'?text=>classify(state,text):undefined});}
+    try{sources=createSourceClauses(raw,{entities:getSceneAffordances(state).entities});}
     catch(error){return deny(error.message);}
     const result=validateSourcePlan({sourceText:raw,sourceClauses:sources},plan);
     if(!result.allowed)return deny(result.reason);
     const revoked=laterRevocation(state,sources,plan);if(revoked)return deny(revoked);
-    if(plan.mode==='attempt'&&Object.values(plan.clauses).some(disposition=>['promise','statement'].includes(disposition)))
-      return deny('Please send the promise or report and the physical action as separate requests, so neither part is lost. No commitment or physical action has been recorded yet.');
+    if(plan.mode==='attempt'&&Object.values(plan.clauses).some(disposition=>['promise','statement','question'].includes(disposition)))
+      return deny('Please send the question, promise or report and the physical action as separate requests, so neither part is lost. No commitment or physical action has been recorded yet.');
     return allow(result.sources);
   }
   if(plan.mode!=='attempt')return !plan.steps.length?allow([]):deny('A question or statement cannot contain executable actions.');

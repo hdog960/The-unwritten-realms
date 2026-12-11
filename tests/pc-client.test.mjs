@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createPCClient,discoverPCHost,PC_PROMPT_PROFILE} from '../pc-client.js';
+import {createPCClient,discoverPCHost,PC_PROMPT_PROFILE,PC_MODELS} from '../pc-client.js';
+import {PC_MODELS as HOST_MODELS} from '../pc-host/server.mjs';
 const response=(data,status=200)=>({ok:status<400,status,json:async()=>data});
 const memory=()=>{const values=new Map();return{getItem:k=>values.get(k)||null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k),values};};
 const token='test-session-with-no-real-credentials';
@@ -9,6 +10,18 @@ test('static deployments never become a PC host from an unrelated or malformed e
  assert.equal(await discoverPCHost(async()=>response({},404)),null);
  assert.equal(await discoverPCHost(async()=>response({hosted:true,modelId:'some-paid-cloud-model'})),null);
  assert.equal((await discoverPCHost(async()=>response({hosted:true,modelId:'qwen3.5:9b'}))).modelId,'qwen3.5:9b');
+});
+test('host admission and browser discovery, status and generation share exact local package identities',async()=>{
+ assert.equal(HOST_MODELS,PC_MODELS);assert.equal(PC_MODELS[0],'qwen3.5:9b');
+ for(const modelId of ['qwen3.5:9b-official-text','gemma4:12b-official-text']){
+  assert.equal((await discoverPCHost(async()=>response({hosted:true,modelId}))).modelId,modelId);
+  const client=createPCClient({storage:memory(),fetchImpl:async path=>
+   path==='./api/pair'?response({token}):path==='./api/dm/status'?response({ready:true,modelId}):response({modelId,text:'A recorded local test reply.',finishReason:'stop'})});
+  await client.pair('code');assert.equal((await client.status()).modelId,modelId);
+  assert.equal((await client.generate([{role:'user',content:'Inspect.'}])).modelId,modelId);
+ }
+ for(const modelId of ['gemma4:12b-cloud','qwen3.5:9b-official-text:cloud','gemma4:12b-official-text;echo'])
+  assert.equal(await discoverPCHost(async()=>response({hosted:true,modelId})),null);
 });
 test('pairing and generation use only same-origin endpoints and keep the token out of URLs and game saves',async()=>{
  const requests=[];const store=memory();

@@ -40,7 +40,7 @@ try {
   });
   await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
   await page.waitForFunction(()=>document.querySelector("#mobile-ai-status")?.textContent.includes("GPU-01:"));
-  assert.match(await page.locator(".footer").innerText(),/v0\.8\.3/);
+  assert.match(await page.locator(".footer").innerText(),/v0\.8\.4/);
   assert.match(await page.locator("#location").innerText(),/Hollow Road/);
   assert.match(await page.locator("#mobile-ai-status").innerText(),/GPU-01: WebGPU is unavailable/);
   assert.equal(await page.locator("#repair-home-app").isVisible(),false);
@@ -146,7 +146,7 @@ try {
   try {
     const repairPage=await repairContext.newPage();
     let blockModule=true;
-    await repairPage.route("**/app.js?v=083",route=>blockModule?route.abort():route.continue());
+    await repairPage.route("**/app.js?v=084",route=>blockModule?route.abort():route.continue());
     await repairPage.goto(origin+"/",{waitUntil:"domcontentloaded"});
     assert.match(await repairPage.locator("#mobile-ai-status").innerText(),/v0\.8/);
     await repairPage.evaluate(data=>localStorage.setItem("unwritten-realms-save-v1",data),backup);
@@ -388,6 +388,25 @@ try {
     assert.equal(pcRequests.length,requestsBeforeClarification+1,'A clear engine explanation needs no generated replacement');
     assert.equal(await p.locator('#action-proposal').isVisible(),false);
     assert.match(await p.locator('#story-message').innerText(),/clarification.*saved/);
+
+    // Exercise the real entry boundary, not only applyActionPlan: a leading
+    // promise/question cannot swallow a later command or create partial speech.
+    for(const mixed of [
+      'I promise Gorren that I will return. Inspect his club.',
+      'What would I need to lower the slab? Inspect the hoist.'
+    ]){
+      const beforeMixed=await savedPCState(),requestsBeforeMixed=pcRequests.length;
+      await p.locator('#action').fill(mixed);await p.locator('#submit').click();
+      await p.waitForFunction(turn=>document.querySelector('#turn-text')?.textContent===`TURN ${turn}`&&!document.querySelector('#submit')?.disabled,beforeMixed.turn+1);
+      const savedMixed=await savedPCState();
+      assert.deepEqual(physicalPCState(savedMixed),physicalPCState(beforeMixed));
+      assert.deepEqual(savedMixed.memory,beforeMixed.memory,'No partial promise/report may be recorded');
+      assert.equal(savedMixed.history.at(-2).text,mixed);
+      assert.match(savedMixed.history.at(-1).canonical,/separate turns/);
+      assert.equal(pcRequests.length,requestsBeforeMixed,'An established whole-turn clarification bypasses planning and prose');
+      assert.equal(await p.locator('#action').inputValue(),'');
+      assert.match(await p.locator('#story-message').innerText(),/clarification.*saved/);
+    }
 
     // These upstream replies deliberately violate the requested schema. Neither
     // the live UI nor the rule engine may turn them into added effects or items.

@@ -116,7 +116,8 @@ test('v2 prompt preserves all source text once and names the source protocol wit
   assert.match(prompt[0].content,/source/i);assert.match(prompt[0].content,/promise/i);
   assert.ok(prompt.reduce((n,m)=>n+m.content.length,0)<=ACTION_PLAN_LIMITS.pcPromptChars);
   const schema=JSON.parse(actionPlanFormat(c).schema);
-  assert.ok(JSON.stringify(schema).includes('promise'));
+  assert.ok(JSON.stringify(schema).includes('statement'));
+  assert.ok(!JSON.stringify(schema).includes('promise'),'An unrelated promise mode is not a valid reply to these particular sources');
 });
 
 test('an unfamiliar present commitment is recorded exactly as open for the actual present audience',()=>{

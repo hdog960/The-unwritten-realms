@@ -5,7 +5,7 @@ export {MAX_SAVE_CHARACTERS} from './world-memory.js';
 import {buildDMPrompt} from './dm-context.js';
 import {getSceneAffordances,getSceneEntity,getActionBinding} from './world-affordances.js';
 import {parseActionPlan} from './action-plan.js';
-import {createSourceClauses} from './action-sources.js';
+import {createSourceClauses,classifySourceForm,isRecallQuestion} from './action-sources.js';
 import {validateActionRequest} from './action-contracts.js';
 import {bindActionSources} from './request-scope.js';
 import {interactionContext,naturalActionPlan,unavailableMethod,isBroadSurvey,splitActionClauses} from './action-runtime.js';
@@ -185,8 +185,14 @@ export function interpretIntent(s,input){
     scoped.every(part=>!['question','statement','promise','memory','ambiguous'].includes(part.intent.kind)))
    return {...record,kind:'compound',scoped,clarification:'Your immediate instruction and the separate refused or conditional instruction are distinct. Only actions requested now may be carried out.'};
  }
- if(/\b(what did i|when did i|did i|have i|do you remember|remind me|recall|my promise|my promises)\b/.test(normalized)||
-   (/\b(promise|promised|commitment)\b/.test(normalized)&&/\b(ask|what|remember|yesterday|earlier)\b/.test(normalized)))return {...record,kind:'memory',question:true};
+ const formContext={entities:getSceneAffordances(s).entities};
+ const form=classifySourceForm(input,formContext);
+ if(form==='question'&&isRecallQuestion(input,formContext))return {...record,kind:'memory',question:true};
+ if(form==='promise'||form==='statement')return {...record,kind:form,audience:audienceFor(s,normalized)};
+ if(form==='question')return {...record,kind:'question',question:true};
+ if(form==='conditional')return {...record,kind:'conditional',clarification:'Your condition has not occurred. Name the action you want to take now; no attack or movement has been committed.'};
+ if(form==='cancel')return {...record,kind:'cancelled'};
+ if(form==='clarify')return {...record,kind:'ambiguous',clarification:'Please separate the reported words from any instruction you want carried out now. Neither speech nor a physical action has been recorded.'};
  if(/^(?:(?:i|we)\s+)?(?:(?:am|are)\s+)?(?:don't|do not|never|refuse to|avoid|won't|will not|not)\b/.test(normalized))return {...record,kind:'cancelled'};
  if(/^(?:i|we)\s+(?:decide|choose|intend|want|mean|plan|prefer)\s+not\b/.test(normalized))return {...record,kind:'cancelled'};
  if(/^(?:without|not)\b[^,;]+[,;]/.test(normalized)){
@@ -194,16 +200,8 @@ export function interpretIntent(s,input){
  }
  normalized=normalized.replace(/(?:[,;]\s*|\s+(?:and|but)\s+)(?:(?:i|we)\s+)?(?:don't|do not|won't|will not|not)\b.*$/,'').trim();
  record.normalized=normalized;record.targetIds=mentionedEntities(normalized);
- if(/^(?:can|could|would|should|may|might|is|are|do|does|where|what|why|how|will|explain|describe|tell me)\b/.test(normalized))return {...record,kind:'question',question:true};
- if(/^(?:i\s+)?(?:tell|say|claim (?:that|to)|report|admit|lie(?!\s+(?:down|flat|prone)\b))\b/.test(normalized)&&
-   (/["“]/.test(normalized)||!(/\b(story|joke|riddle|tale)\b/.test(normalized)&&! /\b(?:that |i |we )(?:have |had |will |already )?(?:killed|kill|shot|shoot|stole|steal|bought|own|destroyed|destroy|paid|pay|found|have|am|was|hid|hide|offer)\b/.test(normalized))))
-  return {...record,kind:'statement',audience:audienceFor(s,normalized)};
- if(/\?$/.test(normalized)||/\bask\b.*\b(if|whether|can|could|would|should|how)\b/.test(normalized)||
-  /\b(wonder|wondering|consider|considering|contemplate|contemplating|imagine|imagining|pretend|pretending|suppose|thinking about|think about|plan to|planning to|was going to|maybe|perhaps|might|could|would)\b/.test(normalized))return {...record,kind:'question',question:true};
  if(/["“”]/.test(normalized)&&! /^(?:i\s+)?(?:look|inspect|examine|observe|peek|peer|listen|go|walk|move|head|take|attack|strike|shoot|pay|eat|lower|release|repair|hide|crouch|stand|tell|say|ask|speak|talk)\b/.test(normalized))
   return {...record,kind:'question',question:true};
- if(/^(?:(?:i|we)\s+)?(?:promise|pledge|swear)\b/.test(normalized))return {...record,kind:'promise',audience:audienceFor(s,normalized)};
- if(/\b(if|unless)\b/.test(normalized)&&! /\b(?:look|peek|peer|inspect|check|observe)\b.*\b(?:to see|to check) if\b/.test(normalized))return {...record,kind:'conditional',clarification:'Your condition has not occurred. Name the action you want to take now; no attack or movement has been committed.'};
  if(/^(?:i\s+)?(?:pay|eat|consume|take|grab|attack|shoot|release|lower|repair|force|claim|seal|restore)\b.*\band\b/.test(normalized))
   return {...record,kind:'compound',clarification:'This action combines a consequential step with another instruction. The steps must be understood together before any part is committed.'};
  if(/\b(then|while|simultaneously)\b|;|\band\s+(?:i\s+)?(?:go|walk|move|cross|enter|return|leave|take|collect|pay|shoot|fire|attack|strike|kill|lower|release|repair|tie|eat|steal|destroy|look|inspect|examine|observe|peek|peer|listen|stand|crouch|hide|lie|read)\b/.test(normalized))return {...record,kind:'compound',clarification:'This action has several steps that need to be resolved in order. Nothing has been spent or moved yet.'};
@@ -793,7 +791,7 @@ function applyLegacyAction(previous, input, options={}) {
 
 export function actionContext(state,input){
   const context=interactionContext(state);
-  return typeof input==='string'?{...context,sourceText:input,sourceClauses:createSourceClauses(input,{classify:text=>interpretIntent(state,text)})}:context;
+  return typeof input==='string'?{...context,sourceText:input,sourceClauses:createSourceClauses(input,{entities:context.entities})}:context;
 }
 const nonExecutingKinds=new Set(['question','cancelled','statement','promise','conditional','memory','ambiguous']);
 const sensoryCapabilities=new Set(['observe','listen','peek','read','conceal','stand','crouch','lie_down']);
@@ -804,10 +802,10 @@ function immediateInput(intent,raw){
 function recordNonExecutingPlan(previous,raw,plan){
   if(plan.mode==='clarify')return plan.version===2?recordClarification(previous,raw,'I need a little more context for that action. '+freeformOutcome(previous,raw),plan):{...rejectedPlan(previous,raw,'I need a little more context for that action. '+freeformOutcome(previous,raw)),plan};
   const state=loadGame(previous),before=materialSnapshot(state);
-  const kind=plan.mode==='cancel'?'cancelled':plan.mode;
-  const intent={kind,normalized:normalizedInput(raw),question:kind==='question',targetIds:mentionedEntities(raw),
+  const kind=plan.mode==='cancel'?'cancelled':plan.mode==='question'&&isRecallQuestion(raw,{entities:getSceneAffordances(state).entities})?'memory':plan.mode;
+  const intent={kind,normalized:normalizedInput(raw),question:kind==='question'||kind==='memory',targetIds:mentionedEntities(raw),
     audience:['statement','promise'].includes(kind)?audienceFor(state,normalizedInput(raw)):[]};
-  const outcome=kind==='question'?answerQuestion(state,normalizedInput(raw)):
+  const outcome=kind==='memory'?memoryFor(state,raw).summary:kind==='question'?answerQuestion(state,normalizedInput(raw)):
     kind==='conditional'?'You describe a conditional intention. You have not carried out its future action or changed your position.':
     kind==='cancelled'?'You choose not to act on that proposal. Your position, possessions and the scene are unchanged.':
     kind==='promise'?resolveIntent(state,intent,raw):
@@ -995,11 +993,28 @@ export function applyActionPlan(previous,input,proposal,options={}){
   return {state:s,outcome,previousScene:source.scene,action:raw,resolvedAction,freeform:false,intent,event,plan,steps,executedSteps:steps.length};
 }
 
+// One dispatch decision is shared with the UI. An engine clarification is a
+// completed, saved answer; asking the planner again must not replace it with a
+// proposal that silently drops a clause the engine cannot record atomically.
+export function needsActionInterpretation(result,{pcConnected=false,authoredSuggestion=false}={}){
+  if(!result||result.recordedClarification)return false;
+  const protectedIntent=['question','cancelled','statement','promise','conditional','memory','ambiguous','unsupported'].includes(result.intent?.kind);
+  return !!result.freeform||!!pcConnected&&!result.plan&&!protectedIntent&&!authoredSuggestion;
+}
+
 export function applyAction(previous,input,options={}){
   if(options.plan)return applyActionPlan(previous,input,options.plan,options);
-  if(options.originalInput&&options.interpretationSource)return applyLegacyAction(previous,input,options);
-  const raw=String(input||'').trim().slice(0,400);if(!raw)return null;
+  const raw=String(options.originalInput??input??'').trim().slice(0,400);if(!raw)return null;
   const s=loadGame(previous);if(!s)throw new Error('Invalid game state');
+  let sources;
+  try{sources=createSourceClauses(raw,{entities:getSceneAffordances(s).entities});}
+  catch(error){return recordClarification(s,raw,error.message,null);}
+  if(sources.some(source=>source.guard==='clarify'))
+    return recordClarification(s,raw,'Your message mixes reported speech with a possible separate instruction. Please send them as separate turns so neither part is lost. No report or physical action has been recorded.',null);
+  if(sources.length>1&&sources.some(source=>['statement','promise','question'].includes(source.guard))&&
+    sources.some(source=>source.guard===null))
+    return recordClarification(s,raw,'Your message combines speech or a question with another instruction. Please send them as separate turns so neither part is lost. No promise, report, or physical action has been recorded.',null);
+  if(options.originalInput&&options.interpretationSource)return applyLegacyAction(previous,input,options);
   const intent=interpretIntent(s,raw);
   const immediate=immediateInput(intent,raw);
   const unavailable=nonExecutingKinds.has(intent.kind)?null:unavailableMethod(s,immediate);

@@ -3,27 +3,36 @@
 const NON_EXECUTING=new Set(['question','cancelled','cancel','statement','promise','conditional','memory','ambiguous','clarify']);
 const normalized=value=>String(value).toLowerCase().replace(/[’‘]/g,"'").trim();
 
-function outsideQuotes(raw){
-  const chars=raw.split('');let quote=null;
+function quotedSource(raw){
+  const chars=raw.split(''),sentenceEnds=[];let quote=null;
   for(let i=0;i<raw.length;i++){
     const char=raw[i];
     if(quote){
       chars[i]=' ';
       if(char==='\\'&&i+1<raw.length){chars[++i]=' ';continue;}
-      if(char===quote||quote==='“'&&char==='”'||quote==='‘'&&char==='’')quote=null;
+      const apostrophe=(char==="'"||char==='’')&&/[\p{L}\p{N}]/u.test(raw[i-1]||'')&&/[\p{L}\p{N}]/u.test(raw[i+1]||'');
+      if(!apostrophe&&(char===quote||quote==='“'&&char==='”'||quote==='‘'&&char==='’')){
+        if(/[.!?]/.test(raw[i-1]||''))sentenceEnds.push(i+1);
+        quote=null;
+      }
       continue;
     }
     const apostrophe=(char==="'"||char==='’')&&/[\p{L}\p{N}]/u.test(raw[i-1]||'')&&/[\p{L}\p{N}]/u.test(raw[i+1]||'');
     if(char==='"'||char==='“'||char==='‘'||char==="'"&&!apostrophe){quote=char;chars[i]=' ';}
   }
-  return chars.join('');
+  return {masked:chars.join(''),sentenceEnds};
 }
+function outsideQuotes(raw){return quotedSource(raw).masked;}
 
 function commandHead(raw){
   let text=normalized(outsideQuotes(raw));
+  text=text.replace(/^(?:and then|then),?\s+/,'');
   text=text.replace(/^(?:without|not)\b[^,;]+[,;]\s*/,'');
   text=text.replace(/^please\s+/,'').replace(/^(?:i|we)\s+/,'');
   for(let n=0;n<3;n++)text=text.replace(/^(?:will|try to|attempt to|want to|decide to|choose to|begin to|start to|am going to|please|[a-z]+ly)\s+/,'');
+  // In an instrument-first command the infinitive supplies the action family.
+  // The original source is retained for the separate tool/method agreement.
+  text=text.replace(/^use\s+[^;.!?]+?\s+to\s+(?=[a-z])/,'');
   return text;
 }
 
@@ -82,7 +91,8 @@ function protectedSource(raw,intent){
 function splitKnownCommands(raw){
   if(!families(raw))return [raw];
   const masked=outsideQuotes(raw),parts=[];let from=0;
-  for(const match of masked.matchAll(/;\s*|,\s*(?:and\s+)?|\s+(?:and then|then|and|while)\s+/gi)){
+  for(const match of masked.matchAll(/;\s*|,\s*(?:(?:and then|then|and|while)\s+)?|\s+(?:and then|then|and|while)\s+/gi)){
+    if(!families(masked.slice(from,match.index)))continue;
     if(!families(masked.slice(match.index+match[0].length)))continue;
     const part=raw.slice(from,match.index).trim();if(part)parts.push(part);
     from=match.index+match[0].length;
@@ -111,38 +121,99 @@ export const SOURCE_DISPOSITIONS=Object.freeze(['attempt','question','statement'
 export const MAX_SOURCE_CLAUSES=8;
 const plain=value=>!!value&&typeof value==='object'&&!Array.isArray(value)&&(Object.getPrototypeOf(value)===Object.prototype||Object.getPrototypeOf(value)===null);
 
-function sourceGuard(text,classify){
-  const intent=typeof classify==='function'?classify(text):null;
-  const kind=({cancelled:'cancel',memory:'question',ambiguous:'clarify'})[intent?.kind]||intent?.kind;
-  if(SOURCE_DISPOSITIONS.includes(kind)&&kind!=='attempt'&&kind!=='clarify')return kind;
-  if(kind==='clarify')return 'clarify';
-  if(!protectedSource(text,null))return null;
-  const head=normalized(outsideQuotes(text));
-  if(/^(?:(?:i|we)\s+)?(?:promise|pledge|swear)\b/.test(head))return 'promise';
-  if(/^(?:if|unless)\b/.test(head)||/\b(?:later|tomorrow|next time|eventually)\b/.test(head))return 'conditional';
-  if(/^(?:(?:i|we)\s+)?(?:don't|do not|never|won't|will not|refuse|avoid|not)\b/.test(head))return 'cancel';
-  if(/\?$/.test(head)||/^(?:can|could|would|should|may|might|is|are|do|does|where|what|why|how|explain|describe|tell me)\b/.test(head))return 'question';
-  return 'statement';
+function sourceHead(raw,entities){
+  let head=normalized(outsideQuotes(raw)).replace(/^(?:and then|then),?\s+/,'');
+  // A vocative is removed only when it is an exact public actor name. Text
+  // such as "Mara says, ..." or "If Mara returns, ..." is not a vocative.
+  const names=entities.filter(entity=>entity?.visible&&entity.kind==='actor')
+    .flatMap(entity=>[entity.label,...entity.aliases||[]]).filter(name=>typeof name==='string').map(normalized)
+    .sort((a,b)=>b.length-a.length);
+  const addressee=names.find(name=>head.startsWith(name+',')&&head.slice(name.length+1).trim());
+  if(addressee)head=head.slice(addressee.length+1).trim();
+  return head.replace(/^(i|we)'ll\b/,'$1 will');
+}
+
+// An auxiliary alone is not a question: "have a look" and "do a check" are
+// imperatives. Without punctuation, constrain only clear pronoun inversion or
+// a direct information request; unfamiliar noun-subject forms remain open.
+const QUESTION_HEAD=/^(?:(?:where|what|who|whose|which|why|how|explain|describe|tell me)\b|(?:can|could|would|should|may|might|is|are|was|were|do|does|did|have|has|had|will)\s+(?:i|you|we|he|she|it|they|there)\b)/;
+function recallHead(head){
+  return /^(?:what did (?:i|we)|when did (?:i|we)|did (?:i|we)|have (?:i|we)|do you remember|remind me|recall|my promises?)\b/.test(head)||
+    QUESTION_HEAD.test(head)&&/\b(?:promise|promises|promised|commitment|commitments|remember|earlier|yesterday)\b/.test(head);
+}
+
+export function isRecallQuestion(raw,{entities=[]}={}){return recallHead(sourceHead(raw,entities));}
+
+function reportedCommandBoundary(raw){
+  const masked=outsideQuotes(raw);
+  for(const match of masked.matchAll(/,\s*(?:(?:and then|then|and)\s+)?|\s+(?:and then|then|and)\s+/gi)){
+    if(families(masked.slice(match.index+match[0].length)))return true;
+  }
+  return false;
+}
+
+// These are narrow outer-form constraints, not a natural-language intent
+// classifier. A keyword inside a promise, quote, report or physical command
+// cannot hard-lock the entire source to a different discourse act. Unknown
+// wording remains model-interpreted; it never inherits a legacy keyword guess.
+export function classifySourceForm(raw,{entities=[]}={}){
+  const head=sourceHead(raw,entities);
+  if(!head)return 'statement';
+  const personal=head.replace(/^please\s+/,'').replace(/^(?:i|we)\s+(?:(?:hereby|now|[a-z]+ly)\s+)*/,'');
+  if(/^(?:(?:am|are)\s+)?(?:don't|do not|never|won't|will not|refuse|avoid|not)\b/.test(personal)||
+    /^(?:decide|choose|intend|want|mean|plan|prefer)\s+not\b/.test(personal))return 'cancel';
+  if(/\?$/.test(head)||QUESTION_HEAD.test(head)||recallHead(head))return 'question';
+  if(/^(?:promise|pledge|swear)\b/.test(personal))return 'promise';
+  if(/^(?:say|report|admit|claim\s+(?:that|to)|lie(?!\s+(?:down|flat|prone)\b))\b/.test(personal)||
+    /^tell\b/.test(personal)&&(!families(head)?.includes('tell_story')||/["“]/.test(raw))||
+    /^(?:i|we)\s+(?:promised|pledged|swore|said|reported|admitted|claimed|told)\b/.test(head))
+    // An unquoted coordinated command after a report may be reported content
+    // or a second instruction. Do not turn it into action or silently record
+    // it as speech. Quoted content is masked; present promises retain their
+    // promised sequence because that outer form was recognized above.
+    return reportedCommandBoundary(raw)?'clarify':'statement';
+  if(/^(?:i\s+)?ask\b[^;.!?]*\b(?:if|whether|can|could|would|should|how)\b/.test(head)||
+    /^(?:(?:i|we)\s+)?(?:(?:am|are)\s+)?(?:(?:only|just|merely|[a-z]+ly)\s+)*(?:wonder|wondering|consider|considering|contemplate|contemplating|imagine|imagining|pretend|pretending|suppose|thinking about|think about|planning to|was going to|maybe|perhaps|might|could|would)\b/.test(head))return 'question';
+  if(/^(?:if|unless)\b/.test(head)||/^(?:when|once|until)\b[^;.!?]*,/.test(head)||
+    /^(?:i|we)\s+(?:will\s+)?(?:plan|intend)\s+to\b/.test(head)||
+    /^(?:i|we)\s+(?:will\s+)?(?:decide|choose)\s+(?:about|whether)\b/.test(head)||
+    /^(?:i|we)\s+(?:will\b|(?:decide|choose)\s+to\b)/.test(head)&&/\b(?:later|tomorrow|next time|eventually|after|once|when|until)\b/.test(head)&&! /\bnow\b/.test(head)||
+    /\b(?:if|unless)\b/.test(head)&&! /\b(?:look|peek|peer|inspect|check|observe|examine|study)\b.*\b(?:to see|to check) if\b/.test(head))return 'conditional';
+  if(/^when\b/.test(head))return 'question';
+  // Quoted commands need an unquoted, explicit primary action to authorize a
+  // physical step. A reported voice or inscription is statement/clarification.
+  if(/["“”]/.test(raw)&&!families(raw))return 'statement';
+  return null;
 }
 
 /** Nonoverlapping UTF-16 ranges over the exact input accepted by the engine. */
-export function createSourceClauses(raw,{classify}={}){
+export function createSourceClauses(raw,{entities=[]}={}){
   if(typeof raw!=='string'||!raw.trim())throw new TypeError('Source text must be a nonempty string.');
-  const masked=outsideQuotes(raw),cuts=[0];
+  const {masked,sentenceEnds}=quotedSource(raw),cuts=[0];
   // Strong punctuation separates independently phrased clauses regardless of
   // vocabulary. Quoted punctuation has been masked, including escaped quotes.
   for(const match of masked.matchAll(/;\s*|[.!?](?:\s+|$)|\n+/g)){
     const cut=match.index+match[0].length;
     if(cut<raw.length&&masked.slice(cuts.at(-1),cut).trim()&&masked.slice(cut).trim())cuts.push(cut);
   }
+  // A sentence-final mark inside a completed quotation may terminate the
+  // surrounding speech act. Split only when an explicit unquoted command
+  // follows, never at punctuation still inside the quote or its attribution.
+  for(const end of sentenceEnds){
+    const whitespace=raw.slice(end).match(/^\s+/)?.[0];if(!whitespace)continue;
+    const cut=end+whitespace.length;
+    if(cut<raw.length&&families(masked.slice(cut)))cuts.push(cut);
+  }
   cuts.push(raw.length);
+  cuts.sort((a,b)=>a-b);
   const boundaries=[0];
   for(let index=0;index<cuts.length-1;index++){
     const start=cuts[index],end=cuts[index+1],whole=raw.slice(start,end);
-    const guard=sourceGuard(whole,classify);
+    const guard=classifySourceForm(whole,{entities});
     if(!guard&&families(whole)){
       const local=masked.slice(start,end);
-      for(const match of local.matchAll(/,\s*(?:and\s+)?|\s+(?:and then|then|and|while)\s+/gi)){
+      for(const match of local.matchAll(/,\s*(?:(?:and then|then|and|while)\s+)?|\s+(?:and then|then|and|while)\s+/gi)){
+        if(!families(local.slice(0,match.index)))continue;
         const next=local.slice(match.index+match[0].length);
         if(families(next)&&!stayConstraint(next))boundaries.push(start+match.index+match[0].length);
       }
@@ -155,7 +226,7 @@ export function createSourceClauses(raw,{classify}={}){
     if(stayConstraint(text)&&result.length){
       const previous=result.at(-1);previous.end=end;previous.text=raw.slice(previous.start,end);continue;
     }
-    result.push({id:'s'+result.length,start,end,text,guard:sourceGuard(text,classify),families:families(text)});
+    result.push({id:'s'+result.length,start,end,text,guard:classifySourceForm(text,{entities}),families:families(text)});
   }
   if(result.length>MAX_SOURCE_CLAUSES)throw new RangeError('The request has more than '+MAX_SOURCE_CLAUSES+' source clauses. Split it into shorter turns; nothing has been carried out.');
   return result;

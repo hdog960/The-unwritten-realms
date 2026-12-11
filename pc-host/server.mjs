@@ -5,12 +5,13 @@ import {fileURLToPath} from 'node:url';
 import {networkInterfaces} from 'node:os';
 import {isIP} from 'node:net';
 import {randomBytes,timingSafeEqual} from 'node:crypto';
+import {PC_MODELS} from '../pc-client.js';
+export {PC_MODELS};
 
 const DEFAULT_CONTEXT_TOKENS=8192,MAX_CONTEXT_TOKENS=12288;
 // contextTokens remains the advertised hard ceiling for existing clients.
 // A generation records the smaller or larger context actually requested.
 export const PC_LIMITS=Object.freeze({contextTokens:MAX_CONTEXT_TOKENS,defaultContextTokens:DEFAULT_CONTEXT_TOKENS,maxContextTokens:MAX_CONTEXT_TOKENS,maxOutputTokens:768,maxPromptChars:8000,maxSchemaChars:8192,templateReserve:512,maxRequestBytes:32768});
-export const PC_MODELS=Object.freeze(['qwen3.5:9b','qwen3.5:4b']);
 const OLLAMA='http://127.0.0.1:11434';
 const repositoryRoot=fileURLToPath(new URL('../',import.meta.url));
 const assets=new Set(['index.html','app.js','game.js','action-runtime.js','action-plan.js','action-sources.js','action-contracts.js','request-scope.js','world-affordances.js','world-memory.js','save-store.js','dm-context.js','dm-review.js','narration.js','ai-safety.js','ai-attempt.js','mobile-llm.js','ai-worker.js','ai-benchmark.js','ai-lab.js','ai-lab.html','ai-lab.css','pc-client.js','sw.js','manifest.webmanifest','icon.svg']);
@@ -96,17 +97,18 @@ function generationRequest(body,modelId){
  // Narrative diversity penalties must not bias these constrained decisions.
  const structured=format!==undefined;
  const presencePenalty=structured?0:1.5;
+ const textOnlyGemma=modelId==='gemma4:12b-official-text';
  const options={num_ctx:contextTokens,num_predict:maxTokens,temperature,top_p:0.8,presence_penalty:presencePenalty,
-  ...(structured?{repeat_penalty:1}:{}),...(body.seed!==undefined?{seed:body.seed}:{})};
+  ...(structured?{repeat_penalty:1}:{}),...(textOnlyGemma?{draft_num_predict:0}:{}),...(body.seed!==undefined?{seed:body.seed}:{})};
  return {payload:{model:modelId,messages:messages.map(({role,content})=>({role,content})),stream:false,think:false,truncate:false,shift:false,keep_alive:'5m',options,...(format!==undefined?{format}:{})},
-  appliedGeneration:{maxTokens,temperature,topP:0.8,presencePenalty,...(structured?{repeatPenalty:1}:{}),enableThinking:false,contextTokens,maxPromptChars:PC_LIMITS.maxPromptChars,promptChars,promptBytes,templateReserve:PC_LIMITS.templateReserve,...(body.seed!==undefined?{seed:body.seed}:{})}};
+  appliedGeneration:{maxTokens,temperature,topP:0.8,presencePenalty,...(structured?{repeatPenalty:1}:{}),...(textOnlyGemma?{draftNumPredict:0}:{}),enableThinking:false,contextTokens,maxPromptChars:PC_LIMITS.maxPromptChars,promptChars,promptBytes,templateReserve:PC_LIMITS.templateReserve,...(body.seed!==undefined?{seed:body.seed}:{})}};
 }
 
 // fetchImpl and timeouts are dependency-injection hooks for local unit tests.
 // Requests cannot choose an upstream URL, model, tools, shell or file path.
 export function createPCHost(options={}){
  const modelId=options.modelId??PC_MODELS[0];
- if(!PC_MODELS.includes(modelId))throw new TypeError('Unsupported PC model. Choose qwen3.5:9b or qwen3.5:4b.');
+ if(!PC_MODELS.includes(modelId))throw new TypeError('Unsupported PC model. Choose one of: '+PC_MODELS.join(', ')+'.');
  const lan=options.lan===true;
  const bindAddress=lan?'0.0.0.0':'127.0.0.1';
  const port=options.port??8787;
@@ -256,7 +258,7 @@ async function main(){
   else if(args[i]==='--model')options.modelId=args[++i];
   else if(args[i]==='--dist')options.root=path.join(repositoryRoot,'dist');
   else if(args[i]==='--port')options.port=Number(args[++i]);
-  else if(args[i]==='--help'){process.stdout.write('node pc-host/server.mjs [--lan] [--pull] [--model qwen3.5:9b|qwen3.5:4b] [--dist] [--port 8787]\nWithout --lan only this PC can connect. --pull downloads missing local weights once.\n');return;}
+  else if(args[i]==='--help'){process.stdout.write('node pc-host/server.mjs [--lan] [--pull] [--model '+PC_MODELS.join('|')+'] [--dist] [--port 8787]\nWithout --lan only this PC can connect. --pull downloads missing local weights once. The official-text tag is a separately provisioned development package.\n');return;}
   else throw new Error('Unknown option: '+args[i]);
  }
  const host=createPCHost(options);

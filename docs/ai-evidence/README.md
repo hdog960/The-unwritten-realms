@@ -14,6 +14,10 @@ The later [frozen v0.8.2 browser evaluation](holistic-browser-v082-analysis.2026
 
 These are tests of a particular backend, prompt, quantization and generation configuration. They do not establish an intrinsic ceiling for a model family, do not measure broad intelligence, and do not qualify Safari, WebGPU, WebLLM or any iPhone.
 
+The [v0.8.3 source-protocol evaluation](action-source-v2-analysis.2026-12-11.md) completed eight real planner calls: two fulfilled requests, one useful method-limit explanation and five unanswered requests. Every raw output, exact evaluated source and distinction between engine errors, model interpretation and guarded effects is preserved. All calls stopped normally; no retries or rerolls occurred. The separate [larger thinking-budget attempt](grounding-budget4096-analysis.2026-12-11.md) failed at transport without a captured final answer and has no semantic verdict.
+
+The subsequent [official Qwen configuration comparison](qwen35-official-config-analysis.2026-12-11.md) verified a different serving path but byte-identical rendered prompt text. Neither of its two known requests was fulfilled, so configuration alignment alone did not solve the target-selection problem. The [Gemma 12B registration checkpoint](gemma12b-registration-analysis.2026-12-11.md) preserves exact weight/metadata provenance and declared omissions; zero loads or generations occurred at that registration checkpoint. Its future evaluations must remain separate from those metadata checks.
+
 ## What was executed
 
 The primary comparison uses the same public 12-case development suite from `ai-benchmark.js`: six structured intent cases, five factual/dialogue answers, and one arrival description. Two additional prose probes ask about shooting the chain and finding three noncombat approaches after the slab has already been lowered. The latter are recorded separately and do not affect the 12-case lexical score.

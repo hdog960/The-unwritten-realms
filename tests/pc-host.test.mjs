@@ -212,7 +212,8 @@ test('full v2 source schema with eight clauses and ten carried items reaches Oll
  assert.equal(state.inventory.length,10);
  const raw='I inspect the hoist; I check the chain; I listen; I study the slab; I look around; I check my sword; I observe the ravine; I study the bridge';
  const context=actionContext(state,raw),format=actionPlanFormat(context),schema=JSON.parse(format.schema);
- assert.equal(context.sourceClauses.length,8);assert.ok(format.schema.length>4096);assert.ok(format.schema.length<=8192);
+ assert.equal(context.sourceClauses.length,8);assert.ok(format.schema.length<=8192);
+ assert.equal(schema.properties.clauses.required.length,8,'Every source remains represented even when the turn exceeds the four-step bound');
  const messages=buildActionPlanPrompt(raw,context);
  const result=await fixture.request('/api/dm/generate',{method:'POST',token,body:{messages,maxTokens:512,temperature:0,responseFormat:format}});
  assert.equal(result.status,200);const sent=fixture.calls.filter(call=>call.url.endsWith('/api/chat')).at(-1).payload;
@@ -272,6 +273,17 @@ test('the smaller PC model is selected explicitly and reported without a silent 
  const result=await fixture.request('/api/dm/generate',{method:'POST',token,body:prompt('Inspect.')});const data=await result.json();
  assert.equal(result.status,200);assert.equal(data.modelId,'qwen3.5:4b');
  assert.equal(fixture.calls.find(call=>call.url.endsWith('/api/chat')).payload.model,'qwen3.5:4b');
+});
+test('the development formatter comparison retains its distinct explicit package identity',async t=>{
+ for(const modelId of ['qwen3.5:9b-official-text','gemma4:12b-official-text']){
+  const fixture=await setup(t,{modelId});const token=await fixture.pair();
+  const result=await fixture.request('/api/dm/generate',{method:'POST',token,body:prompt('Inspect.')});const data=await result.json();
+  assert.equal(result.status,200);assert.equal(data.modelId,modelId);
+  const native=fixture.calls.find(call=>call.url.endsWith('/api/chat')).payload;
+  assert.equal(native.model,modelId);
+  if(modelId.startsWith('gemma4:')){assert.equal(native.options.draft_num_predict,0);assert.equal(data.appliedGeneration.draftNumPredict,0);}
+  else assert.equal(native.options.draft_num_predict,undefined);
+ }
 });
 test('a mismatched model or tool-call reply cannot masquerade as a valid DM answer',async t=>{
  let chatCount=0;

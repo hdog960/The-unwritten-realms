@@ -1,4 +1,4 @@
-import { newGame, loadGame, applyAction, applyActionPlan, actionContext, actionPlanNeedsConfirmation, describeActionPlan, promptFor, prompts, SCENES, questStatus, recap, visibleSceneDetails, sceneKnowledge, canonicalActionForProposal } from "./game.js";
+import { newGame, loadGame, applyAction, applyActionPlan, actionContext, actionPlanNeedsConfirmation, needsActionInterpretation, describeActionPlan, promptFor, prompts, SCENES, questStatus, recap, visibleSceneDetails, sceneKnowledge, canonicalActionForProposal } from "./game.js";
 import { inspectNarration } from "./narration.js";
 import {detectInterruptedAttempt,beginAttempt,updateAttempt,endAttempt,suspendAttempt} from "./ai-attempt.js";
 import {buildInterpretationPrompt,parseInterpretation,interpretationFormat} from "./dm-context.js";
@@ -35,7 +35,7 @@ let requestId = 0;
 let pcInfo=null,checkingHost=true,pageActive=true,discoveryEpoch=0,pcConnectionEpoch=0;
 const pcClient=createPCClient();
 const aiAttemptStore=storage;
-const AI_BUILD="v0.8.3";
+const AI_BUILD="v0.8.4";
 let retryAllowed=true;
 let loadWatchdog = null;
 const LOAD_STALL_MS = 120000;
@@ -175,7 +175,7 @@ function startAI(){
   armLoadWatchdog();
   setAIStatus("Preparing your 360M narrator… First use downloads model files; later launches reuse the browser cache.");
   try{
-    worker=new Worker("./ai-worker.js?v=083",{type:"module"});
+    worker=new Worker("./ai-worker.js?v=084",{type:"module"});
     const activeWorker=worker;
     worker.onmessageerror=()=>{if(worker===activeWorker)disableAI("WORKER-02: Narrator message failed. Your adventure is saved.");};
     worker.onerror=event=>{if(worker===activeWorker)disableAI("WORKER-03: "+String(event?.message||"Narrator worker failed").slice(0,150));};
@@ -271,9 +271,8 @@ async function takeAction(raw,options={}) {
   // Free text gets a contextual action plan before the legacy adapter can
   // silently execute just one part. Authored suggestions and validated ordinary
   // perception/posture already have a complete deterministic interpretation.
-  const protectedIntent=['question','cancelled','statement','promise','conditional','memory','ambiguous','unsupported'].includes(result.intent?.kind);
-  const needsPCPlan=pcInfo&&!result.plan&&!protectedIntent&&!prompts(state).includes(action);
-  if((result.freeform||needsPCPlan)&&ready&&!options.confirmedProposal){
+  const needsPlan=needsActionInterpretation(result,{pcConnected:!!pcInfo,authoredSuggestion:prompts(state).includes(action)});
+  if(needsPlan&&ready&&!options.confirmedProposal){
     setAIStatus("Checking what you mean…");
     try{
       if(pcInfo){

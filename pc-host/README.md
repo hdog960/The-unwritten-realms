@@ -20,7 +20,7 @@ You do not need to reinstall Node.js or Ollama, and the existing model download 
 2. In the old **The Unwritten Realms — PC host** window, press **Ctrl+C** to stop that copy.
 3. Extract the complete new development ZIP into a new folder. Keep its files together; do not launch the old shortcut.
 4. Open the new game folder, then its **pc-host** folder, and double-click **Start-PC.cmd** there. Leave Ollama running as before.
-5. Open or refresh the printed PC network address in Safari, and enter the new pairing code. The footer and narrator status should identify **v0.8.3**.
+5. Open or refresh the printed PC network address in Safari, and enter the new pairing code. The footer and narrator status should identify **v0.8.4**.
 
 Using the same PC address and port keeps the same browser save origin. If the network address changes, import your exported save at the new address. The public GitHub Pages shortcut is a separate game address and does not become the PC development build merely because the host is running.
 
@@ -101,3 +101,7 @@ The host requests `truncate: false`, `shift: false` and `think: false`; an over-
 Requests time out after three minutes. Cancelling the browser request aborts the corresponding Ollama request. Only one generation runs at a time; another receives a busy error. Errors use `{ "error": "Explanation", "code": "STABLE_CODE" }` without internal stack traces. The game validates state changes and prose formatting; its formatting check does not establish the factual truth of generated prose.
 
 The bridge follows Ollama's official [chat API](https://docs.ollama.com/api/chat), [installed-model API](https://docs.ollama.com/api/tags), [running-model API](https://docs.ollama.com/api/ps) and [model-pull API](https://docs.ollama.com/api/pull). Installed model tags can change when manually updated, so the game also records the observed digest and Ollama version for qualification runs.
+
+### Separately provisioned development packages
+
+The host and browser now share the same exact model allowlist. `qwen3.5:9b-official-text` and `gemma4:12b-official-text` are explicitly named local development derivatives for reproducible evaluation. They are not public registry tags to pull, automatic replacements, or qualified defaults. Their content-addressed creation recipes and differences from official bundles are preserved in `docs/ai-evidence`. The Gemma derivative omits draft weights, so the host sends `draft_num_predict: 0` and records that setting. Normal startup still selects `qwen3.5:9b`.

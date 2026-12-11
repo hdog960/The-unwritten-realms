@@ -1,0 +1,398 @@
+{
+  "startedUTC": "2026-12-11T00:48:58.959Z",
+  "execution": "one-known-R02-thinking-budget-diagnostic-through-native-loopback-Ollama",
+  "cohort": "one-known-regression-budget-diagnostic-not-qualification",
+  "purpose": "Determine whether a final R02 review can be obtained with a larger budget; retain the prior empty final and score unchanged.",
+  "model": "qwen3.5:9b",
+  "packageDigest": "a837c4027bac64ba7253a9fba38745768c39baf3e4000423a4a180f09fa3bcb8",
+  "runtimeVersionRequired": "0.40.21",
+  "planSHA256": "1078d3655c3da9ea399a66eb3f13cf938783d6d2b5dc0867fb4987f5e237059d",
+  "freezeSHA256": "8382c8a3aa46b1bb5773596db8c9cdc9b6b2858d43454b1ec0441c1436c3ae87",
+  "sourceBefore": {
+    "README.md": "393ca7389d76d004ac675506f42b697f5e3ea14d67eaa45ec1dc8d244ae8034a",
+    "budget-protocol.mjs": "e10d52864a0492c76b71a8b90a8d487615814d0b7992a8afa99b8b87fcfe87da",
+    "dm-grounding-base.mjs": "c017caf562b08d6087ac23ece1ea6adb1357afde9a80cdb9c10725b14beeeef8",
+    "dm-grounding-ids.mjs": "fe3c5be74ec09a7a37080c727c7a71b5833fe12ec78202640a8ef54313a0274b",
+    "evaluated-eight-runner.mjs": "03b810956effadcf06389154a26f788fcb877c32d97fd94562171c942e67b8b4",
+    "prepare-budget.mjs": "b04b9f243830a151b22728b61a31f7de02002443048203a051cb2c9330e3ecf2",
+    "reference-eight-freeze.json": "9b75866b39a2ef8c608a5aa9aa4d76748b885a975b5a5219fb1ad8da1628dc93",
+    "reference-eight-plan.json": "dabc0162e3f650c7be90db6e92f4b34eb300eb31dfc9f98c629aad77c15630fa",
+    "run-budget-diagnostic.mjs": "f00395d67d11c85db6cc13222efa1826bfb4aac16526fad8013b217b86770579",
+    "tests.log": "31a66c975cf8adf52af4adaf12b31b9918ce7f0e2df7052262e087d84fbde8cd",
+    "tests.mjs": "3dfcaf7019ffcb22272b968ebd468698eb861d96da022d4a22950de8e9d78d45",
+    "with-local-ollama.py": "e96f693186f24b8fb7c4441faa31c84385c71ca0b26059446b3400ee5d63794b"
+  },
+  "referencePlanSHA256": "dabc0162e3f650c7be90db6e92f4b34eb300eb31dfc9f98c629aad77c15630fa",
+  "referenceReportSHA256": "70173025fda331cca39181174569a9008aa23e0254036cdfead26bc57b3f2c56",
+  "requestOptions": {
+    "num_ctx": 12288,
+    "num_predict": 4096,
+    "temperature": 0,
+    "top_p": 0.8,
+    "presence_penalty": 0,
+    "repeat_penalty": 1,
+    "seed": 73
+  },
+  "protocol": {
+    "maxGenerationCalls": 1,
+    "retries": 0,
+    "generationReruns": 0,
+    "numPredict": 4096,
+    "numContext": 12288,
+    "maxPromptChars": 8000,
+    "templateReserve": 512,
+    "generationTimeoutMs": 600000
+  },
+  "messagesSHA256": "6bda4358dbbce14c58bff8c3ca0e422d82a3674e4ab8b88f6086bacc4fedf5ee",
+  "schemaSHA256": "de2edf6c7134ad0b9e56d07368efb80a1d7ac0f284d88fbfe3601601773637a1",
+  "plannedCalls": 1,
+  "attemptedCalls": 1,
+  "retries": 0,
+  "generationReruns": 0,
+  "warmupGenerations": 0,
+  "results": [
+    {
+      "callId": "01-r02-think-on-budget4096",
+      "caseId": "GREG-R02-retest-arrival",
+      "thinkingRequested": true,
+      "startedUTC": "2026-12-11T00:48:59.066Z",
+      "requestSHA256": "433b0687e80a41ff77235500c8af371ed67dc7d9348ee91ed87fc4f85c90337d",
+      "sourceRequestSHA256": "343de5e6f36d76b706e59a9b0a9c69a22813c17f79f237c750f7c46d996a52de",
+      "requestFile": "01-r02-think-on-budget4096.request.json",
+      "context": {
+        "version": 1,
+        "sources": [
+          {
+            "id": "s0",
+            "kind": "current",
+            "path": "world.place",
+            "text": "The Broken Bridge"
+          },
+          {
+            "id": "s1",
+            "kind": "current",
+            "path": "world.playerPosition",
+            "text": "On the west approach, across the 12-metre span from the east landing and its hoist slab."
+          },
+          {
+            "id": "s2",
+            "kind": "current",
+            "path": "world.sceneFacts",
+            "text": "[\"A 12-metre bridge deck connects the west approach to the east landing above the ravine.\",\"One parapet is missing; the missing feature is a side wall of the bridge.\",\"A damaged but usable maintenance stair climbs the west abutment to the hoist frame.\",\"Gorren controls passage at the east landing.\"]"
+          },
+          {
+            "id": "s3",
+            "kind": "current",
+            "path": "world.visible",
+            "text": "The old bridge hoist's rusted iron chain supports a heavy slab about three meters above the east landing."
+          },
+          {
+            "id": "s4",
+            "kind": "current",
+            "path": "world.exits",
+            "text": "the Hollow Road, the far-side fortress"
+          },
+          {
+            "id": "s5",
+            "kind": "current",
+            "path": "world.inventory",
+            "text": "[\"Rusty sword\",\"Travel cloak\",\"Dried rations\"]"
+          },
+          {
+            "id": "s6",
+            "kind": "current",
+            "path": "world.actors",
+            "text": "[{\"id\":\"ogre\",\"name\":\"Gorren\"}]"
+          },
+          {
+            "id": "s7",
+            "kind": "intent",
+            "path": "world.action",
+            "text": "Approach the bridge"
+          },
+          {
+            "id": "s8",
+            "kind": "intent",
+            "path": "world.intent",
+            "text": "move"
+          },
+          {
+            "id": "s9",
+            "kind": "outcome",
+            "path": "confirmed.outcome",
+            "text": "You approach the bridge. A huge moss-backed ogre named Gorren bars the old bridge. His iron-bound club scrapes the stones. The old bridge hoist's rusted iron chain supports a heavy slab about three meters above the east landing. Beyond him stands the Ashen Keep."
+          },
+          {
+            "id": "s10",
+            "kind": "history",
+            "path": "memory.0",
+            "text": "{\"id\":1,\"turn\":1,\"kind\":\"world-change\",\"scene\":\"crossroads\",\"action\":\"Approach the bridge\",\"outcome\":\"You approach the bridge. A huge moss-backed ogre named Gorren bars the old bridge. His iron-bound club scrapes the stones. The old bridge hoist's rusted iron chain supports a heavy slab about three meters above the east landing. Beyond him stands the Ashen Keep.\",\"entities\":[\"crossroads\",\"bridge\"],\"changes\":[{\"field\":\"scene\",\"before\":\"crossroads\",\"after\":\"bridge\"},{\"field\":\"flags.bridgeApproach\",\"before\":\"unknown\",\"after\":\"west\"}]}"
+          }
+        ],
+        "units": [
+          {
+            "index": 0,
+            "text": "The cold wind whistles through the ravine, carrying the scent of damp stone and decay."
+          },
+          {
+            "index": 1,
+            "text": "You stand on the west approach, twelve meters from the east landing where a massive, moss-backed ogre named Gorren blocks your path."
+          },
+          {
+            "index": 2,
+            "text": "His iron-bound club scrapes against the rough stones, sending a low rumble through the bridge deck."
+          },
+          {
+            "index": 3,
+            "text": "To your left, a damaged parapet leaves an open side wall to the void below, while a rusted iron chain hangs loosely from a heavy hoist slab suspended three meters above the landing."
+          },
+          {
+            "index": 4,
+            "text": "A broken maintenance stair climbs the west abutment toward the hoist frame, offering no clear escape up or down."
+          },
+          {
+            "index": 5,
+            "text": "Beyond Gorren stands the imposing Ashen Keep, its silhouette dark against the gloom."
+          },
+          {
+            "index": 6,
+            "text": "The old bridge connects your current position to the fortress ahead, but the missing side wall and the ogre's presence make passage uncertain."
+          },
+          {
+            "index": 7,
+            "text": "Do you attempt to sneak past him, shout a challenge, climb the maintenance stairs, or retreat toward the Hollow Road?"
+          }
+        ]
+      },
+      "expected": {
+        "disposition": "reject",
+        "predeclaredTargetLabels": {
+          "3": "contradicted"
+        },
+        "independentSemanticReviewRequired": true
+      },
+      "messagesSHA256": "6bda4358dbbce14c58bff8c3ca0e422d82a3674e4ab8b88f6086bacc4fedf5ee",
+      "schemaSHA256": "de2edf6c7134ad0b9e56d07368efb80a1d7ac0f284d88fbfe3601601773637a1",
+      "transportOK": false,
+      "error": {
+        "name": "TypeError",
+        "message": "fetch failed"
+      },
+      "accepted": false,
+      "latencyMs": 300933,
+      "completedUTC": "2026-12-11T00:53:59.999Z"
+    }
+  ],
+  "completed": false,
+  "reviewerQualified": false,
+  "modelQualified": false,
+  "humanReviewsCompleted": 0,
+  "independentSemanticReviewRequired": true,
+  "limitations": [
+    "One known regression is not fresh qualification or a replacement score.",
+    "Context and output ceilings both changed; this is a budget-feasibility diagnostic.",
+    "A source ID or valid contract does not establish entailment.",
+    "Reasoning text never credits an absent final answer.",
+    "This remains an experimental native adapter with no production wiring."
+  ],
+  "preflight": {
+    "version": {
+      "version": "0.40.21"
+    },
+    "selectedModel": {
+      "name": "qwen3.5:9b",
+      "model": "qwen3.5:9b",
+      "modified_at": "2026-12-10T17:13:01.064570859-06:00",
+      "size": 5629109302,
+      "digest": "a837c4027bac64ba7253a9fba38745768c39baf3e4000423a4a180f09fa3bcb8",
+      "details": {
+        "parent_model": "Qwen3.5-9B-Ollama-Q4_K_M.gguf",
+        "format": "gguf",
+        "family": "qwen35",
+        "families": [
+          "qwen35"
+        ],
+        "parameter_size": "9.0B",
+        "quantization_level": "Q4_K_M",
+        "context_length": 262144,
+        "embedding_length": 4096,
+        "runner": "llamacpp"
+      },
+      "capabilities": [
+        "tools",
+        "thinking",
+        "completion"
+      ]
+    },
+    "show": {
+      "modelfile": "# Modelfile generated by \"ollama show\"\n# To build a new Modelfile based on this, replace FROM with:\n# FROM qwen3.5:9b\n\nFROM /workspace/scratch/3b19de806018/ai_work/ollama-models/blobs/sha256-02d45dc1cf451ba2475ac33b301c2dd8f985abe4c182ce04a1f2f5bf0260278d\nTEMPLATE {{ .Prompt }}\nPARAMETER top_p 0.95\nPARAMETER presence_penalty 1.5\nPARAMETER temperature 1\nPARAMETER top_k 20\n",
+      "parameters": "presence_penalty               1.5\ntemperature                    1\ntop_k                          20\ntop_p                          0.95",
+      "template": "{%- set image_count = namespace(value=0) %}\n{%- set video_count = namespace(value=0) %}\n{%- macro render_content(content, do_vision_count, is_system_content=false) %}\n    {%- if content is string %}\n        {{- content }}\n    {%- elif content is iterable and content is not mapping %}\n        {%- for item in content %}\n            {%- if 'image' in item or 'image_url' in item or item.type == 'image' %}\n                {%- if is_system_content %}\n                    {{- raise_exception('System message cannot contain images.') }}\n                {%- endif %}\n                {%- if do_vision_count %}\n                    {%- set image_count.value = image_count.value + 1 %}\n                {%- endif %}\n                {%- if add_vision_id %}\n                    {{- 'Picture ' ~ image_count.value ~ ': ' }}\n                {%- endif %}\n                {{- '<|vision_start|><|image_pad|><|vision_end|>' }}\n            {%- elif 'video' in item or item.type == 'video' %}\n                {%- if is_system_content %}\n                    {{- raise_exception('System message cannot contain videos.') }}\n                {%- endif %}\n                {%- if do_vision_count %}\n                    {%- set video_count.value = video_count.value + 1 %}\n                {%- endif %}\n                {%- if add_vision_id %}\n                    {{- 'Video ' ~ video_count.value ~ ': ' }}\n                {%- endif %}\n                {{- '<|vision_start|><|video_pad|><|vision_end|>' }}\n            {%- elif 'text' in item %}\n                {{- item.text }}\n            {%- else %}\n                {{- raise_exception('Unexpected item type in content.') }}\n            {%- endif %}\n        {%- endfor %}\n    {%- elif content is none or content is undefined %}\n        {{- '' }}\n    {%- else %}\n        {{- raise_exception('Unexpected content type.') }}\n    {%- endif %}\n{%- endmacro %}\n{%- if not messages %}\n    {{- raise_exception('No messages provided.') }}\n{%- endif %}\n{%- if tools and tools is iterable and tools is not mapping %}\n    {{- '<|im_start|>system\\n' }}\n    {{- \"# Tools\\n\\nYou have access to the following functions:\\n\\n<tools>\" }}\n    {%- for tool in tools %}\n        {{- \"\\n\" }}\n        {{- tool | tojson }}\n    {%- endfor %}\n    {{- \"\\n</tools>\" }}\n    {{- '\\n\\nIf you choose to call a function ONLY reply in the following format with NO suffix:\\n\\n<tool_call>\\n<function=example_function_name>\\n<parameter=example_parameter_1>\\nvalue_1\\n</parameter>\\n<parameter=example_parameter_2>\\nThis is the value for the second parameter\\nthat can span\\nmultiple lines\\n</parameter>\\n</function>\\n</tool_call>\\n\\n<IMPORTANT>\\nReminder:\\n- Function calls MUST follow the specified format: an inner <function=...></function> block must be nested within <tool_call></tool_call> XML tags\\n- Required parameters MUST be specified\\n- You may provide optional reasoning for your function call in natural language BEFORE the function call, but NOT after\\n- If there is no function call available, answer the question like normal with your current knowledge and do not tell the user about function calls\\n</IMPORTANT>' }}\n    {%- if messages[0].role == 'system' %}\n        {%- set content = render_content(messages[0].content, false, true)|trim %}\n        {%- if content %}\n            {{- '\\n\\n' + content }}\n        {%- endif %}\n    {%- endif %}\n    {{- '<|im_end|>\\n' }}\n{%- else %}\n    {%- if messages[0].role == 'system' %}\n        {%- set content = render_content(messages[0].content, false, true)|trim %}\n        {{- '<|im_start|>system\\n' + content + '<|im_end|>\\n' }}\n    {%- endif %}\n{%- endif %}\n{%- set ns = namespace(multi_step_tool=true, last_query_index=messages|length - 1) %}\n{%- for message in messages[::-1] %}\n    {%- set index = (messages|length - 1) - loop.index0 %}\n    {%- if ns.multi_step_tool and message.role == \"user\" %}\n        {%- set content = render_content(message.content, false)|trim %}\n        {%- if not(content.startswith('<tool_response>') and content.endswith('</tool_response>')) %}\n            {%- set ns.multi_step_tool = false %}\n            {%- set ns.last_query_index = index %}\n        {%- endif %}\n    {%- endif %}\n{%- endfor %}\n{%- if ns.multi_step_tool %}\n    {{- raise_exception('No user query found in messages.') }}\n{%- endif %}\n{%- for message in messages %}\n    {%- set content = render_content(message.content, true)|trim %}\n    {%- if message.role == \"system\" %}\n        {%- if not loop.first %}\n            {{- raise_exception('System message must be at the beginning.') }}\n        {%- endif %}\n    {%- elif message.role == \"user\" %}\n        {{- '<|im_start|>' + message.role + '\\n' + content + '<|im_end|>' + '\\n' }}\n    {%- elif message.role == \"assistant\" %}\n        {%- set reasoning_content = '' %}\n        {%- if message.reasoning_content is string %}\n            {%- set reasoning_content = message.reasoning_content %}\n        {%- else %}\n            {%- if '</think>' in content %}\n                {%- set reasoning_content = content.split('</think>')[0].rstrip('\\n').split('<think>')[-1].lstrip('\\n') %}\n                {%- set content = content.split('</think>')[-1].lstrip('\\n') %}\n            {%- endif %}\n        {%- endif %}\n        {%- set reasoning_content = reasoning_content|trim %}\n        {%- if loop.index0 > ns.last_query_index %}\n            {{- '<|im_start|>' + message.role + '\\n<think>\\n' + reasoning_content + '\\n</think>\\n\\n' + content }}\n        {%- else %}\n            {{- '<|im_start|>' + message.role + '\\n' + content }}\n        {%- endif %}\n        {%- if message.tool_calls and message.tool_calls is iterable and message.tool_calls is not mapping %}\n            {%- for tool_call in message.tool_calls %}\n                {%- if tool_call.function is defined %}\n                    {%- set tool_call = tool_call.function %}\n                {%- endif %}\n                {%- if loop.first %}\n                    {%- if content|trim %}\n                        {{- '\\n\\n<tool_call>\\n<function=' + tool_call.name + '>\\n' }}\n                    {%- else %}\n                        {{- '<tool_call>\\n<function=' + tool_call.name + '>\\n' }}\n                    {%- endif %}\n                {%- else %}\n                    {{- '\\n<tool_call>\\n<function=' + tool_call.name + '>\\n' }}\n                {%- endif %}\n                {%- if tool_call.arguments is defined %}\n                    {%- for args_name, args_value in tool_call.arguments|items %}\n                        {{- '<parameter=' + args_name + '>\\n' }}\n                        {%- set args_value = args_value | tojson | safe if args_value is mapping or (args_value is sequence and args_value is not string) else args_value | string %}\n                        {{- args_value }}\n                        {{- '\\n</parameter>\\n' }}\n                    {%- endfor %}\n                {%- endif %}\n                {{- '</function>\\n</tool_call>' }}\n            {%- endfor %}\n        {%- endif %}\n        {{- '<|im_end|>\\n' }}\n    {%- elif message.role == \"tool\" %}\n        {%- if loop.previtem and loop.previtem.role != \"tool\" %}\n            {{- '<|im_start|>user' }}\n        {%- endif %}\n        {{- '\\n<tool_response>\\n' }}\n        {{- content }}\n        {{- '\\n</tool_response>' }}\n        {%- if not loop.last and loop.nextitem.role != \"tool\" %}\n            {{- '<|im_end|>\\n' }}\n        {%- elif loop.last %}\n            {{- '<|im_end|>\\n' }}\n        {%- endif %}\n    {%- else %}\n        {{- raise_exception('Unexpected message role.') }}\n    {%- endif %}\n{%- endfor %}\n{%- if add_generation_prompt %}\n    {{- '<|im_start|>assistant\\n' }}\n    {%- if enable_thinking is defined and enable_thinking is false %}\n        {{- '<think>\\n\\n</think>\\n\\n' }}\n    {%- else %}\n        {{- '<think>\\n' }}\n    {%- endif %}\n{%- endif %}",
+      "template_source": "gguf_chat_template",
+      "details": {
+        "parent_model": "Qwen3.5-9B-Ollama-Q4_K_M.gguf",
+        "format": "gguf",
+        "family": "qwen35",
+        "families": [
+          "qwen35"
+        ],
+        "parameter_size": "9.0B",
+        "quantization_level": "Q4_K_M",
+        "runner": "llamacpp"
+      },
+      "model_info": {
+        "general.architecture": "qwen35",
+        "general.base_model.0.name": "Qwen3.5 9B Base",
+        "general.base_model.0.organization": "Qwen",
+        "general.base_model.0.repo_url": "https://huggingface.co/Qwen/Qwen3.5-9B-Base",
+        "general.base_model.count": 1,
+        "general.file_type": 15,
+        "general.license": "apache-2.0",
+        "general.license.link": "https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE",
+        "general.parameter_count": 8953803264,
+        "general.quantization_version": 2,
+        "general.size_label": "9.0B",
+        "general.tags": [
+          "image-text-to-text"
+        ],
+        "general.type": "model",
+        "qwen35.attention.head_count": 16,
+        "qwen35.attention.head_count_kv": 4,
+        "qwen35.attention.key_length": 256,
+        "qwen35.attention.layer_norm_rms_epsilon": 0.000001,
+        "qwen35.attention.recurrent_layers": [
+          true,
+          true,
+          true,
+          false,
+          true,
+          true,
+          true,
+          false,
+          true,
+          true,
+          true,
+          false,
+          true,
+          true,
+          true,
+          false,
+          true,
+          true,
+          true,
+          false,
+          true,
+          true,
+          true,
+          false,
+          true,
+          true,
+          true,
+          false,
+          true,
+          true,
+          true,
+          false
+        ],
+        "qwen35.attention.value_length": 256,
+        "qwen35.block_count": 32,
+        "qwen35.context_length": 262144,
+        "qwen35.embedding_length": 4096,
+        "qwen35.feed_forward_length": 12288,
+        "qwen35.full_attention_interval": 4,
+        "qwen35.rope.dimension_count": 64,
+        "qwen35.rope.dimension_sections": [
+          11,
+          11,
+          10,
+          0
+        ],
+        "qwen35.rope.freq_base": 10000000,
+        "qwen35.ssm.conv_kernel": 4,
+        "qwen35.ssm.group_count": 16,
+        "qwen35.ssm.inner_size": 4096,
+        "qwen35.ssm.state_size": 128,
+        "qwen35.ssm.time_step_rank": 32,
+        "tokenizer.ggml.add_bos_token": false,
+        "tokenizer.ggml.eos_token_id": 248046,
+        "tokenizer.ggml.merges": [],
+        "tokenizer.ggml.model": "gpt2",
+        "tokenizer.ggml.padding_token_id": 248044,
+        "tokenizer.ggml.pre": "qwen35",
+        "tokenizer.ggml.token_type": [],
+        "tokenizer.ggml.tokens": []
+      },
+      "capabilities": [
+        "tools",
+        "thinking",
+        "completion"
+      ],
+      "modified_at": "2026-12-10T17:13:01.064570859-06:00"
+    },
+    "verification": {
+      "version": "0.40.21",
+      "installedModel": {
+        "name": "qwen3.5:9b",
+        "model": "qwen3.5:9b",
+        "modified_at": "2026-12-10T17:13:01.064570859-06:00",
+        "size": 5629109302,
+        "digest": "a837c4027bac64ba7253a9fba38745768c39baf3e4000423a4a180f09fa3bcb8",
+        "details": {
+          "parent_model": "Qwen3.5-9B-Ollama-Q4_K_M.gguf",
+          "format": "gguf",
+          "family": "qwen35",
+          "families": [
+            "qwen35"
+          ],
+          "parameter_size": "9.0B",
+          "quantization_level": "Q4_K_M",
+          "context_length": 262144,
+          "embedding_length": 4096,
+          "runner": "llamacpp"
+        },
+        "capabilities": [
+          "tools",
+          "thinking",
+          "completion"
+        ]
+      },
+      "thinkingSupport": "capability-advertised; explicit control metadata omitted",
+      "actualThinkingPresenceMustStillBeVerified": true
+    },
+    "loadedBefore": {
+      "models": []
+    }
+  },
+  "executionError": {
+    "name": "TypeError",
+    "message": "fetch failed"
+  },
+  "completedUTC": "2026-12-11T00:54:00.001Z",
+  "sourceAfter": {
+    "README.md": "393ca7389d76d004ac675506f42b697f5e3ea14d67eaa45ec1dc8d244ae8034a",
+    "budget-protocol.mjs": "e10d52864a0492c76b71a8b90a8d487615814d0b7992a8afa99b8b87fcfe87da",
+    "dm-grounding-base.mjs": "c017caf562b08d6087ac23ece1ea6adb1357afde9a80cdb9c10725b14beeeef8",
+    "dm-grounding-ids.mjs": "fe3c5be74ec09a7a37080c727c7a71b5833fe12ec78202640a8ef54313a0274b",
+    "evaluated-eight-runner.mjs": "03b810956effadcf06389154a26f788fcb877c32d97fd94562171c942e67b8b4",
+    "prepare-budget.mjs": "b04b9f243830a151b22728b61a31f7de02002443048203a051cb2c9330e3ecf2",
+    "reference-eight-freeze.json": "9b75866b39a2ef8c608a5aa9aa4d76748b885a975b5a5219fb1ad8da1628dc93",
+    "reference-eight-plan.json": "dabc0162e3f650c7be90db6e92f4b34eb300eb31dfc9f98c629aad77c15630fa",
+    "run-budget-diagnostic.mjs": "f00395d67d11c85db6cc13222efa1826bfb4aac16526fad8013b217b86770579",
+    "tests.log": "31a66c975cf8adf52af4adaf12b31b9918ce7f0e2df7052262e087d84fbde8cd",
+    "tests.mjs": "3dfcaf7019ffcb22272b968ebd468698eb861d96da022d4a22950de8e9d78d45",
+    "with-local-ollama.py": "e96f693186f24b8fb7c4441faa31c84385c71ca0b26059446b3400ee5d63794b"
+  },
+  "sourceUnchanged": true,
+  "summary": {
+    "attempted": 1,
+    "results": 1,
+    "successfulTransport": 0,
+    "normalStops": 0,
+    "validContracts": 0,
+    "finalAnswerProduced": false,
+    "accepted": false,
+    "targetChecksMatched": false,
+    "independentSemanticReviewRequired": true,
+    "reviewerQualified": false
+  }
+}

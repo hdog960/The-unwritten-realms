@@ -1,6 +1,6 @@
 // Language proposes bounded actions; only the game may resolve their effects.
 // This module deliberately has no world-state or model-runtime dependencies.
-import {SOURCE_DISPOSITIONS,validateSourceContext,sourceDispositionOptions,validateSourcePlan} from './action-sources.js';
+import {SOURCE_DISPOSITIONS,validateSourceContext,sourceDispositionOptions,validateSourcePlan,explicitExcludedTargets} from './action-sources.js';
 export const ACTION_PLAN_MODES=Object.freeze(['attempt','question','statement','conditional','cancel','clarify']);
 export const ACTION_PLAN_LIMITS=Object.freeze({maxSteps:4,maxResponseChars:4096,maxSchemaChars:4096,maxSourceSchemaChars:8192,maxCapabilities:64,maxTargets:64,pcPromptChars:8000,browserPromptChars:2600});
 
@@ -51,19 +51,49 @@ function rulesFor(context){
   return {pairs,targets,entities,entityIds};
 }
 
+// The decoder sees only combinations that can already pass the engine's
+// source constraints. This narrows generation; it never grants an action or
+// replaces the authoritative parser and execution checks. Unknown language
+// retains its full public choice set instead of being guessed here.
+function sourceStepGroups(sources,rules){
+  const eligible=sources.filter(source=>sourceDispositionOptions(source).includes('attempt')).map(source=>({
+    id:source.id,families:source.families,excluded:new Set(explicitExcludedTargets(source.text,rules.entities||[]))
+  }));
+  const bySourceSet=new Map();
+  for(const [capability,targets] of rules.pairs){
+    for(const target of targets){
+      const ids=eligible.filter(source=>(!source.families||source.families.includes(capability))&&
+        !source.excluded.has(target)).map(source=>source.id);
+      if(!ids.length)continue;
+      const key=JSON.stringify(ids);
+      if(!bySourceSet.has(key))bySourceSet.set(key,{sources:ids,pairs:new Map()});
+      const pairs=bySourceSet.get(key).pairs;
+      if(!pairs.has(capability))pairs.set(capability,new Set());
+      pairs.get(capability).add(target);
+    }
+  }
+  return [...bySourceSet.values()].flatMap(({sources,pairs})=>allowedGroups(pairs).map(group=>({...group,sources})));
+}
+
 /** Response format accepted by both the PC host and the browser model adapter. */
 export function actionPlanFormat(context){
-  const {pairs,targets}=rulesFor(context);
+  const rules=rulesFor(context),{pairs,targets}=rules;
   if(sourceBound(context)){
     const sources=validateSourceContext(context),ids=sources.map(source=>source.id);
-    const variants=allowedGroups(pairs).map(group=>({type:'object',properties:{source:{type:'string',enum:ids},
+    const groups=sourceStepGroups(sources,rules),eligibleIds=new Set(groups.flatMap(group=>group.sources));
+    const variants=groups.map(group=>({type:'object',properties:{source:{type:'string',enum:group.sources},
       capability:{type:'string',enum:group.capabilities},target:{type:'string',enum:group.targets}},required:['source','capability','target'],additionalProperties:false}));
     const clauseSchema=active=>({type:'object',properties:Object.fromEntries(sources.map(source=>[source.id,{type:'string',enum:sourceDispositionOptions(source).filter(mode=>mode!==(active?'clarify':'attempt'))}])),required:ids,additionalProperties:false});
-    const inactive={type:'object',properties:{version:{type:'integer',const:2},mode:{type:'string',enum:SOURCE_DISPOSITIONS.filter(mode=>mode!=='attempt')},
+    const inactiveModes=SOURCE_DISPOSITIONS.filter(mode=>mode!=='attempt'&&sources.some(source=>sourceDispositionOptions(source).includes(mode)));
+    const inactive={type:'object',properties:{version:{type:'integer',const:2},mode:{type:'string',enum:inactiveModes},
       clauses:clauseSchema(false),steps:{type:'array',minItems:0,maxItems:0}},required:['version','mode','clauses','steps'],additionalProperties:false};
-    const executable=pairs.size&&sources.every(source=>sourceDispositionOptions(source).some(mode=>mode!=='clarify'));
+    const required=sources.filter(source=>sourceDispositionOptions(source).every(mode=>mode==='attempt'||mode==='clarify'));
+    const eligible=sources.filter(source=>eligibleIds.has(source.id));
+    const maxSteps=eligible.every(source=>source.families)?Math.min(ACTION_PLAN_LIMITS.maxSteps,eligible.length):ACTION_PLAN_LIMITS.maxSteps;
+    const executable=variants.length&&required.length<=ACTION_PLAN_LIMITS.maxSteps&&required.every(source=>eligibleIds.has(source.id))&&
+      sources.every(source=>sourceDispositionOptions(source).some(mode=>mode!=='clarify'));
     const active={type:'object',properties:{version:{type:'integer',const:2},mode:{type:'string',const:'attempt'},
-      clauses:clauseSchema(true),steps:{type:'array',minItems:1,maxItems:ACTION_PLAN_LIMITS.maxSteps,items:{oneOf:variants}}},
+      clauses:clauseSchema(true),steps:{type:'array',minItems:1,maxItems:maxSteps,items:{oneOf:variants}}},
       required:['version','mode','clauses','steps'],additionalProperties:false};
     const schema=executable?{oneOf:[active,inactive]}:inactive;
     const serialized=JSON.stringify(schema);
@@ -191,9 +221,13 @@ export function buildActionPlanPrompt(rawInput,context,{profileId='pc',maxPrompt
   const rules=rulesFor(context),facts=publicFacts(context,rules);
   const sources=sourceBound(context)?validateSourceContext(context):null;
   if(sources&&context.sourceText!==rawInput)invalid('source text must equal the original player message.');
-  const base=sources?{source_clauses:sources.map(source=>[source.id,source.text]),current_public_facts:facts}:
-    {player_message:rawInput,current_public_facts:facts};
-  const messages=recent=>[{role:'system',content:sources?SOURCE_SYSTEM:SYSTEM},{role:'user',content:JSON.stringify(recent.length?{...base,recent_canonical:recent}:base)}];
+  const base={player_message:rawInput,current_public_facts:facts};
+  // Put the exact current request after its context. A recent turn must never
+  // occupy the final request position and displace the player's new subject.
+  // Historical v1 replays retain their original packet layout.
+  const messages=recent=>[{role:'system',content:sources?SOURCE_SYSTEM:SYSTEM},{role:'user',content:JSON.stringify(sources?
+    {current_public_facts:facts,...(recent.length?{recent_canonical:recent}:{}),source_clauses:sources.map(source=>[source.id,source.text])}:
+    recent.length?{...base,recent_canonical:recent}:base)}];
   const fits=prompt=>prompt.reduce((size,message)=>size+message.content.length,0)<=limit;
   let result=messages([]);
   if(!fits(result)){
