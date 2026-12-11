@@ -2,11 +2,31 @@
 
 ## Current work and authorization
 
-Continue from `v071-narration-recovery` in [PR #11](https://github.com/hdog960/The-unwritten-realms/pull/11). The active followup is **v0.9.3**. Production `main` remains `2116f597b45cfefe7c7caa986e686dd9891cedb4`; production promotion remains held for the established quality and physical-device gates.
+Continue from `v071-narration-recovery` in [PR #11](https://github.com/hdog960/The-unwritten-realms/pull/11). The active private playtest is **v0.9.4**, runtime commit `a56b9378640aa0ec38a1a14e184d58fe6d7d8dd8`. Production `main` remains `2116f597b45cfefe7c7caa986e686dd9891cedb4`; production promotion remains held for the established quality and physical-device gates.
 
-The user wants functional AI across unfamiliar requests, not a phrase-specific peek repair. Continue implementation, free local inference and qualification without another general permission request. Preserve existing saves and unrelated services. No spending or access approval is the blocker. After useful native qualification, provide a concrete private development playtest on the MSI; physical Safari remains a separate check and must not be inferred from desktop Edge.
+The user wants functional AI across unfamiliar requests, not a phrase-specific peek repair. Continue implementation, free local inference and qualification without another general permission request. Preserve existing saves and unrelated services. The private MSI implementation and playtest are authorized. Public branch publication is a separate concrete blocker: automatic approval review rejected `git push origin HEAD:v071-narration-recovery` because continuing development did not explicitly authorize publishing the new source to a public repository. Do not retry through another tool or device before explicit user approval. Finish and preserve private work; physical Safari remains a separate check and must not be inferred from desktop Edge.
 
-## v0.9.3 question interpretation
+## Current v0.9.4 carried-item checkpoint
+
+The installed runtime is `a56b9378640aa0ec38a1a14e184d58fe6d7d8dd8`, source SHA256 `bc0ceccd9b63d88a1857d5e77feae9d40c8563d754eda02ffbaf82b14f12b884`, with 41 verified runtime files. Runtime/cache identifiers are v0.9.4, query 094 and shell-v30. Existing schema-1 saves and the private browser origin remain unchanged.
+
+Carried items now provide authored inspection facts. The owned charcoal map can be read across scenes without substituting Mara's charts, learning unread tower lore, or moving the player. Ownership-aware restrictions and references share current item identity, including absent possessions, owner pronouns, pack references, and reloads. The reeds obstruction and its cover representation retain their shared contact restriction.
+
+Food admission preserves the complete requested item, owner, method and quantity. Contextual eating proposals no longer pass through a second rigid command parser after validation. The existing finite food effects and post-action housekeeping remain authoritative. Requests to drink unavailable water, take/share/store/drop food, name another owner's meal, or consume a partial quantity cannot silently use a different food. Supported item-transfer recognition cannot become an unrelated conversation or substitute a loan/purchase for the toll. Unsupported operations retain a specific saved explanation.
+
+**Verification:** 834/834 application tests pass with 94 watched files unchanged, and the frozen Windows preparation/build/browser gate passes. The original twelve fresh requests at `a39b272` remain **7 complete / 4 definite failures / 1 uninformative refusal**, across 19 native calls. The separate corrected rerun is **11/12 complete known regressions**, across 16 native calls, zero repairs, zero automatic state failures and zero execution errors. Two food confirmations are automated evaluation confirmations, not actual player approvals. The one remaining strict failure is M01:1: the requested map reading succeeds but is followed by a second observation of the same map, repeating its details. There is no excluded-chart reading, resource change, travel, or unrelated conversation. Do not call this 12/12 or fresh generalization.
+
+The exact corrected copy is installed at `C:\Users\Hunter\Documents\UnwrittenRealms\Playtest-v0.9.4`. The owned v0.9.3 host PID 15480 was verified and replaced; the current v0.9.4 host PID is 3676, using port 8793 and `qwen3.5:9b`. Both new desktop launch shortcuts exist. The existing private address is `http://192.168.1.64:8793/`; the LAN endpoint returns v0.9.4. A fresh Windows Edge browser paired to the installed copy and completed “Examine my sword” with one actual Qwen composition request, zero page errors, unchanged resources and a truthful authored description. User browser storage was not edited. Keep the new pairing code only in the private handoff and private host output, never this repository.
+
+Use [the v0.9.4 analysis and evidence](ai-evidence/v094-pipeline-analysis.md) for exact source hashes, original failures, retest, installation, and limits. The local work is ready for the user to review; the public development branch and public Pages game have not received these commits. No current-source GitHub CI result is claimed.
+
+## Next work
+
+Preserve the installed private build and collect actual playtest failures. The remaining duplicate desire/read interpretation is a documented low-severity issue; future repair should preserve source meaning and avoid repeating this twelve-case cohort as fresh evidence. Do not spend another session rerolling unchanged cases or tuning incidental atmospheric repetition. Continue improving general action understanding and useful answers within the nine-scene proving ground before claiming the intended unrestricted Dungeon Master or complete World Bible.
+
+The final pending approval is permission to publish the tested local commits and evidence to the public `v071-narration-recovery` branch / PR #11. Production promotion remains independently held for its existing quality and physical-device requirements. A public development-branch approval does not authorize claiming those gates have passed.
+
+## Previous v0.9.3 question interpretation
 
 The previous fixed grammar answered known question forms but still failed unfamiliar phrasings. The new PC path keeps existing deterministic answers and adds one batched read-only AI fact-selection request for unresolved questions before saving the turn.
 
@@ -42,7 +62,7 @@ The original independent evaluator prepared 28 unique Qwen turns: all 24 v0.9.2 
 
 The clean frozen candidate must pass the Windows preparation/build/browser gate before native dispatch. Preserve the original requests and responses, plans, question frames, unchanged precommit saves, actual predecessors, confirmations, complete displayed answers and all failures. Review every requested answer component, not just valid JSON or unchanged state. The model sees production inputs, not acceptance criteria. Any failure or incomplete run stays labeled as such.
 
-## Current private playtest checkpoint
+## Previous v0.9.3 private playtest checkpoint
 
 The exact reviewed 40-file runtime is installed at `C:\Users\Hunter\Documents\UnwrittenRealms\Playtest-v0.9.3`. Desktop shortcuts are `Start Unwritten Realms v0.9.3.cmd` and `Play Unwritten Realms v0.9.3.url`. The host uses port 8793, LAN mode and the existing `qwen3.5:9b`; Ollama remains on loopback. The operator supplied the fresh pairing code privately. Do not put codes or session tokens in public evidence.
 
@@ -54,6 +74,6 @@ Next work should begin with the user's actual playtest observations and the curr
 
 The portable local default remains installed `qwen3.5:9b` on the MSI. Gemma's prior CUDA out-of-memory result is preserved in [the v0.9.1 analysis](ai-evidence/v091-pipeline-analysis.md); no further Gemma run is planned. Ollama remains on loopback. A separate private-Wi-Fi game host requires no paid API and can serve a concrete development build.
 
-The useful qualification, desktop launcher, private URL and fresh pairing handoff are now complete. Keep pairing secrets out of public repository evidence. Preserve unrelated live hosts and firewall settings. A separate preview port creates a separate browser save origin; existing adventures can be exported and restored there. Do not claim that the public Pages shortcut automatically becomes the private PC build.
+The useful qualification, desktop launcher, private URL and fresh pairing handoff are now complete. Keep pairing secrets out of public repository evidence. Preserve unrelated live hosts and firewall settings. The v0.9.4 update preserves v0.9.3 port 8793 and its browser save origin. A future different preview port would create a separate origin requiring deliberate save export/restore. Do not claim that the public Pages shortcut automatically becomes the private PC build.
 
 Desktop Edge does not qualify physical iPhone/Safari, Home Screen behavior, interrupted mobile networking, sustained thermal performance, the broader World Bible or unrestricted Dungeon Master prose. Production promotion remains held until its actual conditions are satisfied.

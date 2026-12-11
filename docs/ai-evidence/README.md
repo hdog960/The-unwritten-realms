@@ -1,5 +1,11 @@
 # Real local inference evidence
 
+## v0.9.4 carried items, ownership and consumption
+
+The [v0.9.4 analysis](v094-pipeline-analysis.md) preserves the original twelve fresh turns at `a39b272`: **7 complete, 4 definite failures and 1 uninformative refusal**, across 19 native calls. The corrected source `a56b937` passes **834 application tests**, the frozen Windows gate, and a separate **11/12 complete known-regression evaluation** across 16 native calls without repair or runtime error. The retained strict failure reads the carried map successfully and then redundantly observes it. No forbidden chart, resource, travel or conversation effect occurs. This is a documented private-playtest limitation, not a clean twelve-case result or broad model qualification.
+
+The [archive](v094-full-pipeline-evidence.zip), [member manifest](v094-full-pipeline-evidence.manifest.json) and [verification receipt](v094-full-pipeline-evidence.receipt.json) retain both frozen candidates, both full native reports, independent reviews, the preserved intermediate application failure, final verification, and installed-copy receipts. The exact corrected build is running privately at the existing origin and passed a separately paired real-Qwen browser check. Public branch publication is pending explicit user permission following automatic approval review rejection; production and physical Safari remain held.
+
 ## v0.9.3 useful questions and private playtest
 
 The [v0.9.3 analysis](v093-pipeline-analysis.md) records the new read-only AI question interface and a final **28/28 complete known-regression retest** on `e82a141`, with 51 successful native calls. The original run remains **27/28**, including its explicit-current-state omission. All four original fresh turns passed; the final retest contains zero fresh cases. The exact build passes 787 application tests, Windows application gates and GitHub CI, and is installed as a private MSI playtest with a successful real paired-browser check. Physical Safari and unrestricted DM qualification remain separate.
