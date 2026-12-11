@@ -460,7 +460,10 @@ try {
     assert.equal(pcPlanRequests().length,plansBeforeRepair+2);
     assert.equal(pcPlanQueue.length,0);
     assert.equal(repaired.turn,beforeRepair.turn+1,'Both proposals lead to at most one saved turn');
-    assert.deepEqual(physicalPCState(repaired),physicalPCState(beforeRepair));
+    const expectedRepairState=physicalPCState(beforeRepair);
+    expectedRepairState.flags={...expectedRepairState.flags,focusId:'bridge.chain'};
+    assert.deepEqual(physicalPCState(repaired),expectedRepairState,'Only the requested observation may change the saved focus');
+    assert.match(repaired.history.at(-1).canonical,/chain/);
     assert.ok(JSON.parse(pcPlanRequests().at(-1).messages.at(-1).content).repair);
     assert.ok(repaired.history.at(-1).text.startsWith(repaired.history.at(-1).canonical));
 
