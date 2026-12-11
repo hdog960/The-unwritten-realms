@@ -1,4 +1,4 @@
-# Grounded PC composition — v0.9.0
+# Grounded PC composition — v0.9.1
 
 ## Purpose
 
@@ -37,6 +37,14 @@ The browser-only 360M narration path retains its existing behavior. The AI Lab a
 An eligible rejected preview has no executed steps, completed source, event or saved change apart from the unsaved clarification's turn/history. A valid model clarification, partial completion, physical failure or incomplete transport cannot trigger a repair. If correction still cannot give a useful result, an existing specific engine explanation is preserved. Both attempts remain available in the interpreter's diagnostic result; native evaluations preserve their complete requests and responses.
 
 Consequential proposals still require the player's concrete in-game confirmation before commit. One submission produces at most one committed turn.
+
+## Relevance and presentation in v0.9.1
+
+Completed physical step targets and nouns in their authored outcomes can nominate relevant current public cards. Raw player quotations, reported commands, unfulfilled promises and stale attention do not nominate cards. Authored outcome text is a relevance hint, not a source of new facts or entity binding. The public catalog still supplies every selectable word.
+
+Pure information and memory exchanges have no scene padding or fixed follow-up. A completed observation or read does not append that target's generic catalog card as a second answer. This is a presentation policy, not arbitrary paraphrase equivalence. A whole card already present in the immediately preceding narrator entry is omitted, and the fixed question is unavailable directly after that same fixed question. Prior prose can suppress literal repetition but never supplies current facts. All omissions remain explicit in the optional context metadata.
+
+The UI displays the complete canonical result once when it already begins the composed reply. Browser free-prose replies retain a separate recorded-result block when needed. A valid empty selection explicitly says no extra detail was added; it is never counted as added atmosphere.
 
 ## What must still be measured
 

@@ -5,7 +5,7 @@ export {MAX_SAVE_CHARACTERS} from './world-memory.js';
 import {buildDMPrompt} from './dm-context.js';
 import {getSceneAffordances,getSceneEntity,getActionBinding,currentBellState} from './world-affordances.js';
 import {parseActionPlan} from './action-plan.js';
-import {createSourceClauses,classifySourceForm,isRecallQuestion} from './action-sources.js';
+import {createSourceClauses,classifySourceForm,isRecallQuestion,isDescriptiveContext,sourceClauseContent,outsideQuotes} from './action-sources.js';
 import {resolveActionReference} from './action-references.js';
 import {validateActionRequest,compileTurnConstraints,validateTurnConstraints,normalizeSourcePlacement} from './action-contracts.js';
 import {bindActionSources} from './request-scope.js';
@@ -191,7 +191,7 @@ export function interpretIntent(s,input){
  const formContext={entities:getSceneAffordances(s).entities};
  const form=classifySourceForm(input,formContext);
  if(form==='question'&&isRecallQuestion(input,formContext))return {...record,kind:'memory',question:true};
- if(form==='promise'||form==='statement')return {...record,kind:form,audience:audienceFor(s,input)};
+ if(form==='promise'||form==='statement')return {...record,kind:form,audience:form==='statement'&&isDescriptiveContext(input)?[]:audienceFor(s,input)};
  if(form==='question')return {...record,kind:'question',question:true};
  if(form==='conditional')return {...record,kind:'conditional',clarification:'Your condition has not occurred. Name the action you want to take now; no attack or movement has been committed.'};
  if(form==='cancel')return {...record,kind:'cancelled'};
@@ -362,6 +362,11 @@ const currentInventoryQuestions=[
  /^(?:my )?(?:inventory|equipment|items|gear|belongings|pack|bag|backpack)$/
 ];
 function answerQuestion(s,t){
+ const unquoted=outsideQuotes(t);
+ if(/^(?:if\b|would\b|will\b|do\b|can\b|could\b)/.test(unquoted)&&
+   /\b(?:would|will|do|can|could)\s+you\s+(?:move|take|send|lead)\s+(?:me|us)\b/.test(unquoted)&&
+   /\b(?:if|ask|asked|asking|question|choose|choice|decide|hypothetical)\b/.test(unquoted))
+  return 'I wait for an explicit movement choice. Asking about a route or describing a hypothetical action does not move you. You remain at '+location(s)+'.';
  // Match a complete present-possession question, not a currency keyword in
  // an NPC, historical, hypothetical, price or payment question. Composed
  // turns call this against the state at this source's actual position.
@@ -461,6 +466,7 @@ function resolveIntent(s,intent,sourceText=intent.normalized){
   return topicDialogue(s,sourceText)||answerQuestion(s,t);
  }
  if(['statement','promise'].includes(intent.kind)){
+  if(intent.kind==='statement'&&isDescriptiveContext(sourceText))return 'Your description does not change what is established here.';
   if(!intent.audience?.length)return 'The person you addressed is not present to hear you. Your words have not been delivered, and their content has not become a world event.';
   const audience=intent.audience.map(x=>x==='mara'?'Mara':'Gorren').join(' and ');
   return intent.kind==='promise'?audience+' hears your promise. The exact commitment is recorded as open; saying it does not fulfill it.':audience+' hears your report. Your words are recorded as a claim you made, not proof that the events you described happened.';
@@ -625,7 +631,7 @@ function resolveSpecial(s, t, context) {
     if (/\b(pray|kneel|whisper|sing|hymn)\b/.test(t)) {
       s.flags.bellHeard = true;
       s.flags.bellState = 'silent';
-      return "You kneel near the flooded altar. The bell tolls once, then falls silent. For a moment, moonlight gathers "+(s.flags.chapelRelic?'in the empty reliquary; the charm you took has not returned.':'on the silver charm in the reliquary.');
+      return "You pray near the flooded altar. The bell tolls once, then falls silent. For a moment, moonlight gathers "+(s.flags.chapelRelic?'in the empty reliquary; the charm you took has not returned.':'on the silver charm in the reliquary.');
     }
     if (/\b(bell|tower)\b/.test(t) && gaze) {
       s.flags.bellHeard = true;
@@ -858,13 +864,15 @@ function immediateInput(intent,raw){
   return intent.scoped?intent.scoped.filter(part=>!nonExecutingKinds.has(part.intent.kind)).map(part=>part.text).join('; '):raw;
 }
 
-function recordNonExecutingPlan(previous,raw,plan,{withinTurn=false}={}){
+function recordNonExecutingPlan(previous,raw,plan,{withinTurn=false,semanticText=raw}={}){
   if(plan.mode==='clarify')return plan.version===2?recordClarification(previous,raw,'I need a little more context for that action. '+freeformOutcome(previous,raw),plan):{...rejectedPlan(previous,raw,'I need a little more context for that action. '+freeformOutcome(previous,raw)),plan};
   const state=loadGame(previous),before=materialSnapshot(state);
-  const kind=plan.mode==='cancel'?'cancelled':plan.mode==='question'&&isRecallQuestion(raw,{entities:getSceneAffordances(state).entities})?'memory':plan.mode;
-  const intent={kind,normalized:normalizedInput(raw),question:kind==='question'||kind==='memory',targetIds:mentionedEntities(raw),
-    audience:['statement','promise'].includes(kind)||kind==='question'&&(explicitSpeechRecipients(raw).explicit||/\b(?:ask|talk|speak|discuss|inquire|enquire)\b/i.test(raw))?audienceFor(state,raw):[]};
-  let outcome=kind==='memory'?memoryFor(state,raw).summary:kind==='question'?resolveIntent(state,intent,raw):
+  const questionText=plan.mode==='question'?semanticText:raw;
+  const kind=plan.mode==='cancel'?'cancelled':plan.mode==='question'&&isRecallQuestion(questionText,{entities:getSceneAffordances(state).entities})?'memory':plan.mode;
+  const contextStatement=kind==='statement'&&isDescriptiveContext(raw);
+  const intent={kind,normalized:normalizedInput(questionText),question:kind==='question'||kind==='memory',targetIds:mentionedEntities(raw),
+    audience:!contextStatement&&(['statement','promise'].includes(kind)||kind==='question'&&(explicitSpeechRecipients(raw).explicit||/\b(?:ask|talk|speak|discuss|inquire|enquire)\b/i.test(raw)))?audienceFor(state,raw):[]};
+  let outcome=kind==='memory'?memoryFor(state,questionText).summary:kind==='question'?resolveIntent(state,intent,questionText):
     kind==='conditional'?'You describe a conditional intention. You have not carried out its future action or changed your position.':
     kind==='cancelled'?'You choose not to act on that proposal. Your position, possessions and the scene are unchanged.':
     resolveIntent(state,intent,raw);
@@ -873,7 +881,8 @@ function recordNonExecutingPlan(previous,raw,plan,{withinTurn=false}={}){
   if(withinTurn&&kind==='statement')outcome=resolveIntent(state,intent,raw);
   state.turn++;const event=recordWorldEvent(state,before,intent,raw,outcome,{interpretationSource:'validated non-executing plan'});
   state.history.push({role:'player',text:raw},{role:'narrator',text:outcome,canonical:outcome});state.history=state.history.slice(-60);
-  return {state,action:raw,resolvedAction:raw,previousScene:previous.scene,outcome,freeform:false,intent,event,plan,steps:[],executedSteps:0};
+  return {state,action:raw,resolvedAction:raw,previousScene:previous.scene,outcome,freeform:false,intent,event,plan,steps:[],executedSteps:0,
+    ...(contextStatement?{contextStatement:true}:{})};
 }
 
 function recordClarification(previous,raw,outcome,plan){
@@ -1088,18 +1097,19 @@ function executeSourceTurn(previous,raw,plan,sources,options){
   let state=loadGame(previous),spent={crowns:0,sources:{}},referenceTrail=[];
   const outcomes=[],steps=[],speech=[],clauseResults=[],normalizations=[];
   let stopped=false;
-  for(const source of sources){
+  for(const [sourceIndex,source] of sources.entries()){
     const disposition=plan.clauses[source.id],scene=state.scene;
     if(disposition==='constraint'){
       clauseResults.push({source:source.id,disposition,succeeded:true});
       continue;
     }
     if(disposition!=='attempt'){
-      const result=recordNonExecutingPlan(state,source.text,{mode:disposition,steps:[]},{withinTurn:true});
-      const needsAudience=['statement','promise'].includes(disposition)||disposition==='question'&&explicitSpeechRecipients(source.text).explicit;
+      const result=recordNonExecutingPlan(state,source.text,{mode:disposition,steps:[]},
+        {withinTurn:true,semanticText:sourceClauseContent(source,sources[sourceIndex+1])});
+      const needsAudience=!result.contextStatement&&(['statement','promise'].includes(disposition)||disposition==='question'&&explicitSpeechRecipients(source.text).explicit);
       const delivered=!needsAudience||result.intent.audience?.length>0;
       let conflict=null;
-      const targets=result.intent.audience?.length?result.intent.audience.map(id=>scene+'.'+id):['here'];
+      const targets=result.contextStatement?[]:result.intent.audience?.length?result.intent.audience.map(id=>scene+'.'+id):['here'];
       for(const target of targets){
         const checked=validateTurnConstraints(state,result.state,{source:source.id,capability:target==='here'?'observe':'talk',target},compiled,spent);
         if(!checked.allowed){conflict=checked.reason;break;}
@@ -1108,7 +1118,7 @@ function executeSourceTurn(previous,raw,plan,sources,options){
       if(conflict){outcomes.push(conflict);clauseResults.push({source:source.id,disposition,succeeded:false,outcome:conflict});stopped=true;break;}
       state=result.state;outcomes.push(result.outcome);
       clauseResults.push({source:source.id,disposition,succeeded:delivered,outcome:result.outcome});
-      if(delivered&&['question','statement','promise'].includes(disposition))speech.push({source:source.id,start:source.start,end:source.end,text:source.text,kind:disposition,audience:result.intent.audience||[],scene});
+      if(delivered&&!result.contextStatement&&['question','statement','promise'].includes(disposition))speech.push({source:source.id,start:source.start,end:source.end,text:source.text,kind:disposition,audience:result.intent.audience||[],scene});
       if(!delivered){stopped=true;break;}
       continue;
     }
@@ -1169,7 +1179,7 @@ function deterministicSourcePlan(state,sources){
     // Immutable ranges include the joining words before the next source. They
     // are not part of this operation's vocabulary. Only recognition uses this
     // bounded view; method validation, execution and memory retain exact text.
-    const command=(index<sources.length-1?source.text.replace(/\s+(?:and(?:\s+then)?|then|while|but)\s*$/i,''):source.text)
+    const command=sourceClauseContent(source,sources[index+1])
       .replace(/^(?:and then|then),?\s+/i,'');
     const intent=interpretIntent(preview,source.text),natural=naturalActionPlan(preview,command,intent.kind);
     if(!natural)return null;

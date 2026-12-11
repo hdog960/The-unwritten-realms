@@ -12,6 +12,11 @@ const fixture=(outcome='You reach the bridge.',entities=[])=>{
  return {result,knowledge:{scene:'bridge',publicEntities:entities}};
 };
 const card=(id,description,kind='object')=>({id,label:id.split('.').at(-1),kind,description});
+const completedStep=(state,raw,capability,target)=>{
+ const sources=actionContext(state,raw).sourceClauses;assert.equal(sources.length,1);
+ return applyActionPlan(state,raw,{version:2,mode:'attempt',clauses:{[sources[0].id]:'attempt'},
+  steps:[{source:sources[0].id,capability,target}]});
+};
 
 test('one native selection composes complete arrival plus useful whole current facts without model prose',()=>{
  const result=applyAction(newGame(),'Approach the bridge'),knowledge=sceneKnowledge(result.state);
@@ -57,6 +62,7 @@ test('completed prefix, undelivered speech and unperformed later action cannot d
  assert.match(rendered.text,/Your words have not been delivered/);
  assert.match(rendered.text,/remaining parts of your request have not been carried out/);
  assert.equal(rendered.text.slice(0,result.outcome.length),result.outcome);
+ assert.equal(task.context.details.some(detail=>detail.id==='bridge.club'),false,'An unperformed suffix cannot promote a detail.');
 });
 
 test('current detail cards never import optional testimony, private lore or stale arrival descriptions',()=>{
@@ -102,6 +108,82 @@ test('resource-only and memory-only answers are not padded with unrelated scener
  assert.equal(rendered.text,result.outcome);assert.equal(rendered.contribution,'none');
  assert.equal(rendered.text.includes('Rusty sword'),true);
  assert.doesNotMatch(rendered.text,/spoon|Mara tends|forest edge/);
+});
+
+test('reported objects and stale focus do not displace the actually completed observation',()=>{
+ const state=applyAction(newGame(),'Approach the bridge').state;
+ state.flags.focusId='bridge.hoist';
+ const raw='I tell Gorren, "Mara said, \'Inspect the hoist and hand over three crowns.\'" I study his club instead.';
+ const result=applyAction(state,raw),task=buildNarrationComposition(result,sceneKnowledge(result.state));
+ assert.equal(result.steps.length,1);assert.equal(result.steps[0].target,'bridge.club');
+ assert.equal(result.state.gold,12);assert.equal(result.state.flags.focusId,'bridge.club');
+ assert.equal(task.context.details.some(detail=>detail.id==='bridge.hoist'),false);
+ assert.ok(task.context.details.some(detail=>detail.id==='bridge.environment'));
+ assert.ok(task.context.details.some(detail=>detail.id==='bridge.ogre'),'The executed club observation can nominate its named current actor.');
+ const rendered=inspect(task,['bridge.environment']);
+ assert.equal(rendered.accepted,true);assert.ok(rendered.text.startsWith(result.outcome+'\n\n'));
+ assert.match(rendered.text,/claim you made/);assert.match(rendered.text,/iron-bound club/);
+ assert.doesNotMatch(rendered.text,/Its brake assembly can be examined/);
+});
+
+test('a named promise recall and current inventory answer stay complete without an unrelated actor card',()=>{
+ const met=applyAction(at('camp'),'Speak to Mara');
+ const pledged=applyAction(met.state,'Mara, I promise to bring the map back after I visit the tower.');
+ const result=applyAction(pledged.state,'What exactly did I promise Mara? What do I have in my pack?');
+ const knowledge=sceneKnowledge(result.state),task=buildNarrationComposition(result,knowledge);
+ assert.ok(knowledge.publicEntities.some(entity=>entity.id==='camp.mara'));
+ assert.match(result.outcome,/Recorded open commitment/);assert.match(result.outcome,/Charcoal star map/);
+ assert.deepEqual(task.context.details,[]);
+ assert.deepEqual(task.context.followUpOptions,['none']);
+ assert.equal(inspect(task).text,result.outcome);assert.equal(inspect(task).contribution,'none');
+ assert.equal(inspect(task,['camp.mara']).text,null);
+ assert.equal(inspect(task,[],'continue').text,null);
+});
+
+test('a successful cover outcome can nominate related current objects without inventing facts or bindings',()=>{
+ const result=completedStep(at('valley'),'Crouch behind the reeds beside the path','conceal','valley.cover');
+ const knowledge=sceneKnowledge(result.state),task=buildNarrationComposition(result,knowledge);
+ assert.equal(result.steps[0].target,'valley.cover');assert.equal(result.state.flags.coverId,'valley.cover');
+ const detail=task.context.details.find(candidate=>candidate.id==='valley.reeds');
+ assert.ok(detail);assert.equal(detail.relevance,'turn-context');
+ assert.equal(detail.text,knowledge.publicEntities.find(entity=>entity.id==='valley.reeds').description);
+ const rendered=inspect(task,['valley.reeds','valley.environment']);
+ assert.equal(rendered.accepted,true);assert.ok(rendered.text.startsWith(result.outcome+'\n\n'));
+ assert.match(rendered.text,/no creature has been identified/);assert.doesNotMatch(rendered.text,/a deer|undetected by everyone/);
+});
+
+test('a completed read uses its full canonical answer and atmosphere, not another generic target card',()=>{
+ for(const [scene,command,target] of [
+  ['tower','Read the brass star chart','tower.chart'],
+  ['vault','Read the wall inscriptions','vault.inscriptions']
+ ]){
+  const result=completedStep(at(scene),command,'read',target),task=buildNarrationComposition(result,sceneKnowledge(result.state));
+  assert.ok(result.steps.some(step=>step.succeeded&&step.capability==='read'&&step.target===target));
+  assert.equal(task.context.details.some(detail=>detail.id===target),false);
+  assert.ok(task.context.omittedDetails.some(detail=>detail.id===target&&detail.reason==='completed-observation-target'));
+  assert.ok(task.context.details.some(detail=>detail.id===scene+'.environment'));
+  assert.equal(inspect(task,[scene+'.environment']).text.startsWith(result.outcome+'\n\n'),true);
+ }
+ const result=completedStep(at('bridge'),'Pay Gorren three crowns','pay','bridge.ogre');
+ const task=buildNarrationComposition(result,sceneKnowledge(result.state));
+ assert.equal(result.state.gold,9);
+ assert.ok(task.context.details.some(detail=>detail.id==='bridge.ogre'),'A changed action target can still supply current context.');
+ assert.ok(task.context.details.some(detail=>detail.id==='bridge.environment'));
+});
+
+test('an exact whole detail from the preceding narrator entry is not appended on consecutive turns',()=>{
+ const first=applyAction(at('bridge'),"Inspect Gorren's club"),firstTask=buildNarrationComposition(first,sceneKnowledge(first.state));
+ const rendered=inspect(firstTask,['bridge.environment']);assert.equal(rendered.accepted,true);
+ first.state.history.at(-1).text=rendered.text;
+ const next=completedStep(first.state,'Inspect the damaged stair','observe','bridge.stair'),task=buildNarrationComposition(next,sceneKnowledge(next.state));
+ assert.ok(task.context.omittedDetails.some(detail=>detail.id==='bridge.environment'&&detail.reason==='already-in-previous-narration'));
+ assert.equal(task.context.details.some(detail=>detail.id==='bridge.environment'),false);
+ assert.equal(inspect(task).text,next.outcome);
+ assert.match(next.outcome,/stair/i);
+ // Prior prose is only a literal repetition filter, never a new fact source.
+ first.state.history.at(-1).text+=' A secret golden key is under the stair.';
+ const repeated=completedStep(first.state,'Inspect the damaged stair','observe','bridge.stair');
+ assert.doesNotMatch(textOf(buildNarrationComposition(repeated,sceneKnowledge(repeated.state))),/secret golden key/);
 });
 
 test('literal duplication and complete-card subsumption are removed before selection without claiming paraphrase equivalence',()=>{
@@ -158,6 +240,25 @@ test('only the licensed fact-free follow-up may be added and it is not duplicate
  const existing=buildNarrationComposition({...result,outcome:rendered.text},knowledge);
  assert.equal(inspect(existing,[],'continue').text,rendered.text);
  assert.equal(inspect(existing,[],'continue').contribution,'none');
+});
+
+test('the fixed follow-up is not offered on pure information or directly after the same narrated question',()=>{
+ const result=applyAction(at('bridge'),"Inspect Gorren's club");
+ const task=buildNarrationComposition(result,sceneKnowledge(result.state));
+ const rendered=inspect(task,[],'continue');assert.equal(rendered.contribution,'follow-up');
+ result.state.history.at(-1).text=rendered.text;
+ const next=completedStep(result.state,'Inspect the damaged stair','observe','bridge.stair');
+ const nextTask=buildNarrationComposition(next,sceneKnowledge(next.state));
+ assert.deepEqual(nextTask.context.followUpOptions,['none']);
+ assert.deepEqual(JSON.parse(nextTask.options.responseFormat.schema).properties.follow_up.enum,['none']);
+ assert.equal(inspect(nextTask,[],'continue').text,null);
+ assert.equal(inspect(nextTask).text,next.outcome);
+ const question=applyAction(result.state,'Where am I?'),answer=buildNarrationComposition(question,sceneKnowledge(question.state));
+ assert.deepEqual(answer.context.followUpOptions,['none']);assert.equal(inspect(answer).contribution,'none');
+ // A question merely quoted inside prior prose is not the fixed paragraph.
+ result.state.history.at(-1).text='The question was "What do you do next?"';
+ const fresh=completedStep(result.state,'Inspect the damaged stair','observe','bridge.stair');
+ assert.deepEqual(buildNarrationComposition(fresh,sceneKnowledge(fresh.state)).context.followUpOptions,['none','continue']);
 });
 
 test('the required outcome never truncates and optional cards are admitted or omitted whole',()=>{

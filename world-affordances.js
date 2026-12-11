@@ -474,7 +474,7 @@ function contractFor(state,capability,target,command){
   }else if(capability==='light'){
     method('light_lantern','Ignite the existing signal lantern');setFlag('towerSignal',true,'Light the signal lantern');
   }else if(capability==='pray'){
-    method('pray_at_altar','Kneel and pray at the existing altar');setFlag('bellHeard',true,'Hear the authored response at the altar');
+    method('pray_at_altar','Pray at the existing altar');setFlag('bellHeard',true,'Hear the authored response at the altar');
   }else if(['restore','seal','claim'].includes(capability)){
     method(capability+'_beacon',({restore:'Fit the silver charm and align the rings',seal:'Close the stone rings around the beacon',claim:'Take a shard from the beacon’s heart'})[capability],capability==='restore'?['inventory.silver_moon_charm']:[]);
     need({type:'flag',key:'ending',value:null},'No ending must already be chosen');

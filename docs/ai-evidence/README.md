@@ -355,3 +355,12 @@ The two followup runs use the exact reviewed ten requests on source `7ec9269792f
 ## GitHub publication provenance
 
 The [v0.8.6 publication receipt](github-publication.2026-12-11.json) maps the three locally frozen implementation checkpoints to their published GitHub commits. Publication through the connected GitHub API changes commit metadata and IDs; every implementation Git tree was checked for exact equality. Native reports keep their original local checkpoint identities and unchanged failures. The final 635-test application verification and recorded-output replay apply to the last mapped implementation tree; the subsequent publication commit changes only this index and its provenance receipt and adds no native inference.
+
+
+## v0.9.0 restricted-composition native comparison
+
+The [independent comparison](v090-pipeline-analysis.md) records all sixteen unique gameplay turns per model on frozen commit `c0c57a6cb47e9b99d66f617686e8526b8c7ccd5a`. Both local models made twenty-five native calls; all fifty responses stopped normally. The new composition interface preserved complete outcomes but added repetitive optional text, and the action/source system still blocked supported requests. No model was qualified by this candidate.
+
+The [complete evidence archive](v090-full-pipeline-evidence.zip) contains the frozen source/harness, original and unattempted-scenario continuation reports, all Windows application-gate attempts, source and transfer identities, model ownership/cleanup, independent action/narration reviews, timing statistics and integrity analysis. No gameplay request was rerolled. Qwen's original pairing setup timeout and both cold starts remain separate; Gemma's H05 continuation reused its owned warm model. Sixteen Gemma control executions cover eight unique deterministic cases, not sixteen distinct model judgments.
+
+Archive SHA-256: `81b3d0ee2144f9dc2f3f4447aac60810793c78ff3e8f089b91aeb04c0b72ddda`. Size: 1,167,233 bytes; 132 members, each read back and verified. Integrity analysis passed 1,507 per-segment assertions plus cross-segment checks, without assigning an automatic semantic quality percentage. Later v0.9.1 repairs keep their own verification and do not rescore these originals.

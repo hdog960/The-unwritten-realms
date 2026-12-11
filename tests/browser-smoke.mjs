@@ -8,6 +8,7 @@ import {createPCHost} from '../pc-host/server.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "dist");
 const buildVersion = "v" + JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8")).version;
+const buildCacheKey = buildVersion.slice(1).replaceAll(".", "");
 const types = { ".html":"text/html", ".js":"text/javascript", ".json":"application/json", ".webmanifest":"application/manifest+json", ".svg":"image/svg+xml", ".css":"text/css" };
 const actionAttemptSchema=format=>format?.oneOf?.find(variant=>variant.properties?.mode?.const==='attempt')||format;
 const server=createServer(async (req,res)=>{
@@ -149,7 +150,7 @@ try {
   try {
     const repairPage=await repairContext.newPage();
     let blockModule=true;
-    await repairPage.route("**/app.js?v=090",route=>blockModule?route.abort():route.continue());
+    await repairPage.route("**/app.js?v="+buildCacheKey,route=>blockModule?route.abort():route.continue());
     await repairPage.goto(origin+"/",{waitUntil:"domcontentloaded"});
     assert.ok((await repairPage.locator("#mobile-ai-status").innerText()).startsWith(buildVersion + " · "));
     await repairPage.evaluate(data=>localStorage.setItem("unwritten-realms-save-v1",data),backup);
@@ -158,7 +159,7 @@ try {
     assert.equal(await repairPage.locator("#repair-home-app").isVisible(),true);
     blockModule=false;
     await repairPage.locator("#repair-home-app").click();
-    await repairPage.waitForURL(/app-refresh=081/);
+    await repairPage.waitForURL(url=>url.searchParams.get('app-refresh')===buildCacheKey);
     await repairPage.waitForFunction(()=>document.querySelector("#turn-text")?.textContent==="TURN 2");
     assert.match(await repairPage.locator("#turn-text").innerText(),/TURN 2/);
     assert.equal(await repairPage.evaluate(()=>JSON.parse(localStorage.getItem("unwritten-realms-save-v1")).version),1);
@@ -278,7 +279,8 @@ try {
       const detailSchema=body.format?.properties?.detail_ids;
       const available=detailSchema?.maxItems===0?[]:detailSchema?.items?.enum||[];
       const choice=available.length?[available[0]]:[];
-      const normal={version:1,detail_ids:choice,follow_up:'continue'};
+      const continueAllowed=body.format?.properties?.follow_up?.enum?.includes('continue');
+      const normal={version:1,detail_ids:pcCompositionMode==='empty'?[]:choice,follow_up:pcCompositionMode==='empty'||!continueAllowed?'none':'continue'};
       const composition=pcCompositionMode==='duplicate'?'{"version":1,"detail_ids":[],"detail_ids":[],"follow_up":"none"}':
         pcCompositionMode==='invented'?JSON.stringify({...normal,detail_ids:['invented.dragon']}):
         pcCompositionMode==='free-text'?JSON.stringify({...normal,text:'The slab supports the chain. A silver dragon appears.'}):JSON.stringify(normal);
@@ -313,10 +315,18 @@ try {
     assert.equal(pcRequests[0].options.num_predict,160);
     assert.ok(pcRequests[0].format.properties.detail_ids);
     assert.equal(Object.hasOwn(pcRequests[0].format.properties,'text'),false,'The model has no arbitrary prose output field');
-    assert.match(await p.locator('.confirmed-result').last().innerText(),/chain/);
     const arrived=await p.evaluate(()=>JSON.parse(localStorage.getItem('unwritten-realms-save-v1')).history.at(-1));
     assert.ok(arrived.text.startsWith(arrived.canonical),'All original results remain in their confirmed order');
     assert.ok(arrived.text.endsWith('What do you do next?'));
+    assert.equal(await p.locator('#story .entry.narrator').last().innerText(),arrived.text,'A composed reply displays the complete outcome exactly once');
+    assert.equal(await p.locator('#story .entry.narrator').last().locator('.confirmed-result').count(),0);
+    pcCompositionMode='empty';
+    await p.locator('#action').fill('Examine the chain');await p.locator('#submit').click();
+    await p.waitForFunction(()=>!document.querySelector('#submit')?.disabled);
+    assert.match(await p.locator('#ai-status').innerText(),/no extra detail was added/);
+    const answerOnly=await p.evaluate(()=>JSON.parse(localStorage.getItem('unwritten-realms-save-v1')).history.at(-1));
+    assert.equal(answerOnly.text,answerOnly.canonical,'A valid empty selection keeps the complete result');
+    assert.equal(await p.locator('#story .entry.narrator').last().innerText(),answerOnly.canonical);
     for(const mode of ['invented','truncated','duplicate','free-text']){
       pcCompositionMode=mode;
       const beforeRequests=pcRequests.length;

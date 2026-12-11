@@ -72,6 +72,14 @@ function toolIndex(state,required){
   }
   return aliases;
 }
+function prerequisiteKnowledge(state,contract,phrase,{requireKnown=true}={}){
+  // Knowledge is a typed authored prerequisite, not another material tool.
+  // A player reference cannot create it or excuse an unrelated instrument.
+  if(!contract.prerequisites.some(requirement=>requirement.type==='known_alignment'))return false;
+  const name=nounPhrase(phrase);
+  const alignment=/^(?:(?:known|learned|learnt|recorded)\s+)?(?:ring\s+)?alignment(?:\s+(?:(?:that|which)\s+)?(?:i|we)\s+(?:(?:just|already|previously)\s+)?(?:learned|learnt|know))?$/.test(name);
+  return alignment&&(!requireKnown||!!(state.flags?.alignmentLearned||state.flags?.towerLore||state.flags?.hunterMap));
+}
 function toolConflict(state,contract,text,positive){
   const required=new Set(contract.method.toolIds);
   // Missing tools are separately rejected by authoritative prerequisites.
@@ -80,9 +88,10 @@ function toolConflict(state,contract,text,positive){
   if(!required.size&&!contract.prerequisites.some(p=>p.type==='inventory_kind'))return false;
   const aliases=toolIndex(state,required);
   const matchesRequired=phrase=>[...(aliases.get(nounPhrase(phrase))||[])].some(id=>required.has(id));
-  for(const match of text.matchAll(/\b(?:without|not|never|do not|don't|will not|won't)\s+(?:(?:using|use|touching|touch|drawing|draw|carrying|carry)\s+)?([^,;.!?]*?)(?=[,;.!?]|\b(?:but|instead|then|while)\b|$)/g)){
+  for(const match of text.matchAll(/\b(?:without|not|never|do not|don't|will not|won't)\s+(?:(?:using|use|touching|touch|drawing|draw|carrying|carry|knowing|know|remembering|remember)\s+)?([^,;.!?]*?)(?=[,;.!?]|\b(?:but|instead|then|while)\b|$)/g)){
     // "without dropping it" is not a prohibition on using the blade.
-    for(const phrase of match[1].split(/\s+(?:and|or)\s+/))if(matchesRequired(phrase))return true;
+    for(const phrase of match[1].split(/\s+(?:and|or)\s+/))
+      if(matchesRequired(phrase)||prerequisiteKnowledge(state,contract,phrase,{requireKnown:false}))return true;
   }
   if(/\b(?:unarmed|barehanded|bare-handed|by hand)\b/.test(positive))return true;
   const manner=/^(?:(?:great|utmost|extreme|extra)\s+)?(?:care|caution|confidence|precision|patience|force|difficulty|determination|all my strength)$/;
@@ -91,7 +100,8 @@ function toolConflict(state,contract,text,positive){
     if(!phrase||manner.test(phrase))continue;
     // Compare complete noun phrases, not substrings: an unknown "black blade"
     // must not be confused with the rusty sword merely because it says blade.
-    for(const part of phrase.split(/\s+and\s+/))if(!matchesRequired(part))return true;
+    for(const part of phrase.split(/\s+and\s+/))
+      if(!matchesRequired(part)&&!prerequisiteKnowledge(state,contract,part))return true;
   }
   return false;
 }
@@ -166,9 +176,13 @@ export function validateActionRequest(state,sourceText,plan){
   const text=clean(unquoted(sourceText)),positive=positiveText(text),movement=movementConstraint(state,text);
   for(const step of plan.steps){
     if(['conceal','crouch'].includes(step?.capability)){
-      const targets=explicitCoverTargets(sourceText,{entities:getSceneAffordances(state).entities});
-      if(targets.length&&(step.capability==='crouch'||!targets.includes(step.target)))
-        return denied('The requested placement is behind a different public cover. Changing posture alone or choosing other cover does not carry out that request; your position has not changed.');
+      const entities=getSceneAffordances(state).entities,targets=explicitCoverTargets(sourceText,{entities});
+      if(targets.length&&(step.capability==='crouch'||!targets.includes(step.target))){
+        const requested=targets.map(id=>entities.find(entity=>entity.id===id)?.label||id).join(' or ');
+        return denied(step.capability==='crouch'?
+          'Changing posture alone does not establish the requested placement behind '+requested+'. Taking cover there requires the conceal interaction, which establishes crouched cover. Your position has not changed.':
+          'The requested placement is behind '+requested+', not the proposed cover. That different placement has not been carried out; your position has not changed.');
+      }
     }
     if(['observe','peek','listen','read'].includes(step?.capability)){
       const catalog=getSceneAffordances(state),target=step.target==='here'?state.scene+'.scene':step.target;
@@ -225,6 +239,10 @@ function catalogRestrictionTargets(entities,phrase,{exact=true,allowRoutes=false
   }
   const longest=Math.max(0,...matches.map(match=>match.length));
   return [...new Set(matches.filter(match=>match.length===longest).map(match=>match.id))];
+}
+function excludedTargets(entities,rule){
+  return rule.targetKind==='route'?entities.filter(entity=>entity.visible&&entity.kind==='route').map(entity=>entity.id):
+    catalogRestrictionTargets(entities,rule.name,{allowRoutes:true});
 }
 function restrictionCover(entities,coverId,name){
   const covers=entities.filter(entity=>entity.visible!==false&&entity.kind==='cover');
@@ -285,7 +303,8 @@ function operationRestriction(step,rule,contract){
   if(rule.type==='forbidPosture'&&POSTURES[step.capability]===rule.posture)
     return 'That action adopts the posture you explicitly refused, including when it is part of entering cover.';
   if(rule.type==='excludeTarget'){
-    const involved=rule.targetIds.includes(target)||contract?.method.toolIds.some(id=>rule.targetIds.includes(id));
+    const involved=rule.targetKind==='route'&&(target.startsWith('route.')||step.capability==='move'||contract?.movement.mode==='travel')||
+      rule.targetIds.includes(target)||contract?.method.toolIds.some(id=>rule.targetIds.includes(id));
     if(involved&&(rule.attention||!NONCONTACT.has(step.capability)))
       return rule.attention?'You asked to leave that target alone; this step would interact with it.':
         'You asked not to touch or manipulate that target; this step uses it physically. Looking and listening remain possible.';
@@ -391,8 +410,8 @@ export function planningRestrictionsFor(context){
         }
         if(rule.type==='posture'&&scope.kind==='turn'&&context.posture!==rule.posture)continue;
         if(rule.type==='excludeTarget'){
-          rule.targetIds=catalogRestrictionTargets(entities,rule.name);
-          if(!rule.targetIds.length)continue;
+          rule.targetIds=excludedTargets(entities,rule);
+          if(!rule.targetIds.length&&rule.targetKind!=='route')continue;
         }
         if(['maxSpend','minimumGold'].includes(rule.type)&&(!Number.isFinite(rule.amount)||rule.amount<0||rule.amount>9999))continue;
         rules.push(rule);
@@ -411,7 +430,8 @@ export function planningRestrictionsFor(context){
       rule.type==='location'?{stay:rule.scene||'current location at this step',...(rule.stationary?{stationary:true}:{})}:
       rule.type==='cover'?{preserveCover:rule.coverId}:rule.type==='posture'?{preservePosture:rule.posture}:
       rule.type==='forbidPosture'?{doNotAdoptPosture:rule.posture}:
-      rule.type==='excludeTarget'?{[rule.attention?'leaveAlone':'doNotTouch']:rule.targetIds}:
+      rule.type==='excludeTarget'?rule.targetKind==='route'?{[rule.attention?'leaveRoutesAlone':'doNotTouchRoutes']:true}:
+        {[rule.attention?'leaveAlone':'doNotTouch']:rule.targetIds}:
       {forbid:rule.capabilities,...(rule.targetIds.length?{targets:rule.targetIds}:{})})];
     results.push({source:candidate.id,restrictions:descriptions,forbidden});
   }
@@ -473,8 +493,8 @@ export function compileTurnConstraints(initial,raw,sources,plan){
       if(spec.type==='posture'&&scope.kind==='turn'&&initial.flags?.posture!==spec.posture)
         return constraintFailure('That posture is not your recorded starting posture; remaining in it cannot establish it retroactively.');
       if(spec.type==='excludeTarget'){
-        rule.targetIds=restrictionTargets(initial,spec.name);
-        if(!rule.targetIds.length)return constraintFailure('The object in your restriction is not uniquely established here. It has not been silently substituted with another target.');
+        rule.targetIds=excludedTargets(getSceneAffordances(initial).entities,spec);
+        if(!rule.targetIds.length&&spec.targetKind!=='route')return constraintFailure('The object in your restriction is not uniquely established here. It has not been silently substituted with another target.');
       }
       if(['maxSpend','minimumGold'].includes(spec.type)&&(!Number.isFinite(spec.amount)||spec.amount<0||spec.amount>9999))
         return constraintFailure('That monetary restriction is outside the supported crown range.');

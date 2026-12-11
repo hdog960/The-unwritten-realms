@@ -35,7 +35,7 @@ let requestId = 0;
 let pcInfo=null,checkingHost=true,pageActive=true,discoveryEpoch=0,pcConnectionEpoch=0;
 const pcClient=createPCClient();
 const aiAttemptStore=storage;
-const AI_BUILD="v0.9.0";
+const AI_BUILD="v0.9.1";
 let retryAllowed=true;
 let loadWatchdog = null;
 const LOAD_STALL_MS = 120000;
@@ -91,7 +91,7 @@ function render() {
   const story = el("story");
   story.replaceChildren(...state.history.map(m => {
     const entry=textNode("div","entry "+m.role,m.text);
-    if(m.role==="narrator"&&m.canonical&&m.text!==m.canonical){
+    if(m.role==="narrator"&&m.canonical&&m.text!==m.canonical&&!m.text.startsWith(m.canonical+"\n\n")){
       entry.append(textNode("div","confirmed-result","What happened: "+m.canonical));
     }
     return entry;
@@ -175,7 +175,7 @@ function startAI(){
   armLoadWatchdog();
   setAIStatus("Preparing your 360M narrator… First use downloads model files; later launches reuse the browser cache.");
   try{
-    worker=new Worker("./ai-worker.js?v=090",{type:"module"});
+    worker=new Worker("./ai-worker.js?v=091",{type:"module"});
     const activeWorker=worker;
     worker.onmessageerror=()=>{if(worker===activeWorker)disableAI("WORKER-02: Narrator message failed. Your adventure is saved.");};
     worker.onerror=event=>{if(worker===activeWorker)disableAI("WORKER-03: "+String(event?.message||"Narrator worker failed").slice(0,150));};
@@ -351,7 +351,11 @@ async function takeAction(raw,options={}) {
         const narrated=structuredClone(state);
         const last = narrated.history[narrated.history.length - 1];
         if (last && last.role === "narrator") last.text = readable;
-        if(commitState(narrated))setAIStatus("Narration complete. The recorded result remains beneath the description.");
+        if(commitState(narrated))setAIStatus(pcInfo
+          ?checked.contribution==='none'
+            ?"Narration complete. Your recorded result is shown; no extra detail was added."
+            :"Narration complete. Every recorded answer and action remains intact."
+          :"Narration complete. The recorded result remains beneath the description.");
         else setAIStatus("The action is saved. Extra narration could not be saved; the recorded result is shown.",true);
        } else {
         el("narrator-diagnostic").textContent="Draft withheld: "+rejectionReason;

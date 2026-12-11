@@ -1,38 +1,44 @@
 # Unwritten Realms AI continuation — December 11, 2026
 
-## Current work
+## Current candidate and authorization
 
-Continue from the latest `v071-narration-recovery` branch in [PR #11](https://github.com/hdog960/The-unwritten-realms/pull/11). The active runtime candidate is **v0.9.0**, with 726 passing application tests. Its exact source freeze and real-model cohort are being prepared. Production `main` remains `2116f597b45cfefe7c7caa986e686dd9891cedb4`; promotion is authorized after the actual quality gates pass.
+Continue from `v071-narration-recovery` in [PR #11](https://github.com/hdog960/The-unwritten-realms/pull/11). The active candidate is **v0.9.1**, with **743 application tests passing** and 82 source/test files unchanged during the run. Its separate frozen Windows/native checks are next. Production `main` remains `2116f597b45cfefe7c7caa986e686dd9891cedb4`; promotion is authorized only after the actual quality gates pass.
 
-The user explicitly wants a functional AI across unfamiliar requests, not a one-phrase peek repair. The game remains free local inference. Continue implementation and evaluation without asking for another general permission to work.
+The user wants a functional AI across unfamiliar requests, not another one-phrase repair. Continue implementation, free local inference and qualification without asking for another general permission to work. Preserve the existing live host, model service and saves during isolated evaluation. No spending or access approval is the blocker.
 
-## New architecture
+## Implemented v0.9.1 repairs
 
-`dm-composition.js` replaces the PC draft-plus-review loop with one ≤160-token typed selection. The AI selects relevant current public detail IDs; the renderer retains every complete canonical answer/action in order, adds whole authored detail text and optionally a fixed fact-free question. It writes no arbitrary prose. Empty selections are valid but do not establish useful added atmosphere. The public browser's existing 360M path and raw AI Lab remain separate. See [the full design and limits](AI_COMPOSITION.md).
+- Route-taking is distinguished from taking items and specialized take-look/take-cover idioms.
+- Present action-to-information sequences have separate sources; questions use the actual post-action state.
+- Collective route restrictions preserve their ordinary/whole-turn scope instead of failing as an unknown singular object.
+- Neutral descriptive context neither creates facts nor requires an absent NPC to hear it.
+- Semantic question matching removes only known external source separators; exact saved source ranges remain unchanged.
+- Actual learned alignment can accompany the required physical charm; unknown, missing and prohibited tools/knowledge remain blocked.
+- Hypothetical movement gets a direct nonexecution answer; prayer text matches its existing posture-neutral state effect.
+- Incomplete crouching feedback names the requested public cover and the missing conceal effect. No rejected plan is silently upgraded.
+- Optional narration cards are grounded in completed targets and their authored outcomes, excluding raw quoted mentions and stale focus. Exact previous cards, redundant observation target cards and repetitive generic follow-ups are omitted as explicit presentation policies.
+- The UI displays a composed canonical outcome once and correctly labels a valid empty selection. Version/cache are v0.9.1/shell-v27; startup repair uses the current version key.
 
-`action-interpreter.js` permits one correction after a normally stopped parse/admission failure with no executed step, completed source, event or material change. It preserves the exact request, rejected reply, feedback and schema. Physical failures and partial/completed effects cannot trigger a retry. A failed correction retains the first specific engine explanation. Consequential actions still require confirmation.
+Independent review cleared the scoped action and composition changes. The new completion suite passed 11 cases within 195 affected source/contract/planning/recall tests; composition passed 20 focused tests. The full integrated result is 743/743. The [verification receipt](ai-evidence/v091-node-verification.json) records exact bytes. A first integrated run's stale startup-version test expectation is preserved outside the final passing receipt.
 
-The engine also reduces only an adjacent, same-source crouch-self plus conceal at explicitly named cover to the single authored conceal operation. The original proposal and normalization record remain available. Attached standing/no-crouch constraints remain enforced, including conceal's posture effect. This is a narrow equivalence, not general atomic multi-step rollback.
+## Preserved v0.9.0 native baseline
 
-## Verification already complete
+Frozen source `c0c57a6cb47e9b99d66f617686e8526b8c7ccd5a` passed its Windows preparation/build/browser gate. Its native comparison then attempted sixteen unique turns per model: six prior regressions and ten fresh turns. Qwen and Gemma made twenty-five native calls each, all HTTP 200 and normal stop. Their actual medians were about 2.49 and 3.88 seconds per observed turn, including instrumentation; composition-only medians were 636 and 998 ms.
 
-- **726 application tests pass**, with all 79 hashed source/test files unchanged during the integrated run.
-- Composer, planner repair, root integration and final posture-scope changes received bounded independent review.
-- The real PC host accepts the new composition schema; deployment and cache lists include both new modules.
-- Composition respects the 4,096-character save limit, including actual round trips at and near the boundary.
+This did not qualify the candidate. Qwen failed cover placement and the dependent sheltered observation; both models encountered deterministic travel, branch and restoration blockers. Direct inventory/procedural answers were incomplete, and useful detail selection was weaker than schema validity. The UI repeated complete canonical outcomes. All original outputs, actual predecessors, repairs, failures, controls and cleanup remain in the [native comparison and archive](ai-evidence/v090-pipeline-analysis.md). No later test rescored those responses.
 
-The prior v0.8.9 application checkpoint and native v0.8.8 results remain preserved under their original source identities. No old native output is rescored as a v0.9.0 success.
+Qwen's original ninth-context pairing wait timed out before H05. Only its previously unattempted two turns were continued. Gemma deliberately used eight-scenario and one-scenario segments, retaining its model warm between them. The exact pairing HTTP error was not captured; the eight-attempts/minute host limit is a source/timing inference. Neither source nor harness was modified between models. Both model caches were unloaded after their owned work; unrelated services and the live game were preserved.
 
-## Immediate next work
+## Immediate qualification sequence
 
-Freeze the new 16-turn varied-scene cohort (known regressions separate from fresh wording), eight deterministic composition controls, and exact source/export/harness hashes. Run the production Windows browser application gate and then actual planner/repair/composition calls through the real PC bridge on the MSI. Maximum native budget is 48 calls per model. Preserve original and repair requests, actual predecessor saves, context/schema equality and every failure. No manual quality rerolls.
+Freeze the v0.9.1 commit and construct the independently prepared cohort against that exact clean source. It contains all sixteen unchanged v0.9.0 requests as known regressions plus four private fresh turns in two threads. The model-wide ceiling is sixty native calls across both segments: initial planner, at most one eligible production repair, and one composition. No manual quality rerolls or replacement predecessors.
 
-Measure useful original intent, missing or extra actions, first-pass versus repaired plans, accepted composition with useful detail versus answer-only/follow-up-only output, invalid selection fallback, material errors in displayed text and response latency. Renderer correctness does not fix an accepted wrong plan or inaccurate authored facts. The old same-model reviewer scores are historical and do not apply to the new output language.
+Use the runner's existing case selection for segment one `N01,N02,N03,N04,H01,H02,H03,H04` and segment two `H05,J01,J02`. This avoids nine independent pairing attempts within one minute without changing the production host limit. Eight known deterministic composition controls may execute in both segments; count only eight unique controls and report duplicate executions separately. They make zero native calls and do not score model judgment.
 
-After this cohort, repair concrete failures or qualify the supported proving-ground path from actual evidence. Physical iPhone/Safari play and sustained interaction remain outstanding. The full World Bible, expanded skills/combat/campaign and exploration map remain later content work.
+Run the final frozen Windows application gate before native execution. Preserve every original and repair request, actual selected plan, full outcome, composition contribution, latency and source/fixture identity. Judge complete intended actions AND useful answers; valid JSON, safe rejection, renderer fidelity and state-only expectations do not establish fulfillment. Physical iPhone/Safari and sustained interaction remain separate gates. After useful qualification, make a concrete private development build available for the user's playtest while keeping production promotion tied to its established conditions.
 
-## Operational boundaries
+## Runtime boundaries
 
-The PC default remains `qwen3.5:9b`; `gemma4:12b-official-text` is an installed explicit evaluation candidate. No paid service or model-setting change has been introduced. Preserve the existing live host, model service and saves; evaluation uses isolated hosts and browser contexts.
+PC narration remains AI-selected assembly of authored current facts, not arbitrary generated prose. It preserves complete canonical outcomes verbatim within the 4,096-character saved-history boundary. The planner's one repair never repeats partial or completed effects, physical failures, valid clarification or incomplete transport. Newly interpreted consequential plans still need concrete in-game confirmation.
 
-Run `npm test`, `npm run build` and `node tests/browser-smoke.mjs` for the application gates. The browser runner accepts `UNWRITTEN_CHROMIUM_PATH` for installed Edge. Exact runtime/source identities and results belong in [the evidence index](ai-evidence/README.md) and [release status](AI_RELEASE_STATUS.md).
+The portable PC default remains `qwen3.5:9b`; `gemma4:12b-official-text` is an installed explicit MSI candidate. Both are free local packages, not cloud APIs. The public browser's 360M path and raw AI Lab remain separate. The complete World Bible, broader content and unconstrained Dungeon Master narration are not established by this bounded proving ground.

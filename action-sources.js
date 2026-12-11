@@ -130,12 +130,20 @@ function unresolvedPrefixedCompound(raw){
   }
   return false;
 }
+function takesRoute(head){
+  // In "take the narrow trail into ...", the direct object names a route.
+  // Stop at its first relation: a branch from a trail or a map of a road is
+  // still an item, and a route word inside a later phrase cannot rebind it.
+  const object=/^take\s+(.+?)(?=\s+(?:and|or|but|then|while|to|into|onto|from|of|off|on|at|in|with|for|along|towards?|through|past|under|over|by|beside|near|behind|above|below|between|beyond|around|next to|within|inside|outside)\b|[,;.!?]|$)/.exec(head)?.[1];
+  return !!object&&/^(?:(?:the|a|an|this|that|these|those)\s+)?(?:[a-z-]+\s+){0,4}(?:paths?|trails?|roads?|routes?|stairs|stairways?|staircases?|passages?)$/.test(object);
+}
 function families(raw,{entities=[]}={}){
   const head=commandHead(raw);
   // An unresolved or coordinated duration activity is not literal payment or
   // item taking. Keep its full compound choice set for contextual planning.
   if(DURATION_ACTIVITY.test(head)||unresolvedPrefixedCompound(raw))return null;
-  const family=HEAD_FAMILIES.find(([pattern])=>pattern.test(head))?.[1]||null;
+  const explicit=HEAD_FAMILIES.find(([pattern])=>pattern.test(head))?.[1]||null;
+  const family=explicit?.includes('take')&&takesRoute(head)?['move']:explicit;
   // A posture-only operation would omit the explicitly requested placement.
   // Use the public cover catalog, not scene-specific sentence aliases. The
   // conceal operation establishes obstruction, never successful invisibility.
@@ -192,6 +200,10 @@ function constraintHead(raw){
     .replace(/^(staying|remaining|keeping|retaining|leaving)\b/,word=>({staying:'stay',remaining:'remain',keeping:'keep',retaining:'retain',leaving:'leave'})[word])
     .replace(/[.!?]+$/,'').trim();
 }
+function excludedTarget(name,attention){
+  return {type:'excludeTarget',name,attention,
+    ...(/^(?:(?:all|any|the|these|those|known|available|current)\s+)*(?:paths|trails|roads|routes|exits|passages)$/.test(name)?{targetKind:'route'}:{})};
+}
 function parseConstraintFragment(raw){
   const text=constraintHead(raw);let match;
   if(/^(?:stay|remain)\s+(?:here|put|still|where i am|in (?:this|the same) (?:room|place|location))$/.test(text))
@@ -223,10 +235,10 @@ function parseConstraintFragment(raw){
     // action, rather than naming an object called "charm to unlock it".
     const purpose=match[1].match(/\s+to\s+(.+)$/);
     if(purpose&&families(purpose[1]))return null;
-    return {type:'excludeTarget',name:match[1],attention:false};
+    return excludedTarget(match[1],false);
   }
   if((match=text.match(/^(?:leave|keep)\s+(.+?)\s+(alone|untouched|undisturbed)$/)))
-    return {type:'excludeTarget',name:match[1],attention:match[2]==='alone'};
+    return excludedTarget(match[1],match[2]==='alone');
   return null;
 }
 export function sourceConstraints(raw,{entities=[]}={}){
@@ -302,6 +314,16 @@ function recallHead(head){
 }
 
 export function isRecallQuestion(raw,{entities=[]}={}){return recallHead(sourceHead(raw,entities));}
+
+export function isDescriptiveContext(raw){
+  // A neutral description is player-supplied context, not delivered speech or
+  // authority to establish a fact. Do not remove a vocative or speech verb.
+  let text=normalized(outsideQuotes(raw)).replace(/^(?:and then|then),?\s+/,'');
+  text=presentCommandPrefix(text).text;
+  if(/\?$/.test(text))return false;
+  return /^(?:there|it|this|that)\s+(?:is|are)\s+\S/.test(text)||
+    /^(?:the|a|an|this|that|these|those)\s+[^,;.!?]+?\s+(?:is|are)\s+\S/.test(text);
+}
 
 function reportedCommandBoundary(raw,{entities=[]}={}){
   const masked=outsideQuotes(raw);
@@ -397,6 +419,7 @@ function sourceForm(raw,{entities=[]}={},includeConstraints=true){
     /^(?:i|we)\s+(?:will\b|(?:decide|choose)\s+to\b)/.test(head)&&/\b(?:later|tomorrow|next time|eventually|after|once|when|until)\b/.test(head)&&! /\bnow\b/.test(head)||
     /\b(?:if|unless)\b/.test(head)&&! /\b(?:look|peek|peer|inspect|check|observe|examine|study)\b.*\b(?:to see|to check) if\b/.test(head))return 'conditional';
   if(/^when\b/.test(head))return 'question';
+  if(isDescriptiveContext(raw))return reportedCommandBoundary(raw,{entities})?'clarify':'statement';
   // Quoted commands need an unquoted, explicit primary action to authorize a
   // physical step. A reported voice or inscription is statement/clarification.
   if(/["“”]/.test(raw)&&!families(raw))return 'statement';
@@ -471,6 +494,22 @@ function independentQuestionPair(prefix,next,{entities=[]}={}){
   return QUESTION_HEAD.test(after)||/^(?:is|are|was|were|do|does|did|have|has|had|can|could|would|should|will)\s+(?:the|this|that|these|those|my|our|your|his|her|its|their)\s+\S/.test(after);
 }
 
+function independentInformationTail(prefix,next,{entities=[]}={}){
+  if(classifySourceForm(prefix,{entities})||classifySourceForm(next,{entities})!=='question')return false;
+  const head=sourceHead(next,entities);
+  return QUESTION_HEAD.test(head)&&(!!families(prefix,{entities})||independentCommandTail(prefix,{entities}));
+}
+
+/** Semantic view only; immutable source ranges and saved speech stay exact. */
+export function sourceClauseContent(source,next){
+  const text=source.text;
+  if(!next||source.end!==next.start)return text;
+  const suffix=/(?:,\s*(?:(?:and then|then|and|while)\s*)?|;\s*|\s+(?:and then|then|and|while)\s*)$/i.exec(text);
+  // An apparent separator inside an unfinished quote remains quoted data.
+  if(!suffix||outsideQuotes(text).slice(suffix.index)!==suffix[0])return text;
+  return text.slice(0,suffix.index).trimEnd();
+}
+
 /** Nonoverlapping UTF-16 ranges over the exact input accepted by the engine. */
 export function createSourceClauses(raw,{entities=[]}={}){
   if(typeof raw!=='string'||!raw.trim())throw new TypeError('Source text must be a nonempty string.');
@@ -503,7 +542,8 @@ export function createSourceClauses(raw,{entities=[]}={}){
       const leadingRestriction=sourceConstraints(prefix,{entities}).complete&&knownNext;
       const restarted=/^,\s*(?:and\s+)?then\s+$/i.test(match[0])&&independentProtectedSequence(prefix,next,{entities});
       const questions=/^(?:,\s*(?:and\s+)?|\s+and\s+)$/i.test(match[0])&&independentQuestionPair(prefix,next,{entities});
-      if(knownCommands||leadingRestriction||restarted||questions){
+      const information=/^(?:,\s*)?(?:and\s+)?then\s+$/i.test(match[0].trimStart())&&independentInformationTail(prefix,next,{entities});
+      if(knownCommands||leadingRestriction||restarted||questions||information){
         previous=match.index+match[0].length;
         boundaries.push(start+previous);
       }
