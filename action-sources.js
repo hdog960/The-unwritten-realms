@@ -23,16 +23,28 @@ function quotedSource(raw){
   return {masked:chars.join(''),sentenceEnds};
 }
 function outsideQuotes(raw){return quotedSource(raw).masked;}
+const DURATION_ACTIVITY=/^(?:spend|take)\s+(?:(?:a|an|one|some|a few|several|\d+)\s+)?(?:moments?|minutes?|seconds?|time)\s+(?:on\s+)?([a-z]+)ing\b(.*)$/;
 
 function commandHead(raw){
   let text=normalized(outsideQuotes(raw));
   text=text.replace(/^(?:and then|then),?\s+/,'');
+  // A present local aside does not add a second action or a future condition.
+  // Do not strip arbitrary "while"/"when" clauses: their conditions matter.
+  text=text.replace(/^(?:while|as)\s+(?:i(?:'m| am)|we(?:'re| are))\s+(?:here|there)\s*,\s*/,'');
   text=text.replace(/^(?:without|not)\b[^,;]+[,;]\s*/,'');
   text=text.replace(/^please\s+/,'').replace(/^(?:i|we)\s+/,'');
   for(let n=0;n<3;n++)text=text.replace(/^(?:will|try to|attempt to|want to|decide to|choose to|begin to|start to|am going to|please|[a-z]+ly)\s+/,'');
   // In an instrument-first command the infinitive supplies the action family.
   // The original source is retained for the separate tool/method agreement.
   text=text.replace(/^use\s+[^;.!?]+?\s+to\s+(?=[a-z])/,'');
+  // Spending time on a named activity still requests that activity. Recover
+  // only an existing explicit family; unfamiliar gerunds stay unresolved.
+  const duration=DURATION_ACTIVITY.exec(text);
+  if(duration&&!/\b(?:and(?: then)?|then|while|but)\s+(?:(?:[a-z]+ly|also)\s+)*[a-z]+ing\b/.test(duration[2])){
+    const bases=[duration[1],duration[1]+'e',duration[1].replace(/([a-z])\1$/,'$1')];
+    const base=bases.find(word=>HEAD_FAMILIES.some(([pattern])=>pattern.test(word+duration[2])));
+    if(base)text=base+duration[2];
+  }
   return text;
 }
 
@@ -69,12 +81,41 @@ const HEAD_FAMILIES=[
   [/^pray\b/,['pray']],[/^(?:rest|tend my wounds)\b/,['rest']],
   [/^restore\b/,['restore']],[/^seal\b/,['seal']],[/^claim\b/,['claim']]
 ];
-function families(raw){
+const escaped=value=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+function coverPlacementPhrase(raw){
+  const head=commandHead(raw).split(/[,;.!?]|\b(?:and|then|but|while|without|not)\b/)[0];
+  const relation=/\b(?:into|behind|under|within)\s+(.+?)(?=\s+(?:near|by|beside|next to|in front of|beyond|between|among|above|below|across|along|towards?|with|at|of|from|around|facing|watching|holding|inside|outside|in|on|into|behind|under|within)\b|$)/g;
+  for(const match of head.matchAll(relation)){
+    const phrase=match[1].trim();
+    // "Into a crouch" supplies posture, so a following "behind NAME" may
+    // still supply placement. A different first obstruction is not skipped
+    // merely because a known cover is mentioned somewhere farther away.
+    if(/^(?:a\s+)?crouch$/.test(phrase))continue;
+    return phrase;
+  }
+  return null;
+}
+export function explicitCoverTargets(raw,{entities=[]}={}){
+  const phrase=coverPlacementPhrase(raw);if(!phrase)return [];
+  return entities.filter(entity=>entity?.visible&&entity.kind==='cover'&&
+    [entity.label,...entity.aliases||[]].some(alias=>typeof alias==='string'&&
+      new RegExp('(?<![\\p{L}\\p{N}_])'+escaped(normalized(alias))+'$','u').test(phrase))).map(entity=>entity.id);
+}
+function families(raw,{entities=[]}={}){
   const head=commandHead(raw);
+  // An unresolved or coordinated duration activity is not literal payment or
+  // item taking. Keep its full compound choice set for contextual planning.
+  if(DURATION_ACTIVITY.test(head))return null;
   const family=HEAD_FAMILIES.find(([pattern])=>pattern.test(head))?.[1]||null;
-  // Crouching alone does not establish concealment. An explicit move into or
-  // behind cover permits the corresponding cover-posture interpretation.
-  if(family?.includes('crouch')&&/\b(?:into|behind|under|within)\b[^,;]*\bcover\b/.test(head))return ['crouch','conceal'];
+  // A posture-only operation would omit the explicitly requested placement.
+  // Use the public cover catalog, not scene-specific sentence aliases. The
+  // conceal operation establishes obstruction, never successful invisibility.
+  const placement=family?.includes('crouch')?coverPlacementPhrase(raw):null;
+  if(placement&&(explicitCoverTargets(raw,{entities}).length||
+    /^(?:(?:the|a|some|my|this|that|current)\s+)*cover$/.test(placement)||/^(?:it|them|this|that|him|her)$/.test(placement)))return ['conceal'];
+  // Deictic placement only selects the operation family. The existing typed
+  // reference resolver must establish its public cover identity at execution;
+  // an actor, unrelated object or unresolved pronoun cannot become local cover.
   return family;
 }
 
@@ -113,6 +154,9 @@ const TURN_SCOPE='(?:(?:during|throughout|for)\\s+(?:this(?: whole| entire)?|the
 const turnScopePattern=new RegExp('\\b'+TURN_SCOPE+'\\b','g');
 const constraintNumber=text=>Object.hasOwn(CONSTRAINT_NUMBERS,text)?CONSTRAINT_NUMBERS[text]:Number(text);
 const MONEY_RETENTION=/^(?:keep|retain)\s+(?:all\s+(?:of\s+)?)?my\s+(?:crowns?|coins?|money)$/;
+function zeroMoneyRestriction(text){
+  return MONEY_RETENTION.test(text)||/^(?:(?:do not|don't|never|will not|won't)\s+(?:spend|pay|give|hand over)|without\s+(?:spending|paying|giving|handing over))\s+(?:any\s+)?(?:(?:my|the)\s+)?(?:crowns?|coins?|money)$/.test(text);
+}
 function constraintHead(raw){
   const expanded=String(raw).replace(/^i['’]m\s+/i,'I am ').replace(/^we['’]re\s+/i,'We are ');
   return commandHead(expanded).replace(/^(?:am|are)\s+/,'')
@@ -137,7 +181,7 @@ function parseConstraintFragment(raw){
     return {type:'maxSpend',amount:constraintNumber(match[1]),paymentHead:text.startsWith('pay ')};
   if((match=text.match(new RegExp("^(?:do not|don't|never|will not|won't)\\s+spend\\s+(?:more than|over)\\s+("+CONSTRAINT_NUMBER+')\\s+(?:crowns?|coins?)$'))))
     return {type:'maxSpend',amount:constraintNumber(match[1])};
-  if(/^(?:do not|don't|never|will not|won't)\s+spend\s+(?:any\s+)?(?:crowns?|coins?|money)$/.test(text)||MONEY_RETENTION.test(text))
+  if(zeroMoneyRestriction(text))
     return {type:'maxSpend',amount:0};
   if((match=text.match(new RegExp('^(?:keep|retain)\\s+(?:at least\\s+)?('+CONSTRAINT_NUMBER+')\\s+(?:crowns?|coins?)$'))))
     return {type:'minimumGold',amount:constraintNumber(match[1])};
@@ -155,7 +199,8 @@ function parseConstraintFragment(raw){
 export function sourceConstraints(raw,{entities=[]}={}){
   const masked=normalized(outsideQuotes(raw));
   const explicitTurn=new RegExp('\\b'+TURN_SCOPE+'\\b').test(masked);
-  const text=masked.replace(turnScopePattern,' ').replace(/^\s*[,;]\s*/,'').trim();
+  const text=masked.replace(turnScopePattern,' ').replace(/^\s*[,;]\s*/,'')
+    .replace(/(?:,\s*|\s+)(?:and then|then|and|while)\s*$/,'').trim();
   // Reuse the outer speech/future guard without asking it to parse constraints
   // recursively. Contents of a promise or report cannot author live rules.
   const form=sourceForm(raw,{entities},false);
@@ -166,7 +211,7 @@ export function sourceConstraints(raw,{entities=[]}={}){
     // A bounded retention modifier is meaningful even when the primary
     // action uses unfamiliar wording. It does not assign that action a verb
     // family, target or effect, or widen the other modifier grammars.
-    const value=permitted||MONEY_RETENTION.test(constraintHead(part))?parseConstraintFragment(part):null;
+    const value=permitted||zeroMoneyRestriction(constraintHead(part))?parseConstraintFragment(part):null;
     if(value)constraints.push({...value,explicitTurn});
     else complete=false;
     if(index===0)permitted=!!value||!!families(part);
@@ -211,15 +256,16 @@ function sourceHead(raw,entities){
 const QUESTION_HEAD=/^(?:(?:where|what|who|whose|which|why|how|explain|describe|tell me)\b|(?:can|could|would|should|may|might|is|are|was|were|do|does|did|have|has|had|will)\s+(?:i|you|we|he|she|it|they|there)\b)/;
 function recallHead(head){
   return /^(?:what did (?:i|we)|when did (?:i|we)|did (?:i|we)|have (?:i|we)|do you remember|remind me|recall|my promises?)\b/.test(head)||
-    QUESTION_HEAD.test(head)&&/\b(?:promise|promises|promised|commitment|commitments|remember|earlier|yesterday)\b/.test(head);
+    QUESTION_HEAD.test(head)&&/\b(?:promises?|promised|pledges?|pledged|swear|swore|sworn|commitments?|(?:my|our) word|remember|earlier|yesterday)\b/.test(head);
 }
 
 export function isRecallQuestion(raw,{entities=[]}={}){return recallHead(sourceHead(raw,entities));}
 
-function reportedCommandBoundary(raw){
+function reportedCommandBoundary(raw,{entities=[]}={}){
   const masked=outsideQuotes(raw);
   for(const match of masked.matchAll(/,\s*(?:(?:and then|then|and)\s+)?|\s+(?:and then|then|and)\s+/gi)){
-    if(families(masked.slice(match.index+match[0].length)))return true;
+    const next=raw.slice(match.index+match[0].length);
+    if(families(next,{entities})||/^,\s*(?:and\s+)?then\s+$/i.test(match[0])&&independentCommandTail(next,{entities}))return true;
   }
   return false;
 }
@@ -300,7 +346,7 @@ function sourceForm(raw,{entities=[]}={},includeConstraints=true){
     // or a second instruction. Do not turn it into action or silently record
     // it as speech. Quoted content is masked; present promises retain their
     // promised sequence because that outer form was recognized above.
-    return reportedCommandBoundary(raw)?'clarify':'statement';
+    return reportedCommandBoundary(raw,{entities})?'clarify':'statement';
   if(/^(?:i\s+)?ask\b[^;.!?]*\b(?:if|whether|can|could|would|should|how)\b/.test(head)||
     /^(?:(?:i|we)\s+)?(?:(?:am|are)\s+)?(?:(?:only|just|merely|[a-z]+ly)\s+)*(?:wonder|wondering|consider|considering|contemplate|contemplating|imagine|imagining|pretend|pretending|suppose|thinking about|think about|planning to|was going to|maybe|perhaps|might|could|would)\b/.test(head))return 'question';
   if(/^(?:if|unless)\b/.test(head)||/^(?:when|once|until)\b[^;.!?]*,/.test(head)||
@@ -315,6 +361,73 @@ function sourceForm(raw,{entities=[]}={},includeConstraints=true){
   return null;
 }
 export function classifySourceForm(raw,options={}){return sourceForm(raw,options);}
+
+function independentCommandTail(raw,{entities=[],allowAmbiguousTense=false}={}){
+  const text=outsideQuotes(raw).trim(),head=commandHead(text);
+  if(!head||classifySourceForm(text,{entities})||stayConstraint(text))return false;
+  // A new explicit player subject or known imperative supplies a present
+  // command. Otherwise accept only a bare, untensed verb-shaped restart; the
+  // model must still interpret that unfamiliar verb and bind its target.
+  if(/^(?:please\s+)?(?:i|we)\s+/i.test(text))return true;
+  if(/^(?:to|that|because|after|before|when|once|until|if|unless|the|a|an|my|our|your|his|her|its|their|he|she|it|they|there|here|was|were|had|did|went|saw|took|gave|made|said|told|paid|left|came|ran|ate|drank|stood|sat|could|would|should|might|may|can|will|shall)\b/.test(head))return false;
+  // These forms can be reported past events as well as imperatives. A new
+  // sentence or an explicit player subject is needed to disambiguate them.
+  if(!allowAmbiguousTense&&/^(?:read|cut|put|hit|set|hurt|let|cost|shut)\b/.test(head))return false;
+  if(families(text,{entities}))return true;
+  const first=/^([a-z]+)\s+\S/.exec(head)?.[1];
+  return !!first&&!/(?:ed|ing|[^s]s)$/.test(first);
+}
+
+function independentProtectedSequence(prefix,next,{entities=[]}={}){
+  const head=sourceHead(prefix,entities);
+  if(QUESTION_HEAD.test(head)||recallHead(head)){
+    // Only a clear recall request has a bounded end here. Other questions may
+    // govern the complete coordinated sequence: "How do I inspect, then open"
+    // and "What happens when I inspect, then open" authorize neither action,
+    // even when written with a full stop. A question mark already supplies an
+    // unambiguous independent sentence boundary in the general splitter.
+    if(!/^(?:remind me\s+(?:what|which|who|where)|recall\s+(?:what|which|my|our)|do you remember\s+(?:what|which))\b/.test(head)||
+      /\b(?:can|could|would|should|may|might|will|shall|how|when|once|until|after|before|unless)\b/.test(head))return false;
+    if(!independentCommandTail(next,{entities,allowAmbiguousTense:true}))return false;
+    // "Remind me to open it, then leave" is one remembered/deferred sequence.
+    // Information retrieval followed by a new imperative is a separate act.
+    if(/^(?:remind me|recall)\s+to\b/.test(head)||/\b(?:if|whether)\b/.test(head))return false;
+    const infinitive=/\bto\s+(.+)/i.exec(outsideQuotes(prefix));
+    if(!infinitive)return true;
+    const recipient=normalized(infinitive[1]).replace(/[,;.!?]+$/,'').trim();
+    return entities.some(entity=>entity?.kind==='actor'&&[entity.label,...entity.aliases||[]].some(name=>normalized(name)===recipient))||
+      /^[\p{Lu}][\p{L}\p{M}'’-]*[.!?]?$/u.test(infinitive[1].trim());
+  }
+  if(!independentCommandTail(next,{entities}))return false;
+  // An addressed, present instruction to tell someone a finite claim can be
+  // followed by an independent imperative. Generic reports, quoted contents,
+  // past speech, promises and "tell NAME to ..." retain their speech scope.
+  const original=outsideQuotes(prefix).trim().replace(/^please\s+/i,'');
+  const speech=/^(?:(i|we)\s+)?tell\s+(.+?)\s+(?:that\s+(.+)|((?:i|we|you|he|she|it|they)\s+.+))$/i.exec(original);
+  if(!speech||/["“”‘’]/.test(prefix)||/\bto\s*$/i.test(speech[2]))return false;
+  const content=(speech[3]||speech[4]).trim(),plain=normalized(content);
+  if(/\b(?:promise[sd]?|pledge[sd]?|swear|swore|intend[sd]?|plan[sn]?|going to|will|would|shall)\b/.test(plain)||/\bto\s+[a-z]/.test(plain))return false;
+  if(!speech[1])return true;
+  // A finite past claim cannot share its tense with a bare present imperative.
+  // This also works for lowercase names and noun subjects; capitalization is
+  // not required to distinguish an already completed claim from a new act.
+  if(/^.+?\s+(?:(?:already|just|previously|earlier|recently)\s+)*(?:was|were|had|did|went|saw|took|gave|made|said|told|paid|left|came|ran|ate|drank|stood|sat|[a-z]+ed)\b/.test(plain))return true;
+  // A bare imperative cannot share a named singular subject's finite verb.
+  // First-person/plural reported sequences remain ambiguous and protected.
+  const actor=entities.some(entity=>entity?.kind==='actor'&&[entity.label,...entity.aliases||[]].some(name=>
+    new RegExp('^(?:the\\s+)?'+escaped(normalized(name))+'\\s+(?!and\\b)').test(plain)));
+  return actor||/^(?:he|she|it)\s+/i.test(content)||
+    /^(?!The\b|A\b|An\b|I\b|We\b|They\b|You\b)[\p{Lu}][\p{L}\p{M}'’-]*\s+(?!and\b)/u.test(content);
+}
+
+function independentQuestionPair(prefix,next,{entities=[]}={}){
+  const before=sourceHead(prefix,entities),after=sourceHead(next,entities);
+  if(!QUESTION_HEAD.test(before)&&!recallHead(before))return false;
+  if(classifySourceForm(next,{entities})!=='question')return false;
+  // A repeated question head opens a second information request. The bounded
+  // noun-subject inversion here excludes imperatives such as "have a look".
+  return QUESTION_HEAD.test(after)||/^(?:is|are|was|were|do|does|did|have|has|had|can|could|would|should|will)\s+(?:the|this|that|these|those|my|our|your|his|her|its|their)\s+\S/.test(after);
+}
 
 /** Nonoverlapping UTF-16 ranges over the exact input accepted by the engine. */
 export function createSourceClauses(raw,{entities=[]}={}){
@@ -332,20 +445,25 @@ export function createSourceClauses(raw,{entities=[]}={}){
   for(const end of sentenceEnds){
     const whitespace=raw.slice(end).match(/^\s+/)?.[0];if(!whitespace)continue;
     const cut=end+whitespace.length;
-    if(cut<raw.length&&families(masked.slice(cut)))cuts.push(cut);
+    if(cut<raw.length&&families(masked.slice(cut),{entities}))cuts.push(cut);
   }
   cuts.push(raw.length);
   cuts.sort((a,b)=>a-b);
   const boundaries=[0];
   for(let index=0;index<cuts.length-1;index++){
-    const start=cuts[index],end=cuts[index+1],whole=raw.slice(start,end);
-    const guard=classifySourceForm(whole,{entities});
-    if(!guard&&families(whole)){
-      const local=masked.slice(start,end);
-      for(const match of local.matchAll(/,\s*(?:(?:and then|then|and|while)\s+)?|\s+(?:and then|then|and|while)\s+/gi)){
-        if(!families(local.slice(0,match.index)))continue;
-        const next=local.slice(match.index+match[0].length);
-        if(families(next)&&!stayConstraint(next))boundaries.push(start+match.index+match[0].length);
+    const start=cuts[index],end=cuts[index+1];
+    const local=masked.slice(start,end);let previous=0;
+    for(const match of local.matchAll(/,\s*(?:(?:and then|then|and|while)\s+)?|\s+(?:and then|then|and|while)\s+/gi)){
+      const prefix=raw.slice(start+previous,start+match.index),next=raw.slice(start+match.index+match[0].length,end);
+      const guard=classifySourceForm(raw.slice(start+previous,end),{entities});
+      const knownNext=families(next,{entities})&&!stayConstraint(next);
+      const knownCommands=!guard&&families(prefix,{entities})&&knownNext;
+      const leadingRestriction=sourceConstraints(prefix,{entities}).complete&&knownNext;
+      const restarted=/^,\s*(?:and\s+)?then\s+$/i.test(match[0])&&independentProtectedSequence(prefix,next,{entities});
+      const questions=/^(?:,\s*(?:and\s+)?|\s+and\s+)$/i.test(match[0])&&independentQuestionPair(prefix,next,{entities});
+      if(knownCommands||leadingRestriction||restarted||questions){
+        previous=match.index+match[0].length;
+        boundaries.push(start+previous);
       }
     }
     boundaries.push(end);
@@ -353,7 +471,7 @@ export function createSourceClauses(raw,{entities=[]}={}){
   const ranges=[...new Set(boundaries)].sort((a,b)=>a-b),result=[];
   for(let index=0;index<ranges.length-1;index++){
     const start=ranges[index],end=ranges[index+1],text=raw.slice(start,end);
-    result.push({id:'s'+result.length,start,end,text,guard:classifySourceForm(text,{entities}),families:families(text)});
+    result.push({id:'s'+result.length,start,end,text,guard:classifySourceForm(text,{entities}),families:families(text,{entities})});
   }
   if(result.length>MAX_SOURCE_CLAUSES)throw new RangeError('The request has more than '+MAX_SOURCE_CLAUSES+' source clauses. Split it into shorter turns; nothing has been carried out.');
   return result;

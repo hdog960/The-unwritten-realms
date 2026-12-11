@@ -11,10 +11,10 @@ test("all app element IDs exist and retired controls are absent",()=>{
 });
 test("offline shell and release version stay in sync",()=>{
  const sw=file("sw.js"),html=file("index.html"),app=file("app.js");
- assert.match(sw,/unwritten-realms-shell-v23/);
- assert.match(html,/Prototype v0\.8\.7/);
- assert.match(html,/app\.js\?v=087/);
- assert.match(app,/ai-worker\.js\?v=087/);
+ assert.match(sw,/unwritten-realms-shell-v24/);
+ assert.match(html,/Prototype v0\.8\.8/);
+ assert.match(html,/app\.js\?v=088/);
+ assert.match(app,/ai-worker\.js\?v=088/);
  for(const name of ["index.html","app.js","game.js","narration.js","ai-safety.js","ai-worker.js","ai-attempt.js","mobile-llm.js","action-runtime.js","action-references.js", "action-plan.js", "world-affordances.js", "world-memory.js","dm-context.js","dm-review.js","save-store.js","ai-benchmark.js","ai-lab.html","ai-lab.js","ai-lab.css","icon.svg"])assert.ok(sw.includes(name),name);
  assert.doesNotMatch(sw,/cpu-360/);
  assert.equal(existsSync(new URL("../dist/cpu-360.js",import.meta.url)),false);

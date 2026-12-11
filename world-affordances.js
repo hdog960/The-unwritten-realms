@@ -41,6 +41,17 @@ const LABELS = {
 const PERCEPTION = ['observe','listen','peek'];
 const unique = values => [...new Set(values)];
 export const sceneTargetId = scene => `${scene}.scene`;
+export function currentBellState(flags={}) {
+  if (['tolling','silent','unknown'].includes(flags.bellState)) return flags.bellState;
+  if (flags.ending==='claimed') return 'tolling';
+  if (flags.chapelRelic || ['sealed','restored'].includes(flags.ending)) return 'silent';
+  return 'unknown';
+}
+function bellDescription(flags) {
+  const state=currentBellState(flags);
+  return state==='silent' ? 'The chapel bell remains silent.' : state==='tolling' ?
+    'A bell tolls from the half-sunken chapel.' : 'The older save does not establish whether the chapel bell is currently sounding.';
+}
 // Authored grammatical identity: a group can be referenced collectively as
 // "it" or plurally as "them". This is data, never inferred from narration.
 const GROUP_REFERENCE = Object.freeze({referenceNumber:'plural',pronouns:Object.freeze(['it','them'])});
@@ -107,7 +118,7 @@ function bridgeState(flags) {
 function sceneDescription(scene, flags) {
   switch(scene) {
     case 'crossroads': return 'The Hollow Road waits beneath dripping boughs. Mist curls left into the valley; a broken bridge lies right; black pines stand ahead.';
-    case 'valley': return 'Cold mist slides over pale stones. A bell tolls from the half-sunken chapel. Reeds crowd the shallow water beside the path.';
+    case 'valley': return 'Cold mist slides over pale stones. '+bellDescription(flags)+' Reeds crowd the shallow water beside the path.';
     case 'bridge': { const b = bridgeState(flags); return `The broken bridge spans a roaring ravine. ${b.chain} ${b.slab} ${b.ogre} The Ashen Keep stands beyond.`; }
     case 'forest': return 'The Thornwood smells of rain and pine sap. Faint smoke rises from a hunter camp; tracks climb toward a watchtower above the pines.';
     case 'chapel': return 'Water laps against the chapel pews. Beneath a collapsed altar, an open silver reliquary ' + (flags.chapelRelic ? 'stands empty; its charm was taken.' : 'holds the silver moon charm.');
@@ -121,7 +132,7 @@ function sceneDescription(scene, flags) {
 
 function environmentDescription(scene,flags) {
   const sensed={
-    crossroads:'Damp bark and distant rain surround you. The bell sounds three deliberate notes from the valley.',
+    crossroads:'Damp bark and distant rain surround you. '+(currentBellState(flags)==='tolling'?'The bell sounds three deliberate notes from the valley.':bellDescription(flags)),
     valley:'The reeds rustle without wind. A cold current stirs the water beside the chapel.',
     bridge:'Water crashes in the ravine. '+(flags.ogre==='dead'?'No breathing comes from Gorren’s body.':
       flags.ogre==='fled'?'Gorren is gone; you hear no breathing from the toll landing.':
@@ -145,7 +156,7 @@ function sceneEntities(scene, flags) {
       e('noise','Branch-snapping sound','sound',['noise','sound','snap','snapping','branch behind','something behind','behind me'],
         flags.noiseInvestigated ? 'The earlier branch snap came from an ivy-antlered deer. It appeared and departed into the trees; no creature is now established behind you.' :
         'A branch snapped behind you at the fork. Its source is not yet visible or identified.'),
-      e('bell','Distant bell','sound',['bell','ringing','three notes'], 'Three bell notes come from the misty valley. The bell itself is not visible from the road.'),
+      e('bell','Distant bell','sound',['bell','ringing','three notes'], (currentBellState(flags)==='tolling'?'Three bell notes come from the misty valley.':bellDescription(flags))+' The bell itself is not visible from the road.'),
       e('road','Road fork','object',['road','fork','path'], 'The road forks toward the misty valley, bridge and woodland trail.'),
       e('pines','Black pines','object',['pines','trees','woods','forest'], 'Black pines border the woodland trail ahead.', [], GROUP_REFERENCE),
       e('cover','Cover beside the dripping boughs','cover',['cover','boughs','branches','roadside'], 'Dripping boughs and the roadside trees offer nearby obstruction. Taking cover does not establish that a watcher cannot see you.', ['conceal'], GROUP_REFERENCE)
@@ -155,7 +166,7 @@ function sceneEntities(scene, flags) {
         'Reeds surround the shallow water and an already-searched, empty cracked clay bowl.' :
         'Reeds crowd the shallow water beside the path. Something stirs within them; no creature has been identified.', ['search'], GROUP_REFERENCE),
       e('water','Shallow valley water','object',['water','mud','pool','pond'], 'A cold current stirs the shallow water beside the chapel.'),
-      e('bell','Chapel bell','sound',['bell','ringing'], 'A bell tolls from the half-sunken chapel.'),
+      e('bell','Chapel bell','sound',['bell','ringing'], bellDescription(flags)),
       e('chapel','Half-sunken chapel','object',['chapel','church','building'], 'The ruined chapel stands beyond the reeds, reachable along the established route.'),
       e('bowl','Cracked clay bowl','object',['bowl','clay bowl'], 'The cracked clay bowl is empty; its three crowns were already taken.', [], {visible:!!flags.reedsSearched}),
       e('cover','Cover at the reeds','cover',['cover','reeds','rushes','growth'], 'The reeds provide local obstruction beside the shallow water. They do not guarantee concealment.', ['conceal'], GROUP_REFERENCE)
@@ -194,7 +205,7 @@ function sceneEntities(scene, flags) {
         (flags.chapelRelic?'The reliquary is empty; the silver moon charm you took has not returned.':'The silver moon charm rests inside the reliquary.'), ['pray']),
       e('reliquary','Open silver reliquary','object',['reliquary','relic case','silver case'], flags.chapelRelic ? 'The open reliquary is empty. The charm you took has not returned.' : 'Its door hangs open, and the silver moon charm rests inside.'),
       e('charm','Silver moon charm','item',['charm','relic','silver charm','amulet','treasure'], 'The silver moon charm rests inside the open reliquary.', ['take'], {visible:!flags.chapelRelic}),
-      e('bell','Chapel bell','object',['bell','bell tower'], 'The bell above the flooded chapel has no visible rope. Old letters are carved into the stone.', ['read']),
+      e('bell','Chapel bell','object',['bell','bell tower'], 'The bell above the flooded chapel has no visible rope. Old letters are carved into the stone. '+bellDescription(flags), ['read']),
       e('water','Chapel water','object',['water','flood','steps'], 'Cold water laps against the steps and pews.'),
       e('cover','Chapel pew','cover',['cover','pew','pews'], 'A chapel pew offers nearby obstruction above the water. Its cover does not guarantee that you are unseen.', ['conceal'])
     ];

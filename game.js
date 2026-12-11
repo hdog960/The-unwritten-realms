@@ -3,7 +3,7 @@
 import {createWorldMemory,validateWorldMemory,validateFlags,validateMaterialSnapshot,materialSnapshot,recordWorldEvent,retrieveWorldMemory,mentionedEntities,explicitSpeechRecipients,MAX_SAVE_CHARACTERS} from './world-memory.js';
 export {MAX_SAVE_CHARACTERS} from './world-memory.js';
 import {buildDMPrompt} from './dm-context.js';
-import {getSceneAffordances,getSceneEntity,getActionBinding} from './world-affordances.js';
+import {getSceneAffordances,getSceneEntity,getActionBinding,currentBellState} from './world-affordances.js';
 import {parseActionPlan} from './action-plan.js';
 import {createSourceClauses,classifySourceForm,isRecallQuestion} from './action-sources.js';
 import {resolveActionReference} from './action-references.js';
@@ -31,7 +31,7 @@ const DEFAULT_FLAGS = {
   spearCrafted: false, towerLore: false, vaultOpen: false, alignmentLearned: false,
   ending: null, bridgeSlab: 'suspended', bridgePeg: 'split', bridgeInspected: false, ogreWarned: false,
   bridgeReleaseDisclosed: false, ogrePosition: 'landing', bridgeApproach: 'unknown',
-  posture: 'standing', coverId: null, focusId: null, noiseInvestigated: false
+  posture: 'standing', coverId: null, focusId: null, noiseInvestigated: false, bellState:'tolling'
 };
 function addItem(s, name) {
   if (!s.inventory.includes(name)) s.inventory.push(name);
@@ -96,7 +96,9 @@ export function loadGame(raw) {
     if(!validateMaterialSnapshot(s))return null;
     const legacyBridge=!Object.hasOwn(s.flags,'bridgeSlab');
     const legacyOgrePosition=!Object.hasOwn(s.flags,'ogrePosition');
+    const bellState=currentBellState(s.flags);
     s.flags = { ...DEFAULT_FLAGS, ...s.flags };
+    s.flags.bellState=bellState;
     if(legacyBridge){
       // Old combat and chain-release actions both used ogre='fled'. That flag
       // alone cannot establish which physical event occurred.
@@ -138,7 +140,7 @@ export function visibleSceneDetails(s) {
 function arriving(s) {
   switch (s.scene) {
     case "crossroads": return "The Hollow Road waits beneath dripping boughs. Mist curls left into the valley; a broken bridge lies right; black pines stand ahead.";
-    case "valley": return "Cold mist slides over a valley of pale stones. A bell tolls from a half-sunken chapel. Something moves in the reeds.";
+    case "valley": return getSceneAffordances(s).description;
     case "bridge": return s.flags.ogre === "guarding" ? "A huge moss-backed ogre named Gorren bars the old bridge. His iron-bound club scrapes the stones. " + visibleSceneDetails(s) + " Beyond him stands the Ashen Keep." : "The broken bridge spans a roaring ravine. " + visibleSceneDetails(s) + (s.flags.ogre==='dead'?' Gorren is dead beneath the fallen masonry; his body remains here.':s.flags.ogre==='fled'?' Gorren has retreated from this scene.':s.flags.ogre==='evaded'?' Gorren remains at the toll landing; you previously slipped past him.':' Gorren remains nearby, and your passage agreement still stands.') + " A route on foot continues toward the Ashen Keep.";
     case "forest": return "The Thornwood smells of rain and pine sap. Faint smoke rises from a hunter's camp, and strange tracks climb toward a watchtower above the pines.";
     case "chapel": return "Water laps against the chapel pews. A silver reliquary glitters beneath a collapsed altar; its door hangs open."+(s.flags.chapelRelic?' The reliquary is empty; you already took its charm.':' The silver moon charm still rests inside.');
@@ -257,6 +259,8 @@ export function sceneKnowledge(s){
   s.flags.ogre==='guarding'?'Gorren controls passage at the east landing.':'Gorren is no longer blocking passage.'
  ]:[];
  return {location:location(s),scene:s.scene,description:arriving(s),visible:visibleSceneDetails(s),exits:SCENES[s.scene].exits,
+  publicDescription:context.description,
+  publicEntities:context.entities.filter(entity=>entity.visible).map(({id,label,kind,description})=>({id,label,kind,description})),
   playerPosition,sceneFacts,physicalState:bridgePhysicalState(s),proposalTargets,
   interaction:{posture:context.posture,cover:cover?{id:cover.id,label:cover.label,description:cover.description}:null,
     focus:focus?{id:focus.id,label:focus.label,description:focus.description}:null},
@@ -351,7 +355,14 @@ function answerQuestion(s,t){
  if(currentBalanceQuestions.some(pattern=>pattern.test(t.replace(/[?!.]+$/,''))))
   return 'You currently carry '+s.gold+' crowns. Asking does not spend or transfer any money.';
  if(!balanceTerms.test(t)&&/\b(inventory|backpack|equipment|carry|carrying|my items)\b/.test(t))return 'You carry '+s.inventory.join(', ')+', and '+s.gold+' crowns. Asking does not transfer anything.';
- if(/\b(where am i|directions|routes?|exits?)\b/.test(t))return 'You are at '+location(s)+'. The established exits lead toward '+SCENES[s.scene].exits+'.';
+ if(/\b(?:where am i|what (?:position|posture) am i (?:in|holding)|what(?:'s| is) my (?:position|posture)|am i (?:standing|crouched|crouching|prone|lying down))\b/.test(t)){
+  const knowledge=sceneKnowledge(s),cover=knowledge.interaction.cover;
+  return 'You are at '+location(s)+'. Your recorded posture is '+knowledge.interaction.posture+'. '+
+   (s.scene==='bridge'?knowledge.playerPosition+' ':'')+
+   (cover?'You are using '+cover.label.toLowerCase()+' as cover. This does not establish whether a watcher can see you.':'You have not established a position behind cover.')+
+   ' Asking has not moved you or changed your posture.';
+ }
+ if(/\b(directions|routes?|exits?)\b/.test(t))return 'You are at '+location(s)+'. The established exits lead toward '+SCENES[s.scene].exits+'.';
  if(s.scene==='bridge'){
   if(/\b(shoot|fire|arrow|bow|cut|chain|peg|hoist|slab)\b/.test(t)){
    const gear=rangedEquipment(s);
@@ -359,7 +370,12 @@ function answerQuestion(s,t){
     (s.flags.bridgeInspected?'The wooden retaining peg is '+s.flags.bridgePeg+'; its condition and the slab position govern any release.':'You can examine the visible wooden brake assembly to learn how it is secured.')+
     (!gear.bow?' You do not carry a bow.':gear.arrowIndex<0?' You have no usable arrow.':' Your bow and an arrow are available, but no ammunition has been spent.');
   }
-  if(/\b(pay|paying|toll|crowns?|coins?|bribe)\b/.test(t))return !presentActors(s).includes('ogre')?'Gorren is '+(s.flags.ogre==='dead'?'dead':'absent')+' and cannot collect a toll here. No money changes hands.':s.flags.ogre==='paid'?'You already paid the three-crown toll. That payment remains recorded; no further money is taken.':'Gorren asks for three crowns or a good story. You have '+s.gold+' crowns. Asking about payment does not pay him.';
+  if(/\b(pay|paid|payment|paying|toll|crowns?|coins?|bribe)\b/.test(t)){
+   const paid=s.flags.ogre==='paid'||s.memory.events.some(event=>event.changes.some(change=>change.field==='flags.ogre'&&change.after==='paid'));
+   if(paid)return 'You already paid the three-crown toll. That payment remains recorded; no further money is taken.';
+   const passage=s.flags.ogre==='charmed'?'Gorren accepted your story and allows passage. ':s.flags.ogre==='evaded'?'You slipped past Gorren without paying. ':'';
+   return 'No toll payment is recorded. '+(!presentActors(s).includes('ogre')?'Gorren is '+(s.flags.ogre==='dead'?'dead':'absent')+' and cannot collect a toll here. No money changes hands.':passage+'Gorren '+(s.flags.ogre==='guarding'?'asks for three crowns or a good story. ':'has not collected any coins. ')+'You have '+s.gold+' crowns. Asking about payment does not pay him.');
+  }
   if(/\b(attack|fight|kill|strike)\b/.test(t))return 'You have not attacked. '+(s.flags.ogre==='dead'?'Gorren is dead beneath the fallen slab. A question cannot restore his life.':s.flags.ogre==='fled'?'Gorren has retreated; no death was recorded.':'Gorren is alive and carries an iron-bound club. A direct fight risks injury; talking and inspecting the surroundings remain possible.');
   if(/\b(cross|pass|keep|fortress)\b/.test(t))return s.flags.ogre==='guarding'?'You could cross once Gorren allows passage or you find a supported way past him. You have not moved.':'Your passage is open, but you remain at the bridge until you choose to cross.';
  }
@@ -533,6 +549,7 @@ function resolveSpecial(s, t, context) {
   }
   if (s.scene === "crossroads" && /\b(listen|bell|hear)\b/.test(t) && !movement) {
     s.flags.bellHeard = true;
+    if(currentBellState(s.flags)!=='tolling')return getSceneAffordances(s).entities.find(entity=>entity.id==='crossroads.bell').description;
     return "You stop and listen. The bell sounds three times from the valley. The third note has a strange echo, as though another bell answers from below the earth.";
   }
   if (s.scene === "forest") {
@@ -593,6 +610,7 @@ function resolveSpecial(s, t, context) {
   if (s.scene === "chapel") {
     if (/\b(pray|kneel|whisper|sing|hymn)\b/.test(t)) {
       s.flags.bellHeard = true;
+      s.flags.bellState = 'silent';
       return "You kneel near the flooded altar. The bell tolls once, then falls silent. For a moment, moonlight gathers "+(s.flags.chapelRelic?'in the empty reliquary; the charm you took has not returned.':'on the silver charm in the reliquary.');
     }
     if (/\b(bell|tower)\b/.test(t) && gaze) {
@@ -645,10 +663,12 @@ function resolveSpecial(s, t, context) {
     }
     if (/\b(seal|shut down|close|silence|contain|disable)\b/.test(t)) {
       s.flags.ending = "sealed";
+      s.flags.bellState = 'silent';
       return "You close the three stone rings around the beacon. Its glow fades, and the tremor beneath the valley stops. The strange bell falls silent. You have sealed the power away.";
     }
     if (/\b(claim|steal|take|grab|keep|destroy|shatter)\b/.test(t) && /\b(beacon|power|moonlight|light|flame|core)\b/.test(t)) {
       s.flags.ending = "claimed";
+      s.flags.bellState = 'tolling';
       addItem(s,"Dark moon shard");
       return "You pull a shard from the beacon's heart. The entire vault falls dark. A cold star now glimmers in your hand. You keep the shard, but the bell can be heard far across the land.";
     }
@@ -658,12 +678,13 @@ function resolveSpecial(s, t, context) {
       if (!s.flags.alignmentLearned && !s.flags.towerLore && !s.flags.hunterMap)
         return "The silver charm fits the lens, but the stone rings turn out of order. Read the vault's inscriptions or find an old sky chart to learn the alignment.";
       s.flags.ending = "restored";
+      s.flags.bellState = 'silent';
       return "You set the silver charm into the lens and turn the rings toward the third moon. Silver light spreads through the vault. The bell stops, the black pool clears, and dawn finally reaches the valley. You lift the charm from the settled mechanism and return it to your pack. You restored the moon beacon.";
     }
   }
   if (/\b(listen|smell|touch|feel)\b/.test(t) && !movement) {
     const sensed = {
-      crossroads: "Damp bark and distant rain surround you. The bell rings again, three deliberate notes.",
+      crossroads: getSceneAffordances(s).entities.find(entity=>entity.id===s.scene+'.environment')?.description,
       valley: "The reeds rustle without wind. A cold current stirs the water beside the chapel.",
       bridge: "Water crashes in the ravine. "+(s.flags.ogre==='dead'?'Gorren lies dead beneath the fallen masonry.':s.flags.ogre==='fled'?'Gorren is gone; you hear no breathing from the toll landing.':"Gorren's heavy breathing echoes through the stones."),
       forest: "Pine needles crunch underfoot. A faint scent of smoke drifts downhill.",
@@ -765,7 +786,7 @@ function applyLegacyAction(previous, input, options={}) {
     }
   } else if (s.scene === "chapel" && has(t, /\b(relic|reliquary|altar|silver|treasure|amulet)\b/) && has(t, /\b(take|grab|pick|collect|steal|loot|open)\b/)) {
     if (s.flags.chapelRelic) outcome = "The reliquary stands empty. You already secured its silver moon charm.";
-    else { s.flags.chapelRelic = true; s.inventory.push("Silver moon charm"); outcome = "You lift a silver moon charm from the altar. It is cold as winter water. Somewhere high above, the tolling bell falls silent. The charm is now in your pack."; }
+    else { s.flags.chapelRelic = true; s.flags.bellState = 'silent'; s.inventory.push("Silver moon charm"); outcome = "You lift a silver moon charm from the altar. It is cold as winter water. Somewhere high above, the tolling bell falls silent. The charm is now in your pack."; }
   } else if (s.scene === "camp" && talk) {
     s.flags.campMet = true;
     outcome = "The hunter studies you by firelight. 'The keep has been empty for a century,' she says. 'So why have its windows begun to glow?' She offers you a bowl of stew.";
@@ -877,9 +898,10 @@ function genericStep(s,step){
       (cover?' You stay beside '+cover.label.toLowerCase()+'.':' This changes your posture; it does not establish that anyone has lost sight of you.')+' '+context.description;
   }
   if(step.capability==='listen'){
-    if(target==='crossroads.noise')return s.flags.noiseInvestigated?
-      'You listen toward the ferns where the deer departed. No further branch snap or new creature is established there. The distant bell remains audible from the valley.':
-      'You hold still and listen toward the branch snap behind you. Its source remains unseen; the sound alone does not tell you what made it. The distant bell rings from the valley.';
+    if(target==='crossroads.noise')return (s.flags.noiseInvestigated?
+      'You listen toward the ferns where the deer departed. No further branch snap or new creature is established there.':
+      'You hold still and listen toward the branch snap behind you. Its source remains unseen; the sound alone does not tell you what made it.')+' '+
+      context.entities.find(item=>item.id==='crossroads.bell').description;
     const environment=context.entities.find(e=>e.kind==='environment');
     return 'You pause to listen'+(cover?' from your cover':'')+'. '+(entity.kind==='sound'?entity.description:environment?.description||context.description);
   }

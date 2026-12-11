@@ -9,7 +9,7 @@ const state=(scene='crossroads',flags={},inventory=['Rusty sword','Travel cloak'
     ogre:'guarding',ogrePosition:'landing',bridgeSlab:'suspended',bridgePeg:'split',
     bridgeInspected:false,bridgeApproach:'west',chapelRelic:false,stewUsed:false,
     branchFound:false,vaultOpen:false,ending:null,posture:'standing',coverId:null,
-    focusId:null,noiseInvestigated:false,...flags
+    focusId:null,noiseInvestigated:false,bellState:'tolling',...flags
   }
 });
 const can=(catalog,capability,target)=>catalog.capabilities.some(item=>item.id===capability&&item.targetIds.includes(target));

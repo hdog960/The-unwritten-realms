@@ -1,5 +1,13 @@
 # Real local inference evidence
 
+## Latest complete pipeline evaluation: v0.8.7, December 11, 2026
+
+The [independent review](v087-pipeline-independent-review.md) covers the actual production browser, PC host, native planner, engine, writer and reviewer on the MSI. Qwen 9B and Gemma 12B each completed twelve fresh-phrasing turns, two known regressions and four review controls with no native errors and unchanged source. Their 39 and 37 native generations are preserved. Both passed the four controls; both still published material errors in gameplay. Shared source-admission/routing defects and model-specific surplus actions are distinct from factual narration failures and canonical fallback.
+
+The [complete evidence archive](v087-full-pipeline-evidence.zip), [file manifest](v087-full-pipeline-evidence.manifest.json) and [receipt](v087-full-pipeline-evidence.receipt.json) preserve raw requests/responses, saved predecessor states, frozen sources, fixtures, harness, preparation failures and passes, the Windows application gate, cleanup and independent replay. The archive has 126 entries and SHA256 `9adfa8effe11b95b85e0531da53272cd1d5b7c02a8eed26dc08dda3938b34eef`. Subsequent v0.8.8 repairs do not change or rescore those original outputs. No model or physical iPhone is qualified by this run.
+
+## Earlier evidence
+
 Research and execution date: **December 10, 2026**.
 
 This directory preserves actual local CPU model generations alongside source snapshots, independent reviews and explicitly labeled engine replays. The recorded generations are not mocked model responses. No hosted inference API, API key, paid account or paid inference service was used. The model weights and the CPU runtime were downloaded from their publishers or the llama.cpp maintainers.

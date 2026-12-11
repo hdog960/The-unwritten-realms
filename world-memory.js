@@ -10,7 +10,7 @@ const safeKey=value=>typeof value==='string'&&/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/.te
 const boundedText=(value,max)=>typeof value==='string'&&value.length<=max;
 const inventoryValid=value=>Array.isArray(value)&&value.length<=100&&value.every(x=>boundedText(x,160)&&x.length>0);
 const booleanFlags=new Set(['chapelRelic','campMet','bellHeard','reedsSearched','hunterMap','stewUsed','branchFound','spearCrafted','towerLore','vaultOpen','alignmentLearned','bridgeInspected','ogreWarned','ogreDistracted','towerSignal','bridgeReleaseDisclosed','noiseInvestigated']);
-const enumFlags={ogre:['guarding','paid','charmed','evaded','fled','dead'],ogrePosition:['landing','clear','away','under-debris','unknown'],bridgeApproach:['west','east','unknown'],ending:[null,'restored','sealed','claimed'],bridgeSlab:['suspended','fallen','lowered','unknown'],bridgePeg:['split','released','repaired','unknown'],posture:['standing','crouched','prone']};
+const enumFlags={bellState:['tolling','silent','unknown'],ogre:['guarding','paid','charmed','evaded','fled','dead'],ogrePosition:['landing','clear','away','under-debris','unknown'],bridgeApproach:['west','east','unknown'],ending:[null,'restored','sealed','claimed'],bridgeSlab:['suspended','fallen','lowered','unknown'],bridgePeg:['split','released','repaired','unknown'],posture:['standing','crouched','prone']};
 const safeEntity=value=>typeof value==='string'&&/^[a-zA-Z][a-zA-Z0-9_.-]{0,95}$/.test(value)&&!['constructor','prototype','__proto__'].includes(value);
 const MAX_EVENT_SPEECH=8;
 const speechKeys=['source','start','end','text','kind','audience','scene'];
@@ -116,10 +116,20 @@ function commitmentRecipient(query){
  // A named listener is a relation, not a keyword inside a promised future
  // action. Keep topic-only questions broad, but honor an explicit recipient
  // using the audience already recorded when the words were delivered.
- const direct=/\b(?:promises?|promised|owe)\s+(?:to\s+)?(?:the\s+)?(mara|hunter|gorren|ogre)\b/i.exec(query);
- const nominal=/\b(?:promises?|commitments?)\s+(?:(?:(?:did|have|had|do)\s+)?(?:i|we)\s+(?:make|made|give|given|gave)\s+)?to\s+(?:the\s+)?(mara|hunter|gorren|ogre)\b/i.exec(query);
+ const direct=/\b(?:promises?|promised|pledges?|pledged|swore|sworn|vows?|vowed|owe)\s+(?:to\s+)?(?:the\s+)?(mara|hunter|gorren|ogre)\b/i.exec(query);
+ const nominal=/\b(?:promises?|pledges?|vows?|commitments?|(?:my|our) word)\s+(?:(?:(?:did|have|had|do)\s+)?(?:i|we)\s+(?:make|made|give|given|gave)\s+)?to\s+(?:the\s+)?(mara|hunter|gorren|ogre)\b/i.exec(query);
  const name=(direct||nominal)?.[1].toLowerCase();
  return name?(['mara','hunter'].includes(name)?'mara':'ogre'):null;
+}
+const commitmentQuery=/\b(?:promises?|promised|pledges?|pledged|swore|sworn|vows?|vowed|commitments?|owe)\b|\b(?:my|our) word\b/i;
+function speechRecall(query){
+ // Ask for the player's actual words, not an NPC's response or the truth of
+ // a reported event. Exact saved testimony is the authority for this answer.
+ return /\b(?:what|remind me|recall)\b[^.!?]*\b(?:i|we)\s+(?:(?:have|had|already|actually|just|previously|earlier)\s+)*(?:tell|told|say|said|report|reported|claim|claimed|admit|admitted)\b/i.test(query);
+}
+function testimonyRecipient(query){
+ const match=/\b(?:(?:tell|told)\s+(?:to\s+)?|(?:say|said|report|reported|claim|claimed|admit|admitted)\s+to\s+)(?:the\s+)?(mara|hunter|gorren|ogre)\b/i.exec(query);
+ return match?(['mara','hunter'].includes(match[1].toLowerCase())?'mara':'ogre'):null;
 }
 export function materialSnapshot(state){
  return copy({scene:state.scene,hp:state.hp,gold:state.gold,inventory:state.inventory,flags:state.flags});
@@ -231,7 +241,7 @@ export function recordWorldEvent(state,before,intent,action,outcome,options={}){
  return event;
 }
 export function retrieveWorldMemory(state,query='',{limit=6}={}){
- const memory=state.memory;if(!validateWorldMemory(memory))return {events:[],commitments:[],summary:'No reliable event record is available.'};
+ const memory=state.memory;if(!validateWorldMemory(memory))return {events:[],commitments:[],testimony:[],summary:'No reliable event record is available.'};
  const ids=mentionedEntities(query);const assembly=['chain','hoist','peg','slab','brake'];
  // The objects have distinct identities; retrieval can follow their established
  // mechanical relationship without pretending the retaining peg is a chain.
@@ -257,13 +267,23 @@ export function retrieveWorldMemory(state,query='',{limit=6}={}){
   return matches({entities:[entry.scene,...entry.audience,...mentionedEntities(entry.text)]});
  });
  const events=matchingEvents.slice(-cap);
+ const listener=testimonyRecipient(query);
+ const testimony=memory.testimony.filter(note=>{
+  if(!eventIds.has(note.eventId)||listener&&!note.audience.includes(listener))return false;
+  if(!Object.hasOwn(note,'source'))return true;
+  const entry=memory.events[note.eventId-1].speech.find(item=>item.source===note.source);
+  return matches({entities:[entry.scene,...entry.audience,...mentionedEntities(entry.text)]});
+ }).slice(-cap);
  let summary;
- if(/\b(promises?|promised|commitments?|owe)\b/i.test(query)){
+ if(speechRecall(query)){
+  summary=testimony.length?testimony.map(note=>'Recorded words to '+note.audience.map(id=>id==='mara'?'Mara':'Gorren').join(' and ')+': '+JSON.stringify(note.text)+'.').join(' ')+
+   ' These records establish what you said, not whether the reported events happened.':'You have no recorded statement matching that question. Missing records do not establish that an older conversation never happened.';
+ }else if(commitmentQuery.test(query)){
   summary=commitments.length?commitments.slice(-cap).map(c=>'Recorded '+c.status+' commitment: '+c.text).join(' '):'You have no recorded promise matching that question. A missing record does not establish that an older unrecorded promise never happened.';
  }else if(events.length){
   summary=events.map(e=>'On action '+e.turn+': '+e.outcome).join(' ');
  }else{
   summary=memory.origin.kind==='legacy'?'Your older save preserves its current facts, but contains no verified event record for that question. Earlier missing conversations have not been invented.':'You have no recorded event matching that question.';
  }
- return {events:copy(events),commitments:copy(commitments.slice(-cap)),summary};
+ return {events:copy(events),commitments:copy(commitments.slice(-cap)),testimony:copy(testimony),summary};
 }

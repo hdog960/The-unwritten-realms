@@ -1,0 +1,20 @@
+{
+  "createdUTC": "2026-12-11T15:23:29.536899+00:00",
+  "archive": "v087-full-pipeline-evidence.zip",
+  "archiveSHA256": "9adfa8effe11b95b85e0531da53272cd1d5b7c02a8eed26dc08dda3938b34eef",
+  "archiveBytes": 1299002,
+  "archiveEntries": 126,
+  "manifest": "v087-full-pipeline-evidence.manifest.json",
+  "manifestSHA256": "fd9cecd52bfbc702799309f7b3249e248464c57cedb9467fce65ddfaf2bc75e8",
+  "manifestBytes": 21984,
+  "payloadEntries": 125,
+  "sourceCommit": "1d8a64f4f24a470e467c13d6e4f988d2a23810c4",
+  "sourceSHA256": "69d75890f6f8d85c5c248c1b4145af4c86eb9d2ff759cb2c1f7d1240b04bf1c7",
+  "fixtureSHA256": "12ab8b51576a7d48ff73b76faf1ae6f48cb24a952a48766e789bdc27f8356754",
+  "rawReportsSHA256": {
+    "v087-qwen-pipeline.json": "05e12c18aaa2b35aede60c33897c678d44e298cd8464287f020544f908923335",
+    "v087-gemma-pipeline.json": "22b90ab6de432cbea26399c2b16c3cc924ebd2d016d680df655b53053b9c483c"
+  },
+  "allArchiveMemberBytesVerified": true,
+  "nativeCallsInArchivePreparation": 0
+}

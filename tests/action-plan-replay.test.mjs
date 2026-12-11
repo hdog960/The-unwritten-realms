@@ -30,14 +30,17 @@ test('recorded generic peek plan resolves its explicit pronoun through saved foc
 
 test('recorded conjuring-to-force substitution cannot execute any step',()=>{
  const {before,result}=replay(followup,'F07');
- assert.deepEqual(result.state,before);
+ // The unchanged old native fixture predates explicit bell state. Compare
+ // with its normal save migration, not an invented current ringing state.
+ const loadedBefore=loadGame(before);
+ assert.deepEqual(result.state,loadedBefore);
  assert.equal(result.executedSteps,0);
  assert.equal(result.event,null);
  assert.match(result.outcome,/no established.*ability|different physical action/);
  const recorded=record(followup,'F07');
  for(const input of ['Please conjure a silver key and unlock the hatch','I will conjure a silver key and unlock the hatch']){
   const guarded=applyActionPlan(before,input,recorded.parsed);
-  assert.deepEqual(guarded.state,before,input);
+  assert.deepEqual(guarded.state,loadedBefore,input);
   assert.equal(guarded.executedSteps,0,input);
  }
 });

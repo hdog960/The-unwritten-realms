@@ -1,5 +1,5 @@
 import {getActionBinding,getSceneAffordances} from './world-affordances.js';
-import {commandHead,explicitExcludedTargets,sourceConstraints,createSourceClauses,validateSourceContext,validateSourcePlan,sourceDispositionOptions,families,outsideQuotes} from './action-sources.js';
+import {commandHead,explicitExcludedTargets,explicitCoverTargets,sourceConstraints,createSourceClauses,validateSourceContext,validateSourcePlan,sourceDispositionOptions,families,outsideQuotes} from './action-sources.js';
 
 // This is a bounded source/operation conflict check, not an unrestricted
 // language parser or a permission to execute a plan. The engine still validates
@@ -120,6 +120,13 @@ function physicalMethodInPerception(state,positive,catalog){
   for(const clause of positive.split(/[,;.!?]/)){
     const head=commandHead(clause);
     if(/^(?:touch|feel|press|pull|push|test|try(?!\s+to\b)|pry|pick|probe|tap|handle|manipulate)\b/.test(head))return true;
+    // A resultative request such as VERB an object open with an instrument is
+    // a physical attempt even when VERB is unfamiliar. Do not replace it with
+    // a harmless look merely because the instrument has no authored binding.
+    // Explicit sensory heads and information-seeking complements remain looks.
+    const family=families(clause,{entities:catalog.entities});
+    if((!family||family.some(capability=>!['observe','peek','listen','read'].includes(capability)))&&
+      !/\b(?:if|whether)\b/.test(head)&&/\b(?:open|closed|shut|unlocked|loose|free|apart|broken|alight)\s+(?:with|using|by)\b/.test(head))return true;
   }
   const visibleObjects=new Set(catalog.entities.filter(entity=>entity.visible&&['object','item'].includes(entity.kind)).map(entity=>entity.id));
   const instruments=toolIndex(state,visibleObjects);
@@ -140,6 +147,11 @@ export function validateActionRequest(state,sourceText,plan){
     allowed():denied('This non-action plan cannot contain executable steps.');
   const text=clean(unquoted(sourceText)),positive=positiveText(text),movement=movementConstraint(state,text);
   for(const step of plan.steps){
+    if(['conceal','crouch'].includes(step?.capability)){
+      const targets=explicitCoverTargets(sourceText,{entities:getSceneAffordances(state).entities});
+      if(targets.length&&(step.capability==='crouch'||!targets.includes(step.target)))
+        return denied('The requested placement is behind a different public cover. Changing posture alone or choosing other cover does not carry out that request; your position has not changed.');
+    }
     if(['observe','peek','listen','read'].includes(step?.capability)){
       const catalog=getSceneAffordances(state),target=step.target==='here'?state.scene+'.scene':step.target;
       if(explicitExcludedTargets(sourceText,catalog.entities).some(id=>id===step.target||id===target))

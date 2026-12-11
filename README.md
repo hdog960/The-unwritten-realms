@@ -6,7 +6,7 @@ A free text RPG, independent of Mythwrought.
 
 [Play the public browser edition](https://hdog960.github.io/The-unwritten-realms/) · [Set up the PC development build](pc-host/README.md)
 
-## v0.8.7 development — Action meaning and grounded narration
+## v0.8.8 development — Complete requests and current scene facts
 
 This development branch addresses the missing bridge-chain response, accidental keyword actions, lost conversational obligations, short narration, and the lack of real model-quality evidence. **Production promotion is on hold because action understanding and narration have not passed the full quality gate.** See [the release status and next qualification steps](docs/AI_RELEASE_STATUS.md). The complete World Bible has not been implemented and no tested model is a fully qualified Dungeon Master. The playable proving ground still contains nine locations and the existing moon-beacon quest.
 
@@ -39,6 +39,10 @@ The v0.8.6 continuation can resolve a present promise, an inspection and an info
 The v0.8.7 continuation supplies those recognized restrictions before model generation and excludes only source/action/target combinations that demonstrably violate them. Observation, listening, peeking, reading, posture and travel have explicit meanings alongside authored physical operations. Unknown earlier actions, possible income and later equipment remain subject to the existing sequential execution checks. Contexts remain ordinary serializable data.
 
 Narration now emphasizes complete ordered outcomes, current facts, historical events and unfulfilled promises without a minimum word quota. Gameplay accepts only normally completed drafts and reviews. Duplicate review fields and evidence quotations absent from the actual draft are rejected. These repairs strengthen the interface; real model interpretation and factual prose still require separate qualification.
+
+The completed v0.8.7 evaluation exercised the actual Windows browser, PC host and native GPU models for fourteen turns each. Both models completed without transport errors and passed four short review controls. The complete gameplay record nevertheless exposed omitted follow-up instructions, excluded cover placement, duplicated observations and false narration accepted by the reviewer. A published paragraph is not automatically a correct one. The original outputs and source are preserved separately from subsequent repairs.
+
+The v0.8.8 continuation addresses those shared failures. Exact pledge and statement recall survives display-history removal, distinguishes claims from actual payment, and answers current posture and cover from saved facts. The narration interface receives the current public entity catalog, including nonfocused object states, instead of relying on static arrival prose. Requests, confirmed outcomes and historical records have separate authority. Bell silence is persisted after the authored actions that establish it; older saves retain uncertainty when no canonical consequence establishes the current sound.
 
 The separate twelve-request actual-model evaluation of v0.8.4 still found needless clarifications, an extra action and a wrong method. Its two Gemma 12B CPU attempts produced no answer, and a Qwen thinking-budget diagnostic exhausted its allowance without final content. Later real MSI GPU baselines completed twelve requests each with Qwen 9B and Gemma 12B. They exposed semantic and source/mode-consistency errors despite successful GPU execution. All failures remain preserved in the [GPU review](docs/ai-evidence/msi-v085-gpu-analysis.2026-12-11.md); later code tests do not rescore them or establish full DM quality.
 
