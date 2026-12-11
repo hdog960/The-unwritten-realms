@@ -1,5 +1,13 @@
 # Real local inference evidence
 
+## v0.8.9 application checkpoint
+
+The [Windows application gate](v089-windows-application-gate.json) and [browser log](v089-windows-browser.log) record successful preparation, production build and mobile-sized Edge gameplay checks at implementation commit `b0c83c10100f8a8fa51aff46fb63cd27b339cd70`. The 35 frozen source files and 19 reused evaluation files remained unchanged. The separate [Node receipt](v089-node-verification.json) and [test log](v089-node-verification.log) record 695 passing tests, zero failures and unchanged source/test hashes.
+
+The [complete application archive](v089-application-evidence.zip), [manifest](v089-application-evidence.manifest.json) and [receipt](v089-application-evidence.receipt.json) preserve 75 verified entries, including the frozen export, original preparation and transfer receipts, Windows logs/helper/transport bytes, Node verification, old-plan replay and both original/resolved inventory-question reviews. Archive SHA256: `395f7d032430550c535112e6a4120784a943dd5bf63053c8843e89afb5770a2d`.
+
+These application checks use explicit model doubles and make zero native inference calls. The old-plan replay is deterministic; the reused fixture is known preparation material. Neither establishes new model selection, narration quality or physical iPhone qualification. The latest complete native comparison remains the distinct v0.8.8 run below. See the [continuation handoff](../AI_CONTINUATION.md) for the remaining work.
+
 ## Gemma thinking-review component diagnostic
 
 The [independent assessment](gemma-thinking-review-analysis.md) and [complete diagnostic archive](review-thinking-msi-evidence.zip) preserve a separate direct-API attempt with thinking enabled, 4,096 output tokens and 12,288 context tokens. It attempted five known controls: one token-limited response with no verdict, three correct valid verdicts, and one client deadline failure. Nine controls, including all six independently frozen fresh cases, were unattempted. This is a partial diagnostic, not production qualification or an isolated thinking-only comparison.
