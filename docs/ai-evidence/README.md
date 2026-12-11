@@ -1,6 +1,16 @@
 # Real local inference evidence
 
-## Current v0.9.5 direct actions and contextual interpretation
+## Latest v0.9.6 investigation candidate — installation held
+
+The [v0.9.6 analysis](v096-pipeline-analysis.md) preserves two distinct evaluations. The initial candidate fulfills **2/10 requests: 2/4 known and 0/6 fresh**, across 17 actual Qwen generations. The separately frozen correction fulfills **5/10 known turns**, with four partial results and one failure, across 19 actual generations. All ten corrected requests are now known; there is **zero fresh coverage**. Do not combine the two cohorts or rescore the original outputs.
+
+The reported preparation-and-reeds-inspection sentence now acknowledges both acts and discovers the existing bowl and coins without auto-collecting them. Its action route is deterministic; the native call is composition. The corrected three-turn inspection/take/search chain succeeds through its real saved predecessors and awards the coins only once. Other requests still execute surplus actions, including an unrequested chart reading that unlocks lore, omit preparation, or refuse a compound preparation-and-investigation request. The completed later search still appends repeated empty-bowl and older-atmosphere detail. Independent review therefore holds installation despite 934/934 application tests, unchanged hashes and a passing Windows gate. All corrected native calls complete without errors; the sixteen fixed-control executions represent eight distinct deterministic controls, not extra native samples.
+
+Corrected source `75eab67173f21d189b82e723983c8773ecf2dfd7`, runtime SHA-256 `6aac69f9e72d0943e57aa0a98aca5c86c7899e8659fc99df4a7adf3df91ffa11`, is published as `fa9c25130ec69648e6f76241f58bbf61c1b571a6` with identical tree `af40b20cd6acfe781f7f1c7117839df925f79da6`. The [archive](v096-full-pipeline-evidence.zip), [member manifest](v096-full-pipeline-evidence.manifest.json), [verification receipt](v096-full-pipeline-evidence.receipt.json) and [publication receipt](v096-github-publication.json) preserve frozen sources, original reports, independent reviews, original failed/passing application runs and the explicit installation hold. No v0.9.6 installation or installed-copy inference receipt is fabricated.
+
+A read-only December 11, 5:17 PM CST check confirms that **v0.9.5 remains live**, PID 10784 on port 8793, with HTTP 200 and all 42 installed hashes unchanged. No restart, browser-storage edit or native call occurred during that check. The private address and pairing are unchanged. Production promotion remains held. The next structural work is precommit requested-act coverage and target binding, not another unchanged native rerun. See [the continuation handoff](../AI_CONTINUATION.md) for current operational status and standing authorization.
+
+## Currently installed v0.9.5 direct actions and contextual interpretation
 
 The [v0.9.5 analysis](v095-pipeline-analysis.md) records removal of routine PC confirmation, broader contextual corrections and the complete preserved evaluation sequence. The installed runtime is `48fa75422fe6ba85685920bd609243d2567d8b9a`, source hash `07099c5eefb233db7c1eb581a8080d248b2c9fdd52f0022dbb14d7118ece7244`. It passes **866/866 Node tests**, the frozen Windows application gates, and final independent native review at **20/23 complete: 17 known and 3 of 6 fresh**. Forty-two real generations produce no native errors or approval panels. Twenty-four fixed-control executions represent eight distinct deterministic controls.
 
