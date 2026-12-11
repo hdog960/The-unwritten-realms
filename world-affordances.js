@@ -496,7 +496,7 @@ export function actionContracts(state){
   for(const capability of catalog.capabilities)for(const target of capability.targetIds){
     const binding=bindingFor(state,capability.id,target,catalog);if(!binding)continue;
     const c=binding.contract;
-    operations.push({capability:capability.id,target,method:c.method.description,tools:[...c.method.toolIds],
+    operations.push({capability:capability.id,target,method:c.method.description,tools:[...c.method.toolIds],movement:c.movement.mode,
       ...(c.amount?{amount:{...c.amount}}:{}),...(c.movement.mode==='travel'?{destination:c.movement.destination}:{}),
       effects:c.effects.flatMap(e=>e.publicText?[e.publicText]:[]),requires:c.prerequisites.flatMap(p=>p.publicText?[p.publicText]:[]),
       confirm:c.confirmation});

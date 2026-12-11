@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {buildNarrationReviewPrompt, parseNarrationReview, REVIEW_FORMAT, REVIEW_OPTIONS} from '../dm-review.js';
+import * as reviewModule from '../dm-review.js';
 
 // Contract tests only. No model runs here and passing these tests says nothing
 // about a critic's ability to detect a false statement in real narration.
@@ -98,4 +100,50 @@ test('a syntactically valid model acceptance is explicitly not a factual certifi
   assert.equal(accepted.accepted, true);
   assert.equal(Object.hasOwn(accepted, 'modelQualified'), false);
   assert.deepEqual(Object.keys(accepted).sort(), ['accepted', 'issues', 'reason']);
+});
+
+test('duplicate review fields cannot overwrite a rejection or hide an issue', () => {
+  const ambiguous = [
+    '{"verdict":"reject","issues":[],"verdict":"accept"}',
+    '{"verdict":"accept","issues":[{"category":"position","quote":"east landing"}],"issues":[]}',
+    '{"verdict":"reject","issues":[],"verdi\\u0063t":"accept"}',
+    '{"verdict":"reject","issues":[{"category":"position","category":"contradiction","quote":"east landing"}]}',
+    '{"verdict":"reject","issues":[{"category":"position","quote":"west approach","quote":"east landing"}]}'
+  ];
+  for (const raw of ambiguous) assert.deepEqual(parseNarrationReview(raw), {accepted:false,reason:'invalid-review',issues:[]}, raw);
+  const distinct = '{"verdict":"reject","issues":[{"category":"position","quote":"east landing"},{"category":"contradiction","quote":"The word \\\"verdict\\\" is written twice."}]}';
+  assert.equal(parseNarrationReview(distinct).reason, 'review-rejected');
+});
+
+test('gameplay review decisions require complete transport and evidence from the actual draft', () => {
+  const draft = 'You stand on the east landing. The damaged stair is impassable.';
+  const reject = JSON.stringify({verdict:'reject',issues:[{category:'position',quote:'east landing'}]});
+  const accept = '{"verdict":"accept","issues":[]}';
+  const parse = reviewModule.parseNarrationReviewResponse;
+  assert.equal(typeof parse, 'function');
+  assert.equal(parse({text:reject,finishReason:'stop'},draft).reason,'review-rejected');
+  assert.equal(parse({text:accept,finishReason:'stop'},draft).accepted,true, 'Contract acceptance is not a factual certificate');
+  const inventedQuote = JSON.stringify({verdict:'reject',issues:[{category:'position',quote:'west approach'}]});
+  assert.equal(parse({text:inventedQuote,finishReason:'stop'},draft).reason,'invalid-review-quote');
+  for (const finishReason of ['length','error','cancelled',null,undefined]) {
+    assert.equal(parse({text:accept,finishReason},draft).accepted,false,String(finishReason));
+  }
+  for (const response of [null,42,[],{}, {finishReason:'stop',text:null}]) assert.equal(parse(response,draft).accepted,false);
+  for (const missing of [null,undefined,42,'','   ']) assert.equal(parse({text:accept,finishReason:'stop'},missing).accepted,false);
+});
+
+test('new prompt distinctions do not rescore preserved native false rejections as successes',()=>{
+  const historical=JSON.parse(readFileSync(new URL('../docs/ai-evidence/ollama-narration-review.json',import.meta.url),'utf8'));
+  assert.equal(historical.results.length,6);
+  for(const item of historical.results){
+    const parsed=reviewModule.parseNarrationReviewResponse(item.response,item.draft);
+    assert.equal(parsed.accepted,false,item.id);
+    assert.equal(parsed.reason,'review-rejected',item.id);
+    const current=buildNarrationReviewPrompt(item.sourceMessages,item.draft);
+    const payload=JSON.parse(current[1].content);
+    assert.equal(payload.source_user_packet,item.sourceMessages.find(m=>m.role==='user').content);
+    assert.equal(payload.candidate_draft,item.draft);
+    assert.match(current[0].content,/fact-free follow-up question makes no world claim/);
+    assert.match(current[0].content,/a past event does not repeat its effects or replenish resources now/);
+  }
 });

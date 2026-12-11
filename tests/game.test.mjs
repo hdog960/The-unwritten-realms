@@ -104,7 +104,7 @@ test("unknown free-form input stays unresolved and requests a grounded clarifica
   assert.equal(r.event,null);
   assert.match(r.outcome,/not been carried out|cannot resolve/i);
   const prompt=promptFor(r);
-  assert.match(prompt[0].content,/do not invent objects/i);
+   assert.match(prompt[0].content,/invent no facts/i);
   assert.match(prompt[0].content,/unresolved.*ask a useful question/i);
   assert.ok(prompt[1].content.includes(r.outcome));
 });
@@ -118,8 +118,9 @@ test("detailed DM prompt preserves the result within the small model budget", ()
   const state=newGame();state.history.push({role:'narrator',text:'UNRELATED_DISPLAY_HISTORY_SENTINEL'});
   const r = applyAction(state, "I walk toward the bridge");
   const prompt = promptFor(r);
-  assert.match(prompt[0].content,/Dungeon Master.*100–160 words/);
-  assert.match(prompt[0].content,/position, atmosphere, visible objects, people and available routes/);
+  assert.match(prompt[0].content,/Dungeon Master.*Describe the arrival.*useful supported detail/);
+  assert.match(prompt[0].content,/position, visible surroundings, people and available routes/);
+  assert.doesNotMatch(prompt[0].content,/\b\d+[–-]\d+ words\b/,'Sparse scenes must not be padded to a word quota');
   assert.ok(prompt[1].content.includes("Confirmed outcome:"));
   assert.ok(prompt[1].content.includes("Broken Bridge"));
   assert.ok(prompt[1].content.includes(r.outcome));

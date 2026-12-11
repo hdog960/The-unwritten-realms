@@ -1,5 +1,5 @@
 import {getActionBinding,getSceneAffordances} from './world-affordances.js';
-import {commandHead,explicitExcludedTargets,sourceConstraints,createSourceClauses,validateSourcePlan,families,outsideQuotes} from './action-sources.js';
+import {commandHead,explicitExcludedTargets,sourceConstraints,createSourceClauses,validateSourceContext,validateSourcePlan,sourceDispositionOptions,families,outsideQuotes} from './action-sources.js';
 
 // This is a bounded source/operation conflict check, not an unrestricted
 // language parser or a permission to execute a plan. The engine still validates
@@ -182,8 +182,11 @@ const constraintFailure=reason=>({allowed:false,reason,rules:[],summary:[]});
 const constraintName=text=>clean(text).trim().replace(/^(?:(?:the|a|an|my|this|that|current)\s+)+/,'').replace(/[.!?]+$/,'');
 const escapeConstraint=text=>text.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 function restrictionTargets(state,phrase,{exact=true,allowRoutes=false}={}){
+  return catalogRestrictionTargets(getSceneAffordances(state).entities,phrase,{exact,allowRoutes});
+}
+function catalogRestrictionTargets(entities,phrase,{exact=true,allowRoutes=false}={}){
   const text=constraintName(phrase),matches=[];
-  for(const entity of getSceneAffordances(state).entities){
+  for(const entity of entities){
     if(!entity.visible||['context','scene','environment','self'].includes(entity.kind)||entity.kind==='route'&&!allowRoutes)continue;
     for(const alias of entity.aliases||[]){
       const name=constraintName(alias);
@@ -194,6 +197,10 @@ function restrictionTargets(state,phrase,{exact=true,allowRoutes=false}={}){
   return [...new Set(matches.filter(match=>match.length===longest).map(match=>match.id))];
 }
 function appliesTo(rule,source){return rule.scope.kind==='turn'||rule.scope.sourceId===source;}
+function restrictionScope(spec,standalone,previous,source){
+  return spec.explicitTurn||standalone&&!previous?{kind:'turn'}:
+    {kind:'source',sourceId:standalone?previous.id:source.id};
+}
 function explicitSpeechTargets(state,text){
   const head=clean(outsideQuotes(text)).trim().replace(/^please\s+/,'').replace(/^(?:i|we)\s+/,'');
   return getSceneAffordances(state).entities.filter(entity=>entity.visible&&entity.kind==='actor'&&
@@ -205,6 +212,10 @@ function explicitSpeechTargets(state,text){
 function stepRestriction(state,step,rule){
   const target=step.resolvedTarget||step.target;
   const contract=getActionBinding(state,step.capability,target)?.contract;
+  return operationRestriction(step,rule,contract);
+}
+function operationRestriction(step,rule,contract){
+  const target=step.resolvedTarget||step.target;
   if(rule.type==='location'){
     if(step.capability==='move'||contract?.movement.mode==='travel'){
       const destination=contract?.movement.destination||target?.replace(/^route\./,'');
@@ -225,6 +236,118 @@ function stepRestriction(state,step,rule){
   if(rule.type==='forbidAction'&&rule.capabilities.includes(step.capability)&&(!rule.targetIds.length||rule.targetIds.includes(target)))
     return 'That action conflicts with an explicit refusal elsewhere in this request.';
   return null;
+}
+
+const planningRecord=value=>!!value&&typeof value==='object'&&!Array.isArray(value)&&
+  (Object.getPrototypeOf(value)===Object.prototype||Object.getPrototypeOf(value)===null);
+const planningId=value=>typeof value==='string'&&/^[a-z][a-z0-9_.:-]{0,79}$/u.test(value);
+function planningError(message){throw new TypeError('Invalid planning restriction context: '+message);}
+
+// Derive from the same plain public context used by the planner. No supplied
+// blocked-pair packet or object identity is trusted, and JSON round trips are
+// supported. This is a conservative generation aid, never execution approval.
+export function planningRestrictionsFor(context){
+  if(!Object.hasOwn(context,'sourceClauses'))return [];
+  const sources=validateSourceContext(context),entities=context.entities;
+  // Capability-only callers can still construct and parse response schemas.
+  // Without a public entity catalog, no additional restriction can be derived
+  // here; prompt construction separately requires that catalog as before.
+  if(entities===undefined)return [];
+  if(!Array.isArray(entities)||!Array.isArray(context.capabilities))planningError('public entities and capabilities are required.');
+  const canonical=createSourceClauses(context.sourceText,{entities});
+  if(canonical.length!==sources.length||canonical.some((source,index)=>
+    ['id','start','end','text','guard','families'].some(key=>JSON.stringify(source[key])!==JSON.stringify(sources[index][key]))))
+    planningError('source restrictions must match their exact original clauses.');
+  const visible=new Set(entities.filter(entity=>entity.visible!==false).map(entity=>entity.id));
+  const pairs=[];
+  for(const capability of context.capabilities)for(const target of capability.targetIds||[])
+    if(visible.has(target))pairs.push({capability:capability.id,target});
+  const pairKeys=new Set(pairs.map(step=>step.capability+'|'+step.target)),operations=new Map();
+  if(context.operations!==undefined){
+    if(!Array.isArray(context.operations))planningError('operations must be an array.');
+    for(const operation of context.operations){
+      const key=operation?.capability+'|'+operation?.target;
+      if(!planningRecord(operation)||!pairKeys.has(key)||operations.has(key))planningError('operations must be unique public capability/target pairs.');
+      if(operation.tools!==undefined&&(!Array.isArray(operation.tools)||operation.tools.some(tool=>!planningId(tool))))planningError('operation tools must be bounded IDs.');
+      if(operation.amount!==undefined&&(!planningRecord(operation.amount)||typeof operation.amount.unit!=='string'||
+        !Number.isFinite(operation.amount.value)||operation.amount.value<0))planningError('operation amount must be a finite nonnegative quantity.');
+      if(operation.movement!==undefined&&!['stay','local','travel'].includes(operation.movement))planningError('operation movement must be an established mode.');
+      if(operation.destination!==undefined&&!planningId(operation.destination))planningError('operation destination must be a bounded ID.');
+      operations.set(key,{method:{toolIds:operation.tools||[]},amount:operation.amount,
+        movement:{mode:operation.movement||(operation.destination?'travel':null),destination:operation.destination}});
+    }
+  }
+  const possible=sources.filter(source=>sourceDispositionOptions(source).includes('attempt'));
+  const results=[];
+  for(const candidate of possible){
+    const rules=[];
+    for(const [index,source] of sources.entries()){
+      // An unknown clause elsewhere might resolve to speech or a question.
+      // Only this candidate's own assumed execution, an explicit command or
+      // an engine-recognized restriction establishes an active rule here.
+      const active=source.id===candidate.id||['constraint','cancel'].includes(source.guard)||!source.guard&&source.families;
+      if(!active)continue;
+      const parsed=sourceConstraints(source.text,{entities});
+      const standalone=source.guard==='constraint'||source.guard==='cancel'&&parsed.complete;
+      let specs=parsed.constraints;
+      if(source.guard==='cancel'&&!specs.length&&parsed.explicitTurn){
+        const command=commandHead(parsed.body).replace(/^(?:do not|don't|never|will not|won't|refuse to|avoid)\s+/,'');
+        const capabilities=families(command);
+        if(capabilities)specs=[{type:'forbidAction',capabilities,
+          targetIds:catalogRestrictionTargets(entities,command,{exact:false,allowRoutes:capabilities.includes('move')}),explicitTurn:true}];
+      }
+      for(const spec of specs){
+        let previous;
+        if(standalone&&!spec.explicitTurn){
+          const prior=possible.filter(item=>sources.indexOf(item)<index);
+          // If another possible action intervenes, the actual preceding step
+          // depends on the model's dispositions. Do not guess its scope.
+          if(prior.length&&prior.at(-1).id!==candidate.id)continue;
+          previous=prior.at(-1);
+        }
+        const scope=restrictionScope(spec,standalone,previous,source);
+        if(scope.kind==='source'&&scope.sourceId!==candidate.id)continue;
+        const rule={...spec,scope};delete rule.explicitTurn;delete rule.paymentHead;
+        if(rule.type==='location'){
+          if(rule.anchor==='there')continue; // The selected earlier move establishes this anchor.
+          if(rule.anchor==='named'){
+            const places=currentPlaces[context.scene],name=constraintName(rule.name);
+            if(!places||!new RegExp('^(?:'+places+')$').test(name))continue;
+            rule.scene=context.scene;
+          }else rule.scene=scope.kind==='turn'?context.scene:null;
+          rule.allowArrival=false;
+        }
+        if(rule.type==='cover'){
+          const cover=entities.find(entity=>entity.id===context.coverId&&entity.visible!==false&&entity.kind==='cover');
+          if(!cover)continue; // Earlier concealment must be evaluated in sequence.
+          rule.coverId=cover.id;
+        }
+        if(rule.type==='posture'&&scope.kind==='turn'&&context.posture!==rule.posture)continue;
+        if(rule.type==='excludeTarget'){
+          rule.targetIds=catalogRestrictionTargets(entities,rule.name);
+          if(!rule.targetIds.length)continue;
+        }
+        if(['maxSpend','minimumGold'].includes(rule.type)&&(!Number.isFinite(rule.amount)||rule.amount<0||rule.amount>9999))continue;
+        rules.push(rule);
+      }
+    }
+    if(!rules.length)continue;
+    const forbidden=pairs.filter(step=>{
+      const operation=operations.get(step.capability+'|'+step.target);
+      const cost=operation?.amount?.unit==='crowns'?operation.amount.value:0;
+      return rules.some(rule=>operationRestriction(step,rule,operation)||rule.type==='maxSpend'&&cost>rule.amount);
+      // Do not prune minimumGold: an earlier action might supply income. Nor
+      // does an absent tool/prerequisite prove a later step cannot use it.
+    });
+    const descriptions=rules.map(rule=>rule.type==='maxSpend'?{spendAtMost:rule.amount}:
+      rule.type==='minimumGold'?{retainAtLeast:rule.amount}:
+      rule.type==='location'?{stay:rule.scene||'current location at this step',...(rule.stationary?{stationary:true}:{})}:
+      rule.type==='cover'?{preserveCover:rule.coverId}:rule.type==='posture'?{preservePosture:rule.posture}:
+      rule.type==='excludeTarget'?{[rule.attention?'leaveAlone':'doNotTouch']:rule.targetIds}:
+      {forbid:rule.capabilities,...(rule.targetIds.length?{targets:rule.targetIds}:{})});
+    results.push({source:candidate.id,restrictions:descriptions,forbidden});
+  }
+  return results;
 }
 
 export function compileTurnConstraints(initial,raw,sources,plan){
@@ -259,8 +382,7 @@ export function compileTurnConstraints(initial,raw,sources,plan){
       specs=[{type:'forbidAction',capabilities:deniedFamilies,targetIds:restrictionTargets(initial,command,{exact:false,allowRoutes:deniedFamilies.includes('move')}),explicitTurn:true}];
     }
     for(const spec of specs){
-      const scope=spec.explicitTurn||standalone&&!previous?{kind:'turn'}:
-        {kind:'source',sourceId:standalone?previous.id:source.id};
+      const scope=restrictionScope(spec,standalone,previous,source);
       const rule={...spec,source:source.id,start:source.start,end:source.end,text:source.text,scope};
       delete rule.explicitTurn;delete rule.paymentHead;
       if(spec.type==='location'){

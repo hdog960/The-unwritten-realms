@@ -27,7 +27,8 @@ let browser;
 let pcHost;
 const errorList=[];
 try {
-  browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+  browser=await chromium.launch({headless:true,args:["--no-sandbox"],
+    ...(process.env.UNWRITTEN_CHROMIUM_PATH?{executablePath:process.env.UNWRITTEN_CHROMIUM_PATH}:{})});
   const context=await browser.newContext({
     viewport:{width:390,height:844},isMobile:true,hasTouch:true,
     userAgent:"Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Version/26.0 Mobile/15E148 Safari/604.1"
@@ -40,7 +41,7 @@ try {
   });
   await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
   await page.waitForFunction(()=>document.querySelector("#mobile-ai-status")?.textContent.includes("GPU-01:"));
-  assert.match(await page.locator(".footer").innerText(),/v0\.8\.6/);
+  assert.match(await page.locator(".footer").innerText(),/v0\.8\.7/);
   assert.match(await page.locator("#location").innerText(),/Hollow Road/);
   assert.match(await page.locator("#mobile-ai-status").innerText(),/GPU-01: WebGPU is unavailable/);
   assert.equal(await page.locator("#repair-home-app").isVisible(),false);
@@ -146,7 +147,7 @@ try {
   try {
     const repairPage=await repairContext.newPage();
     let blockModule=true;
-    await repairPage.route("**/app.js?v=086",route=>blockModule?route.abort():route.continue());
+    await repairPage.route("**/app.js?v=087",route=>blockModule?route.abort():route.continue());
     await repairPage.goto(origin+"/",{waitUntil:"domcontentloaded"});
     assert.match(await repairPage.locator("#mobile-ai-status").innerText(),/v0\.8/);
     await repairPage.evaluate(data=>localStorage.setItem("unwritten-realms-save-v1",data),backup);
@@ -260,6 +261,7 @@ try {
   // computation is stubbed; this is connection/UI evidence, not model evidence.
   const pcRequests=[];
   let pcReviewMode='accept';
+  let pcDraftFinish='stop';
   let pcPlanResponse={version:2,mode:'attempt',clauses:{s0:'attempt'},steps:[{source:'s0',capability:'observe',target:'bridge.chain'}]};
   pcHost=createPCHost({port:0,root,fetchImpl:async(url,options={})=>{
     const endpoint=new URL(url).pathname;
@@ -270,10 +272,12 @@ try {
       const body=JSON.parse(options.body);pcRequests.push(body);
       const isReview=Boolean(body.format?.properties?.verdict);
       const isPlan=Boolean(actionAttemptSchema(body.format)?.properties?.mode);
-      const review=pcReviewMode==='reject'?'{"verdict":"reject","issues":[{"category":"physical_relation","quote":"The slab supports the chain"}]}':'{"verdict":"accept","issues":[]}';
+      const review=pcReviewMode==='duplicate'?'{"verdict":"reject","verdict":"accept","issues":[]}':
+        pcReviewMode==='unbound'?'{"verdict":"reject","issues":[{"category":"unsupported_entity","quote":"A silver dragon appears"}]}':
+        pcReviewMode==='reject'?'{"verdict":"reject","issues":[{"category":"physical_relation","quote":"The slab supports the chain"}]}':'{"verdict":"accept","issues":[]}';
       const prose=pcReviewMode==='accept'?'The iron chain is attached to the bridge hoist. It supports a heavy stone slab above the east landing.':'The slab supports the chain, which hangs loosely over the far side of the bridge.';
       const planText=typeof pcPlanResponse==='string'?pcPlanResponse:JSON.stringify(pcPlanResponse);
-      return Response.json({model:'qwen3.5:9b',done:true,done_reason:isReview&&pcReviewMode==='truncated'?'length':'stop',message:{role:'assistant',content:isReview?review:isPlan?planText:body.format?'{"kind":"inspect","target":"chain"}':prose},prompt_eval_count:120,eval_count:25,load_duration:1000000,total_duration:8000000});
+      return Response.json({model:'qwen3.5:9b',done:true,done_reason:isReview?(pcReviewMode==='truncated'?'length':'stop'):isPlan?'stop':pcDraftFinish,message:{role:'assistant',content:isReview?review:isPlan?planText:body.format?'{"kind":"inspect","target":"chain"}':prose},prompt_eval_count:120,eval_count:25,load_duration:1000000,total_duration:8000000});
     }
     return Response.json({error:'Unexpected upstream endpoint'},404);
   }});
@@ -301,7 +305,7 @@ try {
     assert.equal(pcRequests[0].options.num_predict,768);
     assert.ok(pcRequests[1].format.properties.verdict);
     assert.match(await p.locator('.confirmed-result').last().innerText(),/chain/);
-    for(const mode of ['reject','truncated']){
+    for(const mode of ['reject','truncated','duplicate','unbound']){
       pcReviewMode=mode;
       const beforeReview=pcRequests.length;
       await p.locator('#action').fill('Examine the chain');await p.locator('#submit').click();
@@ -314,6 +318,23 @@ try {
       assert.ok(!last.text.includes('slab supports the chain'));
     }
     pcReviewMode='accept';
+    // A polished sentence from a truncated or unspecified completion must not
+    // be published, or sent to a reviewer as if it were the complete draft.
+    for(const finishReason of ['length',null]){
+      pcDraftFinish=finishReason;
+      const beforeRequests=pcRequests.length;
+      const before=await p.evaluate(()=>JSON.parse(localStorage.getItem('unwritten-realms-save-v1')));
+      await p.locator('#action').fill('Examine the chain');await p.locator('#submit').click();
+      await p.waitForFunction(()=>!document.querySelector('#submit')?.disabled);
+      assert.equal(pcRequests.length,beforeRequests+1,'Incomplete drafts stop before the review call');
+      const after=await p.evaluate(()=>JSON.parse(localStorage.getItem('unwritten-realms-save-v1')));
+      assert.equal(after.turn,before.turn+1,'The resolved action remains saved once');
+      assert.equal(after.history.at(-1).text,after.history.at(-1).canonical,'Incomplete prose cannot replace the saved outcome');
+      assert.equal(after.scene,before.scene);
+      assert.equal(after.gold,before.gold);
+      assert.match(await p.locator('#ai-status').innerText(),/saved game result is shown/);
+    }
+    pcDraftFinish='stop';
     const savedPCState=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('unwritten-realms-save-v1')));
     const physicalPCState=s=>({scene:s.scene,hp:s.hp,gold:s.gold,inventory:s.inventory,flags:s.flags,visited:s.visited});
     const pcPlanRequests=()=>pcRequests.filter(request=>actionAttemptSchema(request.format)?.properties?.mode);

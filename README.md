@@ -6,7 +6,7 @@ A free text RPG, independent of Mythwrought.
 
 [Play the public browser edition](https://hdog960.github.io/The-unwritten-realms/) · [Set up the PC development build](pc-host/README.md)
 
-## v0.8.6 development — Ordered actions, speech and memory
+## v0.8.7 development — Action meaning and grounded narration
 
 This development branch addresses the missing bridge-chain response, accidental keyword actions, lost conversational obligations, short narration, and the lack of real model-quality evidence. **Production promotion is on hold because action understanding and narration have not passed the full quality gate.** See [the release status and next qualification steps](docs/AI_RELEASE_STATUS.md). The complete World Bible has not been implemented and no tested model is a fully qualified Dungeon Master. The playable proving ground still contains nine locations and the existing moon-beacon quest.
 
@@ -35,6 +35,10 @@ The v0.8.4 continuation removed the legacy keyword guesses from source constrain
 The v0.8.5 continuation shares typed reference resolution between the deterministic and model-plan paths. People, objects, plural groups and places retain their identity across ordered actions and save/reload; pronouns cannot redirect a consequential action toward a convenient different target. Canonical attention records preserve revisits and post-travel observations without treating generated prose as world facts. Existing saves remain compatible, and missing historical order is kept ambiguous instead of guessed. That checkpoint passed 538 Node tests and the mobile Chromium production-build/PC-host test with explicit model doubles. Independent review passed twenty bounded reference checks.
 
 The v0.8.6 continuation can resolve a present promise, an inspection and an information question in their original order within one turn. Present restrictions are represented separately: keeping an object untouched does not prevent looking at it, and staying in the room does not invent a rest action. Actual intermediate state controls questions, spending and listener presence. Each delivered report and promise retains its own exact source, recipient and scene inside one aggregate event. An absent named character is not replaced by a present character mentioned in the topic. Confirmation and undo cover the complete turn.
+
+The v0.8.7 continuation supplies those recognized restrictions before model generation and excludes only source/action/target combinations that demonstrably violate them. Observation, listening, peeking, reading, posture and travel have explicit meanings alongside authored physical operations. Unknown earlier actions, possible income and later equipment remain subject to the existing sequential execution checks. Contexts remain ordinary serializable data.
+
+Narration now emphasizes complete ordered outcomes, current facts, historical events and unfulfilled promises without a minimum word quota. Gameplay accepts only normally completed drafts and reviews. Duplicate review fields and evidence quotations absent from the actual draft are rejected. These repairs strengthen the interface; real model interpretation and factual prose still require separate qualification.
 
 The separate twelve-request actual-model evaluation of v0.8.4 still found needless clarifications, an extra action and a wrong method. Its two Gemma 12B CPU attempts produced no answer, and a Qwen thinking-budget diagnostic exhausted its allowance without final content. Later real MSI GPU baselines completed twelve requests each with Qwen 9B and Gemma 12B. They exposed semantic and source/mode-consistency errors despite successful GPU execution. All failures remain preserved in the [GPU review](docs/ai-evidence/msi-v085-gpu-analysis.2026-12-11.md); later code tests do not rescore them or establish full DM quality.
 

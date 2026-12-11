@@ -1,10 +1,10 @@
 import { newGame, loadGame, applyAction, applyActionPlan, actionContext, actionPlanNeedsConfirmation, needsActionInterpretation, describeActionPlan, promptFor, prompts, SCENES, questStatus, recap, visibleSceneDetails, sceneKnowledge, canonicalActionForProposal } from "./game.js";
-import { inspectNarration } from "./narration.js";
+import { inspectNarrationResponse } from "./narration.js";
 import {detectInterruptedAttempt,beginAttempt,updateAttempt,endAttempt,suspendAttempt} from "./ai-attempt.js";
 import {buildInterpretationPrompt,parseInterpretation,interpretationFormat} from "./dm-context.js";
 import {commitSave} from "./save-store.js";
 import {createPCClient,discoverPCHost} from "./pc-client.js";
-import {buildNarrationReviewPrompt,parseNarrationReview,REVIEW_OPTIONS} from "./dm-review.js";
+import {buildNarrationReviewPrompt,parseNarrationReviewResponse,REVIEW_OPTIONS} from "./dm-review.js";
 import {buildActionPlanPrompt,parseActionPlan,actionPlanFormat} from "./action-plan.js";
 
 const STORE = "unwritten-realms-save-v1";
@@ -35,7 +35,7 @@ let requestId = 0;
 let pcInfo=null,checkingHost=true,pageActive=true,discoveryEpoch=0,pcConnectionEpoch=0;
 const pcClient=createPCClient();
 const aiAttemptStore=storage;
-const AI_BUILD="v0.8.6";
+const AI_BUILD="v0.8.7";
 let retryAllowed=true;
 let loadWatchdog = null;
 const LOAD_STALL_MS = 120000;
@@ -175,7 +175,7 @@ function startAI(){
   armLoadWatchdog();
   setAIStatus("Preparing your 360M narrator… First use downloads model files; later launches reuse the browser cache.");
   try{
-    worker=new Worker("./ai-worker.js?v=086",{type:"module"});
+    worker=new Worker("./ai-worker.js?v=087",{type:"module"});
     const activeWorker=worker;
     worker.onmessageerror=()=>{if(worker===activeWorker)disableAI("WORKER-02: Narrator message failed. Your adventure is saved.");};
     worker.onerror=event=>{if(worker===activeWorker)disableAI("WORKER-03: "+String(event?.message||"Narrator worker failed").slice(0,150));};
@@ -339,17 +339,16 @@ async function takeAction(raw,options={}) {
         sourceMessages=promptFor(result,{profileId,omitOptionalMemory:true});
         response=await generate(sourceMessages);
       }
-      const narration=response.text;
-      const checked = inspectNarration(narration);
+      const checked = inspectNarrationResponse(response);
       let readable = checked.text;
       let rejectionReason=checked.reason;
       if(readable&&pcInfo){
         setAIStatus("Checking the description against the recorded scene…");
         const reviewResponse=await generate(buildNarrationReviewPrompt(sourceMessages,readable),REVIEW_OPTIONS);
-        const review=parseNarrationReview(reviewResponse.text);
-        if(reviewResponse.finishReason!=='stop'||!review.accepted){
+        const review=parseNarrationReviewResponse(reviewResponse,readable);
+        if(!review.accepted){
           readable=null;
-          rejectionReason=reviewResponse.finishReason!=='stop'?'incomplete scene check':review.reason;
+          rejectionReason=review.reason;
         }
       }
       el("narrator-diagnostic").textContent = "";

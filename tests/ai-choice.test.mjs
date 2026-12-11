@@ -3,9 +3,12 @@ import assert from "node:assert/strict";
 import {newGame,applyAction,promptFor} from "../game.js";
 import {readFileSync} from "node:fs";
 test("sole narrator receives canonical consequences",()=>{
- const prompt=promptFor(applyAction(newGame(),"I walk to the bridge"));
- assert.match(prompt[0].content,/Never change health/);
+  const result=applyAction(newGame(),"I walk to the bridge");
+  const prompt=promptFor(result);
+  assert.match(prompt[0].content,/Narrate confirmed outcomes, not raw intent/);
+  assert.match(prompt[0].content,/Preserve.*state/);
  assert.match(prompt[1].content,/Confirmed outcome:/);
+  assert.ok(prompt[1].content.includes(result.outcome));
 });
 test("ordinary adventure keeps 360M and retired inference modes stay absent",()=>{
  const worker=readFileSync(new URL("../ai-worker.js",import.meta.url),"utf8");

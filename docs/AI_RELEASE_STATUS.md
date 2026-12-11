@@ -1,4 +1,4 @@
-# AI development status — December 10, 2026
+# AI development status — December 11, 2026
 
 ## Release decision: hold production promotion
 
@@ -121,6 +121,20 @@ The application now enforces complete and attached keep/keeping/retain/retaining
 The exact recorded Qwen plan is now rejected before any promise, observation or payment, under both preview and synthetic confirmed execution. A separate hand-supplied plan containing only the intended promise and observation still executes and survives save/reload. The [final exact-output replay](ai-evidence/v086-final-retention-replay.2026-12-11.json) preserves this distinction. **No additional native inference was performed after this guard repair.** The original and followup model failures remain unchanged; neither model is qualified.
 
 The final application passes **635 Node tests with zero failures**, the static build, and the mobile Chromium production-build/PC-host smoke test with explicit model doubles. The [final verification receipt](ai-evidence/v086-final-application-checks.2026-12-11.json) records exact runtime/test hashes and separate replay evidence. Further inference must use a separately declared evaluation; these checks do not close the model-semantic, narration or physical-iPhone release gates.
+
+## v0.8.7 planning and narration continuation
+
+The decoder now receives the engine's recognized source-scoped restrictions before generation. A shared pure derivation uses the original clauses, public entities and authored operation contracts to remove only provably conflicting candidate pairs. Money retention can therefore exclude an unwanted payment at generation as well as block it at execution. Contact, location, cover, posture and explicit refusal rules retain their existing scope. Possible earlier income, unavailable starting equipment, unresolved destination anchors and uncertain earlier clauses are not silently treated as impossible future actions.
+
+The planner now explains observation, listening, peeking, reading, posture and ordinary travel alongside the authored physical methods. Its required facts, source ranges and existing 8,000-character prompt ceiling remain intact. No opaque context identity or new transport packet is needed; JSON and structured-clone copies remain usable. Capability-only schema callers retain compatibility when an optional entity catalog is absent. This improves the generation interface without expanding the authored action catalog or claiming arbitrary language understanding.
+
+The writer now starts from the complete confirmed result, preserves the order of combined answers and actions, and distinguishes completed prefixes from failed attempts and unperformed later clauses. Current facts, historical events, reported speech and open promises have explicit separate meanings. Supported detail remains welcome; minimum word quotas and invitations to invent NPC dialogue are removed. The reviewer distinguishes a fact-free question from a question containing a factual premise, and historical chronology from a new current event.
+
+Gameplay checks native completion before publishing a draft or accepting its review. A token-limited response cannot become complete merely because it contains an earlier finished sentence. Duplicate review keys cannot overwrite a rejection, and review issue quotations must occur in the actual bound draft. These are transport and evidence-contract checks, not semantic certification; the same model can still misunderstand a fact or reject a correct draft.
+
+The integrated candidate passes **655 Node tests with zero failures**, including the static build. Independent comparison found no removed candidate pair among 5,073 plans permitted by the existing source and compiled-constraint checks, across 88 sampled contexts. A further 240 before/after prompt/schema comparisons found no new budget failure. These bounded checks establish compatibility and filtering behavior, not model understanding.
+
+Native qualification of this candidate is pending a separately frozen full browser/host/planner/narration/review evaluation on the MSI. All previous raw responses and failures remain unchanged. No model or physical iPhone is newly qualified by the application repairs, and production promotion remains held.
 
 ## Evidence and its limits
 
