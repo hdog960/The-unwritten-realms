@@ -6,7 +6,15 @@ A free text RPG, independent of Mythwrought.
 
 [Play the public browser edition](https://hdog960.github.io/The-unwritten-realms/) · [Set up the PC development build](pc-host/README.md)
 
-## v0.9.5 development — Direct contextual actions
+## v0.9.6 development — Preparation and useful investigation
+
+Bracing, raising or lowering your guard are now saved self actions throughout the nine scenes. Preparation and an inspection remain two ordered parts of a request, so the interpreter cannot quietly drop the preparation. Readiness does not initiate an attack or equip a weapon.
+
+Close inspection of the reeds can reveal the existing bowl and its three crowns, while passive peeking, listening and general looking preserve what is still hidden. Taking the visible coins and searching share one reward; the record separately tracks whether a physical search occurred. Inspection also gives practical authored findings for other local objects. Optional atmosphere is filtered against the current visit and explicit shared fact identities, preserving the complete action outcome without repeatedly appending the same water or wind detail.
+
+The current [release status](docs/AI_RELEASE_STATUS.md), [continuation handoff](docs/AI_CONTINUATION.md), and [evaluation evidence](docs/ai-evidence/README.md) distinguish deterministic regressions, actual local-model results, private installation and unresolved quality limits. This is still a bounded nine-scene game; the complete World Bible and unrestricted generated Dungeon Master experience remain unfinished.
+
+## v0.9.5 checkpoint — Direct contextual actions
 
 The PC game now carries out a submitted action as soon as its interpretation passes the existing world and source checks. Ordinary travel and supported compound turns no longer stop at a second confirmation screen. Each turn still saves once and supports complete-turn Undo; original wording, questions, promises, costs and restrictions retain their meaning.
 

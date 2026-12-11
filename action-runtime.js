@@ -2,7 +2,7 @@
 // Unfamiliar language is interpreted by the structured planner, using this same
 // catalog. Neither path accepts model-written state or invented scene entities.
 import {getSceneAffordances,getActionBinding,actionContracts} from './world-affordances.js';
-import {explicitExcludedTargets,createSourceClauses} from './action-sources.js';
+import {explicitExcludedTargets,createSourceClauses,readinessCapability} from './action-sources.js';
 import {canonicalReferenceHistory,resolveActionReference,rememberReference} from './action-references.js';
 
 const PERCEPTION=new Set(['observe','listen','peek','read']);
@@ -57,7 +57,7 @@ export function interactionContext(state){
       recent.push({action:action.text,outcome:outcome.canonical});
   }
   const records=recent.length?recent:(state.memory?.events||[]).map(e=>({action:e.action,outcome:e.outcome}));
-  return {...context,operations:actionContracts(state),posture:state.flags.posture||'standing',
+  return {...context,operations:actionContracts(state),posture:state.flags.posture||'standing',combatReady:state.flags.combatReady===true,
     coverId:publicIds.has(state.flags.coverId)?state.flags.coverId:null,
     focus:publicIds.has(state.flags.focusId)?state.flags.focusId:context.focus,
     referenceHistory:canonicalReferenceHistory(state,context.entities),
@@ -65,6 +65,7 @@ export function interactionContext(state){
 }
 
 function capabilityFor(text){
+  const readiness=readinessCapability(text);if(readiness)return readiness;
   // An observation of a dangerous object must not become an attempt to use it.
   const actions=text.replace(/\btake\s+(?:some\s+)?cover\b/g,'hide').replace(/\btake (?:a |another |one more )?look\b/g,'look').replace(/\blower myself\b/g,'crouch');
   if(/\b(attack|strike|shoot|kill|take|grab|pay|release|lower|repair|force|eat|destroy|steal)\b/.test(actions))return null;
@@ -86,6 +87,7 @@ function unexplainedWords(text){
 }
 
 function fullyCovered(context,target,text){
+  if(target==='self'&&readinessCapability(text))return true;
   const entity=context.entities.find(item=>item.id===target);
   let remainder=text.replace(/\bread\b/g,'');
   if(entity?.owner==='self'||entity?.id.startsWith('inventory.'))
@@ -116,6 +118,8 @@ function positivePerceptionClause(context,chunk){
 
 function targetFor(context,capability,text){
   const allowed=context.capabilities.find(c=>c.id===capability)?.targetIds||[];
+  if(['ready','relax'].includes(capability))
+    return allowed.includes('self')&&resolveActionReference(context,text,{capability}).status==='none'?'self':null;
   if(['stand','crouch','lie_down'].includes(capability))return allowed.includes('self')?'self':null;
   const candidates=context.entities.filter(e=>e.visible&&allowed.includes(e.id));
   if(capability==='conceal'){
@@ -156,7 +160,7 @@ export function naturalActionPlan(state,input,guardedKind){
   const text=normalize(input).trim();
   // A conditional or quotation cannot be promoted to an order by splitting it.
   if(/\b(if|unless|would|might|could|consider|imagine)\b|["“”]/.test(text))return null;
-  const chunks=text.split(/\s*;\s*|\s+then\s+|\s+(?:and|while)\s+(?=(?:i\s+)?(?:carefully\s+|quietly\s+|slowly\s+)?(?:look|listen|peek|peer|read|inspect|examine|observe|glance|stand|crouch|hide|lie|lay|raise|lift|turn|poke|stick)\b)/).map(s=>s.trim()).filter(Boolean);
+  const chunks=text.split(/\s*;\s*|\s+then\s+|\s+(?:and|while)\s+(?=(?:i\s+)?(?:carefully\s+|quietly\s+|slowly\s+)?(?:look|listen|peek|peer|read|inspect|examine|observe|glance|stand|crouch|hide|lie|lay|raise|lift|turn|poke|stick|brace|prepare|ready|steady|keep|hold|adopt|assume|relax|lower|drop|stop|stay|remain|get|become|take)\b)/).map(s=>s.trim()).filter(Boolean);
   if(!chunks.length||chunks.length>4)return null;
   const context=interactionContext(state),steps=[];
   for(const chunk of chunks){

@@ -59,11 +59,28 @@ function commandHead(raw){
   const duration=DURATION_ACTIVITY.exec(text);
   if(duration&&!/\b(?:and(?: then)?|then|while|but)\s+(?:(?:[a-z]+ly|also)\s+)*[a-z]+ing\b/.test(duration[2])){
     const bases=[duration[1],duration[1]+'e',duration[1].replace(/([a-z])\1$/,'$1')];
-    const base=bases.find(word=>HEAD_FAMILIES.some(([pattern])=>pattern.test(word+duration[2])));
+    const base=bases.find(word=>readinessHeadCapability(word+duration[2])||HEAD_FAMILIES.some(([pattern])=>pattern.test(word+duration[2])));
     if(base)text=base+duration[2];
   }
   return text;
 }
+
+// Preparation records the player's defensive intent, not an attack, an item
+// operation, or a promised combat advantage. Require a complete bodily phrase
+// so a second request or an unknown object cannot disappear into this family.
+const READINESS_THREAT='(?:(?:a|an|the|any|another|incoming|possible|potential|coming|next)\\s+)*(?:fights?|attacks?|ambush|battle|combat|danger|trouble|impact)';
+const READINESS_PURPOSE='(?:for\\s+'+READINESS_THREAT+'|to\\s+(?:defend(?:\\s+(?:myself|ourselves))?|fight|react))';
+const PREPARE_BODY=new RegExp('^(?:brace(?:\\s+(?:myself|ourselves))?|(?:prepare|ready|steady)\\s+(?:myself|ourselves))(?:\\s+'+READINESS_PURPOSE+')?$');
+const PREPARE_PURPOSE=new RegExp('^(?:prepare|(?:get|stand|stay|remain|become)\\s+ready)\\s+'+READINESS_PURPOSE+'$');
+function readinessHeadCapability(head){
+  const text=head.replace(/(?:[,;]\s*|\s+)(?:and then|then|and|while)\s*$/,'')
+    .replace(/[.!?,;]+$/,'').trim().replace(/\s+(?:defensively|carefully|cautiously|again|right now|now)$/,'');
+  if(/^(?:(?:lower|drop)\s+(?:my|our)\s+guard|stand down|stop bracing|relax(?:\s+(?:myself|ourselves))?)$/.test(text))return 'relax';
+  if(PREPARE_BODY.test(text)||PREPARE_PURPOSE.test(text)||
+    /^(?:(?:raise|keep|hold)\s+(?:up\s+)?(?:my|our)\s+guard(?:\s+up)?|(?:take|adopt|assume)\s+(?:(?:a|the)\s+)?(?:defensive|guarded)\s+stance|(?:get|stand|stay|remain|become)\s+ready)$/.test(text))return 'ready';
+  return null;
+}
+export function readinessCapability(raw){return readinessHeadCapability(commandHead(raw));}
 
 // Only explicit head commands constrain a proposal. This table names action
 // families, not scene objects or sentence examples. Ambiguous/unfamiliar verbs
@@ -123,7 +140,7 @@ function unresolvedPrefixedCompound(raw){
   if(prefix.text===original)return false;
   for(const match of prefix.text.matchAll(/\b(?:and then|then|and|but|while)\s+(?=\S)/g)){
     const tail=prefix.text.slice(match.index+match[0].length);
-    if(HEAD_FAMILIES.some(([pattern])=>pattern.test(commandHead(tail)))||parseConstraintFragment(tail.replace(turnScopePattern,' ')))continue;
+    if(readinessCapability(tail)||HEAD_FAMILIES.some(([pattern])=>pattern.test(commandHead(tail)))||parseConstraintFragment(tail.replace(turnScopePattern,' ')))continue;
     // Removing an aside must not turn an unresolved coordinated action or
     // second object into a one-step quota for just the first recognizable verb.
     return true;
@@ -169,7 +186,8 @@ function families(raw,{entities=[]}={}){
   // An unresolved or coordinated duration activity is not literal payment or
   // item taking. Keep its full compound choice set for contextual planning.
   if(DURATION_ACTIVITY.test(head)||unresolvedPrefixedCompound(raw))return null;
-  const explicit=HEAD_FAMILIES.find(([pattern])=>pattern.test(head))?.[1]||transferFamilies(head,entities);
+  const readiness=readinessHeadCapability(head);
+  const explicit=readiness?[readiness]:HEAD_FAMILIES.find(([pattern])=>pattern.test(head))?.[1]||transferFamilies(head,entities);
   const family=explicit?.includes('take')&&takesRoute(head)?['move']:explicit;
   // A posture-only operation would omit the explicitly requested placement.
   // Use the public cover catalog, not scene-specific sentence aliases. The
@@ -194,7 +212,11 @@ function protectedSource(raw,intent){
 }
 
 function splitKnownCommands(raw){
-  if(!families(raw))return [raw];
+  // Complete readiness phrases deliberately do not absorb a coordinated
+  // request. Recognize their first command here so the legacy adapter also
+  // binds each subsequent operation to its own source, as v2 already does.
+  const first=commandHead(raw).split(/;\s*|,\s*|\s+(?:and then|then|and|while)\s+/)[0];
+  if(!families(raw)&&!readinessHeadCapability(first))return [raw];
   const masked=outsideQuotes(raw),parts=[];let from=0;
   for(const match of masked.matchAll(/;\s*|,\s*(?:(?:and then|then|and|while)\s+)?|\s+(?:and then|then|and|while)\s+/gi)){
     if(!families(masked.slice(from,match.index)))continue;
@@ -207,7 +229,7 @@ function splitKnownCommands(raw){
 }
 function stayConstraint(raw){
   const text=commandHead(raw);
-  return /^(?:stay|remain)\b/.test(text)&&! /\b(?:and|then|while)\b/.test(text);
+  return !readinessHeadCapability(text)&&/^(?:stay|remain)\b/.test(text)&&! /\b(?:and|then|while)\b/.test(text);
 }
 
 // A bounded grammar for present restrictions, not a model-authored predicate

@@ -9,7 +9,7 @@ const sceneIds=new Set(['crossroads','valley','bridge','forest','chapel','fortre
 const safeKey=value=>typeof value==='string'&&/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/.test(value)&&!['constructor','prototype','__proto__'].includes(value);
 const boundedText=(value,max)=>typeof value==='string'&&value.length<=max;
 const inventoryValid=value=>Array.isArray(value)&&value.length<=100&&value.every(x=>boundedText(x,160)&&x.length>0);
-const booleanFlags=new Set(['chapelRelic','campMet','bellHeard','reedsSearched','hunterMap','stewUsed','branchFound','spearCrafted','towerLore','vaultOpen','alignmentLearned','bridgeInspected','ogreWarned','ogreDistracted','towerSignal','bridgeReleaseDisclosed','noiseInvestigated']);
+const booleanFlags=new Set(['chapelRelic','campMet','bellHeard','reedsSearched','reedsInspected','reedsSearchPerformed','combatReady','hunterMap','stewUsed','branchFound','spearCrafted','towerLore','vaultOpen','alignmentLearned','bridgeInspected','ogreWarned','ogreDistracted','towerSignal','bridgeReleaseDisclosed','noiseInvestigated']);
 const enumFlags={bellState:['tolling','silent','unknown'],ogre:['guarding','paid','charmed','evaded','fled','dead'],ogrePosition:['landing','clear','away','under-debris','unknown'],bridgeApproach:['west','east','unknown'],ending:[null,'restored','sealed','claimed'],bridgeSlab:['suspended','fallen','lowered','unknown'],bridgePeg:['split','released','repaired','unknown'],posture:['standing','crouched','prone']};
 const safeEntity=value=>typeof value==='string'&&/^[a-zA-Z][a-zA-Z0-9_.-]{0,95}$/.test(value)&&!['constructor','prototype','__proto__'].includes(value);
 const MAX_EVENT_SPEECH=8;
@@ -217,11 +217,24 @@ export function recordWorldEvent(state,before,intent,action,outcome,options={}){
  // This optional field is backward compatible; decorative prose and rejected
  // proposals never supply it.
  const referenceTrail=Array.isArray(options.referenceTrail)?[...options.referenceTrail]:[];
- const attention=new Set(referenceTrail).size>1;
+ // A discovery can follow the inspected focus in discourse. Returning to that
+ // same focus later is a real chronology change even with unchanged flags;
+ // repeating the identical final identity adds no reference-only event.
+ let previousReference=null;
+ if(referenceTrail.length)for(let index=state.memory.events.length-1;index>=0;index--){
+  const prior=state.memory.events[index],arrival=prior.changes.find(change=>change.field==='scene'&&change.before!==change.after);
+  if(arrival){
+   if(arrival.after===before.scene)previousReference=prior.referenceTrail?.at(-1)||null;
+   break;
+  }
+  if(prior.scene===before.scene&&prior.referenceTrail?.length){previousReference=prior.referenceTrail.at(-1);break;}
+ }
+ const attention=new Set(referenceTrail).size>1||
+  referenceTrail.length&&previousReference!==null&&referenceTrail.at(-1)!==previousReference;
  if(!changes.length&&!speech&&!speechEntries.length&&!attention)return null;
  const event={id:state.memory.nextId++,turn:state.turn,kind:speech?intent.kind:'world-change',
   scene:before.scene,action,outcome,
-  entities:[...new Set([before.scene,after.scene,...(intent.targetIds||[]),...mentionedEntities(action),...(intent.audience||[]),
+  entities:[...new Set([before.scene,after.scene,...(intent.targetIds||[]),...referenceTrail,...mentionedEntities(action),...(intent.audience||[]),
    ...(speechEntries.length?['player',...speechEntries.flatMap(entry=>[entry.scene,...entry.audience])]:[])])],changes};
  if(options.resolvedAction&&options.resolvedAction!==action){event.resolvedAction=options.resolvedAction;event.interpretationSource=options.interpretationSource||'confirmed-proposal';}
  if(referenceTrail.length)event.referenceTrail=referenceTrail;

@@ -173,18 +173,18 @@ export function canonicalReferenceHistory(state,entities){
       // A turn may travel and then inspect its destination. The engine resets
       // the ordered trail at the move, so these entries belong to this visit.
       // Consume that post-arrival evidence before excluding the earlier visit.
-      add(attention?.after);
       if(Array.isArray(event.referenceTrail))for(const id of [...event.referenceTrail].reverse())add(id);
-      else addUnordered((event.entities||[]).filter(id=>typeof id==='string'&&id.startsWith(state.scene+'.')));
+      add(attention?.after);
+      if(!Array.isArray(event.referenceTrail))addUnordered((event.entities||[]).filter(id=>typeof id==='string'&&id.startsWith(state.scene+'.')));
       break;
     }
     if(event.scene!==state.scene)continue;
-    add(attention?.after);
     // The explicit trail preserves repeated attention (A, B, A) truthfully.
     // An older event's entities are a set, so their order is never treated as
     // evidence. Full canonical IDs remain usable as an unordered candidate
     // group; action/outcome prose and unscoped names are not interpreted.
     if(Array.isArray(event.referenceTrail))for(const id of [...event.referenceTrail].reverse())add(id);
+    add(attention?.after);
     addUnordered(event.entities||[]);
     add(attention?.before); // the last saved focus can predate durable events
   }
@@ -201,12 +201,29 @@ export function rememberReference(context,target){
   })].slice(0,32);
 }
 
+function readinessReference(raw){
+  // A defensive intention has no external referent: "my guard" is not a
+  // carried item, and "whatever is there" is not a selected attack target.
+  // The self operation also cannot claim to draw, equip or prepare an object.
+  const text=commandHead(String(raw)),positive=text.split(/\s+(?:without|but\s+not|not)\b/)[0];
+  const body=/^(?:myself|ourselves|(?:up\s+)?(?:my|our)\s+(?:guard|body|arms?|hands?|fists?|feet|stance|balance|breathing))\b/;
+  const object=positive.match(/^(?:brace|prepare|ready|steady|draw|unsheathe|equip|brandish|load|aim|raise|lower|drop|hold|keep)\s+(.+)$/)?.[1];
+  const requestedObject=object&&!body.test(object)&&!/^(?:to|for)\b/.test(object);
+  const nestedEquipment=positive.match(/\b(?:to|and|then)\s+(?:draw|unsheathe|equip|brandish|load|aim)\s+(.+)$/)?.[1];
+  const instrument=positive.match(/\b(?:with|using)\s+(.+)$/)?.[1];
+  const namedInstrument=instrument&&!body.test(instrument)&&!/^(?:care|caution|courage|determination|confidence|patience|resolve)\b/.test(instrument);
+  if(requestedObject||nestedEquipment||namedInstrument)return {status:'unavailable',kind:'equipment-method',candidates:[],
+    reason:'Preparing yourself does not draw, equip, or ready an item. That equipment action has not been carried out.'};
+  return {status:'none'};
+}
+
 /**
  * A resolved reference is a public identity, not permission to perform a
  * capability. Callers still validate the pair and method against current state.
  * Named objects and possessive/determiner phrases do not acquire a new target.
  */
 export function resolveActionReference(context,raw,{capability,namedTargets=false}={}){
+  if(['ready','relax'].includes(capability))return readinessReference(raw);
   if(['stand','crouch','lie_down','rest'].includes(capability))return {status:'none'};
   // Instrument-first syntax supplies its target through the operative verb:
   // "use it to open the hatch" refers to the hatch, not to the instrument.
@@ -274,7 +291,16 @@ export function resolveActionReference(context,raw,{capability,namedTargets=fals
   // submitted turn. The engine supplies these IDs; they are not world facts,
   // saved attention, model-provided targets, or evidence from generated prose.
   const discourse=context.discourseReferences||[];
-  const recent=[...discourse,context.focus,...(context.referenceHistory||[])];
+  // A discovery can introduce a newer object while attention stays on the
+  // inspected feature. Honor its recorded chronology, never whichever object
+  // happens to support the requested capability. Explicit perceptual repeats
+  // and local "there" keep the player's inspected viewpoint.
+  const repeat=LOCAL_ATTENTION.has(capability)&&(/\b(?:again|once more)\b/.test(text)||word==='there');
+  const history=context.referenceHistory||[];
+  // A default/legacy focus absent from the ordered record still outranks old
+  // incidental entity sets (for example, cover taken beside an unseen noise).
+  const recordedFocus=history.some(entry=>entry===context.focus);
+  const recent=[...discourse,...(repeat||!recordedFocus?[context.focus,...history]:[...history,context.focus])];
   const kind=PERSONAL.has(word)?'person':word==='there'?'place':word==='them'?'plural-or-person':'neutral';
   for(const [index,entry] of recent.entries()){
     // An empty in-turn group means the descriptive subject was not grounded.

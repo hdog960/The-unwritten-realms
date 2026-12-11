@@ -334,6 +334,34 @@ try {
     assert.equal(rushed.history.at(-2).text,rushingAction);
     assert.equal(rushed.gold,beforeRush.gold);assert.equal(rushed.hp,beforeRush.hp);assert.deepEqual(rushed.inventory,beforeRush.inventory);
     assert.equal(pcRequests.length,2,'One planner and one composition resolve the exact reported request');
+
+    // A separate isolated save covers the second phone report. The model is
+    // doubled; real parsing, rendering, persistence and whole-turn Undo run.
+    const inspectionContext=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,
+      storageState:{cookies:[],origins:[{origin:pcOrigin,localStorage:[{name:'unwritten-realms-save-v1',value:JSON.stringify(rushed)}]}]}});
+    try{
+      const ip=await inspectionContext.newPage();ip.on('pageerror',error=>errorList.push(String(error)));
+      await ip.addInitScript(()=>Object.defineProperty(navigator,'gpu',{configurable:true,value:undefined}));
+      await ip.goto(pcOrigin+'/',{waitUntil:'domcontentloaded'});
+      await ip.locator('#pc-pair-code').fill(pcHost.pairCode);await ip.locator('#pc-connect').click();
+      await ip.waitForFunction(()=>document.querySelector('#mode-label')?.textContent==='PC narrator connected');
+      pcPlanResponse={version:2,mode:'attempt',clauses:{s0:'attempt',s1:'attempt'},steps:[
+        {source:'s0',capability:'ready',target:'self'},
+        {source:'s1',capability:'observe',target:'valley.reeds'}]};
+      await ip.locator('#action').fill('I brace for a fight and inspect the reeds');await ip.locator('#submit').click();
+      await ip.waitForFunction(()=>!document.querySelector('#submit')?.disabled);
+      assert.equal(await ip.locator('#action-proposal').isVisible(),false);
+      const examined=await ip.evaluate(()=>JSON.parse(localStorage.getItem('unwritten-realms-save-v1')));
+      assert.equal(examined.flags.combatReady,true);assert.equal(examined.flags.reedsInspected,true);
+      assert.equal(examined.flags.reedsSearched,false);assert.equal(examined.flags.reedsSearchPerformed,false);
+      assert.equal(examined.gold,rushed.gold);assert.deepEqual(examined.inventory,rushed.inventory);
+      assert.match(examined.history.at(-1).canonical,/guard.*ready[\s\S]*cracked clay bowl[\s\S]*three old crowns/i);
+      await ip.reload({waitUntil:'domcontentloaded'});
+      await ip.waitForFunction(()=>document.querySelector('#mode-label')?.textContent==='PC narrator connected');
+      assert.deepEqual(await ip.evaluate(()=>JSON.parse(localStorage.getItem('unwritten-realms-save-v1'))),examined);
+      await ip.locator('[data-panel="journal"]').click();await ip.locator('#undo-last').click();
+      assert.deepEqual(await ip.evaluate(()=>JSON.parse(localStorage.getItem('unwritten-realms-save-v1'))),rushed,'Undo restores the complete preparation and discovery turn');
+    }finally{await inspectionContext.close();}
     await p.reload({waitUntil:'domcontentloaded'});
     await p.waitForFunction(()=>document.querySelector('#mode-label')?.textContent==='PC narrator connected');
     assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem('unwritten-realms-save-v1'))),rushed);

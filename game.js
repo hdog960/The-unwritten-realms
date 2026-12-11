@@ -3,9 +3,9 @@
 import {createWorldMemory,validateWorldMemory,validateFlags,validateMaterialSnapshot,materialSnapshot,recordWorldEvent,retrieveWorldMemory,mentionedEntities,explicitSpeechRecipients,MAX_SAVE_CHARACTERS} from './world-memory.js';
 export {MAX_SAVE_CHARACTERS} from './world-memory.js';
 import {buildDMPrompt} from './dm-context.js';
-import {getSceneAffordances,getSceneEntity,getActionBinding,currentBellState} from './world-affordances.js';
+import {getSceneAffordances,getSceneEntity,getActionBinding,getSceneInspection,currentBellState} from './world-affordances.js';
 import {parseActionPlan} from './action-plan.js';
-import {createSourceClauses,classifySourceForm,isRecallQuestion,isDescriptiveContext,descriptiveContextReferences,sourceClauseContent,outsideQuotes,families} from './action-sources.js';
+import {createSourceClauses,classifySourceForm,isRecallQuestion,isDescriptiveContext,descriptiveContextReferences,sourceClauseContent,outsideQuotes,families,commandHead} from './action-sources.js';
 import {resolveActionReference} from './action-references.js';
 import {validateActionRequest,compileTurnConstraints,validateTurnConstraints,normalizeSourcePlacement,resolveConsumptionRequest} from './action-contracts.js';
 import {bindActionSources} from './request-scope.js';
@@ -30,7 +30,7 @@ const opening = "The forest falls unnaturally quiet as you reach a fork in the a
 const has = (s, pattern) => pattern.test(s);
 const DEFAULT_FLAGS = {
   ogre: "guarding", chapelRelic: false, campMet: false, bellHeard: false,
-  reedsSearched: false, hunterMap: false, stewUsed: false, branchFound: false,
+  reedsSearched: false, reedsInspected: false, reedsSearchPerformed: false, combatReady: false, hunterMap: false, stewUsed: false, branchFound: false,
   spearCrafted: false, towerLore: false, vaultOpen: false, alignmentLearned: false,
   ending: null, bridgeSlab: 'suspended', bridgePeg: 'split', bridgeInspected: false, ogreWarned: false,
   bridgeReleaseDisclosed: false, ogrePosition: 'landing', bridgeApproach: 'unknown',
@@ -99,8 +99,11 @@ export function loadGame(raw) {
     if(!validateMaterialSnapshot(s))return null;
     const legacyBridge=!Object.hasOwn(s.flags,'bridgeSlab');
     const legacyOgrePosition=!Object.hasOwn(s.flags,'ogrePosition');
+    const legacyReedsSearch=!Object.hasOwn(s.flags,'reedsSearchPerformed');
     const bellState=currentBellState(s.flags);
     s.flags = { ...DEFAULT_FLAGS, ...s.flags };
+    if(s.flags.reedsSearched)s.flags.reedsInspected=true;
+    if(legacyReedsSearch&&s.flags.reedsSearched)s.flags.reedsSearchPerformed=true;
     s.flags.bellState=bellState;
     if(legacyBridge){
       // Old combat and chain-release actions both used ogre='fled'. That flag
@@ -263,9 +266,10 @@ export function sceneKnowledge(s){
  ]:[];
  return {location:location(s),scene:s.scene,description:arriving(s),visible:visibleSceneDetails(s),exits:SCENES[s.scene].exits,
   publicDescription:context.description,
-  publicEntities:context.entities.filter(entity=>entity.visible).map(({id,label,kind,description})=>({id,label,kind,description})),
+  publicEntities:context.entities.filter(entity=>entity.visible).map(({id,label,kind,description,detailFacts})=>({id,label,kind,description,
+    ...(detailFacts?{detailFacts:detailFacts.map(fact=>({...fact}))}:{})})),
   playerPosition,sceneFacts,physicalState:bridgePhysicalState(s),proposalTargets,
-  interaction:{posture:context.posture,cover:cover?{id:cover.id,label:cover.label,description:cover.description}:null,
+  interaction:{posture:context.posture,combatReady:!!s.flags.combatReady,cover:cover?{id:cover.id,label:cover.label,description:cover.description}:null,
     focus:focus?{id:focus.id,label:focus.label,description:focus.description}:null},
   inventory:[...s.inventory],actors:actors.map(id=>({id,name:id==='mara'?'Mara':'Gorren',
    knownClaims:s.memory.testimony.filter(x=>x.audience.includes(id)).slice(-4).map(x=>({text:x.text,authority:'player-statement'}))}))};
@@ -503,7 +507,7 @@ function resolveIntent(s,intent,sourceText=intent.normalized){
   return 'No item has been transferred. Name the actual item, its quantity and a present recipient; this exchange is not yet resolved by the available rules.';
  if(intent.kind==='inspect'){
   const inspected=bridgeInspection(s,t);if(inspected)return inspected;
-  if(s.scene==='valley'&&/\b(reeds|water|marsh|pond|pool|mud)\b/.test(t))return s.flags.reedsSearched?'You see the reeds and the cracked clay bowl you already searched. The bowl is empty; you take nothing.':'Reeds crowd the shallow water beside the path. You have looked over them without reaching into the growth or taking anything. You can search them if you want a closer examination.';
+  if(s.scene==='valley'&&/\b(reeds|marsh|rushes|growth)\b/.test(t))return inspectReeds(s);
   if(s.scene==='camp'&&/\b(mara|hunter|stew|pot)\b/.test(t))return 'You observe Mara beside the campfire. '+(s.flags.stewUsed?'The stew pot has been emptied.':'A pot of stew rests beside her.')+' Observation alone does not take food or begin a bargain.';
   if(s.scene==='chapel'&&/\b(altar|relic|reliquary|charm)\b/.test(t))return arriving(s);
  }
@@ -820,10 +824,16 @@ function applyLegacyAction(previous, input, options={}) {
   } else if (s.scene === "camp" && talk) {
     s.flags.campMet = true;
     outcome = "The hunter studies you by firelight. 'The keep has been empty for a century,' she says. 'So why have its windows begun to glow?' She offers you a bowl of stew.";
+  } else if (s.scene === 'valley' && s.flags.reedsInspected && !s.flags.reedsSearched &&
+      /\b(take|collect|gather|pick up|pocket)\b/.test(t)&&/\b(crowns|coins)\b/.test(t)) {
+    const conflict=requestConflict(s,constraintInput,'take','valley.coins');
+    if(conflict)outcome=conflict;
+    else {collectReedsReward(s);outcome='You lift the three old crowns from the cracked clay bowl and pocket them. The bowl is empty now.';}
   } else if (s.scene === "valley" && has(t, /\b(reeds|water|marsh|pond|pool|mud)\b/) && has(t,/\b(search|rummage|sift|part|reach into)\b/)) {
-    outcome = "You part the reeds and uncover three old crowns in a cracked clay bowl. The mist briefly forms the shape of a woman before drifting apart.";
-    if (!s.flags.reedsSearched) { s.gold += 3; s.flags.reedsSearched = true; }
-    else outcome = "You search the reeds again, but find only wet stones and the empty clay bowl.";
+    const repeated=s.flags.reedsSearchPerformed;s.flags.reedsSearchPerformed=true;
+    outcome = "You part the reeds and collect three old crowns from a cracked clay bowl. The mist briefly forms the shape of a woman before drifting apart.";
+    if (!s.flags.reedsSearched) { collectReedsReward(s); }
+    else outcome = "You search the reeds"+(repeated?" again":"")+", but find only wet stones and the empty clay bowl.";
   } else if (s.scene === "fortress" && (gaze || movement)) {
     outcome = "A cold draft sighs beneath the throne. On its arm is a carved message: 'THE THIRD MOON REMEMBERS.' A locked iron hatch waits below the stairs.";
   } else if (s.scene === "chapel" && gaze) {
@@ -868,7 +878,7 @@ export function actionContext(state,input){
   return typeof input==='string'?{...context,sourceText:input,sourceClauses:createSourceClauses(input,{entities:context.entities})}:context;
 }
 const nonExecutingKinds=new Set(['question','cancelled','statement','promise','conditional','memory','ambiguous']);
-const sensoryCapabilities=new Set(['observe','listen','peek','read','conceal','stand','crouch','lie_down']);
+const sensoryCapabilities=new Set(['observe','listen','peek','read','conceal','stand','crouch','lie_down','ready','relax']);
 function immediateInput(intent,raw){
   return intent.scoped?intent.scoped.filter(part=>!nonExecutingKinds.has(part.intent.kind)).map(part=>part.text).join('; '):raw;
 }
@@ -932,11 +942,39 @@ function rejectedPlan(previous,raw,outcome){
     freeform:true,intent:{kind:'ambiguous',normalized:raw.toLowerCase(),targetIds:[]},event:null,executedSteps:0,steps:[],planRejected:true};
 }
 
+// Close inspection reveals a find; acquisition remains an explicit, separate
+// physical operation. A passive look or peek cannot run this discovery.
+function inspectReeds(s){
+  const known=s.flags.reedsInspected;s.flags.reedsInspected=true;
+  if(s.flags.reedsSearched)return 'You check between the stems again. The empty cracked clay bowl still rests at the waterline; the crowns you collected have not returned. No creature comes into view.';
+  return known?'The cracked clay bowl remains at the waterline, with the same three old crowns inside. No creature comes into view as you watch the gaps between the stems.':
+    'Looking carefully between the stems, you catch a glint at the waterline: a cracked clay bowl holds three old crowns. No creature comes into view. The bowl is within reach, and the crowns remain inside it.';
+}
+function authoredDiscoveryReferences(before,state,step){
+  // These identities and their order belong to the authored discovery above.
+  // A visible catalog entry or a sentence in generated prose is not evidence
+  // that the player has just discovered or attended to it.
+  if(step.capability==='observe'&&step.target==='valley.reeds'&&
+    !before.flags.reedsInspected&&state.flags.reedsInspected&&!state.flags.reedsSearched)
+    return ['valley.bowl','valley.coins'].filter(id=>getSceneEntity(state,id)?.visible);
+  return [];
+}
+function collectReedsReward(s){
+  s.flags.reedsInspected=true;
+  if(s.flags.reedsSearched)return false;
+  s.gold+=3;s.flags.reedsSearched=true;return true;
+}
 function genericStep(s,step){
   const context=actionContext(s),target=step.target==='here'?`${s.scene}.scene`:step.target;
   const entity=getSceneEntity(s,target);
   if(!entity?.visible)return null;
   const cover=context.entities.find(e=>e.id===s.flags.coverId&&e.kind==='cover');
+  if(['ready','relax'].includes(step.capability)&&target==='self'){
+    const ready=step.capability==='ready',already=!!s.flags.combatReady===ready;
+    s.flags.combatReady=ready;
+    return ready?(already?'You keep your guard up, ready to react.':'You steady yourself and raise your guard, ready to react.'):
+      (already?'Your guard is already lowered.':'You ease out of your defensive readiness and lower your guard.');
+  }
   if(step.capability==='read')return typeof entity.reading==='string'&&entity.capabilities.includes('read')?entity.reading:null;
   if(step.capability==='conceal'){
     if(entity.kind!=='cover')return null;
@@ -970,7 +1008,8 @@ function genericStep(s,step){
       return prefix+(discovered?'The ivy-antlered deer has already gone into the trees. The ferns where it appeared are quiet; no new creature is visible.':
         'A pair of pale eyes watches from the ferns behind you. A deer with antlers braided in ivy steps into the road, then vanishes between the trees. That was the source of the snapping branch.');
     }
-    return prefix+(entity.inspection||entity.description);
+    if(step.capability==='observe'&&target==='valley.reeds')return inspectReeds(s);
+    return prefix+(step.capability==='observe'?(getSceneInspection(s,target)||entity.inspection||entity.description):entity.description);
   }
   return null;
 }
@@ -978,7 +1017,7 @@ function genericStep(s,step){
 function authoredStepSucceeded(before,after,step){
   switch(step.capability){
     case 'move':return after.scene===step.target.slice(6);
-    case 'take':return after.inventory.length>before.inventory.length;
+    case 'take':return step.target==='valley.coins'?after.flags.reedsSearched&&!before.flags.reedsSearched&&after.gold===before.gold+3:after.inventory.length>before.inventory.length;
     case 'eat':return after.flags.stewUsed!==before.flags.stewUsed||after.inventory.length<before.inventory.length;
     case 'pay':return after.flags.ogre==='paid';
     case 'warn':return after.flags.ogrePosition==='clear';
@@ -1108,6 +1147,10 @@ function executePhysicalPlan(previous,raw,plan,scope,options,rawIntent){
       turnReferenceTrail.push(step.target);
     }
     if(before.scene!==s.scene){turnReferences=[];turnReferenceTrail=[];}
+    if(succeeded)for(const id of authoredDiscoveryReferences(before,s,step)){
+      turnReferences=[id,...turnReferences.filter(previous=>previous!==id)];
+      turnReferenceTrail.push(id);
+    }
     outcomes.push(outcome);steps.push({...requested,...(target!==requested.target?{resolvedTarget:target}:{}),source:stepSource,succeeded,outcome});
     if(!succeeded){
       if(steps.length<plan.steps.length)outcomes.push('The later steps wait because this attempt did not succeed.');
@@ -1195,11 +1238,13 @@ function executeSourceTurn(previous,raw,plan,sources,options){
       }
       spent=checked.spentSoFar;
       if(state.scene!==result.state.scene){referenceTrail=[];discourseReferences=[];}
+      const emittedTrail=result.event?.referenceTrail||[];
+      if(emittedTrail.length)discourseReferences=[...emittedTrail.toReversed(),...discourseReferences];
       else if(['observe','listen','peek','talk','read','search'].includes(requested.capability)){
         const target=executed.resolvedTarget||requested.target,entity=getSceneEntity(result.state,target);
         if(entity&&!['context','scene','environment','self'].includes(entity.kind))discourseReferences=[target,...discourseReferences];
       }
-      referenceTrail.push(...(result.event?.referenceTrail||[]));
+      referenceTrail.push(...emittedTrail);
       state=result.state;steps.push({...executed,sourceId:source.id});outcomes.push(result.outcome);
       clauseResults.push({source:source.id,disposition,succeeded:executed.succeeded,outcome:result.outcome});
       if(!executed.succeeded){stopped=true;break;}
@@ -1232,6 +1277,15 @@ function executeSourceTurn(previous,raw,plan,sources,options){
     ...(normalizations.length?{normalizations}:{})};
 }
 
+function simpleReferenceAction(state,input,intent){
+  if(nonExecutingKinds.has(intent.kind)||
+    !/^(?:take|collect|grab|pick up)\s+(?:it|them|this|that)(?:\s+(?:again|now))?[.!?]*$/.test(commandHead(input)))return null;
+  const reference=resolveActionReference(actionContext(state),input,{capability:'take'});
+  if(reference.status==='resolved'&&getActionBinding(state,'take',reference.target))
+    return {plan:{mode:'attempt',steps:[{capability:'take',target:reference.target}]}};
+  return {reason:reference.reason||'That reference does not identify an established object you can take here.'};
+}
+
 function deterministicSourcePlan(state,sources){
   let preview=loadGame(state);const clauses={},steps=[];
   for(const [index,source] of sources.entries()){
@@ -1241,7 +1295,8 @@ function deterministicSourcePlan(state,sources){
     // bounded view; method validation, execution and memory retain exact text.
     const command=sourceClauseContent(source,sources[index+1])
       .replace(/^(?:and then|then),?\s+/i,'');
-    const intent=interpretIntent(preview,source.text),natural=naturalActionPlan(preview,command,intent.kind);
+    const intent=interpretIntent(preview,source.text),natural=naturalActionPlan(preview,command,intent.kind)||
+      simpleReferenceAction(preview,command,intent)?.plan;
     if(!natural)return null;
     const result=executePhysicalPlan(preview,source.text,natural,{sources:natural.steps.map(()=>source.text)},{},intent);
     if(result.freeform||result.planRejected||result.steps.some(step=>!step.succeeded))return null;
@@ -1293,6 +1348,9 @@ export function applyAction(previous,input,options={}){
     return recordClarification(s,raw,knownUnavailableOutcome(s,raw)||clarificationOutcome(s,raw),null);
   const plan=naturalActionPlan(s,immediate,intent.kind);
   if(plan)return applyActionPlan(s,raw,plan,options);
+  const referenced=simpleReferenceAction(s,immediate,intent);
+  if(referenced?.plan)return applyActionPlan(s,raw,referenced.plan,options);
+  if(referenced)return recordClarification(s,raw,referenced.reason,null);
   if(!nonExecutingKinds.has(intent.kind)){
     const consumption=resolveConsumptionRequest(s,immediate);
     if(consumption.requested){

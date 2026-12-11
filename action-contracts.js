@@ -396,7 +396,7 @@ export function validateActionRequest(state,sourceText,plan,{discourseReferences
 // Turn restrictions are compiled only from exact player sources. The language
 // plan selects actions; it cannot submit or weaken these predicates.
 const compiledTurns=new WeakSet();
-const NONCONTACT=new Set(['observe','listen','peek','read','talk','tell_story','warn','stand','crouch','lie_down','rest']);
+const NONCONTACT=new Set(['observe','listen','peek','read','talk','tell_story','warn','stand','crouch','lie_down','ready','relax','rest']);
 const POSTURES={stand:'standing',crouch:'crouched',lie_down:'prone',conceal:'crouched',move:'standing'};
 const constraintFailure=reason=>({allowed:false,reason,rules:[],summary:[]});
 const constraintName=text=>clean(text).trim().replace(/^(?:(?:the|a|an|my|this|that|these|those|current)\s+)+/,'').replace(/[.!?]+$/,'');
