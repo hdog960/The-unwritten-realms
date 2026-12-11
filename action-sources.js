@@ -45,7 +45,7 @@ function presentCommandPrefix(text){
 }
 
 function commandHead(raw){
-  let text=normalized(outsideQuotes(raw));
+  let text=normalized(outsideQuotes(raw)).replace(/^(i|we)'ll\b/,'$1 will');
   text=text.replace(/^(?:and then|then),?\s+/,'');
   text=presentCommandPrefix(text).text;
   text=text.replace(/^(?:without|not)\b[^,;]+[,;]\s*/,'');
@@ -225,7 +225,7 @@ function constraintHead(raw){
   const expanded=String(raw).replace(/^i['’]m\s+/i,'I am ').replace(/^we['’]re\s+/i,'We are ');
   return commandHead(expanded).replace(/^(?:am|are)\s+/,'')
     .replace(/^(staying|remaining|keeping|retaining|leaving)\b/,word=>({staying:'stay',remaining:'remain',keeping:'keep',retaining:'retain',leaving:'leave'})[word])
-    .replace(/[.!?]+$/,'').trim();
+    .replace(/[.!?]+$/,'').replace(/\s+(?:for now|right now|now)$/,'').trim();
 }
 function excludedTarget(name,attention){
   return {type:'excludeTarget',name,attention,
@@ -235,6 +235,8 @@ function parseConstraintFragment(raw){
   const text=constraintHead(raw);let match;
   if(/^(?:stay|remain)\s+(?:here|put|still|where i am|in (?:this|the same) (?:room|place|location))$/.test(text))
     return {type:'location',anchor:'here',stationary:/\b(?:put|still|where i am)\b/.test(text)};
+  if(/^(?:stay|remain)\s+on\s+(?:this|the same|my current)\s+side$/.test(text))
+    return {type:'location',anchor:'here',stationary:false};
   if(/^(?:stay|remain)\s+there$/.test(text))return {type:'location',anchor:'there',stationary:false};
   if((match=text.match(/^(?:stay|remain)\s+(?:in|inside|within|at)\s+(.+)$/)))
     return {type:'location',anchor:'named',name:match[1],stationary:false};
@@ -278,7 +280,7 @@ export function sourceConstraints(raw,{entities=[]}={}){
   const form=sourceForm(raw,{entities},false);
   if(form&&form!=='cancel')return {constraints:[],complete:false,explicitTurn,body:text};
   const prefix=presentCommandPrefix(text);
-  const parts=prefix.text.split(/\s*[,;]\s*|\s+(?:and then|then|and|but|while)\s+|\s+(?=without\b)/).filter(part=>part.trim());
+  const parts=prefix.text.split(/\s*[,;]\s*(?:(?:and then|then|and|but|while)\s+)?|\s+(?:and then|then|and|but|while)\s+|\s+(?=without\b)/).filter(part=>part.trim());
   const constraints=prefix.constraints.map(value=>({...value,explicitTurn}));let complete=parts.length>0,permitted=true;
   for(const [index,part] of parts.entries()){
     // Bounded negative object and money restrictions remain meaningful after
@@ -286,7 +288,7 @@ export function sourceConstraints(raw,{entities=[]}={}){
     // or effect. The protected outer-form check above still excludes speech,
     // questions, promises and deferred conditions from authoring live rules.
     const parsed=parseConstraintFragment(part);
-    const value=permitted||['excludeTarget','posture','forbidPosture'].includes(parsed?.type)||zeroMoneyRestriction(constraintHead(part))?parsed:null;
+    const value=permitted||['excludeTarget','posture','forbidPosture','location','cover'].includes(parsed?.type)||zeroMoneyRestriction(constraintHead(part))?parsed:null;
     if(value)constraints.push({...value,explicitTurn});
     else complete=false;
     if(index===0)permitted=!!value||!!families(part);
@@ -409,14 +411,37 @@ function recallHead(head){
 
 export function isRecallQuestion(raw,{entities=[]}={}){return recallHead(sourceHead(raw,entities));}
 
-export function isDescriptiveContext(raw){
+function descriptiveContextHead(raw){
   // A neutral description is player-supplied context, not delivered speech or
   // authority to establish a fact. Do not remove a vocative or speech verb.
   let text=normalized(outsideQuotes(raw)).replace(/^(?:and then|then),?\s+/,'');
   text=presentCommandPrefix(text).text;
-  if(/\?$/.test(text))return false;
-  return /^(?:there|it|this|that)\s+(?:is|are)\s+\S/.test(text)||
-    /^(?:the|a|an|this|that|these|those)\s+[^,;.!?]+?\s+(?:is|are)\s+\S/.test(text);
+  if(/\?$/.test(text))return null;
+  // These are third-person subject/predicate forms, not sensory commands.
+  // Their appearance or inference is context; it cannot establish new canon.
+  return /^(there|it|this|that|these|those|he|she|they|(?:the|a|an|this|that|these|those|my|our|his|her|their)\s+[^,;.!?]+?)\s+(?:is|are|was|were|looks?|seems?|appears?|sounds?|smells?|feels?|(?:must|may|might|could|should|would|will)\s+be)\s+(\S[^;.!?]*)/.exec(text);
+}
+export function isDescriptiveContext(raw){return !!descriptiveContextHead(raw);}
+
+// Neutral descriptions supply conversational attention to existing public
+// subjects, never facts, speech, or a changed saved focus. A group preserves
+// ambiguity; [] explicitly blocks substitution for an unknown named subject.
+export function descriptiveContextReferences(raw,{entities=[]}={}){
+  const match=descriptiveContextHead(raw);if(!match)return null;
+  const subject=match[1];
+  if(/^(?:there|it|this|that|these|those|he|she|they)$/.test(subject))return null;
+  const refs=[];
+  for(const name of subject.split(/\s+(?:and|or)\s+/)){
+    const matched=namedObjectTargets(entities,name,{allowRoutes:true});
+    if(!matched.targetIds.length)return [];
+    const candidates=matched.targetIds.map(id=>entities.find(entity=>entity.id===id)).filter(Boolean);
+    const specific=candidates.filter(entity=>entity.kind!=='cover'&&entity.kind!=='route');
+    const filtered=candidates.filter(entity=>
+      !(entity.kind==='cover'&&specific.length===1)&&
+      !(entity.kind==='route'&&specific.some(other=>other.routeTarget===entity.id)));
+    refs.push(...filtered.map(entity=>entity.id));
+  }
+  return [...new Set(refs)];
 }
 
 function reportedCommandBoundary(raw,{entities=[]}={}){
@@ -649,10 +674,37 @@ export function createSourceClauses(raw,{entities=[]}={}){
   const ranges=[...new Set(boundaries)].sort((a,b)=>a-b),result=[];
   for(let index=0;index<ranges.length-1;index++){
     const start=ranges[index],end=ranges[index+1],text=raw.slice(start,end);
-    result.push({id:'s'+result.length,start,end,text,guard:classifySourceForm(text,{entities}),families:families(text,{entities})});
+    const previous=result.at(-1);
+    // A verbless amount/recipient specification can finish the preceding
+    // payment request. It is not a second action merely because of a period.
+    // Keep every byte together for amount, recipient and restriction checks.
+    if(previous&&!previous.guard&&singlePaymentPurpose(previous.text,{entities})&&nominalPaymentDetail(text,{entities})){
+      previous.end=end;previous.text=raw.slice(previous.start,end);
+      previous.guard=classifySourceForm(previous.text,{entities});previous.families=['pay'];
+    }else result.push({id:'s'+result.length,start,end,text,guard:classifySourceForm(text,{entities}),families:families(text,{entities})});
   }
   if(result.length>MAX_SOURCE_CLAUSES)throw new RangeError('The request has more than '+MAX_SOURCE_CLAUSES+' source clauses. Split it into shorter turns; nothing has been carried out.');
   return result;
+}
+
+function nominalPaymentDetail(raw,{entities=[]}={}){
+  if(/["“”]/.test(raw)||classifySourceForm(raw,{entities}))return false;
+  const parts=normalized(raw).replace(/[.!?]+$/,'').split(/\s*,\s*(?:(?:and|but|while)\s+)?|\s+(?:and|but|while)\s+/);
+  const match=new RegExp('^(?:(?:only|exactly)\\s+)?('+CONSTRAINT_NUMBER+')\\s+(?:crowns?|coins?)(?:\\s+(?:to|for)\\s+(.+))?$').exec(parts[0]);
+  if(!match)return false;
+  if(match[2]&&!entities.some(entity=>entity.visible!==false&&entity.kind==='actor'&&
+    [entity.label,...entity.aliases||[]].some(alias=>ordinaryObjectName(alias)===ordinaryObjectName(match[2]))))return false;
+  return parts.slice(1).every(part=>sourceConstraints(part,{entities}).complete);
+}
+
+function singlePaymentPurpose(raw,{entities=[]}={}){
+  const head=commandHead(raw).replace(/[.!?]+$/,'').trim();
+  // Grouping is only syntax repair for an already stated payment. Unknown
+  // independent activities must keep their own required source, even beside
+  // an amount. A coordinated action is likewise not one nominal specification.
+  if(/[,;]|\b(?:and|then|while|but)\b/.test(head))return false;
+  if(families(raw,{entities})?.includes('pay'))return true;
+  return /^(?:cover|settle|foot|satisfy|meet|discharge)\s+(?:(?:the|his|her|my|our|this|that)\s+)?(?:toll|fare|fee|bill|charge|cost|payment|debt|demand)$/.test(head);
 }
 
 export function sourceDispositionOptions(source){

@@ -147,7 +147,7 @@ function sceneEntities(scene, flags) {
       e('noise','Branch-snapping sound','sound',['noise','sound','snap','snapping','branch behind','something behind','behind me'],
         flags.noiseInvestigated ? 'The earlier branch snap came from an ivy-antlered deer. It appeared and departed into the trees; no creature is now established behind you.' :
         'A branch snapped behind you at the fork. Its source is not yet visible or identified.'),
-      e('bell','Distant bell','sound',['bell','ringing','three notes'], (currentBellState(flags)==='tolling'?'Three bell notes come from the misty valley.':bellDescription(flags))+' The bell itself is not visible from the road.'),
+      e('bell','Distant bell','sound',['bell','ringing','three notes'], (currentBellState(flags)==='tolling'?'Three bell notes come from the misty valley.':bellDescription(flags))+' The bell itself is not visible from the road.', [], {routeTarget:'route.valley'}),
       e('road','Road fork','object',['road','fork','path'], 'The road forks toward the misty valley, bridge and woodland trail.'),
       e('pines','Black pines','object',['pines','trees','woods','forest'], 'Black pines border the woodland trail ahead.', [], GROUP_REFERENCE),
       e('cover','Cover beside the dripping boughs','cover',['cover','boughs','branches','roadside'], 'Dripping boughs and the roadside trees offer nearby obstruction. Taking cover does not establish that a watcher cannot see you.', ['conceal'], GROUP_REFERENCE)
@@ -183,8 +183,8 @@ function sceneEntities(scene, flags) {
       e('cover','Remaining stone parapet','cover',['cover','parapet','side wall','stone wall'], 'The remaining stone parapet offers obstruction beside the bridge deck. A missing stretch exposes the ravine; it is not a hole in the deck.', ['conceal'])
     ]; }
     case 'forest': return [
-      e('tracks','Tracks toward the tower','object',['tracks','footprints','prints','trail of prints'], 'Tracks climb uphill toward a stone watchtower above the pines.', [], GROUP_REFERENCE),
-      e('smoke','Camp smoke','object',['smoke','campfire','fire'], 'Faint smoke rises from a hunter camp downhill through the trees.'),
+      e('tracks','Tracks toward the tower','object',['tracks','footprints','prints','trail of prints'], 'Tracks climb uphill toward a stone watchtower above the pines.', [], {...GROUP_REFERENCE,routeTarget:'route.tower'}),
+      e('smoke','Camp smoke','object',['smoke','campfire','fire'], 'Faint smoke rises from a hunter camp downhill through the trees.', [], {routeTarget:'route.camp'}),
       e('pines','Pine trees','object',['pine','pines','tree','trees','branches'], 'Pines line the forest trail. An old pine can be climbed to look over the nearby camp and tower.', ['climb'], GROUP_REFERENCE),
       e('branch','Fallen ash branch','item',['branch','stick','wood','fallen branch'], flags.branchFound ?
         'The strong fallen branch was already gathered; it is not available to collect again.' :

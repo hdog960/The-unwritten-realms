@@ -6,6 +6,7 @@ const normalize=value=>String(value).toLowerCase().replace(/[’‘]/g,"'");
 const escape=value=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const PERSONAL=new Set(['him','her']);
 const GENERIC=new Set(['context','scene','environment','self']);
+const LOCAL_ATTENTION=new Set(['observe','listen','peek','read','search']);
 // Closed grammatical classes delimit an object pronoun from a following
 // modifier. Otherwise her/this/that may introduce a noun phrase, which must
 // retain its own target (including an unfamiliar noun) rather than become a
@@ -21,11 +22,15 @@ const publicEntity=entity=>entity&&entity.visible!==false&&typeof entity.id==='s
 const person=entity=>['actor','body'].includes(entity.kind);
 const place=entity=>['scene','environment','route','cover'].includes(entity.kind);
 
-function compatible(entity,word){
+function compatible(entity,word,capability){
   if(PERSONAL.has(word))return person(entity)&&(!entity.pronouns||entity.pronouns.includes(word));
   if(word==='them')return entity.pronouns?.includes(word)||entity.referenceNumber==='plural';
-  if(word==='there')return place(entity);
-  if(word==='it')return !GENERIC.has(entity.kind)&&entity.kind!=='route'&&
+  // A local feature can supply the location of a follow-up look or search:
+  // reeds, a throne, or a known sound need not be cataloged as whole scenes.
+  // This preserves their actual identity and established attention order;
+  // it does not turn a possession or arbitrary object into a travel target.
+  if(word==='there')return place(entity)||LOCAL_ATTENTION.has(capability)&&['object','sound'].includes(entity.kind);
+  if(word==='it')return !GENERIC.has(entity.kind)&&(entity.kind!=='route'||capability==='move')&&
     (person(entity)?entity.pronouns?.includes(word):entity.pronouns?.includes(word)||entity.referenceNumber!=='plural');
   return !GENERIC.has(entity.kind); // bare this/that may refer to a person or thing
 }
@@ -246,24 +251,41 @@ export function resolveActionReference(context,raw,{capability,namedTargets=fals
   if(word==='here'&&capability==='conceal')return {status:'none'};
   const allowed=context.capabilities?.find(item=>item.id===capability)?.targetIds;
   const visible=(context.entities||[]).filter(publicEntity);
-  const resolved=(entity,word,kind)=>capability&&Array.isArray(context.capabilities)&&!allowed?.includes(entity.id)?
-    {status:'unavailable',target:entity.id,word,kind,reason:'That reference identifies '+entity.label+', but this action is not available for that target.',candidates:[entity.id]}:
-    {status:'resolved',target:entity.id,word,kind};
+  const resolved=(entity,word,kind)=>{
+    // Following a known cue uses only its authored route association. Looking
+    // or listening still addresses the cue itself. A missing route cannot be
+    // replaced with another available destination.
+    if(capability==='move'&&typeof entity.routeTarget==='string'){
+      const route=visible.find(item=>item.id===entity.routeTarget&&item.kind==='route');
+      if(route&&allowed?.includes(route.id))return {status:'resolved',target:route.id,word,kind};
+    }
+    return capability&&Array.isArray(context.capabilities)&&!allowed?.includes(entity.id)?
+      {status:'unavailable',target:entity.id,word,kind,reason:'That reference identifies '+entity.label+', but this action is not available for that target.',candidates:[entity.id]}:
+      {status:'resolved',target:entity.id,word,kind};
+  };
   if(word==='here'){
     const entity=visible.find(item=>item.id==='here');
     return entity?resolved(entity,word,'place'):
       {status:'missing',word,reason:'Here means your current location; it does not identify a different destination.',candidates:[]};
   }
-  const candidates=visible.filter(entity=>compatible(entity,word));
+  const candidates=visible.filter(entity=>compatible(entity,word,capability));
   const byId=new Map(candidates.map(entity=>[entity.id,entity]));
-  const recent=[context.focus,...(context.referenceHistory||[])];
+  // Earlier descriptive clauses may establish a public antecedent within this
+  // submitted turn. The engine supplies these IDs; they are not world facts,
+  // saved attention, model-provided targets, or evidence from generated prose.
+  const discourse=context.discourseReferences||[];
+  const recent=[...discourse,context.focus,...(context.referenceHistory||[])];
   const kind=PERSONAL.has(word)?'person':word==='there'?'place':word==='them'?'plural-or-person':'neutral';
-  for(const entry of recent){
+  for(const [index,entry] of recent.entries()){
+    // An empty in-turn group means the descriptive subject was not grounded.
+    // Do not replace an absent subject with a convenient older focus target.
+    if(index<discourse.length&&Array.isArray(entry)&&entry.length===0)
+      return {status:'missing',word,kind,candidates:[],reason:'The mentioned subject is not established here; it has not been replaced with another target.'};
     const matches=[];
     for(const id of Array.isArray(entry)?entry:[entry]){
       if(byId.has(id)){matches.push({id,entity:byId.get(id)});continue;}
       const known=context.entities?.find(entity=>entity.id===id);
-      if(known&&!publicEntity(known)&&compatible(known,word)||!known&&typeof id==='string'&&id.startsWith('inventory.')&&['it','this','that','them'].includes(word))matches.push({id,entity:null});
+      if(known&&!publicEntity(known)&&compatible(known,word,capability)||!known&&typeof id==='string'&&id.startsWith('inventory.')&&['it','this','that','them'].includes(word))matches.push({id,entity:null});
     }
     if(matches.length>1)return {status:'ambiguous',word,kind,candidates:matches.map(match=>match.id),
       reason:'Several established referents fit, and the older record does not preserve their order. Name the object or person you mean.'};

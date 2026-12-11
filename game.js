@@ -5,7 +5,7 @@ export {MAX_SAVE_CHARACTERS} from './world-memory.js';
 import {buildDMPrompt} from './dm-context.js';
 import {getSceneAffordances,getSceneEntity,getActionBinding,currentBellState} from './world-affordances.js';
 import {parseActionPlan} from './action-plan.js';
-import {createSourceClauses,classifySourceForm,isRecallQuestion,isDescriptiveContext,sourceClauseContent,outsideQuotes,families} from './action-sources.js';
+import {createSourceClauses,classifySourceForm,isRecallQuestion,isDescriptiveContext,descriptiveContextReferences,sourceClauseContent,outsideQuotes,families} from './action-sources.js';
 import {resolveActionReference} from './action-references.js';
 import {validateActionRequest,compileTurnConstraints,validateTurnConstraints,normalizeSourcePlacement,resolveConsumptionRequest} from './action-contracts.js';
 import {bindActionSources} from './request-scope.js';
@@ -389,7 +389,10 @@ function answerQuestion(s,t){
    const paid=s.flags.ogre==='paid'||s.memory.events.some(event=>event.changes.some(change=>change.field==='flags.ogre'&&change.after==='paid'));
    if(paid)return 'You already paid the three-crown toll. That payment remains recorded; no further money is taken.';
    const passage=s.flags.ogre==='charmed'?'Gorren accepted your story and allows passage. ':s.flags.ogre==='evaded'?'You slipped past Gorren without paying. ':'';
-   return 'No toll payment is recorded. '+(!presentActors(s).includes('ogre')?'Gorren is '+(s.flags.ogre==='dead'?'dead':'absent')+' and cannot collect a toll here. No money changes hands.':passage+'Gorren '+(s.flags.ogre==='guarding'?'asks for three crowns or a good story. ':'has not collected any coins. ')+'You have '+s.gold+' crowns. Asking about payment does not pay him.');
+   const paymentPreview=s.flags.ogre==='guarding'?(s.gold>=3?
+    'Paying the three-crown toll would leave you with '+(s.gold-3)+' crowns; you keep the rest. ':
+    'You are '+(3-s.gold)+' crown'+(3-s.gold===1?'':'s')+' short of the three-crown toll. '):'';
+   return 'No toll payment is recorded. '+(!presentActors(s).includes('ogre')?'Gorren is '+(s.flags.ogre==='dead'?'dead':'absent')+' and cannot collect a toll here. No money changes hands.':passage+'Gorren '+(s.flags.ogre==='guarding'?'asks for three crowns or a good story. ':'has not collected any coins. ')+'You have '+s.gold+' crowns. '+paymentPreview+'Asking about payment does not pay him.');
   }
   if(/\b(attack|fight|kill|strike)\b/.test(t))return 'You have not attacked. '+(s.flags.ogre==='dead'?'Gorren is dead beneath the fallen slab. A question cannot restore his life.':s.flags.ogre==='fled'?'Gorren has retreated; no death was recorded.':'Gorren is alive and carries an iron-bound club. A direct fight risks injury; talking and inspecting the surroundings remain possible.');
   if(/\b(cross|pass|keep|fortress)\b/.test(t))return s.flags.ogre==='guarding'?'You could cross once Gorren allows passage or you find a supported way past him. You have not moved.':'Your passage is open, but you remain at the bridge until you choose to cross.';
@@ -1041,6 +1044,7 @@ function executePhysicalPlan(previous,raw,plan,scope,options,rawIntent){
   let s=initial,turnReferences=[],turnReferenceTrail=[];const outcomes=[],steps=[];
   for(const requested of plan.steps){
     const context=actionContext(s);
+    context.discourseReferences=options.discourseReferences;
     context.referenceHistory=[...turnReferences,...context.referenceHistory].filter((id,index,ids)=>ids.indexOf(id)===index);
     if(!context.capabilities.some(c=>c.id===requested.capability&&c.targetIds.includes(requested.target))){
       outcomes.push('The remaining step cannot be carried out here: its target or action is no longer available after the earlier step.');
@@ -1070,7 +1074,8 @@ function executePhysicalPlan(previous,raw,plan,scope,options,rawIntent){
       ['observe','listen','peek'].includes(groundedStep.capability)&&groundedStep.target!=='here'&&
       context.capabilities.some(c=>c.id===requested.capability&&c.targetIds.includes(groundedStep.target)))target=groundedStep.target;
     const step={...requested,target};
-    const agreement=validateActionRequest(s,stepSource,{mode:'attempt',steps:[step]});
+    const agreement=validateActionRequest(s,stepSource,{mode:'attempt',steps:[step]},
+      {discourseReferences:context.discourseReferences});
     if(!agreement.allowed){outcomes.push(agreement.reason);break;}
     const before=materialSnapshot(s);
     // Peeking sees public facts; it never manipulates an object. Only ordinary
@@ -1133,13 +1138,19 @@ function executeSourceTurn(previous,raw,plan,sources,options){
   if(sources.length===1&&plan.mode!=='attempt'&&plan.mode!=='constraint')return recordNonExecutingPlan(previous,raw,plan);
   const compiled=compileTurnConstraints(previous,raw,sources,plan);
   if(!compiled.allowed)return recordClarification(previous,raw,compiled.reason,plan);
-  let state=loadGame(previous),spent={crowns:0,sources:{}},referenceTrail=[];
+  let state=loadGame(previous),spent={crowns:0,sources:{}},referenceTrail=[],discourseReferences=[];
   const outcomes=[],steps=[],speech=[],clauseResults=[],normalizations=[],pendingQuestions=[];
   let stopped=false;
   for(const [sourceIndex,source] of sources.entries()){
     const disposition=plan.clauses[source.id],scene=state.scene;
     if(disposition==='constraint'){
       clauseResults.push({source:source.id,disposition,succeeded:true});
+      continue;
+    }
+    if(disposition==='statement'&&isDescriptiveContext(source.text)){
+      const referents=descriptiveContextReferences(source.text,{entities:getSceneAffordances(state).entities});
+      if(referents!==null)discourseReferences=[referents.length===1?referents[0]:referents,...discourseReferences];
+      clauseResults.push({source:source.id,disposition,succeeded:true,context:true});
       continue;
     }
     if(disposition!=='attempt'){
@@ -1172,7 +1183,7 @@ function executeSourceTurn(previous,raw,plan,sources,options){
     normalizations.push(...normalized.reductions.map(reduction=>({...reduction,source:source.id})));
     for(const requested of requestedSteps){
       const result=executePhysicalPlan(state,source.text,{version:2,mode:'attempt',clauses:{[source.id]:'attempt'},steps:[requested]},
-        {sources:[source.text]},options,interpretIntent(state,source.text));
+        {sources:[source.text]},{...options,discourseReferences},interpretIntent(state,source.text));
       const executed=result.steps?.[0];
       if(!executed){
         outcomes.push((clauseResults.length?'For the next part: ':'')+result.outcome);
@@ -1183,7 +1194,11 @@ function executeSourceTurn(previous,raw,plan,sources,options){
         outcomes.push(checked.reason);clauseResults.push({source:source.id,disposition,succeeded:false,outcome:checked.reason});stopped=true;break;
       }
       spent=checked.spentSoFar;
-      if(state.scene!==result.state.scene)referenceTrail=[];
+      if(state.scene!==result.state.scene){referenceTrail=[];discourseReferences=[];}
+      else if(['observe','listen','peek','talk','read','search'].includes(requested.capability)){
+        const target=executed.resolvedTarget||requested.target,entity=getSceneEntity(result.state,target);
+        if(entity&&!['context','scene','environment','self'].includes(entity.kind))discourseReferences=[target,...discourseReferences];
+      }
       referenceTrail.push(...(result.event?.referenceTrail||[]));
       state=result.state;steps.push({...executed,sourceId:source.id});outcomes.push(result.outcome);
       clauseResults.push({source:source.id,disposition,succeeded:executed.succeeded,outcome:result.outcome});
@@ -1193,14 +1208,16 @@ function executeSourceTurn(previous,raw,plan,sources,options){
   }
   const completedSourceIds=sources.filter(source=>{
     const results=clauseResults.filter(clause=>clause.source===source.id);
-    return results.length&&results.every(clause=>clause.succeeded&&clause.disposition!=='constraint');
+    return results.length&&results.every(clause=>clause.succeeded&&clause.disposition!=='constraint'&&!clause.context);
   }).map(source=>source.id);
   const completedClauses=completedSourceIds.length;
   // A declined first operation is still a clarification, not an empty world
   // event. Once a real prefix was completed, retain that prefix explicitly.
   if(stopped&&!completedClauses&&!steps.length)return recordClarification(previous,raw,outcomes.join('\n\n'),plan);
   if(stopped&&(completedClauses||steps.some(step=>step.succeeded)))outcomes.push('The earlier completed parts remain in effect. The remaining parts of your request have not been carried out.');
-  if(!outcomes.length)outcomes.push('You keep the stated restrictions. They do not perform another action or create a new position, item or promise.');
+  if(!outcomes.length)outcomes.push(clauseResults.some(clause=>clause.context)?
+    'Your descriptions do not change what is established here.':
+    'You keep the stated restrictions. They do not perform another action or create a new position, item or promise.');
   const outcome=outcomes.join('\n\n');
   if(outcome.length>4096)return recordClarification(previous,raw,'This combined request needs more response space than one saved turn allows. Please split it into shorter turns; no part of this request has been committed.',plan);
   const origin=loadGame(previous),before=materialSnapshot(origin);

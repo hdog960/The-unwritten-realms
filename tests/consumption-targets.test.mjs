@@ -169,7 +169,7 @@ test('questions, promises, reports, refusals, and conditions containing food act
   }
 });
 
-test('contextual food proposals accept unfamiliar verbs while retaining consequential confirmation',()=>{
+test('contextual food proposals accept unfamiliar verbs while retaining exact consumption effects',()=>{
   for(const [input,target,gain] of [
     ['I tuck into my dried rations.','inventory.dried_rations',5],
     ['I finish the food from my own pack.','inventory.dried_rations',5],

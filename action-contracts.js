@@ -26,7 +26,7 @@ function positiveText(text){
 export function resolveConsumptionRequest(state,sourceText){
   return consumptionRequest(state,sourceText);
 }
-function consumptionRequest(state,sourceText,{proposed=false}={}){
+function consumptionRequest(state,sourceText,{proposed=false,discourseReferences}={}){
   const text=clean(unquoted(String(sourceText))),positive=positiveText(text);
   const head=commandHead(positive).trim();
   const action=head.match(/^(eat|consume|chew|drink|taste|sip|nibble)\b\s*(.*)$/)||
@@ -93,7 +93,7 @@ function consumptionRequest(state,sourceText,{proposed=false}={}){
   phrase=phrase.replace(/^(?:bowl|serving|portion)\s+of\s+(?:the\s+)?/,'').trim();
   let candidates;
   if(/^(?:it|them|this|that|these|those)$/.test(phrase)&&!owner){
-    const reference=resolveActionReference({...catalog,
+    const reference=resolveActionReference({...catalog,discourseReferences,
       referenceHistory:canonicalReferenceHistory(state,entities),focus:state.flags.focusId||catalog.focus},sourceText,{capability:'eat'});
     if(reference.status!=='resolved')return reject(reference.reason||'The food reference is not established. Name which available food you want to eat.');
     candidates=entities.filter(entity=>entity.visible&&entity.id===reference.target);
@@ -305,14 +305,14 @@ export function normalizeSourcePlacement(state,sourceText,steps){
   return {steps:normalized,reductions};
 }
 
-export function validateActionRequest(state,sourceText,plan){
+export function validateActionRequest(state,sourceText,plan,{discourseReferences}={}){
   if(typeof sourceText!=='string'||!sourceText.trim()||!plan||!Array.isArray(plan.steps))return denied('A complete player request and action plan are required.');
   if(plan.mode!=='attempt')return ['question','statement','conditional','cancel','clarify'].includes(plan.mode)&&!plan.steps.length?
     allowed():denied('This non-action plan cannot contain executable steps.');
   const text=clean(unquoted(sourceText)),positive=positiveText(text),movement=movementConstraint(state,text);
   for(const step of plan.steps){
     if(step?.capability==='eat'){
-      const consumption=consumptionRequest(state,sourceText,{proposed:true});
+      const consumption=consumptionRequest(state,sourceText,{proposed:true,discourseReferences});
       if(!consumption.allowed)return denied(consumption.reason);
       if(consumption.target!==step.target)
         return denied('That request identifies a different food from the proposed action. No food has been substituted or consumed, and your health is unchanged.');
