@@ -7,6 +7,7 @@ import { chromium } from "playwright";
 import {createPCHost} from '../pc-host/server.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "dist");
+const buildVersion = "v" + JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8")).version;
 const types = { ".html":"text/html", ".js":"text/javascript", ".json":"application/json", ".webmanifest":"application/manifest+json", ".svg":"image/svg+xml", ".css":"text/css" };
 const actionAttemptSchema=format=>format?.oneOf?.find(variant=>variant.properties?.mode?.const==='attempt')||format;
 const server=createServer(async (req,res)=>{
@@ -42,7 +43,7 @@ try {
   });
   await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
   await page.waitForFunction(()=>document.querySelector("#mobile-ai-status")?.textContent.includes("GPU-01:"));
-  assert.match(await page.locator(".footer").innerText(),/v0\.9\.0/);
+  assert.ok((await page.locator(".footer").innerText()).includes(buildVersion));
   assert.match(await page.locator("#location").innerText(),/Hollow Road/);
   assert.match(await page.locator("#mobile-ai-status").innerText(),/GPU-01: WebGPU is unavailable/);
   assert.equal(await page.locator("#repair-home-app").isVisible(),false);
@@ -150,7 +151,7 @@ try {
     let blockModule=true;
     await repairPage.route("**/app.js?v=090",route=>blockModule?route.abort():route.continue());
     await repairPage.goto(origin+"/",{waitUntil:"domcontentloaded"});
-    assert.match(await repairPage.locator("#mobile-ai-status").innerText(),/v0\.8/);
+    assert.ok((await repairPage.locator("#mobile-ai-status").innerText()).startsWith(buildVersion + " · "));
     await repairPage.evaluate(data=>localStorage.setItem("unwritten-realms-save-v1",data),backup);
     await repairPage.locator("#load-ai-mobile").click();
     assert.match(await repairPage.locator("#mobile-ai-status").innerText(),/STARTUP-01/);
