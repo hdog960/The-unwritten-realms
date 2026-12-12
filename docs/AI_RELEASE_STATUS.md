@@ -1,5 +1,23 @@
 # AI development status — December 12, 2026 UTC
 
+## v0.12.1 development · Following the whole request
+
+[Runtime f8342a1](https://github.com/hdog960/The-unwritten-realms/commit/f8342a1c246451b444ce046aaaea4a4f5b54df97) · [First attempts, replay, grades and verification scripts](ai-evidence/v0121-meaning.zip)
+
+**The replay of set 31 reached 24/24. The best new result across eight builds was 17/24.** The replay at [841aa56](https://github.com/hdog960/The-unwritten-realms/commit/841aa560b3c3691d629deb9f2aa22585b1e4a743) used the previously graded requests and one independent reviewer. It is a regression check. Two reviewers independently graded each new set, and only full credit from both counts below.
+
+| Set | 32 | 33 | 34 | 35 | 36 | 37 | 38 | 39 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Whole turns completed out of 24 | 17 | 12 | 17 | 16 | 14 | 12 | 16 | 13 |
+
+In all, the reviewers agreed on 117 of 192 first submissions across different builds. Scenarios used the same game mechanics with unfamiliar wording. Authors received the same isolated brief after each freeze. The similarity check screened each new set against earlier requests, teaching examples and the rest of the set. Ten of the setup sequences in set 39 were new. The latest run used the model on 23 turns and the direct game on one. The median was 14.7 seconds. One paid crossing took 140 seconds including a failed repair. Three turns recorded unwanted observations. The game still sometimes rules out a valid interpretation before the model sees it.
+
+The game now checks connected routes at their intermediate locations. The player can ask about a particular find after spending some money, present a carried object to a witness, or follow a gift request with a promise. The changes affect the game, the available choices and the instructions sent to the model. No weights changed.
+
+The paired mobile Chromium harness ran one Qwen3.5 9B Q4_K_M slot on cloud CPU through the Ollama protocol adapter. The 834 setup and scored reloads matched. The last build passed 1,568 automated tests, five browser checks and 392 comparisons with prior rules-only results, including the prior failures. This is a development checkpoint. No physical phone, MSI installation or public deployment was tested or changed. The expanded adventure gate remains separate.
+
+The archive supplements the v0.12.0 evidence below. Its SHA-256 is `6241073ea8a83dd45db3a987967ca6bf36b642fb1560b1746c338b06128ad285`. The included commit map connects local freeze IDs to the GitHub commits with identical file trees.
+
 ## v0.12.0 development · Understanding unfamiliar language
 
 [Runtime 60601c5](https://github.com/hdog960/The-unwritten-realms/commit/60601c52d49b3c0cf22a07689a370affffa40ebf) · [Requests, decisions, failures, grades and verification scripts](ai-evidence/v0120-meaning.zip)

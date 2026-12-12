@@ -6,6 +6,10 @@ A free text RPG, independent of Mythwrought.
 
 [Play the public browser edition](https://hdog960.github.io/The-unwritten-realms/) · [Set up the PC development build](pc-host/README.md)
 
+## v0.12.1 development · Following the whole request
+
+The paired game can follow two or three connected routes in one turn, check which objects are within reach, and distinguish money you picked up from the balance you can spend. [Blind playtest results and remaining problems](docs/AI_RELEASE_STATUS.md) cover the development branch.
+
 ## v0.12.0 development · Understanding unfamiliar language
 
 The paired Dungeon Master can combine a change of posture with an observation, distinguish a passing glance from a search, and use earlier turns to interpret “same trick here.” Two independent reviewers agreed on **20 of 24** complete first attempts in a fresh blind test. See the [results, four failures and earlier sets](docs/AI_RELEASE_STATUS.md). This build remains on the development branch.

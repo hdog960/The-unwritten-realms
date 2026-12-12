@@ -1,5 +1,9 @@
 # Unwritten Realms AI continuation — December 12, 2026 UTC
 
+## v0.12.1 · Unfamiliar language
+
+Continue from `f8342a1` on PR #11. [Sets 32–39](AI_RELEASE_STATUS.md) and all earlier requests are known material. Preserve first submissions and the independent scoring standard. The next test must have new wording written after the next freeze. The known 24/24 replay did not pass the blind goal. No private or public installation was made.
+
 ## v0.12.0 · Unfamiliar language checkpoint
 
 Pause gameplay changes for discussion at runtime `60601c5`. Both reviewers agreed on 20/24 in set 31. Keep the [complete results](AI_RELEASE_STATUS.md) and all 31 sets as known material. The four outstanding cases concern spending money, making a promise, sensing an ingredient and recalling a commitment without adding another action. Start with J21’s unwanted action if work resumes. Reserve a fresh independent set for any new blind score. Retain the stricter similarity screen, separate execution audit and serial inference.
