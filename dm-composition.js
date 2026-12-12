@@ -236,7 +236,7 @@ function formatFor({details,maxDetails,followUpOptions}){
 }
 
 /** One native selection call; all returned context is ordinary replayable data. */
-export function buildNarrationComposition(result,knowledge,{version=1}={}){
+export function buildNarrationComposition(result,knowledge,{version=1,opportunities=[]}={}){
   if(version!==1&&version!==2)throw new RangeError('Unknown narration composition version.');
   if(!plain(result)||typeof result.outcome!=='string'||!result.outcome.trim()||!plain(knowledge))
     throw new TypeError('Composition requires the complete engine outcome and current public knowledge.');
@@ -293,7 +293,7 @@ export function buildNarrationComposition(result,knowledge,{version=1}={}){
   const task={messages:messagesFor(result.outcome,action,details,maxDetails),
     options:{maxTokens:160,temperature:0,responseFormat:formatFor(context)},context};
   return version===1?task:buildNarrativeWeave(result,knowledge,task,{
-    informational:informationalTurn(result),maxPromptChars:COMPOSITION_LIMITS.maxPromptChars,followUpCost});
+    opportunities,informational:informationalTurn(result),maxPromptChars:COMPOSITION_LIMITS.maxPromptChars,followUpCost});
 }
 
 function validContext(context){
@@ -346,6 +346,12 @@ export function inspectNarrationCompositionResponse(response,context){
   // packet. Flag it explicitly so it never scores as a v2 sentence.
   const weave=context.version===2&&plan?.version===2;
   const keys=weave?['version','detail_ids','follow_up','sentence']:['version','detail_ids','follow_up'];
+  let lead=null;
+  if(weave&&Array.isArray(context.leads)&&Object.hasOwn(plan,'lead')){
+    keys.push('lead');
+    if(typeof plan.lead!=='string'||plan.lead!=='none'&&!context.leads.includes(plan.lead))return failure('unavailable-lead');
+    lead=plan.lead==='none'?null:plan.lead;
+  }
   if(!exact(plan,keys)||(!weave&&plan.version!==1)||!Array.isArray(plan.detail_ids)||
     plan.detail_ids.length>context.maxDetails||new Set(plan.detail_ids).size!==plan.detail_ids.length||
     !context.followUpOptions.includes(plan.follow_up))return failure('invalid-composition');
@@ -365,7 +371,7 @@ export function inspectNarrationCompositionResponse(response,context){
   if(plan.follow_up==='continue'&&!covered(FOLLOW_UP,context.outcome))paragraphs.push(FOLLOW_UP);
   const text=paragraphs.join('\n\n');
   if(text.length>context.maxRenderedCharacters)return failure('composition-render-budget');
-  return {text,reason:null,accepted:true,selectedDetails,followUp:plan.follow_up,
+  return {text,reason:null,accepted:true,...(lead?{lead}:{}),selectedDetails,followUp:plan.follow_up,
     ...(context.version===2?{compositionVersion:plan.version,legacyFallback:!weave,motif:line?plan.sentence.motif:null}:{}),
     contribution:line?'sentence':selectedDetails.length?'details':text===context.outcome?'none':'follow-up'};
 }

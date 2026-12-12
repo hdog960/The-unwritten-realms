@@ -56,6 +56,7 @@ function entity(scene, key, label, kind, aliases, description, capabilities = []
     description, capabilities: visible ? unique([...PERCEPTION,...capabilities]) : [], visible, ...extra};
 }
 
+const COIN_REFERENCES=Object.freeze({referenceNumber:'plural',pronouns:Object.freeze(['them'])});
 const ITEM_REFERENCES = {'Dried rations':GROUP_REFERENCE};
 export function inventoryTargetId(name) {
   const definition=inventoryDefinition(name);
@@ -157,7 +158,8 @@ function sceneEntities(scene, flags) {
       e('cover','Cover beside the dripping boughs','cover',['cover','boughs','branches','roadside'], 'Dripping boughs and the roadside trees offer nearby obstruction. Taking cover does not establish that a watcher cannot see you.', ['conceal'], GROUP_REFERENCE)
     ];
     case 'valley': return [
-      e('reeds','Reeds beside the path','object',['reeds','reed','growth','marsh','rushes','stalk','stalks','stem','stems','gap','gaps','gaps between the stems'], flags.reedsSearched ?
+      e('reeds','Reeds beside the path','object',['reeds','reed','reed bed','reedbed','growth','marsh','rushes','stalk','stalks','stem','stems','gap','gaps','gaps between the stems'], flags.bowlTaken ?
+        'Water runs through the hollow where you found the bowl.' : flags.reedsSearched ?
         'Reeds surround the shallow water and the cracked clay bowl, empty since you collected its three crowns.' : flags.reedsInspected ?
         count===3?'A cracked clay bowl rests at the waterline between the reeds. The three old crowns you spotted are still inside.':'The cracked bowl between the reeds still holds '+pile+'.' :
         'Reeds crowd the shallow water beside the path, with narrow gaps between their stems. Something stirs within them; no creature has been identified.', ['search'], GROUP_REFERENCE),
@@ -165,12 +167,12 @@ function sceneEntities(scene, flags) {
         {detailFacts:[{id:'valley.current',text:'A cold current stirs the shallow water beside the chapel.'}]}),
       e('bell','Chapel bell','sound',['bell','ringing'], bellDescription(flags), [], {routeTarget:'route.chapel'}),
       e('chapel','Half-sunken chapel','object',['chapel','church','building'], 'The ruined chapel stands beyond the reeds, reachable along the established route.'),
-      e('bowl','Cracked clay bowl','object',['bowl','clay bowl'], flags.reedsSearched ?
+      e('bowl','Cracked clay bowl','object',['bowl','clay bowl','cracked bowl','container'], flags.reedsSearched ?
         'The cracked clay bowl is empty; its three crowns were already taken.' :
-        count===3?'Three old crowns lie in the cracked clay bowl you spotted at the waterline.':'The cracked clay bowl at the waterline holds '+pile+'.', [], {visible:!!(flags.reedsInspected||flags.reedsSearched)}),
+        count===3?'Three old crowns lie in the cracked clay bowl you spotted at the waterline.':'The cracked clay bowl at the waterline holds '+pile+'.', ['take'], {visible:!flags.bowlTaken&&!!(flags.reedsInspected||flags.reedsSearched)}),
       e('coins',label,'item',['crowns','coins','money',pile.replace(' old',''),pile],
         count===3?'Three old crowns lie within reach in the cracked bowl. They have not been collected.':label+' '+(count===1?'remains':'remain')+' in the cracked bowl.', ['take'],
-        {...GROUP_REFERENCE,visible:!!flags.reedsInspected&&!flags.reedsSearched}),
+        {...COIN_REFERENCES,visible:!!flags.reedsInspected&&!flags.reedsSearched}),
       e('cover','Cover at the reeds','cover',['cover','reeds','rushes','growth'], 'The reeds provide local obstruction beside the shallow water. They do not guarantee concealment.', ['conceal'], GROUP_REFERENCE)
     ];
     case 'bridge': { const b=bridgeState(flags); return [
@@ -263,7 +265,9 @@ export function getSceneAffordances(state) {
     {id:'self',label:'Yourself',kind:'self',aliases:['self','myself','my body'],
       description:`You are at ${LOCATIONS[scene]}. Your recorded posture is ${flags.posture || 'standing'}.`+(flags.combatReady?' You are prepared defensively.':''),
       capabilities:['observe','stand','crouch','lie_down','ready','relax','rest'],visible:true},
-    ...sceneEntities(scene,flags),
+    ...sceneEntities(scene,flags).filter(e=>!flags.bowlTaken||e.id!=='valley.coins'),
+    ...(flags.bowlTaken&&remaining(flags)?[entity('valley','coins',crowns(remaining(flags)),'item',['coins','crowns','money'],
+      'Your clay bowl holds '+crowns(remaining(flags))+'.',['take'],COIN_REFERENCES)]:[]),
     ...knownExits(state).map(destination=>({
       id:`route.${destination}`,label:LOCATIONS[destination],kind:'route',aliases:[...ROUTE_ALIASES[destination]],
       description:`An established route leads toward ${LOCATIONS[destination]}. `+
@@ -274,7 +278,7 @@ export function getSceneAffordances(state) {
     })),
     ...unique(Array.isArray(state.inventory)?state.inventory.filter(name=>typeof name==='string'):[]).map(name=>({
       id:inventoryTargetId(name),label:name,kind:'item',aliases:unique([name.toLowerCase(),...(flags.maraVouched&&name==='Charcoal star map'?['marked map','marked star map']:[]),...(inventoryDefinition(name)?.aliases||[])]),
-      description:`You carry ${name}.`+(flags.readiedWeapon===inventoryTargetId(name)?' You hold it ready.':''),
+      description:name==='Cracked clay bowl'?(remaining(flags)?'Your cracked clay bowl holds '+crowns(remaining(flags))+'.':'Your cracked clay bowl is empty.'):`You carry ${name}.`+(flags.readiedWeapon===inventoryTargetId(name)?' You hold it ready.':''),
       ...(inventoryDefinition(name)?.description?{inspection:`You carry ${name}. `+inventoryDefinition(name).description}:{}),
       ...(inventoryDefinition(name)?.reading?{reading:inventoryDefinition(name).reading}:{}),
       visible:true,owner:'self',...(Object.hasOwn(ITEM_REFERENCES,name)?ITEM_REFERENCES[name]:{}),
@@ -355,6 +359,7 @@ function bindingFor(state,capability,target,catalog) {
     'read:fortress.throne':'Examine the throne', 'read:chapel.bell':'Study the bell',
     'read:sluice.marks':'Study the carved marks', 'read:tower.chart':'Read the star chart', 'read:vault.inscriptions':'Read the inscriptions',
     'take:forest.branch':'Collect a sturdy branch', 'take:chapel.charm':'Take the relic',
+    'take:valley.bowl':'Take the bowl',
     'take:valley.coins':remaining(state.flags)===3?'Take the three crowns from the bowl':'Take the coins from the bowl',
     'eat:camp.stew':'Eat some stew', 'eat:inventory.dried_rations':'Eat dried rations',
     'pay:bridge.ogre':'Pay the ogre three crowns', 'warn:bridge.ogre':'Warn Gorren about the slab',
@@ -506,10 +511,10 @@ function contractFor(state,capability,target,command){
       need({type:'flag',key:'reedsSearched',value:false},'The crowns must remain in the bowl');
       effect({type:'resource',key:'gold',delta:n},'Collect '+crowns(n));setFlag('reedsSearched',true);return contract;
     }
-    const branch=target==='forest.branch',name=branch?'Sturdy branch':'Silver moon charm';
+    const branch=target==='forest.branch',name=branch?'Sturdy branch':target==='valley.bowl'?'Cracked clay bowl':'Silver moon charm';
     method('take_item','Take the existing '+name.toLowerCase());contract.amount={value:1,unit:'item'};
     need({type:'available_target',target},'The item must still be available');effect({type:'inventory',item:name,delta:1},'Add the item to your pack');
-    setFlag(branch?'branchFound':'chapelRelic',true);
+    setFlag(branch?'branchFound':target==='valley.bowl'?'bowlTaken':'chapelRelic',true);
   }else if(capability==='craft'){
     method('carve_spear','Sharpen the sturdy branch into a spear with the sword',['inventory.sturdy_branch','inventory.rusty_sword']);
     item('Sturdy branch');item('Rusty sword');
@@ -533,7 +538,7 @@ function contractFor(state,capability,target,command){
   }else if(capability==='search'){
     method('search_local','Search '+(target==='valley.reeds'?'among the visible reeds':'the visible throne')+' for clues');
     effect({type:'discovery',target},'May reveal finds through searching');
-    if(target==='valley.reeds'){setFlag('reedsInspected',true);setFlag('reedsSearchPerformed',true);if(!flags.reedsSearched){setFlag('reedsSearched',true);effect({type:'resource',key:'gold',delta:remaining(flags)});}}
+    if(target==='valley.reeds'){setFlag('reedsInspected',true);setFlag('reedsSearchPerformed',true);if(!flags.reedsSearched&&!flags.bowlTaken){setFlag('reedsSearched',true);effect({type:'resource',key:'gold',delta:remaining(flags)});}}
   }else if(capability==='climb'){
     method('climb_pine','Climb the existing pine to survey nearby landmarks');contract.movement={mode:'local',destination:null};
     effect({type:'viewpoint',target:'forest.pines'},'Gain a higher view of the nearby camp and tower');

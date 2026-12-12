@@ -962,6 +962,7 @@ function slotObjectView(raw,entities=[]){
     /^take\s+(?:(?:a|an|another|one more|careful|closer|quick)\s+)*look\s+(?:at\s+)?/.exec(text);
   if(!prefix)prefix=/^[a-z][a-z-]*\s+(?:(?:up|down|out|over|off|at|to|towards?|on|into|of)\s+)*/.exec(text);
   if(!prefix)return null;
+  if(prefix[0]==='look '&&/^it over[.!?,;]*$/.test(text.slice(prefix[0].length)))text=text.slice(0,prefix[0].length+2);
   const preposition=prefix[0].trim().split(/\s+/).at(-1);
   offset+=prefix[0].length;text=text.slice(prefix[0].length);
   // A body movement followed by an infinitival perceptual purpose has no

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101319">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="Unwritten Realms">
   <meta name="description" content="A free, open-ended fantasy text RPG with an optional on-device AI narrator.">
   <link rel="manifest" href="./manifest.webmanifest">
@@ -96,6 +96,8 @@
     .intro,.status,.stat,.chapter{box-shadow:none}.turn{border:0;padding-right:0;color:#dfbd83}
     .suggestion{background:#232a2c;border-color:#64583f}.suggestion:hover{border-color:var(--gold)}
     .input-area{padding:15px 20px 12px}.primary{font-size:14px}.hint{font-size:12px}
+    #turn-source{display:block;color:var(--gold);font:600 11px/1.5 system-ui,sans-serif;padding:0 15px 10px;overflow-wrap:anywhere}
+    #turn-source:empty{display:none}
     .story-message{color:#8ebda2}.save-tools:has(#clear-last[hidden]){padding-bottom:8px!important}
     .shell{padding-top:max(16px,env(safe-area-inset-top))}.primary,.tool,.suggestion{min-height:44px}
     .story{scrollbar-color:#7f704e transparent}.panel p{overflow-wrap:anywhere}
@@ -157,6 +159,7 @@
       <div class="action-row"><span class="hint" id="request-limit">Write in your own words</span><button class="primary" id="submit" type="submit">Take action &rarr;</button></div>
     </form>
     <div class="suggestions" id="suggestions" aria-label="Optional action ideas"></div>
+    <output id="turn-source" aria-live="polite"></output>
     <section class="proposal" id="action-proposal" aria-label="Clarify your action" aria-live="polite" hidden>
       <p id="proposal-text"></p><div class="proposal-buttons"><button type="button" class="primary" id="confirm-proposal">Yes, do that</button><button type="button" class="tool" id="cancel-proposal">Let me explain</button></div>
     </section>
@@ -206,7 +209,7 @@
   </section>
   <section id="panel-map" class="panel" hidden><div id="map-info"></div></section>
   <section id="panel-help" class="panel" hidden><h3>How it works</h3><p>Type what you want to try. Explore the roads, chapel, forest, watchtower and keep. Investigate clues and choose what to do about the moon beacon. Important choices stay in your journal. Start with a verb or describe your approach. Each turn can hold up to 800 characters and four physical actions. On a keyboard, press Ctrl or ⌘ with Enter to submit.</p><p>With your PC narrator connected, describe what you do and the adventure responds directly. Questions stay questions, and your choices carry their normal consequences. To change your mind after a turn, open the journal and choose Undo last turn. The current proving ground has ten locations and the complete world is still in development.</p><p>Consequences, promises and witnessed statements remain in the save after older chat entries leave the display. The narrator describes recorded outcomes; it cannot directly change items, health or world events. If it is unavailable, the adventure continues with authored game text.</p><p>On the public site, the default narrator runs on this device. Opening the game from the PC launcher uses that PC's local model instead. PC mode needs the PC running and reachable on your private network; it does not connect through the public site's HTTPS address.</p><p>Your adventure autosaves in this browser. If a save fails, that change is paused. Export a backup before clearing browser data or changing the game's address. Offline access is best effort after an online first visit; AI model caches can be evicted by Safari.</p></section>
-  <p class="footer">THE UNWRITTEN REALMS · Prototype v0.9.8 · Free to play · No API keys</p>
+  <p class="footer">THE UNWRITTEN REALMS · Prototype v0.9.9 · Free to play · No API keys</p>
 </main>
 <script>
 (function(){
@@ -214,12 +217,12 @@
  var repair=document.getElementById("repair-home-app");
  var button=document.getElementById("load-ai-mobile");
  var ready=false;
- function failed(message){if(ready)return;status.textContent="v0.9.8 · "+message;repair.hidden=false;}
+ function failed(message){if(ready)return;status.textContent="v0.9.9 · "+message;repair.hidden=false;}
  window.__unwrittenBoot={
-  connected:function(){ready=true;repair.hidden=true;status.textContent="v0.9.8 controls connected. Preparing your narrator…";},
+  connected:function(){ready=true;repair.hidden=true;status.textContent="v0.9.9 controls connected. Preparing your narrator…";},
   failed:failed
  };
- status.textContent="v0.9.8 startup controller active. Loading game controls…";
+ status.textContent="v0.9.9 startup controller active. Loading game controls…";
  button.addEventListener("click",function(event){
   if(ready)return;
   event.preventDefault();event.stopImmediatePropagation();
@@ -233,7 +236,7 @@
  });
  repair.addEventListener("click",async function(){
   repair.disabled=true;
-  status.textContent="v0.9.8 · Repairing app shell without touching saved adventures…";
+  status.textContent="v0.9.9 · Repairing app shell without touching saved adventures…";
   var home=new URL("./",location.href);
   try {
    if("serviceWorker" in navigator){
@@ -247,12 +250,12 @@
     var keys=await caches.keys();
     for(var j=0;j<keys.length;j++)if(keys[j].indexOf("unwritten-realms-shell-")===0)await caches.delete(keys[j]);
    }
-  }catch(error){status.textContent="v0.9.8 · Repair note: "+String(error.message||error).slice(0,140)+"; refreshing game code…";}
-  location.replace(home.href+"?app-refresh=098");
+  }catch(error){status.textContent="v0.9.9 · Repair note: "+String(error.message||error).slice(0,140)+"; refreshing game code…";}
+  location.replace(home.href+"?app-refresh=099");
  });
  setTimeout(function(){if(!ready)failed("STARTUP-02: Game module never completed loading. Tap Repair game code below.");},6000);
 })();
 </script>
-<script type="module" src="./app.js?v=098"></script>
+<script type="module" src="./app.js?v=099"></script>
 </body>
 </html>

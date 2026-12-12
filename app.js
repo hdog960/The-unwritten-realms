@@ -1,3 +1,6 @@
+import {opportunities,playableLead} from './pc-suggestions.js';
+import {playerClarification} from './player-clarification.js';
+import {remaining} from './region-rules.js';
 import {renderRealmMap} from './realm-map.js';
 import {MAX_REQUEST,relationship,progression} from './campaign.js';
 import { newGame, loadGame, applyAction, needsActionInterpretation, promptFor, prompts, SCENES, questStatus, recap, visibleSceneDetails, sceneKnowledge, canonicalActionForProposal } from "./game.js";
@@ -23,6 +26,7 @@ function saveMessage(message, warning = false) {
   el("save-status").classList.toggle("warning", warning);
 }
 const el = id => document.getElementById(id);
+let pcLead=null;
 let state,unreadableSave=null,startupSaveProblem="";
 try {
   const raw=storage?.getItem(STORE);
@@ -38,7 +42,7 @@ let requestId = 0;
 let pcInfo=null,checkingHost=true,pageActive=true,discoveryEpoch=0,pcConnectionEpoch=0,turnEpoch=0;
 const pcClient=createPCClient();
 const aiAttemptStore=storage;
-const AI_BUILD="v0.9.8";
+const AI_BUILD="v0.9.9";
 let retryAllowed=true;
 let loadWatchdog = null;
 const LOAD_STALL_MS = 120000;
@@ -65,7 +69,8 @@ function commitState(next,{undo=false,replacingUnreadable=false}={}) {
     const message="This change was not saved or applied. Export your current adventure before freeing browser storage. "+saved.error;
     saveMessage(message,true);el("story-message").textContent=message;return false;
   }
-  state=next;
+  state=next;pcLead=null;
+  el("turn-source").textContent="";
   if(replacingUnreadable){
     if(unreadableSave)clearUndo();
     unreadableSave=null;startupSaveProblem="";
@@ -92,7 +97,11 @@ function render() {
   el("turn-text").textContent = "TURN " + state.turn;
   el("chapter-label").textContent = state.flags.ending ? "Chapter I · The ending" : state.scene === "vault" ? "Chapter I · The third moon" : "Chapter I · The Hollow Road";
   const story = el("story");
-  story.replaceChildren(...state.history.map(m => {
+  story.replaceChildren(...state.history.map((m,index) => {
+    // Older builds stored this validator message in phone saves. Preserve
+    // history on disk, but don't show its internal terminology on re-open.
+    if(m.role==='narrator'&&m.text===m.canonical&&/^That operation names a different positive target from its original requested act\.$/.test(m.text))
+      return textNode("div","entry narrator",playerClarification(state,state.history[index-1]?.text,m.text));
     const entry=textNode("div","entry "+m.role,m.text);
     if(m.role==="narrator"&&m.canonical&&m.text!==m.canonical&&!m.text.startsWith(m.canonical+"\n\n")){
       entry.append(textNode("div","confirmed-result","What happened: "+m.canonical));
@@ -101,8 +110,11 @@ function render() {
   }));
   story.scrollTop = story.scrollHeight;
   const suggestions = el("suggestions");
-  suggestions.replaceChildren(...prompts(state).map(phrase => {
-    const button = textNode("button", "suggestion", phrase);
+  const choices=[...prompts(state)];
+  if(pcLead)choices.unshift(pcLead);
+  suggestions.replaceChildren(...choices.map(phrase => {
+    const button = textNode("button", "suggestion", phrase===pcLead?"✦ "+phrase:phrase);
+    if(phrase===pcLead)button.title="Suggested by your PC narrator";
     button.type = "button";
     button.disabled = busy;
     button.addEventListener("click", () => takeAction(phrase));
@@ -114,7 +126,7 @@ function render() {
     textNode("p", "", "Level "+level+" Wanderer · " + SCENES[state.scene].name),
     textNode("p", "", lessons.length?"Learned · "+lessons.join(" · "):"You learn by exploring and solving problems."),
     textNode("p", "", "Health: " + state.hp + "/" + state.maxHp + " · Crowns: " + state.gold),
-    textNode("p", "", "Inventory: " + state.inventory.join(", "))
+    textNode("p", "", "Inventory: " + state.inventory.map(name=>name==='Cracked clay bowl'?name+' ('+(remaining(state.flags)||'empty')+(remaining(state.flags)?remaining(state.flags)===1?' crown':' crowns':'')+')':name).join(", "))
   );
   const journal = el("journal-info");
   const actions = state.history.filter(x => x.role === "player").slice(-6);
@@ -181,7 +193,7 @@ function startAI(){
   armLoadWatchdog();
   setAIStatus("Preparing your 360M narrator… First use downloads model files; later launches reuse the browser cache.");
   try{
-    worker=new Worker("./ai-worker.js?v=098",{type:"module"});
+    worker=new Worker("./ai-worker.js?v=099",{type:"module"});
     const activeWorker=worker;
     worker.onmessageerror=()=>{if(worker===activeWorker)disableAI("WORKER-02: Narrator message failed. Your adventure is saved.");};
     worker.onerror=event=>{if(worker===activeWorker)disableAI("WORKER-03: "+String(event?.message||"Narrator worker failed").slice(0,150));};
@@ -230,7 +242,7 @@ async function connectPC(){
     pcInfo={...pcInfo,...status};ready=true;
     el("pc-pair-code").value="";
     el("mode-label").textContent="PC narrator connected";
-    setAIStatus(status.modelId+" connected on your PC. The first answer may take longer while the model loads.");
+    setAIStatus(status.modelId+" connected on your PC. The first answer may take longer while the model loads. A ✦ marks an optional suggestion from your PC.");
   }catch(error){
     if(epoch!==pcConnectionEpoch||!pageActive)return;
     ready=false;el("mode-label").textContent="PC connection needed";
@@ -283,6 +295,18 @@ async function takeAction(raw,options={}) {
   const isCurrent=()=>pageActive&&turnEpoch===activeTurn&&state===expectedState&&
     (!hosted||pcConnectionEpoch===connectionEpoch);
   const abandon=()=>{if(turnEpoch===activeTurn)setBusy(false);};
+  // Connection status isn't evidence of inference. Only label a PC result
+  // with the model ID returned by a completed call in this turn.
+  const source=el("turn-source"),roles=[];
+  let model='';
+  const report=activity=>{
+    source.textContent=AI_BUILD+' · '+[model,...roles,activity].filter(Boolean).join(' · ');
+  };
+  async function trackGeneration(messages,settings){
+    const response=await generate(messages,settings);
+    if(hosted)model=response.modelId;
+    return response;
+  }
   let questionNotice=null,questionDiagnostic=null;
   // Free text gets a contextual action plan before the legacy adapter can
   // silently execute just one part. Authored suggestions and validated ordinary
@@ -292,12 +316,13 @@ async function takeAction(raw,options={}) {
     setAIStatus("Reading your action in the current scene…");
     try{
       if(pcInfo){
-        const interpreted=await interpretPCAction(state,action,{generate,
+        const interpreted=await interpretPCAction(state,action,{generate:trackGeneration,
           onRepair:()=>{if(isCurrent())setAIStatus('Working out how your action fits the scene…');}});
         if(!isCurrent()){abandon();return;}
         const {plan,planned}=interpreted;
         if(!planned||planned.freeform||plan.mode==='attempt'&&!planned.executedSteps&&!planned.completedClauses&&!planned.recordedClarification){
-          el('story-message').textContent=planned?.outcome||'The action interpretation was incomplete or did not fit the current scene. Nothing was carried out; your message is still in the box.';
+          report('No action taken');
+          el('story-message').textContent=planned?.outcome?playerClarification(state,action,planned.outcome):'The action interpretation was incomplete or did not fit the current scene. Nothing was carried out; your message is still in the box.';
           setAIStatus('No action was committed. You can adjust your message or try again.',true);
           setBusy(false);return;
         }
@@ -306,6 +331,7 @@ async function takeAction(raw,options={}) {
         // method and current-state rules as direct actions. Adopt that preview
         // once, then save it through the normal atomic commit/Undo path.
         result=planned;
+        roles.push(result.recordedClarification?'Plan declined':'Interpreted action');
       }else{
         // Keep the small browser model's bounded compatibility interpreter;
         // the regional planner packet needs the PC context budget.
@@ -326,6 +352,7 @@ async function takeAction(raw,options={}) {
       if(!isCurrent()){abandon();return;}
       el("narrator-diagnostic").textContent="Interpretation unavailable: "+error.message;
       if(pcInfo){
+        report('PC unavailable · No action taken');
         el('story-message').textContent='The PC could not finish interpreting this message. No action was carried out; your message is still in the box.';
         setAIStatus('Action interpretation unavailable: '+error.message,true);setBusy(false);return;
       }
@@ -339,9 +366,10 @@ async function takeAction(raw,options={}) {
   if(result.pendingQuestions?.length){
     if(pcInfo&&ready){
       setAIStatus('Your PC is answering the remaining questions…');
-      const interpreted=await interpretPCQuestions(result,{generate,isCurrent});
+      const interpreted=await interpretPCQuestions(result,{generate:trackGeneration,isCurrent});
       if(!isCurrent()||interpreted.cancelled){abandon();return;}
       result=interpreted.result;
+      if(interpreted.accepted&&interpreted.attempted&&interpreted.resolvedCount)roles.push('Selected answer facts');
       if(interpreted.unresolvedCount){
         questionNotice=interpreted.accepted
           ?'The available facts did not answer every question. Your turn is saved with the unanswered questions marked for clarification.'
@@ -355,8 +383,16 @@ async function takeAction(raw,options={}) {
     }
   }
   if(!isCurrent()){abandon();return;}
+  if(result.recordedClarification){
+    const message=playerClarification(state,action,result.outcome);
+    const last=result.state.history.at(-1);
+    if(last?.role==='narrator'&&last.canonical===result.outcome)last.text=last.canonical=message;
+    result.outcome=message;
+  }
   if(!commitState(result.state,{undo:true})){setBusy(false);return;}
   expectedState=result.state;
+  report(ready&&!result.recordedClarification?(hosted?'Waiting for PC…':'Waiting for device…'):
+    model?'Clarification only':hosted&&!ready?'Game rules only · PC disconnected':'Game rules only');
   // The complete saved result is visible while the narrator works. PC narration
   // selects licensed current details; generated text never becomes a world fact.
   render();
@@ -370,8 +406,8 @@ async function takeAction(raw,options={}) {
     try {
       let checked;
       if(pcInfo){
-        const composition=buildNarrationComposition(result,sceneKnowledge(result.state),{version:2});
-        const response=await generate(composition.messages,composition.options);
+        const composition=buildNarrationComposition(result,sceneKnowledge(result.state),{version:2,opportunities:opportunities(result.state)});
+        const response=await trackGeneration(composition.messages,composition.options);
         if(!isCurrent()){abandon();return;}
         checked=inspectNarrationCompositionResponse(response,composition.context);
       }else{
@@ -397,19 +433,27 @@ async function takeAction(raw,options={}) {
         if (last && last.role === "narrator") last.text = readable;
         if(commitState(narrated)){
           expectedState=narrated;
+          if(hosted&&checked.lead){
+            pcLead=playableLead(state,checked.lead);
+            if(pcLead)roles.push('Suggested ✦');
+          }
+          report(hosted?({sentence:'Composed a sentence',details:'Selected story details','follow-up':'Added a question',none:'No extra text'})[checked.contribution]:
+            'On-device narration');
           setAIStatus(pcInfo
             ?checked.contribution==='none'
               ?"Narration complete. Your recorded result is shown; no extra detail was added."
               :"Narration complete. Every recorded answer and action remains intact."
             :"Narration complete. The recorded result remains beneath the description.");
         }
-        else setAIStatus("The action is saved. Extra narration could not be saved; the recorded result is shown.",true);
+        else {report("Game text saved");setAIStatus("The action is saved. Extra narration could not be saved; the recorded result is shown.",true);}
        } else {
+        report("Draft declined · Game text shown");
         el("narrator-diagnostic").textContent="Draft withheld: "+rejectionReason;
         setAIStatus("The description did not pass its checks. Your saved game result is shown.",true);
       }
     } catch (error) {
       if(!isCurrent()){abandon();return;}
+      report("Narration unavailable · Game text shown");
       setAIStatus("AI could not narrate this turn: " + error.message + ". Your action was saved; story-engine outcome shown.", true);
     }
   }
@@ -434,7 +478,8 @@ el("cancel-proposal").addEventListener("click",()=>{clearProposal();setAIStatus(
 el("pc-pair-form").addEventListener("submit",event=>{event.preventDefault();connectPC();});
 el("pc-disconnect").addEventListener("click",()=>{
   const wasConnecting=loading;
-  turnEpoch++;
+  turnEpoch++;pcLead=null;
+  el("turn-source").textContent="";
   ready=false;pcConnectionEpoch++;pcClient.cancel();el("mode-label").textContent="PC narrator paused";
   if(wasConnecting)loading=false;
   setBusy(false);
@@ -576,7 +621,7 @@ async function initializeNarrator(){
 }
 initializeNarrator();
 window.addEventListener("pagehide",()=>{
-  pageActive=false;discoveryEpoch++;turnEpoch++;
+  pageActive=false;discoveryEpoch++;turnEpoch++;pcLead=null;el("turn-source").textContent="";
   if(worker||pcInfo)disableAI("Narrator paused while this page is away. Connect again when you return.",{handledFailure:false});
   setBusy(false);
 });

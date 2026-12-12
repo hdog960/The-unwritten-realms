@@ -1,6 +1,7 @@
 // Shared interaction context and a fast path for ordinary perception/posture.
 // Unfamiliar language is interpreted by the structured planner, using this same
 // catalog. Neither path accepts model-written state or invented scene entities.
+import {carriedForm} from './world-bible.js';
 import {getSceneAffordances,getActionBinding,actionContracts} from './world-affordances.js';
 import {immediateTollHandover,explicitExcludedTargets,createSourceClauses,readinessCapability,sourceActionSlots,directCommand,directedOperation,namedObjectTargets,isLocalCall} from './action-sources.js';
 import {canonicalReferenceHistory,resolveActionReference,rememberReference} from './action-references.js';
@@ -197,11 +198,13 @@ function groundedSlot(context,slot){
     const reference=resolveActionReference(context,head,{capability:'ready'});
     if(reference.status==='resolved')return {capability:'ready',target:reference.target};
   }
-  const simple=/^(take|collect|grab|pick up|search|inspect|study|examine|observe|look at|check) (.+?)(?: again| once more)?$/.exec(head);
+  if(/^(?:take|pick up|grab|lift) (?:the )?(?:cracked )?(?:clay )?(?:bowl|container) with (?:the )?(?:coins|crowns) (?:still )?inside$/.test(head)&&
+    entities.some(e=>e.id==='valley.bowl'&&e.visible))return {capability:'take',target:'valley.bowl'};
+  const simple=/^(take|lift|collect|grab|pick up|search|investigate|inspect|study|examine|observe|look at|check) (.+?)(?: again| once more)?$/.exec(head);
   if(!simple||/\b(?:one|two|three|some|all|half|each|every|\d+)\b/.test(simple[2]))return null;
   const matches=namedObjectTargets(entities,simple[2]).targetIds.map(id=>entities.find(e=>e.id===id)).filter(e=>e.kind!=='cover');
   if(matches.length!==1)return null;
-  const capability=simple[1]==='search'?'search':/^(?:take|collect|grab|pick up)$/.test(simple[1])?'take':'observe';
+  const capability=simple[1]==='search'?'search':/^(?:take|lift|collect|grab|pick up)$/.test(simple[1])?'take':'observe';
   return matches[0].capabilities.includes(capability)?{capability,target:matches[0].id}:null;
 }
 
@@ -221,7 +224,10 @@ export function groundedActionPlan(state,sources){
       if(steps.length>=4)return null;
       // Only an explicitly local view is portable across travel. The
       // executor resolves "here" after travel succeeds, at that step.
-      const operation=traveled&&/^(?:look|peek) around$/.test(directCommand(slot.text))?
+      const prior=steps.at(-1);
+      const inspectPickup=prior?.capability==='take'&&carriedForm(prior.target)&&
+        /^(?:(?:investigate|inspect|study|examine|observe|look at|check) it|look it over)$/.test(directCommand(slot.text));
+      const operation=inspectPickup?{capability:'observe',target:prior.target}:traveled&&/^(?:look|peek) around$/.test(directCommand(slot.text))?
         {capability:directCommand(slot.text).startsWith('peek')?'peek':'observe',target:'here'}:groundedSlot(context,slot);
       if(!operation)return null;
       if(traveled&&operation.target!=='here')return null;

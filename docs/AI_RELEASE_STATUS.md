@@ -1,5 +1,11 @@
 # AI development status — December 12, 2026 UTC
 
+## v0.9.9 development · phone encounter
+
+The five reported turns now have direct rules, including an immediate wait and a pickup followed by inspection. The PC can suggest a current interaction during the same narration call. Each suggestion is checked on a copy before display. The per-turn label separates rules, model contributions and fallback. The local model pin is unchanged.
+
+1,048 application tests passed. Four mobile Chromium checks covered [the reported encounter](../tests/phone-encounter.mjs), [movement](../tests/direct-action-flow.mjs), [the Bellrace journey and two endings](../tests/bellrace-browser.mjs), and [the full browser smoke test](../tests/browser-smoke.mjs). A v0.9.8 turn-five save reproduced the original rejection and completed the pickup on turn six after loading in v0.9.9. Model calls used doubles. No MSI, physical iPhone, or native quality result is implied. Next, compare paired PC interpretations and contributions on unseen inputs against the rule-only result, one workload at a time. Earlier frozen evaluations remain unrun.
+
 ## v0.9.8 development · installation held
 
 [49051b6](https://github.com/hdog960/The-unwritten-realms/commit/49051b6485d80df68d25b840214cdd829b162833) passed 1,021/1,021 application tests and three Chromium checks. [Records and scope](ai-evidence/v098-application.md) separate the 119 known rule-driven turns, the packaged waterway journey and model doubles. No native model has qualified this runtime. Neither the earlier 16 requests nor the expanded evaluation ran here.

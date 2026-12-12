@@ -36,13 +36,17 @@ export function regionFrame(text,entities){
     return {capability:'leave',target:'valley.coins'};
   if(/^(?:search|rummage through|sift through|part) (?:the )?(?:reeds|stalks|rushes)(?:,? (?:but |and )?leave (?:the )?(?:coins|crowns|money|everything)(?: alone| in place| there| untouched)?| without (?:taking|collecting|pocketing|removing) (?:any |the )?(?:anything|coins|crowns|money|it|them))$/.test(cmd))
     return {capability:'search',target:'valley.reeds',collect:false};
+  const search=/^(?:search|look through|sift through|part) (?:the )?(?:reeds|reed ?bed|stalks|rushes)(?:,? (?:but |and )?)(.+)$/.exec(cmd.replace(/’/g,"'"));
+  if(search&&/^(?:(?:do not|don't|never) (?:take|collect|pocket|touch|pick up) (?:anything|any coins|the coins|the crowns)|without picking (?:anything up|up anything)|leave (?:everything|the money|the coins) where (?:it is|they are)|for (?:tracks|footprints|(?:the |a )?bowl|clues))$/.test(search[1]))
+    return {capability:'search',target:'valley.reeds',collect:false,tracks:/tracks|footprints/.test(search[1])};
   const split=/^(?:take|collect|pocket|pick up) (?:just )?(one|two|three|[1-3]) (?:coins?|crowns?) (?:but|and) leave (one|two|three|[1-3])(?: (?:coins?|crowns?)| behind)?$/.exec(cmd);
   if(split)return {capability:'take',target:'valley.coins',amount:quantities[split[1]]??Number(split[1]),retain:quantities[split[2]]??Number(split[2])};
   const portionText=cmd.replace(/ (?:and leave the rest|without (?:searching|disturbing|touching) the (?:reeds|stalks|bowl))$/,'');
   const fraction=/^(?:take|pick up|collect|pocket) (half|some|a few|a couple|all but one)(?: of)? (?:the )?(?:coins|crowns)$/.exec(portionText);
   if(fraction)return {capability:'take',target:'valley.coins',part:fraction[1]};
-  const portion=/^(?:pick up|take|pocket|collect|gather|grab|lift) (?:just |only )?(?:(?:the )?(a|one|two|three|four|five|\d{1,6}|remaining|last|rest|rest of the|all)(?: of the)? )?(?:old )?(?:coins?|crowns?)(?: (?:from|out of) (?:the )?(?:cracked )?(?:clay )?bowl)?$/.exec(portionText);
-  if(portion&&(!/ (?:coin|crown)s\b/.test(cmd)||portion[1])){
+  const portion=/^(?:pick up|take|pocket|collect|gather|grab|lift) (?:just |only )?(?:the )?(?:(a|one|two|three|four|five|\d{1,6}|remaining|last|rest|rest of the|all)(?: of the)? )?(?:old )?(?:coins?|crowns?)(?: (?:from|out of) (?:the )?(?:cracked )?(?:clay )?bowl)?$/.exec(portionText);
+  if(portion&&(!/ (?:coin|crown)s\b/.test(cmd)||portion[1]||/^(?:pocket|gather) | (?:from|out of) /.test(portionText))){
+    if(!portion[1]&&/ (?:coin|crown)s\b/.test(cmd))return {capability:'take',target:'valley.coins',part:'all'};
     const unit=/(?:coin|crown)\b/.test(portionText)&&['remaining','last'].includes(portion[1])?'one':portion[1]??'one';
     return {capability:'take',target:'valley.coins',amount:quantities[unit]??(/^\d+$/.test(unit)?Number(unit):null)};
   }
@@ -85,6 +89,18 @@ function showItem(s,frame){
     if(mara)return f.maraVouched?'Mara taps the mark at the bridge. “Show Gorren this side.”':meetMara(s);
     if(f.maraVouched)return permit(s,'signal');
     return 'Gorren leans close. “HER MAP, YES. WHERE’S HER MARK?” He hands it back. The drawing alone buys no passage.';
+  }
+  if(item==='inventory.clay_bowl'){
+    if(mara){
+      if(f.maraSawBowl)return f.sawUndertow?'“So you found where the water goes.” Mara smiles. “Better than paying the toll, eh?”':
+        '“Try the reeds first,” Mara says. “Then the water under the altar. Feel which way the stick pulls.”';
+      f.maraSawBowl=true;
+      return 'Mara holds a finger over the rim without touching it. “My mother used to draw that little man. He’s sounding the water. A straight branch from the Thornwood will do.”';
+    }
+    if(f.gorrenSawBowl)return '“STILL YOURS,” Gorren says, waving the bowl away.';
+    f.gorrenSawBowl=true;
+    return remaining(f)?'Gorren bends low enough to see inside. “THOSE ARE OLD.” He counts them twice with a fingertip in the air. “YOU KEEP THE DISH.”':
+      'Gorren peers inside. “EMPTY.” He holds his hands apart. “MY SOUP BOWL IS THIS BIG.”';
   }
   if(item==='inventory.silver_moon_charm'){
     if(mara){
@@ -139,11 +155,12 @@ export function resolveRegionRequest(s,raw,entities){
   if(capability==='leave')return result('You leave everything where it is. No coins change hands.');
   if(capability==='search'){
     if(s.scene!=='valley')return fail('There are no reeds in reach here.');
+    if(s.flags.bowlTaken)return result('You part the reeds. Water wells up through the hollow where the bowl sat.');
     s.flags.reedsSearchPerformed=true;s.flags.reedsInspected=true;s.flags.focusId=target;
-    return result('You part the reeds. '+(remaining(s.flags)?'A cracked clay bowl holds '+crowns(remaining(s.flags))+'. You leave the money where it lies.':'The cracked clay bowl is empty.'));
+    return result((frame.tracks?'The water has washed the mud smooth. No tracks stand out. ':'')+'You part the reeds. '+(remaining(s.flags)?'A cracked clay bowl holds '+crowns(remaining(s.flags))+'. You leave the money where it lies.':'The cracked clay bowl is empty.'));
   }
   if(capability==='take'){
-    if(s.scene!=='valley')return null;
+    if(s.scene!=='valley'&&!s.flags.bowlTaken)return null;
     const pile=regionalObject(s,target);
     if(!pile)return fail(s.flags.reedsSearched?'The cracked bowl is empty.':'There are no coins in sight among the reeds.');
     if(frame.retain!==undefined&&frame.retain+frame.amount!==pile.quantity)return fail('Those numbers do not add up. The bowl holds '+crowns(pile.quantity)+'. You leave it untouched.');

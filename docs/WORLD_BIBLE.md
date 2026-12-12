@@ -13,7 +13,7 @@ Every path in this table works in both directions. The bridge and the Bellrace a
 | Site | Connected sites | What a careful traveler can establish |
 | --- | --- | --- |
 | Hollow Road | Valley, bridge, Thornwood | Listening leaves the snap unexplained. Looking toward its source reveals the ivy-antlered deer. It slips away once. |
-| Bell-Mist Valley | Road, chapel | A close look through the reeds reveals the bowl. Three crowns can be taken in portions. Searching collects the remainder. |
+| Bell-Mist Valley | Road, chapel | A close look through the reeds reveals the bowl. The bowl can travel with its remaining crowns. Only pocketed coins enter the purse. A plain search collects the remainder while the bowl is in the reeds. |
 | Sunken Chapel | Valley, Bellrace after discovery | The bell has no visible rope. The open reliquary holds one silver charm. A branch meets a current beneath the collapsed altar. |
 | Thornwood | Road, camp, tower | Smoke leads downhill to camp and tracks climb to Starwatch. One straight branch lies along the trail. |
 | Hunter’s Camp | Thornwood | Mara keeps her own charts. She can share a copy, a meal and, after an introduction, one coil of hemp. |
@@ -35,6 +35,7 @@ Gorren is an ogre who prefers a short bargain to a long explanation. A good stor
 
 - **The answering light.** Meet Mara, promise her a signal, light the lantern, and return. Mara can mark the charcoal map. Show it to Gorren to earn passage without spending crowns. An unmarked map or an unsupported claim cannot substitute for evidence. Withdrawing the promise costs Mara’s trust.
 - **The crossing.** Warn Gorren, put the slab safely down, repair the brake and ask for the toll to be forgiven. A sturdy branch spent on equipment is unavailable for repair. Mara has one coil of rope for a traveler she knows and trusts. A waiver, a payment and evasion leave different records.
+- **The bowl (v0.9.9).** Rubbing mud from its rim reveals two figures sounding water by reeds and an arch. This is a clue. It grants neither a branch nor knowledge of an entrance. Mara can explain the marks and remembers the bowl. Gorren will look at it without collecting a toll.
 - **The current.** Sound the valley water or the reeds and the flooded chapel with a carried branch. The two findings together reveal a way into the Bellrace beneath the chapel. Study the masonry, then turn the wheel clockwise to raise the grate. Turning it the other way costs an attempt and leaves the gate shut. Passage by water leaves Gorren’s toll unresolved. The vault still has its own lock.
 - **Skills and resources.** Progress comes from knowledge, preparations and relationships. The map charts three landmarks. The map lesson, the tower chart or the inscription can supply the alignment. Dried rations restore up to five health and Mara’s sole serving restores up to eight. The charm opens a particular lock and focuses the aligned beacon. No general spellcasting follows. The character panel counts wayfinding, studying the alignment, reading the current and repairing the hoist. Every two lessons add a displayed level. This grants no extra health or equipment.
 

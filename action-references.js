@@ -76,7 +76,7 @@ function ownedPerceptionReference(context,text,capability,{namedTargets=false}={
   // Listening at a place establishes the listener's position; it does not
   // name that place as a different sound-producing object.
   if(capability==='listen'&&/^listen\s+(?:at|from|in|within|beside|near|behind)\b/.test(text))return null;
-  let phrase=text.match(/^(?:read|inspect|examine|study|observe|check|scan|investigate|watch|survey|look|glance|gaze|peek|peer|listen)\s+(?:(?:at|to|toward|towards|over|into|for)\s+)?(.+)$/)?.[1];
+  let phrase=text.match(/^(?:read|inspect|examine|study|observe|check|scan|investigate|watch|survey|look|glance|gaze|peek|peer|listen)\s+(?:(?:at|to|toward|towards|over|into|in|for)\s+)?(.+)$/)?.[1];
   if(!phrase)phrase=text.match(/^take\s+(?:(?:a|another|careful|closer|quick)\s+)*look\s+(?:at\s+)?(.+)$/)?.[1];
   let explicitPerception=!!phrase;
   if(!phrase&&namedTargets){
@@ -96,6 +96,7 @@ function ownedPerceptionReference(context,text,capability,{namedTargets=false}={
   if(!phrase&&!/^(?:with|without|using|near|beside|behind|from|in|at|on|under|over|before|after|while|when|if|unless|what|who|where|how|why|say|tell|promise|remember|recall)\b/.test(text))
     phrase=text.match(/^[a-z]+\s+((?:my|our|his|her|their|[a-z]+'s)\s+.+)$/)?.[1];
   if(!phrase)return null;
+  if(capability==='observe')phrase=phrase.replace(/^(?:the )?contents of /,'');
   phrase=phrase.replace(/[,;]\s*(?:(?:but|and|while)\s+)?(?:without|not|never|do not|don't)\b.*$/,'');
   phrase=phrase.replace(/(?:[,;]\s*|\s+)(?:and then|then|and)\s*$/,'')
     .replace(/[.!?,;]+$/,'').trim();

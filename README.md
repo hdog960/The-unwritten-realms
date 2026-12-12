@@ -6,6 +6,12 @@ A free text RPG, independent of Mythwrought.
 
 [Play the public browser edition](https://hdog960.github.io/The-unwritten-realms/) · [Set up the PC development build](pc-host/README.md)
 
+## v0.9.9 phone playtest
+
+**[Start on the MSI](pc-host/README.md)** and pair in Safari. The line below the action buttons identifies the model that answered this turn, whether its words made it into the story, and whether it suggested a ✦ action. Suggestions wait for your tap. A connected PC can leave the game text unchanged. The PC runs a bounded interpreter and storyteller.
+
+Try hiding while checking behind you. Wait for movement. At the reeds, try “I take the bowl and investigate it.” Examine the drawing, keep the coins inside or show the bowl to Mara. A v0.9.8 save at the failed pickup can continue with the same command.
+
 ## v0.9.8 development · The answering light
 
 Ask Mara why she watches the tower. Keep your word and see what Gorren makes of her mark. Or carry a straight branch into the mist and follow the water. Both routes can change how the last page of this adventure reads.

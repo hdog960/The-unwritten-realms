@@ -141,7 +141,7 @@ const fits=(messages,limit,tokens)=>{
 
 // Build from the already filtered v1 cards so outcome coverage, relevance and
 // stale-target checks stay in force. All optional omissions are whole records.
-export function buildNarrativeWeave(result,knowledge,task,{informational,maxPromptChars,followUpCost}){
+export function buildNarrativeWeave(result,knowledge,task,{informational,maxPromptChars,followUpCost,opportunities=[]}){
   const base=task.context,arrival=!!result.previousScene&&result.previousScene!==result.state.scene;
   const interrupted=result.freeform||result.recordedClarification||result.steps?.some(s=>s.succeeded===false)||
     result.clauseResults?.some(c=>c.succeeded===false)||result.pendingQuestions?.length;
@@ -153,8 +153,11 @@ export function buildNarrativeWeave(result,knowledge,task,{informational,maxProm
   const omitted=[];
   const action=typeof result.action==='string'?result.action:'';
   const approach=(result.steps||[]).filter(step=>step.succeeded).map(step=>step.capability);
-  const messages=()=>[{role:'system',content:SYSTEM},{role:'user',content:JSON.stringify({
+  const leads=direct?[]:opportunities.slice(0,8).map(o=>o.command);
+  const guidance=' Pick one exact lead the player might want to try next, following their approach. Prefer a useful clue or a way to involve a companion. It becomes an optional button only. Use "none" when no lead helps.';
+  const messages=()=>[{role:'system',content:SYSTEM+(leads.length?guidance:'')},{role:'user',content:JSON.stringify({
     composition_version:2,player_request:action,confirmed_outcome:result.outcome,
+    ...(leads.length?{optional_leads:leads}:{}),
     completed_methods:approach,scene:result.state.scene,
     ...(knowledge.interaction&&!direct?{position:{posture:knowledge.interaction.posture,
       prepared:knowledge.interaction.combatReady,cover:knowledge.interaction.cover?.id??null}}:{}),
@@ -167,6 +170,7 @@ export function buildNarrativeWeave(result,knowledge,task,{informational,maxProm
     (followUpOptions.includes('continue')?followUpCost:0)<=Math.min(base.maxAddedCharacters,base.maxRenderedCharacters-base.outcome.length);
   const fitsPrompt=input=>fits(input,maxPromptChars,task.options.maxTokens);
   while(!fitsSave()||!fitsPrompt(messages())){
+    if(leads.length&&!fitsPrompt(messages())){leads.pop();continue;}
     const removed=details.pop()||motifs.pop();
     // The prior contract still contains the entire request and outcome. One
     // request, no automatic retry and no truncation of required fields.
@@ -184,8 +188,16 @@ export function buildNarrativeWeave(result,knowledge,task,{informational,maxProm
   schema.properties.follow_up.enum=followUpOptions;
   schema.properties.sentence=format(motifs);
   schema.required.push('sentence');
+  if(leads.length){
+    schema.properties.lead={type:'string',enum:['none',...leads]};
+    schema.required.push('lead');
+    if(JSON.stringify(schema).length>8192){
+      // Offer the original narration contract intact on a crowded turn.
+      return buildNarrativeWeave(result,knowledge,task,{informational,maxPromptChars,followUpCost});
+    }
+  }
   return {messages:messages(),options:{...task.options,responseFormat:{type:'json_object',schema:JSON.stringify(schema)}},
-    context:{...base,version:2,details,maxDetails,followUpOptions,motifs,omitted,
+    context:{...base,version:2,...(leads.length?{leads}:{}),details,maxDetails,followUpOptions,motifs,omitted,
       omittedDetails:[...base.omittedDetails,...base.details.filter(d=>!details.includes(d)).map(d=>({id:d.id,reason:'weave-scope'}))]}};
 }
 

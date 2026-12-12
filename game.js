@@ -10,7 +10,8 @@ import {resolveActionReference} from './action-references.js';
 import {validateActionRequest,validatePlanActionCoverage,compileTurnConstraints,validateTurnConstraints,normalizeSourcePlacement,resolveConsumptionRequest} from './action-contracts.js';
 import {bindActionSources} from './request-scope.js';
 import {MAX_REQUEST,pledged,objective,regionalMemory} from './campaign.js';
-import {BIBLE,knownExits,hasAlignment,routeStatus} from './world-bible.js';
+import {resolveFieldObservation} from './field-observation.js';
+import {BIBLE,carriedForm,knownExits,hasAlignment,routeStatus} from './world-bible.js';
 import {remaining,crowns,takeFromBowl,resolveRegionRequest,regionFrame,meetMara} from './region-rules.js';
 import {interactionContext,naturalActionPlan,groundedActionPlan,unavailableMethod,isBroadSurvey,splitActionClauses} from './action-runtime.js';
 import {readOnlyQuestionIntent,answerCompletionQuestion,questionSubjectMatches} from './question-intents.js';
@@ -35,7 +36,7 @@ const has = (s, pattern) => pattern.test(s);
 const DEFAULT_FLAGS = {
   crownsTaken:0, maraVouched:false, ropeGiven:false, gorrenFavor:null,
   ogre: "guarding", chapelRelic: false, campMet: false, bellHeard: false,
-  reedsSearched: false, reedsInspected: false, reedsSearchPerformed: false, combatReady: false, readiedWeapon: null, hunterMap: false, stewUsed: false, branchFound: false,
+  bowlTaken:false, bowlStudied:false, maraSawBowl:false, gorrenSawBowl:false, reedsSearched: false, reedsInspected: false, reedsSearchPerformed: false, combatReady: false, readiedWeapon: null, hunterMap: false, stewUsed: false, branchFound: false,
   spearCrafted: false, towerLore: false, vaultOpen: false, alignmentLearned: false,
   ending: null, bridgeSlab: 'suspended', bridgePeg: 'split', bridgeInspected: false, ogreWarned: false,
   bridgeReleaseDisclosed: false, ogrePosition: 'landing', bridgeApproach: 'unknown',
@@ -112,6 +113,8 @@ export function loadGame(raw) {
     // without guessing partial quantities or opening access to a second pile.
     if(s.flags.reedsSearched){s.flags.reedsInspected=true;s.flags.crownsTaken=BIBLE.rules.reedCrowns;}
     if(!s.flags.reedsSearched&&(s.flags.crownsTaken===BIBLE.rules.reedCrowns||s.flags.crownsTaken&&!s.flags.reedsInspected))return null;
+    if(s.inventory.filter(name=>name==='Cracked clay bowl').length!==Number(s.flags.bowlTaken)||
+      s.flags.bowlTaken&&!s.flags.reedsInspected||(s.flags.bowlStudied||s.flags.maraSawBowl||s.flags.gorrenSawBowl)&&!s.flags.bowlTaken)return null;
     if(s.flags.sawUndertow&&(!s.flags.probeChapel||!(s.flags.probeValley||s.flags.probeReeds)))return null;
     if(s.flags.sluiceOpen&&s.flags.sluiceJammed)return null;
     if(s.flags.gorrenFavor==='signal'&&!s.flags.maraVouched||s.flags.gorrenFavor==='repair'&&(!s.flags.ogreWarned||s.flags.bridgePeg!=='repaired'))return null;
@@ -177,6 +180,10 @@ function arriving(s) {
   }
 }
 export function prompts(s) {
+  if(s.scene==='crossroads'&&s.flags.coverId&&!s.flags.noiseInvestigated)
+    return ['Wait and watch','Listen to the noise','Follow the bell'];
+  if(s.flags.bowlTaken&&s.scene==='camp'&&!s.flags.maraSawBowl&&!pledged(s,'signal','fulfilled'))
+    return ['Show Mara the bowl','Talk to Mara','Return to the forest'];
   if(s.scene==='sluice')return [
     s.flags.sluiceOpen?'Climb to the keep':s.flags.sluiceStudied?'Turn the wheel clockwise':'Study the carved marks',
     s.flags.sluiceOpen?'Inspect the grate':'Examine the wheel','Return to the chapel'];
@@ -185,6 +192,12 @@ export function prompts(s) {
     if(s.scene==='chapel')return ['Probe the water with my branch',s.flags.chapelRelic?'Study the bell':'Take the relic','Leave the chapel'];
     if(!s.flags.probeValley&&!s.flags.probeReeds)return ['Probe the water with my branch','Inspect the reeds','Enter the chapel'];
   }
+  if(s.scene==='valley'&&s.flags.reedsInspected&&!s.flags.bowlTaken)
+    return ['Take the bowl',s.flags.reedsSearched?'Return to the road':'Take the coins','Enter the chapel'];
+  if(s.flags.bowlTaken&&!s.flags.bowlStudied&&s.scene==='valley')
+    return ['Examine my bowl','Enter the chapel','Return to the road'];
+  if(s.flags.bowlStudied&&s.scene==='valley'&&!s.flags.sawUndertow&&!s.flags.branchFound)
+    return ['Return to the road','Enter the chapel',remaining(s.flags)?'Take the coins':'Examine the bowl'];
   if(s.scene==='valley'&&s.flags.reedsInspected&&!s.flags.reedsSearched)
     return ['Take the coins','Enter the chapel','Return to the road'];
   if(s.scene==='camp'){
@@ -418,7 +431,12 @@ function answerStateQuestion(s,t){
 }
 function answerQuestion(s,t){
  const unquoted=outsideQuotes(t);
- if(s.scene==='valley'&&/\b(?:how many|any|left|remain)\b/.test(unquoted)&&/\b(?:coins?|crowns?)\b/.test(unquoted)&&/\b(?:bowl|reeds|there|water)\b/.test(unquoted))
+ const contentQuestion=/^(?:what(?: is|'s|s) (?:inside|in)(?: (?:the |my )?(?:cracked )?(?:clay )?(bowl|container|it))?|what does (?:the |my )?(?:cracked )?(?:clay )?(bowl|container|it) (?:contain|hold)|how many (?:crowns?|coins?) (?:are )?(?:left )?(?:inside|in) (it))[?.!]*$/.exec(unquoted);
+ const subject=contentQuestion?.slice(1).find(Boolean);
+ if(contentQuestion&&(s.scene==='valley'||s.flags.bowlTaken)&&s.flags.reedsInspected&&
+    (subject&&subject!=='it'||['inventory.clay_bowl','valley.bowl'].includes(s.flags.focusId)))
+   return remaining(s.flags)?'The cracked bowl holds '+crowns(remaining(s.flags))+'.':'The cracked bowl is empty.';
+ if((s.scene==='valley'||s.flags.bowlTaken)&&/\b(?:how many|any|left|remain)\b/.test(unquoted)&&/\b(?:coins?|crowns?)\b/.test(unquoted)&&/\b(?:bowl|reeds|there|water)\b/.test(unquoted))
   return !s.flags.reedsInspected?'The stalks hide the waterline. You cannot count anything through them from here.':
     remaining(s.flags)?'The cracked bowl holds '+crowns(remaining(s.flags))+'.':'The cracked bowl is empty. You already collected all three crowns.';
  if(/^(?:if\b|would\b|will\b|do\b|can\b|could\b)/.test(unquoted)&&
@@ -932,18 +950,23 @@ function applyLegacyAction(previous, input, options={}) {
   } else if (s.scene === "camp" && talk) {
     s.flags.campMet = true;
     outcome = "The hunter studies you by firelight. 'The keep has been empty for a century,' she says. 'So why have its windows begun to glow?' She offers you a bowl of stew.";
-  } else if (s.scene === 'valley' && s.flags.reedsInspected && !s.flags.reedsSearched &&
-      /\b(take|collect|gather|pick up|pocket)\b/.test(t)&&/\b(crowns|coins)\b/.test(t)) {
+  } else if (s.scene==='valley'&&s.flags.reedsInspected&&!s.flags.bowlTaken&&directCommand(t)==='take the bowl'){
+    s.inventory.push('Cracked clay bowl');s.flags.bowlTaken=true;s.flags.focusId='inventory.clay_bowl';
+    const n=remaining(s.flags);
+    outcome='The mud gives a soft pop as you lift the bowl free. '+(n?'You keep it level, with '+crowns(n)+' still inside.':'A thin crack runs from the lip to the foot.');
+  } else if ((s.scene === 'valley'||s.flags.bowlTaken) && s.flags.reedsInspected && !s.flags.reedsSearched &&
+      /^(?:take|collect|gather|pick up|pocket) (?:the )?(?:three )?(?:old )?(?:crowns|coins)(?: from (?:the )?bowl)?$/.test(directCommand(t))) {
     const conflict=requestConflict(s,constraintInput,'take','valley.coins');
     if(conflict)outcome=conflict;
     else {
       const amount=remaining(s.flags);
       outcome=takeFromBowl(s,amount)?'You lift '+(amount===1?'the last crown':'the '+crowns(amount))+' from the cracked clay bowl and pocket '+(amount===1?'it':'them')+'. The bowl is empty now.':'There is no room for the coins. You leave them in the bowl.';
     }
-  } else if (s.scene === "valley" && has(t, /\b(reeds|water|marsh|pond|pool|mud)\b/) && has(t,/\b(search|rummage|sift|part|reach into)\b/)) {
+  } else if (s.scene === "valley" && /^(?:search|rummage through|sift through|part|reach into) (?:the )?(?:reeds|reed ?bed|stalks|rushes|water|marsh|pond|pool|mud)(?: again)?$/.test(directCommand(t))) {
     const repeated=s.flags.reedsSearchPerformed;s.flags.reedsSearchPerformed=true;
     outcome = "You part the reeds and collect three old crowns from a cracked clay bowl. The mist briefly forms the shape of a woman before drifting apart.";
-    if (!s.flags.reedsSearched) {
+    if(s.flags.bowlTaken)outcome='You search the hollow left by the bowl. Cold water runs through a groove in the stone toward the chapel.';
+    else if (!s.flags.reedsSearched) {
       const amount=remaining(s.flags);
       s.flags.reedsInspected=true;
       if(!takeFromBowl(s,amount))outcome='You find a cracked clay bowl with '+crowns(amount)+'. Your purse is full, so you leave them in place.';
@@ -1074,6 +1097,7 @@ function rejectedPlan(previous,raw,outcome){
 // Close inspection reveals a find; acquisition remains an explicit, separate
 // physical operation. A passive look or peek cannot run this discovery.
 function inspectReeds(s){
+  if(s.flags.bowlTaken)return 'A little whirlpool turns in the hollow where you lifted the bowl. The current draws the reed tips toward the chapel.';
   const known=s.flags.reedsInspected;s.flags.reedsInspected=true;
   if(s.flags.reedsSearched)return 'You check between the stems again. The empty cracked clay bowl still rests at the waterline; the crowns you collected have not returned. No creature comes into view.';
   if(s.flags.crownsTaken)return 'The cracked bowl still holds '+crowns(remaining(s.flags))+'. The rest are gone.';
@@ -1081,6 +1105,9 @@ function inspectReeds(s){
     'Looking carefully between the stems, you catch a glint at the waterline: a cracked clay bowl holds three old crowns. No creature comes into view. The bowl is within reach, and the crowns remain inside it.';
 }
 function authoredDiscoveryReferences(before,state,step){
+  const item=step.capability==='take'&&carriedForm(step.target);
+  if(item&&state.inventory.includes(item.name))
+    return step.target==='valley.bowl'&&remaining(state.flags)?['valley.coins',item.id]:[item.id];
   // These identities and their order belong to the authored discovery above.
   // A visible catalog entry or a sentence in generated prose is not evidence
   // that the player has just discovered or attended to it.
@@ -1100,7 +1127,7 @@ function authoredOutcomeCoverage(state,step){
     .map(({id,description})=>({id,description}));
   return details.length?{details,factIds:[]}:null;
 }
-function genericStep(s,step){
+function genericStep(s,step,justPickedUp=false){
   const context=actionContext(s),target=step.target==='here'?`${s.scene}.scene`:step.target;
   const entity=getSceneEntity(s,target);
   if(!entity?.visible)return null;
@@ -1122,6 +1149,7 @@ function genericStep(s,step){
   if(step.capability==='conceal'){
     if(entity.kind!=='cover')return null;
     s.flags.posture='crouched';s.flags.coverId=entity.id;
+    if(s.scene==='crossroads')return 'You crouch under the dripping boughs. Through a gap in the leaves you can see the road, but the ferns hide the ground beyond it.';
     return 'You crouch behind '+entity.label.toLowerCase()+'. '+entity.description+
       ' You can look past its edge, listen, or stand again. Your attention remains on '+
       (context.entities.find(e=>e.id===context.focus)?.label.toLowerCase()||'your surroundings')+'.';
@@ -1150,6 +1178,13 @@ function genericStep(s,step){
       s.flags.noiseInvestigated=true;
       return prefix+(discovered?'The ivy-antlered deer has already gone into the trees. The ferns where it appeared are quiet; no new creature is visible.':
         'A pair of pale eyes watches from the ferns behind you. A deer with antlers braided in ivy steps into the road, then vanishes between the trees. That was the source of the snapping branch.');
+    }
+    if(step.capability==='observe'&&target==='inventory.clay_bowl'){
+      const mark='A line cut into the clay runs from a clump of reeds to a low arch. At either end, a tiny figure dips a long stick into the water.';
+      if(s.flags.bowlStudied)return entity.description+' '+mark;
+      s.flags.bowlStudied=true;
+      log(s,'The bowl shows two places to sound the water with a branch — the reeds and the chapel.');
+      return (justPickedUp?'':entity.description+' ')+'You rub a thumb across the muddy rim. What looked like a second crack is a drawing. '+mark;
     }
     if(step.capability==='observe'&&target==='valley.reeds')return inspectReeds(s);
     return prefix+(step.capability==='observe'?(getSceneInspection(s,target)||entity.inspection||entity.description):entity.description);
@@ -1237,9 +1272,14 @@ function executePhysicalPlan(previous,raw,plan,scope,options,rawIntent){
   if((rawIntent.kind==='inspect'||natural&&natural.steps.every(x=>sensoryCapabilities.has(x.capability)))&&
     plan.steps.some(x=>!sensoryCapabilities.has(x.capability)))return decline('You asked to observe or change posture. That interpretation would do more than you asked, so nothing has been carried out.');
   let s=initial,turnReferences=[],turnReferenceTrail=[];const outcomes=[],steps=[];
-  for(const requested of plan.steps){
+  for(const proposal of plan.steps){
     const context=actionContext(s);
-    context.discourseReferences=options.discourseReferences;
+    const currentId=id=>{
+      const item=carriedForm(id);
+      return item&&s.inventory.includes(item.name)?item.id:id;
+    };
+    const requested=sensoryCapabilities.has(proposal.capability)?{...proposal,target:currentId(proposal.target)}:proposal;
+    context.discourseReferences=options.discourseReferences?.map(ref=>Array.isArray(ref)?ref.map(currentId):currentId(ref));
     context.referenceHistory=[...turnReferences,...context.referenceHistory].filter((id,index,ids)=>ids.indexOf(id)===index);
     if(!context.capabilities.some(c=>c.id===requested.capability&&c.targetIds.includes(requested.target))){
       outcomes.push('The remaining step cannot be carried out here: its target or action is no longer available after the earlier step.');
@@ -1293,7 +1333,7 @@ function executePhysicalPlan(previous,raw,plan,scope,options,rawIntent){
       const result=applyLegacyAction(s,command,{originalInput:raw,constraintInput:stepSource});
       s=result.state;outcome=result.outcome;
       succeeded=!result.freeform&&authoredStepSucceeded(before,s,step);
-    }else outcome=genericStep(s,step);
+    }else outcome=genericStep(s,step,proposal.target!==step.target&&proposal.target==='valley.bowl');
     if(!outcome){outcomes.push('That interaction has no established resolution yet. No effect has been invented for it.');break;}
     if(succeeded&&step.capability==='move'&&/\b(?:rush|run|dash|sprint|race|hurry|bolt|hasten|quickly|swiftly|haste)\b/i.test(stepSource)){
       outcome=outcome.replace(/^You descend the left-hand trail\./,'You rush down the left-hand trail.');
@@ -1318,7 +1358,7 @@ function executePhysicalPlan(previous,raw,plan,scope,options,rawIntent){
       turnReferenceTrail.push(id);
     }
     const outcomeCoverage=succeeded?authoredOutcomeCoverage(s,step):null;
-    outcomes.push(outcome);steps.push({...requested,...(target!==requested.target?{resolvedTarget:target}:{}),source:stepSource,succeeded,outcome,
+    outcomes.push(outcome);steps.push({...proposal,...(target!==proposal.target?{resolvedTarget:target}:{}),source:stepSource,succeeded,outcome,
       ...(outcomeCoverage?{outcomeCoverage}:{})});
     if(!succeeded){
       if(steps.length<plan.steps.length)outcomes.push('The later steps wait because this attempt did not succeed.');
@@ -1540,6 +1580,21 @@ export function applyAction(previous,input,options={}){
   const raw=String(options.originalInput??input??'').trim();if(!raw)return null;
   if(raw.length>MAX_REQUEST)return overLimit(previous,raw);
   const s=loadGame(previous);if(!s)throw new Error('Invalid game state');
+  if(!options.originalInput){
+    const before=materialSnapshot(s);
+    const observation=resolveFieldObservation(s,raw,getSceneAffordances(s).entities);
+    if(observation){
+      const {steps,outcome}=observation;
+      s.turn++;
+      const targetIds=steps.map(step=>step.target);
+      const intent={kind:'region',targetIds,normalized:normalizedInput(raw)};
+      const resolvedAction=steps.map(step=>step.capability+' '+step.target).join('; ');
+      const event=recordWorldEvent(s,before,intent,raw,outcome,{resolvedAction,steps,referenceTrail:targetIds,interpretationSource:'field observation'});
+      s.history.push({role:'player',text:raw},{role:'narrator',text:outcome,canonical:outcome});
+      s.history=s.history.slice(-60);
+      return {state:s,action:raw,resolvedAction,outcome,previousScene:s.scene,freeform:false,intent,event,steps,executedSteps:steps.length};
+    }
+  }
   let sources;
   try{sources=createSourceClauses(raw,{entities:getSceneAffordances(s).entities});}
   catch(error){return recordClarification(s,raw,error.message,null);}
@@ -1565,6 +1620,19 @@ export function applyAction(previous,input,options={}){
         const event=recordWorldEvent(s,before,intent,raw,outcome,{resolvedAction,renounce,interpretationSource:'regional rule'});
         s.history.push({role:'player',text:raw},{role:'narrator',text:outcome,canonical:outcome});s.history=s.history.slice(-60);
         return {state:s,action:raw,resolvedAction,outcome,previousScene:s.scene,freeform:false,intent,event,steps:[step],executedSteps:1};
+      }
+    }
+    const command=directCommand(raw);
+    if(sources.length===1&&!sources[0].guard&&s.flags.reedsInspected&&(s.flags.bowlTaken||s.scene==='valley')){
+      if(/^(?:look (?:in|inside|into)|(?:inspect|check|examine) (?:the )?contents of) (?:the |my )?(?:cracked )?(?:clay )?(?:bowl|container)$/.test(command)&&
+        (!command.includes('my ')||s.flags.bowlTaken)){
+        const target=s.flags.bowlTaken?'inventory.clay_bowl':'valley.bowl';
+        return applyActionPlan(s,raw,{mode:'attempt',steps:[{capability:'observe',target}]},options);
+      }
+      if(/^(?:take|pick up|grab|lift|collect) (?:the |my )?(?:cracked )?(?:clay )?(?:bowl|container)(?: without .+)?$/.test(command)){
+        if(s.flags.bowlTaken)return recordClarification(s,raw,'You already have the bowl. '+getSceneEntity(s,'inventory.clay_bowl').description,null);
+        if(command.includes(' without ')&&remaining(s.flags))
+          return recordClarification(s,raw,'The coins are loose inside the bowl. Do you want to carry them in it, or leave the bowl here?',null);
       }
     }
     const grounded=groundedActionPlan(s,sources);

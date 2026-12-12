@@ -58,7 +58,7 @@ feature('valley.reeds','stalks','dense','search probe');
 feature('valley.water','water','shallow','probe');
 feature('valley.bell','sound','nearby','',{provenance:'chapel.bell'});
 feature('valley.chapel','stone','half submerged','',{provenance:'chapel'});
-feature('valley.bowl','clay','cracked','',{discovery:'bowl'});
+feature('valley.bowl','clay','cracked','take',{discovery:'bowl'});
 feature('valley.coins','metal','old','take',{quantity:rules.reedCrowns,discovery:'bowl',provenance:'valley.bowl'});
 feature('valley.cover','stalks','dense','conceal',{provenance:'valley.reeds'});
 feature('bridge.chain','iron','surface rust');
@@ -118,6 +118,7 @@ item('Rusty sword','metal','rusted','self',['ready']);
 item('Travel cloak','cloth','worn','self');
 item('Hemp rope','hemp','coiled','camp.rope');
 item('Dried rations','food','dry','self',['eat']);
+item('Cracked clay bowl','clay','cracked','valley.bowl');
 item('Sturdy branch','ash','straight','forest.branch',['craft']);
 item('Ash-wood spear','ash','finished','inventory.sturdy_branch',['ready']);
 item('Silver moon charm','silver','cold','chapel.charm');
@@ -225,12 +226,18 @@ export function knownExits(state){
 function coinsLeft(flags){
   return flags.reedsSearched?0:rules.reedCrowns-(flags.crownsTaken??0);
 }
+// Preserve identity across pickup, without following a transformation (craft).
+export function carriedForm(id){
+  if(!Object.hasOwn(objects,id)||!objects[id].affordances.includes('take'))return null;
+  return Object.values(equipment).find(item=>item.provenance===id)??null;
+}
 export function regionalObject(state,id){
   if(!Object.hasOwn(equipment,id)&&!Object.hasOwn(objects,id))return null;
   const carried=Object.hasOwn(equipment,id);
   const row=carried?equipment[id]:objects[id];
   const f=state.flags;
-  if(carried?!state.inventory?.includes(row.name):row.location!==state.scene)return null;
+  if(carried?!state.inventory?.includes(row.name):row.location!==state.scene&&!(f.bowlTaken&&id==='valley.coins'))return null;
+  if(id==='valley.bowl'&&f.bowlTaken)return null;
   if(row.discovery==='bowl'&&!f.reedsInspected&&!f.reedsSearched||
      row.discovery==='brake'&&!f.bridgeInspected||
      id==='camp.rope'&&(f.ropeGiven||!f.hunterMap||state.inventory?.includes('Hemp rope'))||
@@ -260,7 +267,7 @@ export function regionalObject(state,id){
 // No text from player speech, generated narration or a prior map is trusted.
 function fieldNotes(state,id){
   const f=state.flags,notes=[];
-  if(id==='valley'&&(f.reedsInspected||f.reedsSearched)){
+  if(id==='valley'&&!f.bowlTaken&&(f.reedsInspected||f.reedsSearched)){
     const n=coinsLeft(f);
     notes.push(n?'Bowl in the reeds · '+n+' crown'+(n===1?'':'s')+' left.':'The bowl in the reeds is empty.');
   }

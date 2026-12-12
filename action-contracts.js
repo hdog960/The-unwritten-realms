@@ -360,7 +360,11 @@ export function validateActionRequest(state,sourceText,plan,{discourseReferences
       return denied('That is not the signal lantern. No signal is lit.');
     if(['claim','seal','restore'].includes(step.capability)&&!/\b(?:beacon|rings|mechanism|it|this|that|moonlight|power|core)\b/.test(positive))
       return denied('That names no part of the beacon. Its fate remains undecided.');
-    if(step.capability==='search'&&step.target==='valley.reeds'&&/\b(?:without|never|leave|not|no)\b.*\b(?:take|taking|coins?|crowns?|pocket|collect|collecting|touching|disturbing)\b/.test(text))
+    if(step.capability==='take'&&step.target==='valley.coins'&&/\b(?:bowl|container)\b.*\b(?:coins?|crowns?|money)\b/.test(text))
+      return denied('The coins are still in the bowl. Do you want to pick up the bowl or pocket the coins?');
+    if(step.capability==='take'&&step.target==='valley.bowl'&&!state.flags.reedsSearched&&/\b(?:without|leave|except|but not)\b.*\b(?:coins?|crowns?|money|anything)\b/.test(text))
+      return denied('The coins are loose inside. Do you want to carry them in the bowl?');
+    if(step.capability==='search'&&step.target==='valley.reeds'&&/\b(?:without|never|leave|not|no|don't|except|(?:reeds|reed ?bed|stalks) for)\b/.test(text))
       return denied('That kind of search would disturb the reeds or collect the coins. They remain as you found them.');
     if(step?.capability==='eat'){
       const consumption=consumptionRequest(state,sourceText,{proposed:true,discourseReferences});

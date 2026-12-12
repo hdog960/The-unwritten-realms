@@ -26,6 +26,10 @@ const definitions = {
     id:'ash_wood_spear', aliases:['spear'], readyWeapon:true,
     description:'An ash branch sharpened into a spear.'
   },
+  'Cracked clay bowl': {
+    id:'clay_bowl', aliases:['bowl','clay bowl','cracked bowl','container'],
+    description:'Dried silt clings to the foot of the bowl.'
+  },
   'Silver moon charm': {
     id:'silver_moon_charm', aliases:['charm','silver charm','relic','amulet'],
     description:'A silver moon charm, cold to the touch.'
