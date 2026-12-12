@@ -6,7 +6,17 @@ A free text RPG, independent of Mythwrought.
 
 [Play the public browser edition](https://hdog960.github.io/The-unwritten-realms/) · [Set up the PC development build](pc-host/README.md)
 
-## v0.9.7 development — Complete contextual instructions
+## v0.9.8 development · The answering light
+
+Ask Mara why she watches the tower. Keep your word and see what Gorren makes of her mark. Or carry a straight branch into the mist and follow the water. Both routes can change how the last page of this adventure reads.
+
+Try **“I brace for a fight and inspect the reeds.”** You can find the bowl, take a single crown and come back for the others. The map follows your discoveries. Your journal records promises and their outcomes. The same browser save format and whole-turn Undo remain in use.
+
+This is a ten-location first chapter. The PC narrator can weave a sentence from details grounded in what happened. New interactions still depend on the game's vocabulary and rules. The [application checks](docs/ai-evidence/v098-application.md) passed. Real-model and phone qualification remain open. Public Pages and the private PC installation run older editions.
+
+[World Bible with spoilers](docs/WORLD_BIBLE.md) · [Design and next work](docs/REGION.md) · [Release status](docs/AI_RELEASE_STATUS.md)
+
+## v0.9.7 checkpoint — Complete contextual instructions
 
 The PC planner receives compact examples of independent actions, descriptive gestures, coordinated objects and restrictions alongside the current world and canonical history. The examples are complete and optional when the prompt is full; current scene facts and the original request are never truncated to make room. This teaches the interpreter through its context without changing the local model's weights.
 

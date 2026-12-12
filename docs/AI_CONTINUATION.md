@@ -1,10 +1,18 @@
-# Unwritten Realms AI continuation — December 11, 2026
+# Unwritten Realms AI continuation — December 12, 2026 UTC
+
+## v0.9.8 · The answering light
+
+Develop on `v071-narration-recovery` through PR #11. Runtime `49051b6485d80df68d25b840214cdd829b162833` passed the [application checks](ai-evidence/v098-application.md). Keep [the design and model decision](REGION.md) separate from the frozen v0.9.7 qualification below. The cloud workspace had no MSI or iPhone access.
+
+Resume on the MSI in `C:\Users\Hunter\AppData\Local\Temp\UnwrittenRealms-v087-evaluation`. First inspect existing jobs, `v097-native-launch.json`, all `v097-qwen-*` files and logs. Preserve and investigate any evidence of a prior start. Only on a clean, idle machine with a matching candidate and model, follow the capsule instructions for `node run-v097-native.cjs candidate-v097 --check-only` and dispatch the original cohort once. Keep the live v0.9.5 service intact. Run no other inference concurrently.
+
+Next, use a separate evaluator to bind the expanded package to the successor and audit its coverage. Instrument whole-turn time, planner and composer usage, repair, fallback and actual state. Add independent waterway coverage. Keep raw submissions and failures. Continue engine development on a separate descendant if evaluation is in progress.
 
 ## Business Codex handoff — v0.9.7 source frozen, native evaluation pending
 
 The user is moving continuing development to Business Codex and requests a world-aware, inventive Dungeon Master with natural intent interpretation, meaningful investigation, persistent consequences and deep branching. The current catalog-driven planner and authored-card compositor remain a bounded baseline, not the completed experience. Continue implementation under the standing authorization below; the user's new openness to model recommendations permits evaluating a better runtime, while recurring paid use still needs a configured account and bounded budget.
 
-**Latest runtime:** `8624157d04e8c25446104a9ffd2b957a96709689`, tree `e74ccc8680293b8b459a7e1978ca725491eb700c`, 42-file runtime SHA-256 `1dcc7f2f0522268b8ee1f7d8f02a7f3476bd500de413a4e2da77e070b788afd1`. The clean source is published on `v071-narration-recovery` and PR #11. Later handoff documentation commits do not replace that frozen runtime identity.
+**Frozen v0.9.7 runtime:** `8624157d04e8c25446104a9ffd2b957a96709689`, tree `e74ccc8680293b8b459a7e1978ca725491eb700c`, 42-file runtime SHA-256 `1dcc7f2f0522268b8ee1f7d8f02a7f3476bd500de413a4e2da77e070b788afd1`. The clean source is published on `v071-narration-recovery` and PR #11. Later handoff documentation commits do not replace that frozen runtime identity.
 
 The candidate adds complete requested-act coverage and target binding before effects, contextual teaching examples, persistent owned-weapon readiness, and broader discovery/atmosphere deduplication. The final unchanged-source Node gate passes **967/967**, with 110 watched files unchanged. The exact export also passes the Windows preparation/build/Edge gates with explicit model doubles and **zero native inference calls**.
 

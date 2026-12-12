@@ -20,7 +20,7 @@ You do not need to reinstall Node.js or Ollama, and the existing model download 
 2. In the old **The Unwritten Realms — PC host** window, press **Ctrl+C** to stop that copy.
 3. Extract the complete new development ZIP into a new folder. Keep its files together; do not launch the old shortcut.
 4. Open the new game folder, then its **pc-host** folder, and double-click **Start-PC.cmd** there. Leave Ollama running as before.
-5. Open or refresh the printed PC network address in Safari, and enter the new pairing code. The footer and narrator status should identify **v0.9.3**.
+5. Open or refresh the printed PC network address in Safari, and enter the new pairing code. The development footer identifies **v0.9.8**. This revision is awaiting native qualification. Keep the current private playtest in place.
 
 Using the same PC address and port keeps the same browser save origin. If the network address changes, import your exported save at the new address. The public GitHub Pages shortcut is a separate game address and does not become the PC development build merely because the host is running.
 
@@ -84,6 +84,8 @@ node pc-host/server.mjs --lan --dist
 The first command listens only on `127.0.0.1:8787`. **`--lan` is required** to bind to the network. `--dist` serves the already built `dist` directory; otherwise the host serves the game files in the repository. `--port NUMBER` changes the port; the default is 8787. No npm packages are required by the server.
 
 Do not publish this HTTP address to the internet or set up port forwarding. Pairing protects access to inference, but local HTTP traffic is not encrypted. This setup is for a trusted private network. The host rejects non-private client addresses, foreign `Origin` and `Host` values, arbitrary model names, oversized requests and files outside its game-asset allowlist. Those controls are useful boundaries, not a replacement for a trusted network.
+
+For a separate successor evaluation, `node pc-host/server.mjs --dist --pin-baseline` requires the [pinned Qwen package](providers.mjs) and Ollama 0.40.21. It refuses a changed digest or quantization. Check other jobs before running inference. The original v0.9.7 evaluation has its own frozen launcher.
 
 ## Browser/API contract
 

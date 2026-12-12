@@ -1,6 +1,12 @@
-# AI development status — December 11, 2026
+# AI development status — December 12, 2026 UTC
 
-## Latest v0.9.7 source — pending native evaluation and Business Codex handoff
+## v0.9.8 development · installation held
+
+[49051b6](https://github.com/hdog960/The-unwritten-realms/commit/49051b6485d80df68d25b840214cdd829b162833) passed 1,021/1,021 application tests and three Chromium checks. [Records and scope](ai-evidence/v098-application.md) separate the 119 known rule-driven turns, the packaged waterway journey and model doubles. No native model has qualified this runtime. Neither the earlier 16 requests nor the expanded evaluation ran here.
+
+The last MSI observation remains v0.9.5 at `http://192.168.1.64:8793/index.html`. The cloud workspace could not inspect the PC. [Public Pages](https://hdog960.github.io/The-unwritten-realms/) returned a v0.7 index matching main at 2116f59 byte for byte. Neither deployment changed.
+
+## Previous v0.9.7 source — pending native evaluation and Business Codex handoff
 
 The latest runtime is published as **`8624157d04e8c25446104a9ffd2b957a96709689`**. It strengthens complete intent/target coverage, contextual examples, owned-weapon readiness, and repeated-detail filtering. Its final unchanged-source gate passes **967/967 application tests**; the exact frozen export also passes Windows preparation/build/browser checks with explicit model doubles. Those checks are not a real-model quality result.
 
