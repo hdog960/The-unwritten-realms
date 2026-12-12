@@ -107,3 +107,39 @@ test('resolving a recall checks the live flags and adds no operations',()=>{
     assert.equal(resolveMeaning(at,question,['light_lantern']),null);
   }
 });
+
+test('a question about a named possession survives an intervening gift',()=>{
+  const equipped=play(camp,'Ask Mara for rope');
+  const query='Remind me which landmarks appear on the sketch Mara handed me.';
+  assert.match(answer(equipped,'What did she give me?','receipt'),/Hemp rope/);
+  for(const state of [equipped,play(equipped,'Go to Thornwood','Go to the tower')]){
+    const response=answer(state,query,'map');
+    assert.match(response,/Ashen Keep.*Sunken Chapel.*Starwatch Tower/);
+    assert.doesNotMatch(response,/rope|vault|bellrace/i);
+    assert.equal(resolveMeaning(state,query,['fact_map']).outcome,response);
+  }
+  const absent=structuredClone(equipped);
+  absent.inventory=absent.inventory.filter(name=>name!=='Charcoal star map');
+  assert.deepEqual(knownAnswers(absent,query),[]);
+  assert.deepEqual(knownAnswers(equipped,'What does her own map show?'),[]);
+  assert.deepEqual(knownAnswers(equipped,'What does my map show? Take me there.'),[]);
+});
+
+test('an inventory check can cover purse and carried goods together without spending or collecting',()=>{
+  const chapel=start('Go to the valley','Inspect the reeds','Take two crowns','Go to the chapel','Take the silver moon charm');
+  for(const q of ['What supplies and coins am I carrying?', 'Stock check. My money and jewellery?', 'Purse & jewelry?', 'Inventory and funds?']){
+    const line=answer(chapel,q,'assets');
+    assert.match(line,/14 spendable crowns.*Silver moon charm/);
+    assert.doesNotMatch(line,/bowl|old crown/i);
+    const r=resolveMeaning(chapel,q,['fact_assets']);
+    assert.equal(r.outcome,line);
+    assert.deepEqual(r.steps,[]);
+    assert.equal(r.state.gold,chapel.gold);
+    assert.deepEqual(r.state.inventory,chapel.inventory);
+    assert.deepEqual(r.state.flags,chapel.flags);
+  }
+  assert.doesNotMatch(answer(camp,'How much cash and what gear do I have?','assets'),/charm/i);
+  assert.deepEqual(knownAnswers(camp,'How many coins and rations does Mara have?'),[]);
+  assert.deepEqual(knownAnswers(camp,'Summary. My cash, and pick up that rope.'),[]);
+  assert.deepEqual(knownAnswers(camp,'Could I sell the map for money?'),[]);
+});

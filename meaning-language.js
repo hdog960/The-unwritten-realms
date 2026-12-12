@@ -2,7 +2,7 @@
 // target or authorize an effect by themselves. Keep the original request
 // intact for the interpreter and recheck every selection against live state.
 const former=/\b(?:already|earlier|previously|beforehand|yesterday|last time|a moment ago|back then|on the way here|once before|by now)\b/;
-const pastAct=/\b(?:had|got|was|were|took|gave|kept|paid|moved|left|did|spent|picked|pocketed|put|removed|collected|grabbed|stashed|saved|carried|brought|lent|borrowed|seen|saw|asked|found|looked|heard|secured|claimed|plucked|lifted|gathered|helped|stowed|recovered|popped|slipped|transferred|bought|settled)\b/;
+const pastAct=/\b(?:had|got|was|were|went|took|gave|kept|paid|moved|left|did|spent|picked|pocketed|put|removed|collected|grabbed|stashed|saved|carried|brought|lent|borrowed|seen|saw|asked|found|looked|heard|secured|claimed|plucked|lifted|gathered|helped|stowed|recovered|popped|slipped|transferred|bought|settled)\b/;
 const complete=/^(?:well,? )?(?:i|we|she|he|they)(?:'ve|'d|'s| have| has| had)? (?:just |previously |already |only |once )?(?:paid|took|kept|spent|picked up|pocketed|removed|collected|stashed|lifted|borrowed|secured|obtained|grabbed|gave|stowed|transferred|brought|settled|gathered)\b/;
 const uncertain=/\b(?:if|when|until|before i|unless|maybe|would|suppose|imagine|assuming|whether|pretend|not|never|didn't|can't|won't|wouldn't|don't|without|except|instead|cancel|only after)\b|\?/;
 export function currentOrder(text){
@@ -10,7 +10,7 @@ export function currentOrder(text){
   while(parts.length>1){
     const lead=parts[0];
     if(uncertain.test(lead)||/\b(?:then|now|and|but|though|or)\b/.test(lead))break;
-    if(!complete.test(lead)&&!(former.test(lead)&&pastAct.test(lead)))break;
+    if(!/\b(?:went|gone|landed|ended up|wound up|is|sits?|sitting) (?:straight |already |safely )?(?:in|into) (?:my|our) (?:pocket|purse|pack|wallet|pouch)\b/.test(lead)&&!complete.test(lead)&&!(former.test(lead)&&pastAct.test(lead)))break;
     parts.shift();
   }
   return parts.join('. ');
@@ -24,7 +24,7 @@ export const directive=/\b(?:(?:i(?:'ll| will|'m| am)?|we(?:'ll| will|'re| are)?
 export function travelOrder(text){
   const phrase=currentOrder(text);
   if(uncertain.test(phrase)||/\b(?:which way|tell me|how to|directions|what happens|where would|where do|is it|thinking of|thinking about|consider|decide against|just looking|in my mind|my eyes|with my gaze|stay put|from here)\b/.test(phrase))return false;
-  return directive.test(phrase)||transport.test(phrase);
+  return landmarkChoice(phrase)||directive.test(phrase)||transport.test(phrase);
 }
 export const standOrder=/\b(?:up (?:i|we) (?:get|go|rise|come|stand)|(?:get|climb|scramble|spring|push|haul|pull|heave|raise|bring|draw|lift) (?:myself |ourselves |us |me )?(?:back )?(?:up(?:right)?|to (?:my|our) feet)|unfold myself|full height|stop (?:crouching|kneeling)|out of (?:my|the) crouch|no more (?:crouching|squatting))\b/;
 export const watchOrder=/\b(?:wait\w*|watch\w*|stay(?:ing)? (?:still|put|quiet|hidden)|keep (?:still|watch|an eye|a lookout)|hang (?:back|around)|hold (?:still|position|my breath)|patient\w*|freeze|pause|stillness|motionless|stand by|bide|linger|sit tight|see (?:if|what|whether|who)|give .* (?:moment|minute|time)|let .* (?:appear|pass|come|show))\b/;
@@ -55,3 +55,32 @@ export function cashAndCross(text){
 }
 
 export const lookAround=/\b(?:turn|spin|face|look|stare|gaze|view|glance|peer|study|identify|see|watch|check|eye|peek|squint|spot|sight|observe|scrutinize|scrutinise|scan|search|sweep|take in|find out|investigate|twist|swivel|wheel|pivot|inspect|examine|make out|whip|track|pinpoint|catch|discover|over (?:my|the) shoulder|backward\w*)\b/;
+
+// Distinguish a question asking for information from an observation or
+// physical test commissioned in a subsequent, independent sentence.
+const commandLead=/^(?:(?:and |so |then |now |please |just |carefully |slowly |gently |let me |let's |i |i'll |we |we'll |i want to |i'd like to |i'm going to |i am going to ))*(?:try|press|lower|put|push|test|dip|drag|skim|sound|touch|check|use|measure|probe|run|feed|send|let|feel|sink|drop|plunge|judge|listen|inspect|examine|learn|read|light|ignite|signal|take|collect|pocket|bring|walk|follow|head|go|climb|tell|talk|introduce|look|greet|give|ask|search|move|reach|show|see|make|raise)\b/;
+export function followupOrder(text){
+  const sections=text.split(/\? +/);
+  if(sections.length!==2)return '';
+  const [why,act]=sections;
+  if(/\b(?:if|when|only|unless|would|instead|should|why not|hypothetical\w*|suppose|pretend|might)\b/.test(why)||
+     uncertain.test(act)||!commandLead.test(act))return '';
+  return act;
+}
+export const decision=/\b(?:(?:left|right|uphill|downhill|up|down|over|across|that way|this way|the [a-z]+) it is|(?:up|down|on|over|across|in|off|through) (?:i|we) (?:go|head|walk|climb|march)|(?:i'm|we're|i am|we are|let's) (?:going |coming |heading |moving |walking |getting |stepping |getting |running )?(?:on |straight |right )?(?:across|over|through|onward|uphill|downhill|into|off to|off for)|(?:i'll |i |we'll |we |let's )?(?:choose|pick|opt for|take|try) (?:the |that |this )?(?:left|right|uphill|downhill|middle) (?:road|trail|turn|path|fork|way))\b/;
+export const landmarkChoice=text=>decision.test(text)&&
+  !/\b(?:where would|where does|how would|do i|wonder|directions|pretend|maybe|consider|if i|would|should|before|merely|just asking|only looking|never|without moving|not yet|stay|remain|stop|halt)\b/.test(text)&&!text.includes('?');
+
+export function callForLight(s,text){
+  if(s.scene!=='tower'||s.flags.towerSignal)return false;
+  const source=currentOrder(text);
+  if(uncertain.test(source.replace(/\b(?:see|learn|find out|check|test) if\b/g,'check'))||
+     /\b(?:unlit|wait|later|already|hold off|off for now|still dark|not yet|before|only|leave|look at|look over|inspect|examine|how|what|will (?:the|it)|did|would|why)\b/.test(source))return false;
+  const send=/\b(?:give|send|flash|show|raise|try|strike|fire|make|put out|throw|kindle|spark|shine|let|hail|contact|alert|warn|wake|call to|catch the attention of)\b/;
+  const equipment=/\b(?:light|signal|lantern|lamp|beacon|flame|torch)\b/;
+  const destination=/\b(?:keep|castle|fortress|distant|citadel|watchers?|guards?|battlements|walls|across the (?:valley|water))\b/;
+  const goal=/\b(?:get (?:word|through)|answer\w*|respond\w*|repl\w*|notice|sign of life|attention|reaction|watching|let .* know|see me|see us)\b/;
+  const commit=/\b(?:now (?:for|to|let)|time (?:for|to)|use|fire|ignite|set|turn on|light up|try|put .* to use|do it|let's|my turn|i'll|i will)\b/;
+  return commit.test(source)&&equipment.test(source)&&(send.test(source)||goal.test(source))&&
+    (destination.test(source)||goal.test(source));
+}

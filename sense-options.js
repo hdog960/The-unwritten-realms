@@ -5,8 +5,8 @@ const bell=/\b(?:bells?|chimes?|tolls?|ring(?:s|ing)?|chiming|tolling|peal|notes
 const behind=/\b(?:back|behind|rear|shoulder|turn|spin|wheel|pivot|round|around|six|twig|branch|sticks?|crack(?:ed|ing)?|snap(?:ped|ping)?|noises?|sounds?|rustl\w*|racket|disturbance|commotion|source|footsteps?|steps?|approach\w*|follow\w*|pursu\w*|mov\w*|stalk\w*|creep\w*|sneak\w*|movement|ferns?|deer|animal|creature|whoever|whatever)\b/i;
 const tracks=/\b(?:\w*prints?|tracks?|boots?|heels?|toes?|hooves?|hoof\w*|marks?|traces?|impressions?|signs?|trail|earth|dirt|mud|ground|soil|fresh\w*|ages?|old|recent\w*)\b/i;
 const water=/\b(?:water\w*|current|flow\w*|foam|bubbles?|stream|ripples?|waves?|shallows?|surface|flood\w*|river|pool|edd(?:y|ies)|bank|drift\w*|undertow|liquid)\b/i;
-const reeds=/\b(?:reeds?|reedbed|rushes|stalks?|stems?|grass\w*|gaps?|plants?|growth|vegetation|roots?|rustl\w*|movement|mov\w*|stirr?\w*|shak\w*|sway\w*|shimmer\w*|glint\w*|waterline|creature|animal|lurking|hiding)\b/i;
-const smell=/\b(?:smell\w*|whiff|nostrils?|breathe?|inhale|air|wind|scent\w*|aroma|fragrance|odou?r|sniff\w*|nose|waft\w*|breeze|reek\w*)\b/i;
+const reeds=/\b(?:reeds?|reedbed|rushes|stalks?|stems?|grass\w*|gaps?|plants?|growth|vegetation|roots?|rustl\w*|movement|mov\w*|stirr?\w*|shak\w*|sway\w*|bulrushes|canes|fronds?|tufts?|blades?|thicket|shimmer\w*|glint\w*|waterline|creature|animal|lurking|hiding)\b/i;
+const smell=/\b(?:smell\w*|whiff|nostrils?|breathe?|inhale|air|wind|perfume|inhal\w*|bouquet|pong|scent\w*|aroma|fragrance|odou?r|sniff\w*|nose|waft\w*|breeze|reek\w*)\b/i;
 const caseOrContents=/\b(?:reliquary|case|chest|box|coffer|container|silver|relic|trinket|jewel\w*|locket|charm|amulet|pendant|talisman|treasure|inside|contents?)\b/i;
 const chart=/\b(?:chart\w*|stars?|maps?|astrolabe|brass|gears?|instrument|device|machine|align\w*|rings?|sk(?:y|ies)|heavens|constellations?|moon\w*|disc|disk|mark\w*|symbols?|line|settings?|writing)\b/i;
 const below=/\b(?:below|ravine|drop|fall|down|under\w*|beneath|gap|edge|side|wall|railing|rail|break|parapet|chasm|gorge|abyss|water|river|spray|rapids|depths?)\b/i;
@@ -50,6 +50,7 @@ export function senseOptions(s,entities){
       add('view_branch','look','branch','Inspect the branch','inspect fallen wood in place',/\b(?:branch|wood|stick|limb|bough|ash|pole|staff|fallen|log|timber)\b/i);
       break;
     case 'valley':
+      add('hear_water','listen','water','Listen to the current','listen to flowing water without looking or touching',water);
       add('hear_reeds','listen','reeds','Listen to the reeds','listen for movement among reeds',reeds);
       add('glance_reeds','peek','reeds','Peek at the reeds','brief or distant glimpse of reeds',reeds);
       add('study_reeds','look','reeds','Inspect the reeds','look closely through reeds without contact',reeds);

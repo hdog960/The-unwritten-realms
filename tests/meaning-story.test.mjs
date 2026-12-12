@@ -92,3 +92,35 @@ test('fare language never converts a prior payment claim, an extra order or a co
     'I tell Gorren how I fell into a stream, but I never offer it as payment.'
   ])assert.equal(storyOption(bridge,raw),null,raw);
 });
+
+test('a narrated crossing stays in the story unless the traveler also asks to pass',()=>{
+  const before=applyAction(newGame(),'Go to the bridge').state;
+  const tale='As our payment, we share a fable with the ogre. A dragon caught a star. The star lit a thousand fires. A mouse crossed the bridge.';
+  for(const [ending,scene] of [
+    ['', 'bridge'],
+    [' We wait here.', 'bridge'],
+    [' Please wave us through in exchange for this fable.', 'fortress'],
+    [' If he accepts, we walk across.', 'fortress']
+  ]){
+    const turn=resolveMeaning(before,tale+ending,['tell_story']);
+    assert.ok(turn,ending);
+    assert.equal(turn.state.scene,scene);
+    assert.equal(turn.state.gold,before.gold);
+    assert.equal(turn.state.flags.ogre,'charmed');
+    assert.equal(turn.state.turn,before.turn+1);
+    assert.deepEqual(turn.steps.map(x=>x.capability),scene==='bridge'?['tell_story']:['tell_story','move']);
+  }
+  const story='Instead of coins, I spin him a tale: A fish once borrowed a boat, so the sailor learned to swim. The fish sailed home.';
+  assert.equal(storyOption(bridge,story)?.cross,false);
+  assert.equal(storyOption(bridge,story+' Then I cross.')?.cross,true);
+});
+
+test('a narrative cannot absorb real orders, a claim about the guard, or an unresolved condition',()=>{
+  const tale='I tell the ogre a story. A singer caught a star. ';
+  for(const ending of [
+    'Gorren accepted my money.', 'We crossed last week.', 'I paid yesterday.',
+    'A sailor climbed a mast and inspect the hoist.', 'Look where the ship sailed.',
+    'Actually, forget the story.', '“I cross the bridge.”', 'Let me through if the moon rises.',
+    'If he crossed yesterday, I cross.', 'The river turned pink, then cross the bridge.'
+  ])assert.equal(storyOption(bridge,tale+ending),null,ending);
+});

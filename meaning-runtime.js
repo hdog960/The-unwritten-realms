@@ -1,5 +1,5 @@
 import {displayFocus} from './social-options.js';
-import {transport,standOrder,travelOrder,lookAround} from './meaning-language.js';
+import {transport,standOrder,travelOrder,lookAround,followupOrder} from './meaning-language.js';
 // An interpreter can suggest IDs only. Resolve each against the live scene,
 // verify the authored operation and its effects, then rebuild one event using
 // the player's words. No model text or canonical paraphrase enters the save.
@@ -48,7 +48,7 @@ function covered(s,text,choices,catalog){
      (!has('read')||!has('light')))return false;
   if(ordered&&catalog.some(o=>o.kind==='talk')&&catalog.some(o=>o.kind==='smell')&&
      smell.test(positive)&&(!has('smell')||!has('talk')))return false;
-  const renewed=/(?:[.!,;] | but )(?:(?:i|we) )?(?:just |only )?(?:look|listen|peek|watch|hear|study|observe|inspect|examine|glance|sniff|smell|check|read)\b/.test(text);
+  const renewed=!!followupOrder(text)||/(?:[.!,;] | but )(?:(?:i'm|i am|we are) )?(?:all ears|ears? only|eyes? only|(?:my )?ears? (?:open|pricked)|[a-z]+ by ear)\b/.test(text)||/(?:[.!,;] | but )(?:(?:i|we) )?(?:just |only )?(?:look|listen|peek|watch|hear|study|observe|inspect|examine|glance|sniff|smell|check|read)\b/.test(text);
   const immediatePose=physical.every(c=>c.kind==='pose'&&c.anchor.test(positive.split(/\bif\b/)[0]))&&!/^if\b/.test(text);
   if(!positive||scopeDeny.test(text)&&!(renewed&&physical.every(c=>perceptual.has(c.kind)))||contingent(text)&&!immediatePose&&!(has('request')&&/\bask\b.*\bif\b/.test(text)))return false;
   if(/\b(?:show|give|hand|throw|bring|offer|pass|toss) (?:it|the |my |him|her|them|these|those)/.test(positive)&&
@@ -69,6 +69,8 @@ function covered(s,text,choices,catalog){
   const stances=choices.filter(x=>x.kind==='pose');
   if(stances.length>1&&(stances.length!==2||stances.filter(x=>['ready','relax'].includes(x.id)).length!==1||
       choices[1].kind!=='pose'))return false;
+  if(catalog.some(o=>o.id==='glance_reeds')&&catalog.some(o=>o.id==='hear_water')&&
+    /\b(?:peek|glance|glimpse)\b/.test(positive)&&hearing.test(positive)&&(!has('peek')||!has('listen')))return false;
   if(choices.length>1&&has('listen')&&(has('look')||has('peek'))&&!vision.test(positive))return false;
   if(choices.length>1&&!/\b(?:and|then|while|also|plus|with|as i|to|for|so|once)\b|[.?!,;]\s/.test(text))return false;
   // Explicit posture, hearing and visible searches remain independent

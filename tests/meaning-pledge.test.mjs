@@ -103,3 +103,34 @@ test('the saved assurance is distinct from its eventual fulfillment',()=>{
   const done=play(saved,'Return to forest','Go to tower','Light the lantern');
   assert.ok(pledged(done,'signal','fulfilled'));
 });
+
+test('past questions can use a base verb and a listener instead of naming an oath',()=>{
+  for(const q of [
+    'Remind me, what did we actually agree to back at camp?',
+    'Hang on. What did I tell the hunter we would handle?',
+    'Which task did I just sign up for?',
+    'Did I say to Mara that I’d light something?',
+    'Does she still expect me to do what I assured her I would?'
+  ]){
+    assert.equal(recallPledge(camp,q),null);
+    const option=recallPledge(assigned,q);
+    assert.equal(option?.id,'recall_signal',q);
+    assert.match(option.answer,/Mara.*signal lantern.*still stands/);
+  }
+  const lit=play(assigned,'Return to forest','Go to tower','Light the lantern');
+  const q='Have we done what we told her we’d do?';
+  const result=resolveMeaning(lit,q,['recall_signal']);
+  assert.match(result.outcome,/kept your word/);
+  assert.deepEqual(result.state.memory,lit.memory);
+  assert.deepEqual(result.state.flags,lit.flags);
+});
+
+test('statements, past events and obligations of another speaker do not become recall',()=>{
+  for(const q of ['What did she agree to?', 'Who said I would go?',
+    'Did I say I’d seen the beacon?', 'Can I agree to it now?',
+    'Remind me what I told her about the trail.',
+    'Did I tell him I’d pay the toll?', 'Did I volunteer? Then go to the tower.',
+    'What did the cook just promise us?', 'Do I promise to return?',
+    'If I agree to light the lamp, will she let me have a rope?'])
+    assert.equal(recallPledge(assigned,q),null,q);
+});

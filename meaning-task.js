@@ -1,4 +1,4 @@
-import {probeOrder,currentOrder,priceQuestion} from './meaning-language.js';
+import {probeOrder,currentOrder,priceQuestion,followupOrder} from './meaning-language.js';
 import {recallPledge} from './meaning-pledge.js';
 import {knownAnswers} from './meaning-facts.js';
 import {storyOption} from './meaning-story.js';
@@ -37,6 +37,7 @@ export function mayInterpret(s,raw,direct){
   if(/\b(?:where am i|in (?:what|which) (?:place|location)|my location|what have i|already learned|do i remember)\b/.test(text))return false;
   if(/\b(?:in the direction|towards?|follow|travel|hasten|rush|sprint|walk|go to|climb)\b.*[.?!] (?:how|where|in |what|which)/.test(text))return false;
   if(afterInspection(s,raw)||crossingOrder(s,raw))return true;
+  if(followupOrder(text)&&!defer.test(text)&&meaningOptions(s,raw).some(o=>['probe','skim','touch','move','search','take','light'].includes(o.kind)))return true;
   if(probeOrder(text)&&!defer.test(text)&&['ambiguous','unsupported','composite','compound'].includes(kind)&&
      meaningOptions(s,raw).some(o=>o.kind==='probe'))return true;
   const request=inTransit.test(text)||s.scene==='camp'&&indirect.test(text)||askedAboutPledge(text)&&s.memory.commitments.length;
@@ -81,6 +82,8 @@ export function meaningTask(s,raw){
   const active=currentOrder(normalize(raw));
   const tip=active!==normalize(raw)?
     '\nEarlier events supply context. Resolve only the new instruction at the end. Do not count previous transfers a second time.':
+    kinds.has('peek')&&kinds.has('listen')?
+    '\nA glance and a sound are separate sensory acts, possibly on different objects. Match each method to its own object.':
     kinds.has('pose')&&options.some(o=>o.id==='look_back')&&kinds.has('look')?
     '\nInclude a requested posture change AND the observation. Looking back means seeing what happened behind, even when standing again.':
     kinds.has('move')&&kinds.has('pose')?

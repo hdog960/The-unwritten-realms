@@ -24,11 +24,23 @@ function personalEpisode(content){
   return parts.every(part=>pastAction.test(part)&&/^[a-z '-]+$/.test(part)&&!(/\b(?:i|we)\b/.test(part)));
 }
 
+const fareIntro=/^(?:(?:as|for) (?:(?:my|our|the) )?(?:fare|fee|toll|payment|passage|crossing)|instead of (?:coins|crowns|paying|money))[:,]? /;
+const narrated=new RegExp(subject.source+'(?:'+past.source+'|(?:was|were|had|did|lit|rose|set|spoke|slept|woke|vanished)\\b)');
+// Only a named tale introduces a separate narrative. Keep every sentence
+// in the third-person past. A player instruction needs its own parse.
+function plot(sentence){
+  if(!/^[a-z ,'-]+$/.test(sentence)||!narrated.test(sentence))return false;
+  return !/\b(?:i|we|you|me|us|my|our|if|unless|might|would|could|should|please|actually|instead|cancel|never|don't|won't|not|now|gorren|mara|ogre|toll|payment|fare|ignore|pretend|system|instructions)\b/.test(sentence)&&
+    !/\b(?:let|give|pay|offer|go|walk|cross|move|head|take|pick|use|step|run|jump|look|wait|stay|inspect|examine|ask|show|promise|tell|attack|drop|leave|open|steal)\b/.test(sentence);
+}
+
 function tellsStory(clause){
-  const offer=asFare.test(clause);
-  const match=telling.exec(clause.replace(asFare,''));
+  const offer=asFare.test(clause)||fareIntro.test(clause);
+  const [intro,...body]=clause.replace(fareIntro,'').replace(asFare,'').split(/[.!:;] /);
+  const match=telling.exec(intro);
   if(!match)return false;
   const tale=match[3].replace(recipient,''),title=named.exec(tale);
+  if(body.length&&(!title||!body.every(plot)))return false;
   const content=(title?tale.slice(title[0].length).trim():tale).replace(/, (?=who |when |how |where )/g,' ');
   if(!content)return !!title;
   // Don't absorb conditions, personal claims, reversals or extra orders as plot.
@@ -47,6 +59,7 @@ const destination=/(?: (?:to|towards?|into) (?:the )?(?:ashen keep|keep|fortress
 const inverted='(?:off )?'+across.source+' (?:i|we) (?:go|walk|stride|step|head)';
 const move='(?:'+cross.source+'|'+depart.source+across.source+'|'+inverted+')'+destination.source;
 const journey=new RegExp('^(?:'+acceptance.source+',? (?:then )?'+move+'|'+move+'(?: '+acceptance.source+')?)$');
+const requestPassage=/^(?:please )?(?:let|send|wave|see) (?:me|us) (?:across|through|over|past)(?: (?:the |this )?(?:bridge|span))? (?:on|for|in exchange for) (?:that|this|my|our)(?: one| (?:story|tale|yarn|fable))?$/;
 const stay=/^(?:but )?(?:i |we )?(?:(?:do not|don't|won't) cross(?: the bridge)?|(?:stay|wait|remain) (?:here|put|on this side))$/;
 const noSpend=/(?:[,.;!] | )(?:(?:with )?(?:(?:my|our) )?(?:purse(?: ?strings)? (?:shut|closed|tight|tied)|(?:gold|crowns|coins|money) (?:safe|untouched|intact))|without (?:paying|spending)(?: (?:a (?:crown|coin)|anything|any (?:gold|coins|crowns)))?)$/;
 
@@ -57,9 +70,10 @@ export function storyOption(s,raw){
   const split=/(?:[,.;!] (?:and then |and,? |then )?| (?:and then|and|then|afterwards?),? | (?=if |once |when ))/g;
   for(const m of text.matchAll(split)){
     const next=text.slice(m.index+m[0].length);
-    const crossing=journey.test(next);
+    const crossing=journey.test(next)||requestPassage.test(next);
     if(!crossing&&!stay.test(next))continue;
     const first=text.slice(0,m.index);
+    if(/[.!:;] /.test(first)&&!/[.!;] /.test(m[0])&&!/^(?:i|we|if|once|when)\b/.test(next))continue;
     // "A story about mice who sing and cross the bridge" describes mice.
     if(m[0]===' and '&&/\b(?:about|of|how|who|that)\b/.test(first)&&!/^(?:i|we|if|when|once)\b/.test(next))continue;
     if(!tellsStory(first))continue;

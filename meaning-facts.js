@@ -18,8 +18,27 @@ const disturbance=/\b(?:crack|snap|noise|sound|racket|commotion|rustling|animal|
 const pack=/\b(?:carrying|carry|carried|pack|bag|backpack|pouch|inventory|holding|belongings|possessions|gear|have (?:i|we) got|(?:do|did) (?:i|we) (?:actually |already |still )?(?:get|take|bring|pick up|receive|keep|have|hold)|with (?:me|us)|gave me|handed me|give me|hand me|mine)\b/;
 const acquired=/\b(?:received|gave|give|handed|hand|brought|took|picked up|added|new|latest|last|just)\b/;
 
+const map=/\b(?:map|drawing|sketch|charcoal|parchment|paper|diagram|(?:she|mara|hunter) (?:drew|sketched))\b/;
+const landmarks=/\b(?:landmarks?|destinations?|places?|locations?|sites?|spots?|points?|names?|marked|depict\w*|show(?:s|n|ed)?|illustrat\w*|label\w*|drew|drawn|features?|what(?:'s| is| was) on)\b/;
+const header=/^(?:please[, ]+)?(?:a |one )?(?:quick |little |brief |current )?(?:inventory|stock|tally|status|audit|summary|rundown|count)(?: check| report| update)?(?:,? please)?[.:!,]+ */;
+const carried=/\b(?:items?|gear|possessions?|stuff|supplies|pack|backpack|belongings|inventory|clothes|cloak|rations?|provisions|branch|stick|rope|hemp|coil|cord|maps?|charcoal|jewel(?:le|e)?ry|jewels?|trinkets?|valuables?|charms?|amulet|pendant|relic|shard)\b/;
+const otherOwner=/\b(?:mara|hunter|gorren|ogre|he|she|him|her|hers|his|they|their|theirs|you|your)\b/;
+const transaction=/\b(?:cost|charge|worth|pay|toll|buy|sell|afford|spend|price|trade|give|lend|borrow|spare|ask|offer|take|pocket|pick up|hand over|keep|steal|drop|leave|transfer|bring|collect|get)\b/;
+
+function holdingsQuestion(q){
+  // A terse list can ask for an inventory check without a question verb.
+  // A quoted price, new transaction or another owner's property cannot.
+  return purse.test(q)&&carried.test(q)&&!bowl.test(q)&&!otherOwner.test(q)&&!transaction.test(q)&&
+    /(?:\b(?:and|plus|along with|including|as well as|also)\b|[,&+])/.test(q)&&
+    !/\b(?:did|was|were|before|earlier|previously|used to|value|how heavy|weigh|where|why)\b/.test(q);
+}
+
 function onlyQuestion(text){
-  if(!question.test(text)||/["“”`]|\b(?:would|might|should|will|suppose|unless|if (?!any(?:one|body|thing)?\b)|say|said|claim(?:ed)?|told|tell (?!me\b)|yesterday|before that|used to|promise\w*|vow\w*|oath|my word|pledge\w*|pretend|ignore)\b/.test(text))return '';
+  const heading=header.test(text);
+  if(heading)text=text.replace(header,'');
+  const list=(heading||text.endsWith('?'))&&holdingsQuestion(text)&&
+    /^(?:my |our |any )?(?:cash|money|gold|crowns?|coins?|funds|purse|pack|inventory|belongings|gear|items?|possessions?|supplies|balance)\b/.test(text);
+  if(!text||(!question.test(text)&&!list)||/["“”`]|\b(?:would|might|should|will|suppose|unless|if (?!any(?:one|body|thing)?\b)|say|said|claim(?:ed)?|told|tell (?!me\b)|yesterday|before that|used to|promise\w*|vow\w*|oath|my word|pledge\w*|pretend|ignore)\b/.test(text))return '';
   // A restriction can accompany a question. Leave sequences and conditionals
   // to the whole-turn interpreter, so a fact cannot replace a requested act.
   const [q,...rest]=text.split(/[?!.;]+/).map(x=>x.trim()).filter(Boolean);
@@ -38,6 +57,21 @@ export function knownAnswers(s,text){
   const previous=s.memory?.events.at(-1);
   const change=field=>previous?.turn===s.turn&&previous.changes.find(c=>c.field===field);
   const pastQuestion=past.test(q);
+  const items=s.inventory.filter(name=>inventoryDefinition(name));
+  const contents=items.length?'You carry '+items.join(', ')+'.':'Your pack is empty.';
+
+  // The named object can precede a more recent gift. Resolve the subject
+  // before interpreting a relative clause such as “that she handed me”.
+  if(map.test(q)&&landmarks.test(q)&&!bowl.test(q)&&
+     !/\b(?:your|his|their|her (?:own )?map|give me another|spare|borrow|lend|worth|cost)\b/.test(q)){
+    const held=items.find(name=>inventoryDefinition(name).id==='charcoal_star_map');
+    if(!held)return [];
+    const names=BIBLE.chart.map(id=>BIBLE.locations[id].name.replace(/^The /,'the '));
+    return answer('map','Recall landmarks shown on my carried map',map,
+      'Your charcoal map shows '+names.slice(0,-1).join(', ')+' and '+names.at(-1)+'.');
+  }
+  if(holdingsQuestion(q)&&items.length===s.inventory.length)
+    return answer('assets','Check both spendable crowns and carried items',purse,balance+' '+contents);
 
   // Reading a chart and sending a signal are independent. Even after a
   // reply, only the site of the light is known, never who held it.
@@ -74,7 +108,6 @@ export function knownAnswers(s,text){
     return answer('purse','Count spendable crowns',purse,balance);
   if(pack.test(q)&&/\b(?:i|we|me|us|my|our|mine|inventory)\b/.test(q)&&!/\b(?:your|her|his|their|offer|lend|borrow|spare|another|more|cost|worth|enough|yesterday)\b/.test(q)){
     // Never use text supplied by an unrecognized inventory entry as an answer.
-    const items=s.inventory.filter(name=>inventoryDefinition(name));
     const inventory=change('inventory');
     const added=inventory&&items.filter(name=>inventory.after.includes(name)&&!inventory.before.includes(name));
     if(added?.length&&acquired.test(q)&&/\b(?:what|which|where)\b/.test(q)&&
@@ -82,7 +115,7 @@ export function knownAnswers(s,text){
       return answer('receipt','Recall what just entered my pack',pack,'You just added '+added.join(', ')+' to your pack.');
     if(/\b(?:she|he|they|mara|gorren|gave|handed|ogre|hunter|you)\b/.test(q))return [];
     if(items.length===s.inventory.length&&!/\b(?:did|before|earlier|previously|was|were)\b/.test(q))
-      return answer('possession','Check what I carry now',pack,items.length?'You carry '+items.join(', ')+'.':'Your pack is empty.');
+      return answer('possession','Check what I carry now',pack,contents);
   }
 
   if(current.test(q)&&pastQuestion&&/\b(?:readings?|measure\w*|probe\w*|soundings?|sounded|tested|depth|connect\w*|join\w*|again|compare|learn\w*|discover\w*)\b/.test(q)){

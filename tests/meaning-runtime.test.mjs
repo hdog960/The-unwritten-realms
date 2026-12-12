@@ -520,3 +520,34 @@ test('looking back can follow a change of stance, without adding a second observ
   assert.ok(r.state.flags.noiseInvestigated);
   assert.equal(resolveMeaning(low,raw,['stand']),null);
 });
+
+test('two nearby observations keep their respective methods',()=>{
+  const words='A brief peek at the stalks while I listen to the stream.';
+  const r=pretend(valley,words,'glance_reeds','hear_water');
+  assert.equal(r.state.flags.reedsInspected,false);
+  assert.deepEqual(r.steps.map(z=>z.capability),['peek','listen']);
+  assert.equal(resolveMeaning(valley,words,['glance_reeds']),null);
+  assert.equal(resolveMeaning(valley,words,['glance_reeds','view_current']),null);
+});
+
+test('a direct method following a question supplies the means of answering it',()=>{
+  const words='How deep does it get? Press my pole down to the riverbed.';
+  assert.equal(pretend(pole,words,'sound_water').state.flags.probeValley,true);
+  assert.equal(resolveMeaning(pole,'Should I try this? Maybe press my pole down to the riverbed.',['sound_water']),null);
+  const heard=pretend(road,'No turning around. Ears only for whatever is back there.','hear_snap');
+  assert.equal(heard.state.flags.noiseInvestigated,false);
+});
+
+test('a stated decision differs from a destination question',()=>{
+  const s=arrive('Go to the forest','Inspect the bootprints');
+  assert.equal(pretend(s,'Along those tracks and up we go.','go_tower').state.scene,'tower');
+  assert.equal(resolveMeaning(s,'Where would those tracks take me if I went uphill?',['go_tower']),null);
+});
+
+test('the desire for an answer can explain a signal, but an enquiry cannot light it',()=>{
+  const r=pretend(high,"Time for the beacon. Let's see if we get a reply from the fortress.",'light_lantern');
+  assert.ok(r.state.flags.towerSignal);
+  for(const q of ["Will the keep reply if I try the light?","I'm only looking at this lamp. Can the keep see me?",
+    "Maybe try the lamp for a response from the keep later."])
+    assert.equal(resolveMeaning(high,q,['light_lantern']),null);
+});

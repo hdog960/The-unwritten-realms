@@ -22,14 +22,25 @@ export function localPledge(s,raw){
 }
 
 const recall=/\b(?:what|which|who|did i|did we|have i|have we|am i|are we|any|still|was i|were we|remind|forget|forgot|recall|remember|memory|already|yet|again)\b|\?/;
-const task=/\b(?:my word|our word|promise[ds]?|pledge[ds]?|swore|sworn|oath|vow(?:ed)?|commit(?:ted|ments?)?|obligations?|undertak(?:en|ing)|agreed|signed up|supposed to|meant to|gave (?:her|him|mara|gorren) (?:my|our) word|(?:said|told (?:her|him|mara|gorren)) (?:that )?(?:i'd|i would|we'd|we would|i'll|i will|we'll|we will)|said (?:i|we) (?:would|should)|on the hook|owe .* (?:a favor|a favour|to do)|gave (?:my|our) word)\b/;
-const unrelated=/["“”\x60]|\b(?:if|unless|suppose|pretend|imagine|withdraw|renounce|ignore|break my|break our|(?<!did )i (?:promise|swear)|what would|i'll now|then|and (?:i|we|go|take|tell|pay|walk|light|ask|read|inspect|show|head|make)|(?:her|his|their|she|he) (?:word|promises?|promised|pledged|swore|told|said)|(?:mara|gorren|hunter|cook|ogre|guard) (?:promised?|swore|pledged?|said|vowed|swear))\b/;
+const obligation=/\b(?:my word|our word|promise[ds]?|pledge[ds]?|swore|sworn|oath|vow(?:ed)?|commit(?:ted|ments?)?|obligations?|undertak(?:en|ing)|agreed|signed up|supposed to|meant to|on the hook|owe .* (?:a favor|a favour|to do)|kept (?:my|our) end|made good on)\b/;
+// Past-tense questions move the tense onto "did". Keep the original
+// speaker and require a future task, not a report about a past event.
+const actor=/(?:i|we)(?:'ve| had| have)? (?:(?:just|actually|already|originally|once|ever|even|recently|really|exactly) ){0,3}/;
+const listener=/(?:her|him|mara|gorren|you|the (?:hunter|cook|ogre|guard))/;
+const words=new RegExp('(?:say|said)(?: to '+listener.source+')?|(?:tell|told|assure|assured) '+listener.source);
+const future=/(?:i|we)(?:'d|'ll| would| will| should| shall)\b(?! (?:been|got|seen|done|heard|lit|taken|found|met|paid|had|already|\w+ed)\b)/;
+const remembered=new RegExp('\\b'+actor.source+'(?:(?:'+words.source+') (?:that )?'+future.source+'|(?:agree|sign up|volunteer|undertake|swear|vow|commit myself|commit ourselves)\\b)');
+const task=new RegExp(obligation.source+'|'+remembered.source);
+const otherSpeaker=/\b(?:mara|gorren|hunter|cook|ogre|guard|she|he|they) (?:just |already |actually )?(?:agree[ds]?|say|said|tell|told|swear|swore|promise[ds]?|pledge[ds]?|vow(?:ed)?|commit(?:ted)?|undertook|signed up|volunteered)\b/;
+const unrelated=/["“”\x60]|\b(?:if|unless|suppose|pretend|imagine|withdraw|renounce|ignore|break my|break our|what would|i'll now|then|and (?:i|we|go|take|tell|pay|walk|light|ask|read|inspect|show|head|make)|(?:her|his|their) (?:word|promises?|pledges?|oath|vow))\b/;
 const mara=/\b(?:mara|her|she|hunter|woman|cook|cartographer|mapmaker|lady)\b/;
 const gorren=/\b(?:gorren|ogre|him|he|guard|tollkeeper|bridge keeper)\b/;
 export function recallPledge(s,raw){
   if(!raw||raw.length>MAX_REQUEST||!s.memory.commitments.length)return null;
   const text=normalize(raw);
-  if(!recall.test(text)||!task.test(text)||unrelated.test(text))return null;
+  if(!recall.test(text)||!task.test(text)||unrelated.test(text)||otherSpeaker.test(text))return null;
+  if(/\b(?:i|we) (?:promise|swear|pledge|vow|agree)\b/.test(text)&&
+     !/\b(?:did|didn't) (?:i|we) (?:promise|swear|pledge|vow|agree)\b/.test(text))return null;
   if(/[?!.;] (?:please |now |let's |i |we )?(?:go|take|pay|head|cross|give|light|read|try|tell|do it|pick|walk|inspect|promise|show|ask)\b/.test(text))return null;
   const signal=mara.test(text)||/\b(?:tower|starwatch|signal|beacon|lantern)\b/.test(text);
   const toll=gorren.test(text)||/\b(?:bridge|toll|pay|payment|crowns?|coins?)\b/.test(text);
