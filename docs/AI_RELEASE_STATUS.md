@@ -1,6 +1,16 @@
 # AI development status — December 11, 2026
 
-## Latest v0.9.6 candidate — installation held
+## Latest v0.9.7 source — pending native evaluation and Business Codex handoff
+
+The latest runtime is published as **`8624157d04e8c25446104a9ffd2b957a96709689`**. It strengthens complete intent/target coverage, contextual examples, owned-weapon readiness, and repeated-detail filtering. Its final unchanged-source gate passes **967/967 application tests**; the exact frozen export also passes Windows preparation/build/browser checks with explicit model doubles. Those checks are not a real-model quality result.
+
+The prepared cohort has **10 known regression turns and 6 fresh turns, all unrun**. Check-only launcher validation passed; actual native dispatch did not occur before the user's request to transfer development to Business Codex. No v0.9.7 semantic clearance or installation is claimed. The [portable pre-native handoff](ai-evidence/v097-pre-native-handoff.md) preserves the frozen fixtures, source manifest, gates and reconstruction instructions so the successor can continue without this chat's scratch files.
+
+The private PC host remains **v0.9.5** on its existing port and origin, confirmed by a read-only handoff check on December 11 at 6:34:59 PM CST. No v0.9.7 native outputs or installation directory existed at that check. The game still has nine authored scenes and bounded action/narration interfaces. Complete World Bible integration, general creative adjudication, generated DM prose, broad sustained-play quality and physical Safari qualification remain unfinished. Main and public Pages were not changed. The user authorizes continued development and is open to runtime model recommendations; the free local path remains available, and recurring paid usage requires a configured account and bounded budget.
+
+See [continuation](AI_CONTINUATION.md) for the exact runtime hashes and standing authority. The historical v0.9.6 evidence below remains unchanged and must not be relabeled as a v0.9.7 result.
+
+## Previous v0.9.6 candidate — installation held
 
 **The requested smarter-play update is not ready to replace the private build.** The exact screenshot action now records defensive preparation and discovers the existing bowl and three crowns through inspection, without attacking or collecting them. The complete corrected native review nevertheless fulfills only **5/10 known requests**, with four partial results and one failure. Three requests execute surplus operations; one of them reads unrelated charts and unlocks tower lore. Another omits requested preparation. A compound preparation-and-investigation request still fails. The completed later search also retains optional empty-bowl and older-atmosphere repetition. The action defects independently block installation.
 

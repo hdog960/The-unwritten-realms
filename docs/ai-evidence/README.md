@@ -1,6 +1,12 @@
 # Real local inference evidence
 
-## Latest v0.9.6 investigation candidate — installation held
+## v0.9.7 pre-native handoff — evaluation not run
+
+Runtime `8624157d04e8c25446104a9ffd2b957a96709689` passed 967/967 unchanged-source Node checks and the exact Windows application gate with explicit model doubles. Its prepared **10-known / 6-fresh** real-Qwen cohort has not run; there is no native gameplay score or private installation for this version. The user is transferring continued development to Business Codex.
+
+The [handoff note](v097-pre-native-handoff.md), [portable ZIP](v097-pre-native-handoff.zip), and [member manifest](v097-pre-native-handoff.manifest.json) preserve the original frozen evaluation, source manifest, unit log/receipt, Windows gates and runtime-publication record. Runtime files are reconstructed from the exact Git objects using the included helper. This capsule is pending evidence, not a completed full-pipeline archive. Inspect existing outputs before any dispatch; do not replace a failed native run with a reroll. Current deployment remains v0.9.5 as recorded in [continuation](../AI_CONTINUATION.md).
+
+## Previous v0.9.6 investigation candidate — installation held
 
 The [v0.9.6 analysis](v096-pipeline-analysis.md) preserves two distinct evaluations. The initial candidate fulfills **2/10 requests: 2/4 known and 0/6 fresh**, across 17 actual Qwen generations. The separately frozen correction fulfills **5/10 known turns**, with four partial results and one failure, across 19 actual generations. All ten corrected requests are now known; there is **zero fresh coverage**. Do not combine the two cohorts or rescore the original outputs.
 
