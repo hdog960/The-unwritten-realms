@@ -4,6 +4,7 @@ import {waterSense} from './current-investigation.js';
 // them have their own answers. None of them opens a route, takes an object,
 // or identifies a creature before it has appeared.
 import {directCommand} from './action-sources.js';
+import {methodAnalogy} from './method-analogies.js';
 
 function evidence(target,canonical,first,second){
   return {target,canonical,facts:[first,second]};
@@ -49,16 +50,87 @@ const scenes={
 const index=new Map(Object.values(scenes).map(scene=>[scene.canonical,scene]));
 export function factsFor(canonical){return index.get(canonical)?.facts.map(row=>row.map(group=>group.split('|')))||null;}
 
-const nouns='(?:tracks|hoof ?prints|prints|foot ?prints|boot ?prints|signs of passage|animal tracks)';
+const nouns='(?:tracks|hoof ?prints|prints|foot ?prints|boot ?prints|boot marks|signs of passage|animal tracks)';
 const trackSearch=new RegExp('^(?:(?:look|search|scan|check|examine|study|inspect|investigate)(?: at)?(?: (?:the )?(?:ground|mud|road|ground around me))?(?: for)? (?:any |the |some |fresh |those |these ){0,2}'+nouns+'(?: (?:on the ground|in the mud|around me|more closely))?)$');
 const scent=/^(?:(?:sniff|smell|scent)(?: at)?(?: (?:the )?(?:air|air around me|breeze|wind))?|(?:take|draw) (?:a )?(?:deep )?(?:sniff|breath)(?: of the air)?|test the air for scents)$/;
 const airQuestion=/^(?:what (?:can|do) i smell(?: here| nearby| in the air)?|what does (?:it|the air) smell like(?: here)?|(?:do|can) i smell anything(?: here)?)\??$/;
-const age=new RegExp('^(?:(?:how (?:old|fresh|recent) are (?:the |these |those )?(?:they|'+nouns+')|(?:are|do) (?:the |these |those )?(?:they|'+nouns+') (?:look |seem )?(?:fresh|recent)|can i tell how (?:fresh|old) (?:the |those |these )?(?:they|'+nouns+') are))\\??$');
+const age=new RegExp('^(?:(?:how (?:old|fresh|recent) are (?:the |these |those )?(?:they|'+nouns+')|(?:are|do) (?:the |these |those )?(?:they|'+nouns+') (?:look |seem )?(?:old|fresh|recent)|can i tell how (?:fresh|old) (?:the |those |these )?(?:they|'+nouns+') are))\\??$');
+const trackAge='The heels have caught a little rain, but the toes are still sharp. The prints look recent. There’s no telling how far ahead the walker is.';
+const crouch='You lower yourself beside the trail.';
+const datedTracks='Bootprints climb toward the watchtower. '+trackAge;
+
+// Keep the same evidence available for later questions when a change in
+// posture or an immediate question made the original turn a compound one.
+function observedText(event){
+  if(event.interpretationSource==='sensory observation')return event.outcome;
+  if(event.interpretationSource!=='field observation'||event.scene!=='forest')return null;
+  const prefix=event.resolvedAction==='crouch self; observe forest.tracks'?crouch+' ':
+    event.resolvedAction==='observe forest.tracks'?'':null;
+  if(prefix!==null&&[scenes.tracks.canonical,datedTracks].some(text=>event.outcome===prefix+text))return scenes.tracks.canonical;
+  return null;
+}
+
+// Bind the question to an actual inspection, never the other way around.
+// A question alone cannot put the player on one knee or establish evidence.
+export function studyTracks(s,raw,entities){
+  if(s.scene!=='forest')return null;
+  const head=directCommand(raw);
+  const pair=/^(.+?)(?:[.,;!] | (?:and |to )(?:check|see|judge|work out) )(.+)$/.exec(head);
+  const dating=pair&&!/\b(?:hoof|animal)/.test(pair[2])&&
+    (age.test(pair[2])||/^how (?:old|recent|fresh) they (?:are|look|seem)\??$/.test(pair[2]));
+  const action=dating?pair[1]:head;
+  const plan=methodAnalogy(action,entities);
+  const steps=plan?.operations??[];
+  const low=steps.length===2&&steps[0]==='crouch self';
+  if(!dating&&!low)return null;
+  if(!((low||steps.length===1)&&steps.at(-1)==='observe forest.tracks')&&
+     !(trackSearch.test(action)&&!/hoof|animal/.test(action)))return null;
+  const can=(id,capability)=>entities.some(e=>e.visible&&e.id===id&&e.capabilities.includes(capability));
+  if(!can('forest.tracks','observe')||low&&!can('self','crouch'))return null;
+  const performed=[];
+  if(low){
+    s.flags.posture='crouched';
+    performed.push({capability:'crouch',target:'self',source:raw,outcome:crouch,succeeded:true});
+  }
+  s.flags.focusId=scenes.tracks.target;
+  performed.push({capability:'observe',target:scenes.tracks.target,source:raw,
+    outcome:dating?datedTracks:scenes.tracks.canonical,succeeded:true});
+  return {steps:performed,outcome:performed.map(step=>step.outcome).join(' ')};
+}
+
+// A place clause can point back to the animal that just departed. A bare
+// pronoun still needs that referent in focus. A named animal needs a sighting.
+const previousSpot=/(?:right )?where (it|the deer|that deer|the animal) (?:stood|was standing|stepped|had been)(?: (?:just now|earlier|a (?:second|moment|minute) ago))?/;
+const spotFirst=new RegExp('^'+previousSpot.source+',? (.+)$');
+const spotLast=new RegExp('^(.+) '+previousSpot.source+'$');
+function hoofQuestion(head,flags){
+  if(!flags.noiseInvestigated)return false;
+  const text=head.replace(/\?$/,'');
+  const first=spotFirst.exec(text),last=spotLast.exec(text);
+  const subject=first?.[1]??last?.[2];
+  if(subject==='it'&&flags.focusId!=='crossroads.noise')return false;
+  const question=first?.[2]??last?.[1]??text;
+  return /^(?:(?:can|do) (?:i|we) (?:see|spot|make out|find)|are there|is there any sign of) (?:the |any |some )?(?:tracks|prints|hoof ?prints|hoof marks)(?: (?:in|on) (?:the )?(?:dirt|mud|ground|road|earth))?$/.test(question);
+}
+
+function soundQuestion(head,scene){
+  const query=head.replace(/^(?:i'm all ears|am all ears|all ears|listen(?: closely| carefully)?)[.,;!] /,'');
+  const sound=/^(?:(?:(?:do|can) (?:i|we) hear|is there) (?:any |a )?(?:sound|noise|anything)|what (?:can|do) (?:i|we) hear)(?: coming)? (?:from )?(?:under|underneath|beneath|below) (?:the |that |this )?(.+?)\??$/.exec(query);
+  if(scene==='chapel'&&sound&&/^(?:collapsed |ruined |broken |stone )?altar(?: stone)?$/.test(sound[1]))return 'echo';
+  if(scene==='bridge'&&sound&&/^(?:broken |stone )?bridge$/.test(sound[1]))return 'ravine';
+  return null;
+}
+
+function sniffMeal(head){
+  const action=head.replace(/^(?:lean|bend|stoop) (?:in|closer|over|forward) (?:for |(?:and |to )(?:take |get )?)/,'')
+    .replace(/^(?:take|get|have|catch) /,'');
+  return /^(?:(?:a )?(?:quick |deep |good |long )?(?:sniff|whiff) (?:of|at)|sniff|smell) (?:(?:the |that |this |mara's )?(?:soup|stew|meal|food|supper|dinner|stew pot)|(?:what|whatever)(?:'s| is) (?:cooking|simmering|bubbling)(?: in (?:the |that )?pot)?)$/.test(action);
+}
 
 // Only earned, local evidence is eligible for the PC's read-only answer
 // picker. Key by the authored outcome, never by wording in display history.
 export function observedFacts(state,entities){
-  const witnessed=new Set(state.memory.events.filter(event=>event.interpretationSource==='sensory observation'&&event.scene===state.scene).map(event=>event.outcome));
+  const witnessed=new Set(state.memory.events.filter(event=>event.scene===state.scene).map(observedText));
   return Object.entries(scenes).flatMap(([key,entry])=>{
     if(!witnessed.has(entry.canonical)||!entities.some(e=>e.visible&&e.id===entry.target))return [];
     if(key==='supper'&&state.flags.stewUsed||key==='embers'&&!state.flags.stewUsed||key==='hoof'&&!state.flags.noiseInvestigated)return [];
@@ -68,6 +140,7 @@ export function observedFacts(state,entities){
 
 function identify(s,head){
   const {scene,flags}=s;
+  if(scene==='camp'&&!flags.stewUsed&&sniffMeal(head))return 'supper';
   const sniff=scent.test(head)||airQuestion.test(head)||
     /^(?:sniff|smell) (?:the )?(?:air|breeze)[.?!] what (?:am i smelling|can i smell|do i smell)(?: here| on (?:this|the) (?:road|trail|path))?\??$/.test(head);
   if(scene==='camp'&&/^(?:lean (?:over|toward) (?:the )?(?:stew )?pot and )?(?:take (?:a )?(?:long |good |deep )?sniff(?: (?:of|at) (?:the )?(?:stew |empty )?pot)?|sniff (?:the )?(?:stew |empty )?pot)(?:[.?!] (?:anything left of (?:that |the )?smell|what (?:can|do) i smell)\??)?$/.test(head)&&(!/empty/.test(head)||flags.stewUsed))
@@ -95,9 +168,12 @@ function identify(s,head){
 export function resolveSensoryEvidence(s,raw,entities){
   const head=directCommand(raw);
   if(!head)return null;
-  const known=key=>s.memory.events.some(e=>e.scene===s.scene&&e.outcome===scenes[key].canonical&&e.interpretationSource==='sensory observation');
+  const known=key=>s.memory.events.some(e=>e.scene===s.scene&&observedText(e)===scenes[key].canonical);
   const visible=id=>entities.some(e=>e.id===id&&e.visible);
   const answer=(target,outcome)=>visible(target)?{question:true,target,outcome}:null;
+  if(s.scene==='crossroads'&&hoofQuestion(head,s.flags))return answer(scenes.hoof.target,scenes.hoof.canonical);
+  const sound=soundQuestion(head,s.scene);
+  if(sound)return answer(scenes[sound].target,scenes[sound].canonical);
   if(s.scene==='sluice'&&/^(?:is (?:the )?(?:iron )?(?:grate|gate) (?:raised|open|up)|did (?:the )?(?:grate|gate) (?:open|rise|move))\??$/.test(head))
     return answer('sluice.grate',s.flags.sluiceOpen?'The iron bars are up. You can take the stair to the keep.':'The iron bars are still down. The stair beyond them is out of reach.');
   if(s.scene==='chapel'&&/^(?:check (?:whether|if) (?:the )?(?:chapel )?bell(?: here)? is|is (?:the )?(?:chapel )?bell(?: here)?) (?:still )?(?:sounding|ringing|tolling)\??$/.test(head)){
@@ -127,10 +203,10 @@ export function resolveSensoryEvidence(s,raw,entities){
   const estimate=/^can (?:you|i|we) tell (?:if|whether) (?:these|they)(?:'re| are) (?:minutes|hours|days) old or (?:hours|days|weeks) old\??$/.test(head);
   if(!key&&trail&&(age.test(head)||estimate&&s.flags.focusId===scenes[trail].target)&&known(trail)&&visible(scenes[trail].target)&&
     !((trail==='hoof'?/boot|foot/:/hoof|animal/).test(head))&&
-    (!/\bthey\b/.test(head)||s.flags.focusId===scenes[trail].target&&s.memory.events.at(-1)?.outcome===scenes[trail].canonical)){
+    (!/\bthey\b/.test(head)||s.flags.focusId===scenes[trail].target&&observedText(s.memory.events.at(-1))===scenes[trail].canonical)){
     return {question:true,target:scenes[trail].target,outcome:trail==='hoof'?
       'You saw the deer leave. Only the pointed ends of its prints have started to fill with rain.':
-      'The heels have caught a little rain, but the toes are still sharp. The prints look recent. There’s no telling how far ahead the walker is.'};
+      trackAge};
   }
   if(!key||!visible(scenes[key].target))return null;
   const {target,canonical:outcome}=scenes[key];

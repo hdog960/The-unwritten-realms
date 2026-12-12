@@ -1,4 +1,5 @@
 import {currentBellState} from './world-affordances.js';
+import {studyTracks} from './sensory-evidence.js';
 
 // Short, local sensory actions. In "wait to see if ...", the
 // uncertainty belongs to what might be seen. The decision to wait is immediate.
@@ -19,16 +20,20 @@ function checkBehind(text){
 
 // Restrict these modifiers to hearing. Stripping them before deciding which
 // sense is requested could turn a closed-eye request into a sighting.
-const hearingOnly=/(?:(?:with )?(?:my )?eyes (?:closed|shut)|keep(?:ing)? my eyes (?:closed|shut)|(?:close|shut) my eyes|without (?:looking|opening my eyes)|by ear(?: alone)?|listening only)/;
+const hearingOnly=/(?:(?:with )?(?:my )?eyes (?:closed|shut)|keep(?:ing)? my eyes (?:closed|shut)|(?:close|shut) my eyes|without (?:looking|opening my eyes|turning(?: around| round| back)?)|by ear(?: alone)?|listening only)/;
 const beforeHearing=new RegExp('^'+hearingOnly.source+'(?:[,.;]? (?:and |while )?(?:i )?)');
 const afterHearing=new RegExp('(?:[,.;]? (?:and |while )?(?:i )?)'+hearingOnly.source+'$');
+// A trailing refusal restricts an affirmative listen. A leading "don't"
+// could govern both clauses, so never strip that from the start.
+const noLook=/[.,;] (?:i )?(?:don't|do not) (?:turn(?: around| round| back)?|look (?:back|behind me))$/;
 const heldBreath=/^hold(?:ing)? (?:my|our) breath(?:,? (?:and|to|while|as) |, )(?:i |we )?/;
-const sourceOfSnap=/^(?:(?:what|who) (?:made (?:the |that )?(?:noise|sound|crack|snap)|snapped (?:the |that )?branch|moved)|the source of (?:the|that) (?:noise|sound|crack|snap))(?: behind (?:me|us))?$/;
+const sourceOfSnap=/^(?:(?:what|who)(?:ever)? (?:made (?:the |that )?(?:noise|sound|crack|snap|racket)|snapped (?:the |that )?branch|moved)|the source of (?:the|that) (?:noise|sound|crack|snap|racket))(?: behind (?:me|us))?$/;
 
 function hearingTarget(text,scene,flags,positioned){
-  const hearing=text.replace(beforeHearing,'').replace(afterHearing,'');
-  const request=hearing.replace(heldBreath,'').replace(/^(?:pause|stop|wait|hold still|stay still|stand still)(?: here| quietly)? (?:and |to |while )/,'')
+  const hearing=text.replace(beforeHearing,'').replace(afterHearing,'').replace(noLook,'');
+  const request=hearing.replace(heldBreath,'').replace(/^(?:freeze|pause|stop|wait|hold still|stay still|stand still)(?: here| quietly| in place)?(?:,? (?:and|to|while) |, )(?:i )?/,'')
     .replace(/ (?:again|once more|carefully|closely)$/,'');
+  if(scene==='crossroads'&&/^listen(?:ing)?(?: closely| hard| carefully)? (?:over my shoulder|(?:to |for sounds? )?behind (?:me|us))$/.test(request))return 'crossroads.noise';
   const purpose=/^(?:hear|listen to (?:identify|find out|figure out|hear)|strain (?:my ears )?to hear) (.+)$/.exec(request);
   if(scene==='crossroads'&&purpose&&sourceOfSnap.test(purpose[1]))return 'crossroads.noise';
   const heard=/^(?:only )?(?:(?:listen(?:ing)?|strain my ears)(?: closely| carefully| hard)?(?: (?:for|to|toward|towards) (.+))?|strain (?:my ears )?to hear (.+))$/.exec(request);
@@ -68,12 +73,16 @@ function lookForSource(text,flags){
   // A question can name the subject of a separate, explicit look. Require
   // both parts in full so asking alone never grants a sighting.
   const question=/^([^?]+)\? (.+)$/.exec(text);
+  const act=question?command(question[2]):text;
+  const turn=/^(?:turn(?: my head)?|spin|wheel|pivot|crane my neck)(?: around| round| back| on my heels?)? (?:to|and) (?:(?:get|take|have) a (?:good |better |closer |careful )?)?look(?: back| behind (?:me|us)| over my shoulder)?(?: at (.+))?$/.exec(act);
+  const named=turn?.[1]&&sourceOfSnap.test(turn[1]);
   if(question){
-    if(!sourceOfSnap.test(question[1]))return false;
-    const act=command(question[2]);
+    const pointsBack=/^(?:what|who) (?:was|is) that(?: (?:noise|sound|racket|snap))?$/.test(question[1]);
+    if(!sourceOfSnap.test(question[1])&&!(pointsBack&&(named||flags.focusId==='crossroads.noise')))return false;
     return /^(?:look|glance|peer|peek) (?:behind (?:me|us)|back|(?:back )?over my shoulder)$/.test(act)||
-      /^(?:turn(?: around| my head)?|pivot|crane my neck) (?:to|and) (?:(?:get|take) a (?:good |better |closer |careful )?)?look(?: back| behind (?:me|us)| over my shoulder)?$/.test(act);
+      !!turn&&(!turn[1]||named);
   }
+  if(named)return true;
   const followup=/[.,;] (?:is (?:it|the deer) still (?:there|here|behind me)|(?:can|do) i still see (?:it|the deer))\??$/;
   if(followup.test(text)&&(!flags.noiseInvestigated||flags.focusId!=='crossroads.noise'))return false;
   const look=text.replace(followup,'').replace(/ (?:again|once more|a second time)$/,'');
@@ -108,6 +117,10 @@ function sighting(flags){
 
 export function resolveFieldObservation(s,raw,entities){
   const {scene,flags}=s;
+  if(scene==='forest'){
+    const study=studyTracks(s,raw,entities);
+    if(study)return study;
+  }
   const noise=scene==='crossroads';
   const cover=entities.find(e=>e.visible&&e.kind==='cover'&&e.capabilities.includes('conceal')&&e.id===scene+'.cover');
   const covered=cover&&flags.coverId===cover.id;

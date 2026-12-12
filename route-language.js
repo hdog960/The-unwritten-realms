@@ -1,7 +1,7 @@
 // Resolve one complete travel instruction against local, public exits. This
 // binds a destination only. Gates, tolls and movement still use the ordinary
 // action contract. A named sound, track or smoke cue has its own resolver.
-import {landmarkReading} from './scene-language.js';
+import {describedObjects,landmarkReading} from './scene-language.js';
 import {knownExits,LOCATIONS} from './world-bible.js';
 import {getActionBinding} from './world-affordances.js';
 
@@ -135,14 +135,60 @@ function agrees(scene,route,parsed,entities){
   return !!parsed.place&&landmarkReading('follow the '+way,entities)?.target===route.id;
 }
 
+// Describing a landmark can give the next clause a subject. Accept a
+// closed description, not arbitrary text after the noun. What the player
+// infers about a fire or the age of prints never becomes a world fact.
+function describedCue(statement,entities){
+  const detail=/^(.+?) (?:looks?|seems?|appears?|sounds?|is|are) (?:very |rather |pretty )?(?:faint|distant|close|nearby|loud|fresh|recent|old|promising|interesting|worth following)$/.exec(statement);
+  const inference=/^(.+?) (?:means?|suggests?|must be|looks? like) (?:that )?(?:(?:there(?:'s| is| must be)|(?:someone|somebody)(?:'s got| has| must have| lit| has lit)) )?(?:a )?(?:campfire|fire|camp)(?: going| burning| nearby)?$/.exec(statement);
+  const subject=detail?.[1]||inference?.[1];
+  if(!subject)return null;
+  const noun=subject.replace(/^(?:the|those|these|that|this) /,'');
+  const described=describedObjects(entities,subject);
+  const cues=entities.filter(e=>e.visible&&e.routeTarget&&
+    (described.includes(e)||e.aliases?.includes(noun)));
+  if(cues.length!==1||inference&&!cues[0].id.endsWith('.smoke'))return null;
+  return cues[0];
+}
+
+// A direction can constrain the trip but cannot supply the referent of
+// "those". Require a unique in-turn cue or the last attended local cue,
+// then check every slope against that same public route.
+function contextualLandmark(state,text,entities){
+  const lead=/^([^.,;!?]+)[.,;!] (.+)$/.exec(text);
+  const direction=lead&&/^(up|down)(?:hill| the (?:slope|hill)) it is$/.exec(lead[1]);
+  const action=lead?travelText(lead[2]):text;
+  const moving=/^(?:head|go|walk|move|hike|climb|make (?:my|our) way|set off|proceed) (?:(up|down)(?:hill| the (?:slope|hill|trail|path))? )?(?:towards?|to|for|after) (it|that|this|those|these|them)$/.exec(action);
+  const follow=/^(?:follow|trace|track) (it|that|this|those|these|them)(?: (?:all the way |straight )?(up|down)(?:hill| the (?:slope|hill|trail|path))?)?$/.exec(action);
+  if(!moving&&!follow)return null;
+
+  let cue;
+  if(lead&&!direction){
+    cue=describedCue(lead[1],entities);
+  }else{
+    const last=state.memory?.events?.at(-1);
+    if(!last||last.turn!==state.turn||last.scene!==state.scene||last.referenceTrail?.at(-1)!==state.flags.focusId)return null;
+    cue=entities.find(e=>e.visible&&e.routeTarget&&e.id===state.flags.focusId);
+  }
+  if(!cue)return null;
+  const plural=/^(?:those|these|them)$/.test(moving?.[2]||follow[1]);
+  if(plural!==(cue.referenceNumber==='plural'))return null;
+  if(cue.kind==='sound'&&landmarkReading('follow the bell',entities)?.target!==cue.routeTarget)return null;
+  const slope=grade(state.scene,cue.routeTarget.slice('route.'.length));
+  if([direction?.[1],moving?.[1],follow?.[2]].some(sign=>sign&&sign!==slope))return {conflict:true};
+  return {target:cue.routeTarget};
+}
+
 function reading(state,raw,entities){
   if(typeof raw!=='string'||!Array.isArray(entities))return null;
   const text=travelText(raw);
-  const parsed=destinationPhrase(text,state.scene);
+  const context=contextualLandmark(state,text,entities);
+  if(context?.conflict)return {matches:[],conflict:true};
+  const parsed=context?null:destinationPhrase(text,state.scene);
   // Bare landmark instructions have their own handler. Use the same live
   // evidence when a first-person or conversational lead has been removed.
   const wrapped=text!==raw.toLowerCase().trim().replace(/[.!]+$/,'');
-  const landmark=wrapped&&/^follow /.test(text)&&landmarkReading(text,entities);
+  const landmark=context||wrapped&&/^follow /.test(text)&&landmarkReading(text,entities);
   if(!parsed&&!landmark?.target)return null;
   const exits=knownExits(state);
   const routes=entities.filter(e=>e.visible&&e.kind==='route'&&e.capabilities?.includes('move')&&
