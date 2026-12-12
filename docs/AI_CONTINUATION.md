@@ -1,5 +1,9 @@
 # Unwritten Realms AI continuation — December 12, 2026 UTC
 
+## v0.12.6 · Separating proposals from execution
+
+Continue from runtime `641cf4c`. [Set 51](AI_RELEASE_STATUS.md) scored 17/24. All 51 sets and the wider selection diagnostic now count as known material. Keep the ground truth outside game prompts. Start with the diagnostic in EXTENSION4.md. Generate candidates from the state before filtering by phrasing, while retaining independent checks on method, ownership, order, quantity, source and duplicate acts. Measure newly reachable goals and regressions together. A plausible proposal is insufficient until it produces the right outcome through the game and survives reload. Keep the single inference slot and freeze before independent testing.
+
 ## v0.12.5 · Incomplete action choices
 
 At `4cac607` the latest blind score is 15/24. [Sets through 50](AI_RELEASE_STATUS.md) and the associated practice and challenge prompts are now known. Keep their original grades. Prioritize preventing conflicting actions and giving the interpreter a complete set of grounded alternatives. In particular, a container may be carried without taking out its contents. A retained possession does not request its inspection. Check both action availability and unwanted effects on separately authored material before another blind set. Preserve the one-slot inference limit and prior MSI results.

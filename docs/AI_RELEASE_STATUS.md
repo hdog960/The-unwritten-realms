@@ -1,5 +1,29 @@
 # AI development status — December 12, 2026 UTC
 
+## v0.12.6 development · What the model gets to choose
+
+[Runtime 641cf4c](https://github.com/hdog960/The-unwritten-realms/commit/641cf4c2009333a06138b38e196a66809ace2469) · [Set 51, failures, raw calls and separate diagnostics](ai-evidence/v0126-meaning.zip)
+
+**Both reviewers credited 17/24 on the new blind set.** Four turns missed the request. Two committed a wrong action. One inspected an empty case when the player asked about two possessions. The display reviewer called that partial and the execution reviewer marked it wrong. It earned no credit. The rules-only comparison scored 0/24. All 24 submissions and failures are preserved. The wording screen checked 2,398 prior items plus peers before play. Four setup sequences were new.
+
+Across the 20 fresh sets after the 20/24 checkpoint, the highest score was 18/24. Both reviewers credited 306 of 480 turns across different builds. At least one reviewer marked 50 turns wrong. The 24/24 on the earlier set was a known replay. **No blind set has reached 24/24.**
+
+This version separates carrying, showing and inspecting an object, checks who receives a payment and keeps a greeting tied to arrival. With supplied actions it rejected all four wrong choices from set 50 and could execute the nine corrected alternatives. A separate open exercise went from 19/30 to 28/30 reachable proposals. These are development checks.
+
+### Where the model still fails
+
+All 17 credited turns used the semantic interpreter. Of the 21 turns using that path, 13 offered only one action and the option to decline. None of its four failed turns offered the full needed action. For example, the game only offered to pocket the last coin when the player asked to lift the bowl with the coin inside. Other routes recorded an unwanted statement, missed a bluff and rejected a story.
+
+After grading, a separate experiment gave the same model 20–33 scene-based choices per turn on the known inputs. An independent reviewer judged 20 proposals compatible with the requests. Six of the seven earlier failures received plausible proposals, but three earlier successes lost a method, duplicated an action or missed concealment. Only 14 proposals could pass the existing game decoder and executor. See EXTENSION4.md inside the archive. These broader choices are experimental and cannot change a save.
+
+### Verification and limits
+
+One cloud CPU slot ran Qwen3.5 9B Q4_K_M with mobile Chromium. All 94 reloads matched, including setup. There were 21 semantic calls, two planning calls and two repairs, with no provider errors. Median turn time was 15.8 seconds. The slowest took 161.7 seconds. The repairs did not earn credit. No MSI or physical iPhone test was performed.
+
+All 1,811 automated tests and five browser checks passed. The 500-example lesson check passed. The 95 built files matched the frozen source and 392 rules-only regression steps matched their previous results, including previous failures. The browser checks use model doubles where appropriate. Only the development branch changed. Public v0.7, the last reported private v0.9.5 installation and the full adventure release gate remain separate.
+
+Archive SHA-256 `80863964df9a4b8943c8d5ce45764994535233052fdb8309fe3d0218a19cf2fb`.
+
 ## v0.12.4–5 development · Checking the whole action
 
 [Runtime 4cac607](https://github.com/hdog960/The-unwritten-realms/commit/4cac607948186288d18788a914097a15ccb368c8) · [Six complete runs, first submissions, failures and audit scripts](ai-evidence/v0125-meaning.zip)

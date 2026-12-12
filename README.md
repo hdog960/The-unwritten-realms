@@ -6,9 +6,9 @@ A free text RPG, independent of Mythwrought.
 
 [Play the public browser edition](https://hdog960.github.io/The-unwritten-realms/) · [Set up the PC development build](pc-host/README.md)
 
-## v0.12.5 development · What the player asked for
+## v0.12.6 development · Keeping actions separate
 
-The paired game checks who is speaking, which funds are available and which objects are being kept, displayed or taken. It can look up the second action at the destination of the first. [The latest blind test](docs/AI_RELEASE_STATUS.md) earned **15/24**. The game still makes some unwanted changes. This work remains on the development branch.
+The paired game can distinguish showing someone an object from studying it yourself, keep coins inside a carried bowl, and remember a promise when you put off discussing supplies. It still sometimes changes the wrong thing. [The latest test and full results](docs/AI_RELEASE_STATUS.md) cover **17/24** completed requests on new wording. This version is on the development branch.
 
 ## v0.12.3 development · Interpreting requests in context
 
