@@ -1,5 +1,5 @@
 import {displayFocus} from './social-options.js';
-import {transport,standOrder,travelOrder,lookAround,followupOrder} from './meaning-language.js';
+import {activeText,takeCover,transport,standOrder,travelOrder,lookAround,followupOrder} from './meaning-language.js';
 // An interpreter can suggest IDs only. Resolve each against the live scene,
 // verify the authored operation and its effects, then rebuild one event using
 // the player's words. No model text or canonical paraphrase enters the save.
@@ -32,6 +32,7 @@ const perceptual=new Set(['listen','smell','peek','look','read','search','wait']
 function covered(s,text,choices,catalog){
   if(catalog[0]?.kind==='fare')return choices.length===1&&choices[0]===catalog[0];
   if(catalog.some(o=>o.speech))return choices.length===catalog.length&&choices.every((o,i)=>o===catalog[i]);
+  text=activeText(text);
   const positive=affirmations(text).join(' ');
   const has=kind=>choices.some(x=>x.kind===kind);
   const physical=choices.filter(x=>x.kind!=='query');
@@ -52,7 +53,7 @@ function covered(s,text,choices,catalog){
   const immediatePose=physical.every(c=>c.kind==='pose'&&c.anchor.test(positive.split(/\bif\b/)[0]))&&!/^if\b/.test(text);
   if(!positive||scopeDeny.test(text)&&!(renewed&&physical.every(c=>perceptual.has(c.kind)))||contingent(text)&&!immediatePose&&!(has('request')&&/\bask\b.*\bif\b/.test(text)))return false;
   if(/\b(?:show|give|hand|throw|bring|offer|pass|toss) (?:it|the |my |him|her|them|these|those)/.test(positive)&&
-     !has('show')&&!has('request')&&!has('take')&&!/\b(?:closer look|look at|once.over)\b/.test(positive))return false;
+     !has('show')&&!has('request')&&!has('take')&&!/\b(?:(?:closer?|careful|quick|good|proper|thorough|detailed|long) (?:look|inspection|examination)|look at|once.over)\b/.test(positive))return false;
   if(has('move')&&/\b(?:and|then|next|while|also) (?:i |we )?(?:talk|call(?! (?:a )?(?:halt|stop))|take|pay|ask|greet|shout|tell|inspect|check|read|study|show|examine|search|pick|give|say|look|watch|listen|speak|use|enter|walk)\b/.test(text))return false;
   if(has('move')&&!has('take')&&(/\b(?:pick|grab|bring|carry|collect|lift|pocket|stow|retrieve|sling|snag)\b.*\b(?:then|and|before)\b/.test(text)||inTransit.test(text)&&/\b(?:pick|grab|bring|carry|collect|lift|pocket|stow|retrieve|sling|snag)\b/.test(positive)))return false;
   if(has('move')&&choices.at(-1).kind!=='move')return false;
@@ -105,7 +106,7 @@ function covered(s,text,choices,catalog){
   if(has('pose')&&physical.length===1&&catalog.some(o=>o.id==='look_back')&&lookAround.test(positive)&&
      /\b(?:then|while|after|and|first|also|before)\b/.test(positive)&&!limitSight.test(text))return false;
   if(has('pose')&&physical.length===1&&/\b(?:and|then|while|to) (?:i )?(?:look|listen|examine|read|inspect|peek|search|see|watch|study|glance)\b/.test(positive))return false;
-  if(has('pose')&&physical.length===1&&!choices.some(c=>poseCues[c.id]?.test(positive))&&
+  if(has('pose')&&physical.length===1&&!takeCover(positive)&&!choices.some(c=>poseCues[c.id]?.test(positive))&&
      /\b(?:head|ear|eyes?|hand|finger|look|peer|reach|see|listen|read|knees? deep|up the|down the)\b/.test(positive))return false;
   return true;
 }

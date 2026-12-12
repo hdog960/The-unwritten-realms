@@ -143,3 +143,45 @@ test('an inventory check can cover purse and carried goods together without spen
   assert.deepEqual(knownAnswers(camp,'Summary. My cash, and pick up that rope.'),[]);
   assert.deepEqual(knownAnswers(camp,'Could I sell the map for money?'),[]);
 });
+
+test('reminders keep their subject through asides and explicit restraint',()=>{
+  const lit=play(tower,'Light the signal lantern');
+  for(const text of [
+    'Hang on. Where did that flash come from? I can’t recall who answered. Don’t touch a thing.',
+    'I will not fire it again. Could you remind me whether anyone responded?',
+    'I forgot. Did the lantern get a response? Keep everything as it is.',
+    'No need to touch the lamp. Did anyone answer me? I missed where the return signal appeared.',
+  ]){
+    const words=answer(lit,text,'signal');
+    assert.match(words,/Ashen Keep/);
+    assert.equal(words.match(/Ashen Keep/g).length,1);
+    const r=resolveMeaning(lit,text,['fact_signal']);
+    assert.deepEqual(r.steps,[]);
+    assert.deepEqual(r.state.flags,lit.flags);
+  }
+});
+
+test('two different known subjects can be recalled together without dropping either',()=>{
+  const lit=play(tower,'Read the chart','Light the signal lantern');
+  const query='What did the chart say? And where did the answering light come from?';
+  const words=answer(lit,query,'recap');
+  assert.match(words,/Moonlight opens.*Ashen Keep/);
+  assert.deepEqual(resolveMeaning(lit,query,['fact_recap']).steps,[]);
+  const full=play(camp,'Ask Mara for rope');
+  assert.match(answer(full,'How much money have I got? What am I carrying?','recap'),/12 spendable.*Hemp rope/);
+  assert.match(answer(full,'Brief stock check. Am I packing the coil and how many crowns does that leave us with?','assets'),/12 spendable.*Hemp rope/);
+});
+
+test('an independent command or unknown request prevents a recall-only response',()=>{
+  const lit=play(tower,'Light the signal lantern');
+  for(const text of [
+    'Was the light answered? Leave it alone and go back to the forest.',
+    'Was the light answered? I will not touch it, but I read the chart.',
+    'Do not relight the lamp. Who answered? Wait.',
+    'What did the lantern do? I can’t remember. Raise my guard.',
+    'Did the lantern flare while I stand up?',
+    'Who replied? As I leave, look down the stairs.',
+    'Did the light reach them? What age is the hunter?',
+    'What did I say about the chart?'
+  ])assert.deepEqual(knownAnswers(lit,text),[],text);
+});

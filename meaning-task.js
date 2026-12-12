@@ -1,4 +1,4 @@
-import {probeOrder,currentOrder,priceQuestion,followupOrder} from './meaning-language.js';
+import {manualTest,activeText,probeOrder,currentOrder,priceQuestion,followupOrder} from './meaning-language.js';
 import {recallPledge} from './meaning-pledge.js';
 import {knownAnswers} from './meaning-facts.js';
 import {storyOption} from './meaning-story.js';
@@ -19,7 +19,7 @@ const indirect=/\b(?:spare|lend|borrow|pass me|give me|hand me|have some|share|l
 // original source compiler. A non-answer is never evidence an act occurred.
 export function mayInterpret(s,raw,direct){
   if(!direct||!raw||raw.length>MAX_REQUEST||direct.tooLong||direct.intent?.kind==='cancelled')return false;
-  const text=normalize(raw),kind=direct.intent?.kind;
+  const text=activeText(normalize(raw)),kind=direct.intent?.kind;
   if((direct.executedSteps||direct.steps?.length)&&!direct.freeform)return false;
   if(priceQuestion(s,text)||recallPledge(s,raw)||localPledge(s,raw)||settleHere(s,raw)||knownAnswers(s,text).length)return true;
   if(storyOption(s,raw)||addressedDialogue(s,text))return true;
@@ -30,6 +30,10 @@ export function mayInterpret(s,raw,direct){
   if(/^(?:say (?:i|we) |let's say |suppose |supposing |imagine )/.test(text)&&text.includes('?')&&speculative(text)&&!defer.test(text))return true;
   if(kind==='question'&&!direct.pendingQuestions?.length&&
      /^(?:which (?:way|path|direction|route)|where (?:would|does|do|will|could|can)|how (?:could|would|do|can) i get)\b/.test(text)&&!defer.test(text))return true;
+  if(kind==='statement'&&text!==normalize(raw)&&!defer.test(normalize(raw))&&
+    !/["“”`]|\b(?:told|said|say|tell|report|claim|warn|ask|suggest|imagine|might|maybe|if|would|could|later|next|not|don't|never|thought|unless|planning)\b/.test(text)&&
+    /\b(?:pick up|grab|scoop|collect|pocket|bring|coming with|comes with|retrieve|lift)\b/.test(text)&&
+    meaningOptions(s,raw).some(o=>o.kind==='take'))return true;
   if(['statement','promise','memory'].includes(kind)||/["“”`]|(?:^|\s)'\w.+?'(?:\s|$)/.test(text))return false;
   // Mechanism-specific plans require the original load and material
   // constraints. Batched knowledge questions retain the PC fact picker.
@@ -37,6 +41,8 @@ export function mayInterpret(s,raw,direct){
   if(/\b(?:where am i|in (?:what|which) (?:place|location)|my location|what have i|already learned|do i remember)\b/.test(text))return false;
   if(/\b(?:in the direction|towards?|follow|travel|hasten|rush|sprint|walk|go to|climb)\b.*[.?!] (?:how|where|in |what|which)/.test(text))return false;
   if(afterInspection(s,raw)||crossingOrder(s,raw))return true;
+  if(manualTest(text)&&!defer.test(text.replace(/\b(?:the drink|out of the drink)\b/g,'water'))&&
+      meaningOptions(s,raw).some(o=>o.kind==='touch'))return true;
   if(followupOrder(text)&&!defer.test(text)&&meaningOptions(s,raw).some(o=>['probe','skim','touch','move','search','take','light'].includes(o.kind)))return true;
   if(probeOrder(text)&&!defer.test(text)&&['ambiguous','unsupported','composite','compound'].includes(kind)&&
      meaningOptions(s,raw).some(o=>o.kind==='probe'))return true;

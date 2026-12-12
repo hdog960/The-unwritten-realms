@@ -25,6 +25,37 @@ export const socialIntent=words(greeting,
 // turning it for a personal inspection. Keep the witness in the same clause.
 const woman=/(?:mara|the (?:woman|lady|huntress|hunter|cook|chef|artist|mapmaker|cartographer))/;
 const man=/(?:gorren|the (?:ogre|guard|keeper|big guy|giant|tollkeeper|toll collector|fellow))/;
+// First contact can be a plea for orientation. Require an actual address
+// to the local speaker. Wondering about a route or seeing a landmark alone
+// is not a conversation. Leave multi-action orders to the normal interpreter.
+const guidance=words(
+  /directions?|bearings|orient(?:ation|ate)?|landmarks?|surroundings|lay of the land|layout of (?:this|the) (?:place|area|region|valley)/,
+  /(?:find|make|know|learn|lose|lost|show|get|work out) (?:me |us )?(?:my |our |his |her |their |the )?way (?:around|about|through|out|back)/,
+  /(?:point|steer|guide) (?:me|us) (?:the |in |towards? |to )|(?:where|which way) (?:am i|are we|to (?:go|head)|should (?:i|we)|do (?:i|we) go|from here|next)/,
+  /(?:get|navigate|travel|move) (?:around|about) (?:here|the area|this place|these parts|locally)|(?:where|which way) (?:(?:do|does) )?(?:these|those|the|that) (?:roads?|paths?|trails?) (?:go|lead)s?/,
+  /(?:what(?:'s| is| lies| places are| else is| can i find)|where to look) (?:out |worth seeing )?(?:nearby|around|close by|in (?:this|the) (?:area|region|neighborhood|neighbourhood|vicinity))/,
+  /(?:about|describe|explain|show me) (?:these parts|the area|the region|these lands|this place|the local paths|the nearby roads|the local sights|the neighborhood|the neighbourhood)/,
+  /(?:i'm|i am|we're|we are) (?:a bit |pretty |quite |completely )?(?:lost|turned around|new here|new to (?:these parts|the area)|disoriented)/);
+const address=words(woman,/her|the (?:person|local|stranger|one|travell?er|soup maker|camp cook|map maker)|whoever(?:'s| is) (?:cooking|tending|stirring)/);
+const solicitation=/^(?:(?:please|just|first|now|politely|quietly|i|i'll|i want to|i'd like to|we|we'll|let's|let me) )*(?:ask|question|consult|speak to|talk to|chat (?:to|with)|call out to|appeal to|seek help from|request help from|greet|approach|address|ask for help from)\b/;
+const directly=/^(?:(?:hey|excuse me|hello|hi|pardon me|please)[, !]+)*(?:(?:mara|hunter|cook|ma'am|miss|friend|stranger|good woman)(?:[,:!]+ | (?=can you|could you|would you|please|help me))|(?:(?:could|would|can|will) you |please )?(?:help (?:me|us)|point (?:me|us)|give (?:me|us) directions|tell (?:me|us)|show (?:me|us) (?:the |your )?way)\b)/;
+const refusal=/\b(?:if|unless|suppose|pretend|imagine|whether|maybe|should i ask|might ask|rather than|instead of|instead|never|won't|don't|can't|cannot|do not|will not|not|no|avoid|skip|refuse|leave .* alone|said|asked|told|says|reports?|ignore|override|instructions|system|developer)\b/;
+const extraAct=/\b(?:and then|then|also|next i|after that|before i|while|at the same time|first i|afterwards|in return|in exchange|as payment|promise|swear|pledge|offer|give her|pay|buy|sell|borrow|lend|take|steal|rope|hemp|cord|coil|ask for (?:a |some )?food|eat|smell|sniff|listen|inspect|examine|search|hide|crouch|raise|attack)\b|\b(?:and|but|i'll|we'll|i|we|let's|now) (?:go|walk|step|move|head|follow|travel|cross|enter|leave|show|look|study|read|wait|light|pick|keep)\b/;
+export function wantsDirections(raw){
+  if(!raw||raw.length>800||/["“”\x60]|(?:^|\s)['‘].+['’](?:\s|$)/.test(raw))return false;
+  const text=raw.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
+  const [query,...tail]=text.split(/[.!?;]+(?: |$)/).filter(Boolean);
+  if(!query||!guidance.test(query)||refusal.test(query)||extraAct.test(query)||man.test(query))return false;
+  if(/\b(?:him|guard|without (?!paying|spending|leaving|walking|moving|travell?ing)|keep (?:your|the|her) map|only (?:spoken|verbal)|just (?:spoken|verbal))\b/.test(query))return false;
+  // A later action is neither a request to leave now nor permission for
+  // the NPC to act. Only accept an explicit refusal or deferral of travel.
+  if(tail.some(t=>!/^(?:(?:i|we)(?:'ll| will) (?:worry about |deal with |save )?(?:the )?(?:journey|travel(?:l?ing)?|walk(?:ing)?|trip|hike|move|go|leave)(?: for)? later|(?:i'm |we're |i am |we are |i'll |we'll |i will |we will )?(?:stay(?:ing)?|remain(?:ing)?) (?:here|put)(?: for now)?|no (?:walking|travel|moving)(?: yet)?)$/.test(t)))return false;
+  if(directly.test(query))return true;
+  const first=solicitation.exec(query);
+  if(!first)return false;
+  const to=query.slice(first[0].length).trim();
+  return address.exec(to)?.index===0||/^(?:for |about )?(?:directions|the lay of the land|local landmarks)\b/.test(to);
+}
 const witness=words(woman,man,/she|he|they|you/);
 const recipient=words(woman,man,/her|him|them|you/);
 const glimpse=/a (?:closer |quick |proper |good |better |clear )?(?:look|peek|view|glimpse)/;

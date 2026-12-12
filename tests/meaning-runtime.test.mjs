@@ -551,3 +551,37 @@ test('the desire for an answer can explain a signal, but an enquiry cannot light
     "Maybe try the lamp for a response from the keep later."])
     assert.equal(resolveMeaning(high,q,['light_lantern']),null);
 });
+
+test('a restriction on the container cannot turn the transfer into a pickup',()=>{
+  const s=arrive('Go to the valley','Inspect the reeds','Take one crown');
+  const raw="I pocket both remaining crowns, leaving that clay dish behind.";
+  assert.equal(resolveMeaning(s,raw,['take_bowl']),null);
+  const r=pretend(s,raw,'pocket_2');
+  assert.equal(r.state.gold,15);
+  assert.equal(r.state.flags.bowlTaken,false);
+  const carry="That whole thing is coming with me, coins and all. I'll count them tomorrow.";
+  assert.equal(resolveMeaning(s,carry,['pocket_2']),null);
+  const a=pretend(s,carry,'take_bowl');
+  assert.equal(a.state.gold,13);
+  assert.ok(a.state.flags.bowlTaken);
+});
+
+test('bodily contact keeps a dry tool out of the test',()=>{
+  const raw="I dunk my knuckles in the water. Keep the pole dry.";
+  const r=pretend(pole,raw,'touch_water');
+  assert.ok(!r.state.flags.probeValley);
+  assert.equal(resolveMeaning(pole,raw,['sound_water']),null);
+  assert.equal(resolveMeaning(pole,raw,['skim_water']),null);
+});
+
+test('delaying a separate activity leaves the current observation intact',()=>{
+  const bridge=arrive('Go to the bridge');
+  const raw="Before I decide whether to cross, give the brake a proper inspection.";
+  const r=pretend(bridge,raw,'view_brake');
+  assert.equal(r.state.scene,'bridge');
+  assert.equal(r.state.gold,12);
+  assert.match(r.outcome,/brake/i);
+  assert.equal(resolveMeaning(bridge,raw,['pay_cross']),null);
+  const late='Those old tracks can wait. Grab the branch and hike down to camp.';
+  assert.equal(pretend(wood,late,'take_branch','go_camp').state.scene,'camp');
+});

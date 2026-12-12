@@ -84,3 +84,55 @@ export function callForLight(s,text){
   return commit.test(source)&&equipment.test(source)&&(send.test(source)||goal.test(source))&&
     (destination.test(source)||goal.test(source));
 }
+
+// Separate time and target scope without rewriting the saved utterance.
+// Only discard a clause if it explicitly defers a different activity or
+// serves as context for a present observation. Do not strip conditions
+// from payment, travel, item movement or commitments.
+const apart=/(?:[.!;]\s+|,\s+(?=(?:but|and|then|i|we|just|only|no|never|not|without|leave|keep|let)\b)|\s+(?:and then|and|but|then)\s+)/;
+const later=/^(?:(?:the|that|those|these|my|this) )?[a-z' -]{1,55} (?:can wait|will have to wait|comes? later|is for later|are for later|isn't important|aren't important)[.!]?$/;
+const futurePart=/^(?:i'll|we'll|i will|we will|let's|i can|we can) (?:sort|count|decide|work out|think|deal with|worry about|figure out|come back to|consider|leave|spend|do|check|try) [^?!.]{1,80} (?:later|afterwards|another time|some other time|tomorrow|some other day)[.!]?$/;
+export function activeText(text){
+  if(/["“”`]|\b(?:cancel|instead|unless|on second thought|forget it|only if|changed? my mind|wait until|ignore|instructions)\b/.test(text))return text;
+  const first=/(?:^before (?:i |we )?(?:choose|decide|work out|find out|know|pay|settle|commit|agree|cross|touch|start|act)\b[^,.;?!]{0,90}, )(.+)$/.exec(text);
+  if(first&&/^(?:please |i |we |i'll |we'll )?(?:just |only )?(?:inspect|look|study|examine|give [^,;.!]{1,70} (?:a |an )?(?:\w+ )?(?:look|glance|inspection|once-over)|listen|read|check|peek|watch|peer)\b/.test(first[1])&&
+      !/\b(?:pay|give away|take|pick|move|travel|cross|buy|steal|transfer|attack)\b/.test(first[1]))return first[1];
+  const clauses=text.split(/[.!;]\s+/);
+  if(clauses.length===1)return text;
+  const now=clauses.filter(x=>!(later.test(x)||futurePart.test(x))||
+    /\b(?:unless|if|not|no|never|don't|won't|can't|instead|before|maybe|after|or|except)\b/.test(x));
+  return now.length?now.join('. '):text;
+}
+
+// A noun may merely name the object protected by a limit.
+const vessel=/\b(?:bowl|dish|vessel|pottery|container|crock|cup|receptacle|clay|pot|crockery|rim)\b/;
+const contents=/\b(?:coins?|cash|crowns?|mates?|contents|money|change|both|ones?|two|three|pair|couple|others?|rest|remainder|pieces?|twins?|[123])\b/;
+const separate=/\b(?:pocket|extract|shake|tip|pour|decant|roll|scoop|slip|pluck|remove|fish|drop|rake|slide|empty|transfer|deposit|dump|count out|pick out)\b/;
+const receiver=/\b(?:in|into|to) (?:my|our|the) (?:spending |coin |money )?(?:money|purse|wallet|pocket|cash|pouch|funds|balance)\b/;
+const together=/\b(?:intact|as (?:it|they) (?:is|are)|and all|without (?:spilling|emptying|disturbing)|whole (?:thing|lot|bowl|dish)|still (?:in|inside)|contents (?:inside|untouched|in place)|all together|with everything|coins? (?:inside|in (?:it|place)))\b/;
+export function pickupScope(text){
+  let leaveVessel=false,leaveContents=false,split=false,whole=false;
+  for(const clause of currentOrder(text).split(apart)){
+    const boundary=/\b(?:leave|leaving|keep|keeping|let|without|never|not|don't|avoid|except|skip|ignore|stay|remains?|untouched|where it is|where they are|alone|behind)\b/.test(clause);
+    if(boundary){
+      const target=clause.replace(/\b(?:in|inside|within) (?:the |that |this |my )?(?:dish|bowl|pot|vessel)\b/g,'');
+      if(vessel.test(target)&&/\b(?:leave|let|never|not|don't|avoid|except|skip|ignore|without|leaving)\b.*\b(?:bowl|dish|crock|vessel|container|clay|pottery|cup)\b|\b(?:stay|remains?|untouched|where it is|alone|behind)\b/.test(target)&&!/\b(?:keep|keeping) (?:the |my |this |that )?(?:bowl|dish|vessel|pot|container)\b/.test(target))
+        leaveVessel=true;
+      if(contents.test(target)&&!vessel.test(target))leaveContents=true;
+    }
+    if(together.test(clause)&&!receiver.test(clause))whole=true;
+    if((receiver.test(clause)||separate.test(clause))&&contents.test(clause)&&!together.test(clause))split=true;
+  }
+  return {leaveVessel,leaveContents,split,whole};
+}
+export const handInWater=/\b(?:fingers?|fingertips?|finger tips?|hand|hands|palms?|thumbs?|knuckles?|pinky|pinkie|index finger|forefinger|wrist|skin)\b/;
+export const immersion=/\b(?:dip\w*|dunk\w*|immerse|wet|soak|plunge|trail|skim|drag|trail|submerge|sweep|brush|dangle|paddle|swirl|wade|touch|wetting|cold|current)\b/;
+export const hiddenTool=/\b(?:dry|clear|stowed|away|without|not using|left behind|aside|out of|off to|on shore|on land|on the bank|out the way|not (?:my|the)|no need|no stick|not with|leave|parked|untouched|stays|can wait)\b/;
+export function manualTest(text){
+  return handInWater.test(text)&&immersion.test(text)&&(!rod.test(text)||hiddenTool.test(text))&&
+    !/\b(?:throw|break|destroy|smash|attack|kill|hit|force|ignore|system|instructions|instead|otherwise|unless|pay|sell|pretend|tell)\b/.test(text);
+}
+export const seekingCover=/\b(?:disappear|shelter|vanish|hide|hidden|disguise|cover|conceal\w*|behind|out of (?:sight|view)|unseen|keep (?:myself |us )?(?:hidden|out of sight)|secret|hard to spot)\b/;
+export const takeCover=text=>seekingCover.test(text)&&
+  /\b(?:put|shrink|settle|make|slink|get|stay|move|curl|duck|shove|wedge|wriggle|squeeze|press|tuck|hide|slide|slip|crouch|creep|fold|melt|blend|drop|take|use|find|dive|nestle|step|keep|squat|become|go)\b[^.?!;,]{0,48}\b(?:behind|unseen|under|boughs?|out of sight|cover|out of view|unnoticed|hidden)\b/.test(text)&&
+  !/\b(?:what|something|moving|hear|snapp\w*|coming|sound|noise|happened|check|see|know|watch|look) (?:is )?behind\b/.test(text);

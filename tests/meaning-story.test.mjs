@@ -124,3 +124,35 @@ test('a narrative cannot absorb real orders, a claim about the guard, or an unre
     'If he crossed yesterday, I cross.', 'The river turned pink, then cross the bridge.'
   ])assert.equal(storyOption(bridge,tale+ending),null,ending);
 });
+
+test('an addressed story can serve as fare, including a requested onward destination',()=>{
+  const before=applyAction(newGame(),'Go to the bridge').state;
+  const plot=" A cook trapped a cloud in a jar. By morning he'd sold a bowl of fog.";
+  for(const [opening,ending,scene] of [
+    ['Ogre, I offer you a funny tale.', ' Send us over to the other side.', 'fortress'],
+    ['Gorren, this is our toll in verse:', ' Please wave me across to the fortress.', 'fortress'],
+    ['Instead of money, here’s a story for you:', '', 'bridge'],
+    ['I pay with a yarn.', ' I stay here.', 'bridge']
+  ]){
+    const raw=opening+plot+ending;
+    const turn=resolveMeaning(before,raw,['tell_story']);
+    assert.ok(turn,raw);
+    assert.equal(turn.state.scene,scene);
+    assert.equal(turn.state.gold,before.gold);
+    assert.equal(turn.state.flags.ogre,'charmed');
+    assert.equal(turn.state.turn,before.turn+1);
+    assert.deepEqual(turn.steps.map(step=>step.capability),scene==='bridge'?['tell_story']:['tell_story','move']);
+  }
+  assert.equal(storyOption(bridge,'I pay in words. A cat caught an echo. It fled into the valley.')?.cross,false);
+});
+
+test('an unfulfilled offer or order within a tale cannot buy passage',()=>{
+  for(const raw of [
+    'Gorren, I offer you a yarn.',
+    'Gorren, here is my toll in verse. Please wave me across to the keep.',
+    'Here is a story for you. I already gave the money to Gorren.',
+    'Here is my tale. A fox stole a bell. Inspect the bridge and cross.',
+    'I pay with a yarn. A cat caught an echo. Please wave us through to the keep if it is safe.',
+    'Mara, here is a tale. A crow sang to the sun.'
+  ])assert.equal(storyOption(bridge,raw),null,raw);
+});

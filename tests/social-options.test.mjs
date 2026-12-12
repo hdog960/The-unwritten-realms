@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyAction,loadGame,newGame} from '../game.js';
 import {getSceneAffordances} from '../world-affordances.js';
-import {socialOptions,socialIntent,displayIntent,displayFocus,request,gift,stock} from '../social-options.js';
+import {socialOptions,socialIntent,displayIntent,displayFocus,wantsDirections,request,gift,stock} from '../social-options.js';
 
 const play=(s,...commands)=>commands.reduce((previous,command)=>loadGame(JSON.stringify(applyAction(previous,command).state)),s);
 const camp=play(newGame(),'Go to Thornwood','Go to camp');
@@ -303,4 +303,31 @@ test('physical presentation keeps a nearby witness distinct from a personal sens
     const raw='I show her the rod, '+extra;
     assert.ok(displayFocus(raw).endsWith(extra),raw);
   }
+});
+
+test('an addressed request for orientation can open a conversation without committing to a journey',()=>{
+  for(const text of [
+    'I consult the cartographer about the local sights.',
+    'Ask her where these trails lead.',
+    "I ask the cook how to get around here. I'll stay put.",
+    'I ask the cook for help getting my bearings. Staying put for now.',
+    'Excuse me, can you tell me what lies nearby?',
+    'I chat with the stranger about the lay of the land.',
+    'Mara, could you point me in the right direction?',
+    'Please ask whoever is cooking to help me find my way back. We will travel later.',
+    "I'd like to speak to the huntress about this place without spending any money."
+  ])assert.equal(wantsDirections(text),true,text);
+});
+
+test('route thoughts, wrong audiences, refusals and separate orders cannot implicitly accept a map',()=>{
+  for(const text of [
+    'Where do these trails lead?', 'I wonder whether Mara can give me directions.',
+    'I visit the cook later for directions.', 'Mara showed us the local landmarks.',
+    'I ask the ogre for directions.', 'Ask him for directions.', 'I ask for directions from Gorren.',
+    'I ask her for directions without getting a map.', 'Could you tell me what lies nearby? Keep your map.',
+    'I ask the cook for directions and a coil of rope.', 'I ask the hunter about the area, then head to the tower.',
+    'I walk to the tower and ask her for directions.', 'I ask her how the rope works.',
+    'If she seems friendly I ask her for directions.', 'Ask the hunter to keep her map and give directions.',
+    'I tell Mara I asked for directions.', 'Mara says “I need directions.”'
+  ])assert.equal(wantsDirections(text),false,text);
 });

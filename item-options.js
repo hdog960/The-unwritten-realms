@@ -1,11 +1,12 @@
 // The model selects a currently available action, never a quantity, a
 // destination inventory, a tool, or an award of its own. All material changes
 // still go through the world's handlers when the chosen command is replayed.
+import {handInWater,immersion} from './meaning-language.js';
 import {remaining,crowns} from './region-rules.js';
 
 const bowl=/\b(?:bowl|dish|vessel|container|crock|cup|pottery|clay|crockery|earthenware|crockpot|ceramic|pot|thing)\b/i;
-const art=/\b(?:etch(?:ing|ings|ed)?|rim|lip|picture|drawing|image|design|engraving|markings?|pattern|carving|sketch|motif|illustration|grime|silt|decoration|inscription|illustration|relief|etch\w*|figures?)\b/i;
-const coins=/\b(?:coins?|crowns?|money|pouch|wallet|loot|metal|cash|change|contents|treasure|currency|pieces?|purse|pocket|pair|couple|both|those|them|these|others?|rest|last|remaining|additional)\b/i;
+const art=/\b(?:etch(?:ing|ings|ed)?|rim|lip|picture|drawing|image|design|engraving|markings?|pattern|carving|sketch|motif|illustration|grime|silt|decoration|inscription|relief|figures?)\b/i;
+const coins=/\b(?:coins?|crowns?|money|pouch|wallet|loot|metal|mates?|twins?|remainder|cash|change|contents|treasure|currency|pieces?|purse|pocket|pair|couple|both|those|them|these|others?|rest|last|remaining|additional)\b/i;
 const charm=/\b(?:charm|silver|moon|jewel\w*|locket|bauble|ornament|token|accessory|medallion|trinket|talisman|relic|pendant|amulet|treasure|keepsake|necklace)\b/i;
 const branch=/\b(?:branch|ash|stick|wood|bough|limb|pole|rod|staff|wooden|walking aid|walking stick|sapling|baton|twig|cane|timber)\b/i;
 const lantern=/\b(?:lantern|lamp|wick|blaze|signal(?:ing|ling)?|flame|beacon|light|flash|flame|torch|wick|lighthouse|fire)\b/i;
@@ -93,9 +94,12 @@ export function itemOptions(s,entities,raw,hints={}){
     const impliedSurface=/\b(?:dip|dipping|trail|wet|submerge|immerse|dangle)\b.*\b(?:finger\w*|hands?|palm)\b|\b(?:fingers?|fingertips?|hands?|palm)\b.*\b(?:wet|in|through|under|across)\b/i;
     const touch=among?anchor(target,reeds,/\b(?:it|them|these|those|this|that)\b/i):anchor(target,either(surface,impliedSurface));
     const repeatHand=hints.method==='touch'&&(!among||namedSite==='reeds');
-    if((relevant(touch)||repeatHand)&&(!namedSite||namedSite===noun))
+    const manual=raw&&handInWater.test(raw.toLowerCase())&&immersion.test(raw.toLowerCase())&&
+      /\b(?:dip\w*|plunge|dunk|immerse|submerge|trail|sweep|dangle)\b[^.!?;]*\b(?:in|into|through|under|across|wet|current)\b/i.test(raw)&&
+      !/\b(?:mud|dirt|sand|stew|pot|bowl|bag|pocket|blood|pack)\b/i.test(raw);
+    if((relevant(touch)||repeatHand||manual&&!among)&&(!namedSite||namedSite===noun))
       add('touch_'+noun,'feel water surface with fingers '+(among?'among reeds':'at edge'),'touch',
-        'Dip my fingers in the water'+(among?' among the reeds':''),['probe '+target],touch,{method:'hand'});
+        'Dip my fingers in the water'+(among?' among the reeds':''),['probe '+target],manual?either(touch,handInWater):touch,{method:'hand'});
     if(hasBranch&&(!among||relevant(reeds))){
       const match=among?reeds:either(water,branch);
       add('sound_'+noun,'use stick '+site+' to probe depth','probe','Sound the '+noun+' with my branch',['probe '+target],match);

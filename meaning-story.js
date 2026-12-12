@@ -25,7 +25,19 @@ function personalEpisode(content){
 }
 
 const fareIntro=/^(?:(?:as|for) (?:(?:my|our|the) )?(?:fare|fee|toll|payment|passage|crossing)|instead of (?:coins|crowns|paying|money))[:,]? /;
-const narrated=new RegExp(subject.source+'(?:'+past.source+'|(?:was|were|had|did|lit|rose|set|spoke|slept|woke|vanished)\\b)');
+const address=/^(?:gorren|(?:hey |dear )?(?:ogre|tollkeeper|bridge guard|gatekeeper))[,!:] /;
+const presenting=/^(?:here(?:'s| is)|this is|i've got|i have|i offer(?: you)?|take) (.+)$/;
+const spokenFare=/^(?:(?:my|our|the) )?(?:fare|toll|payment|fee) in (?:words|kind|stories|verse|rhyme|a (?:tale|story|song))$/;
+// A promise to provide a story or a greeting alone does not satisfy the toll.
+// A presentation (rather than a verb of telling) needs the actual narrative.
+function presentsTale(intro){
+  if(/^(?:(?:i|we)(?:'ll)? )?pay(?: you)? (?:in (?:words|stories|verse)|with a (?:tale|story|yarn))$/.test(intro))return true;
+  const opening=presenting.exec(intro);
+  if(!opening)return false;
+  const noun=opening[1].replace(/ (?:for you|for (?:the |my |our )?(?:crossing|toll|passage)|instead of (?:gold|coins|crowns))$/,'');
+  return spokenFare.test(noun)||named.exec(noun)?.[0]===noun;
+}
+const narrated=new RegExp(subject.source+'(?:'+past.source+'|(?:was|were|had|did|became|began|blew|burnt|dug|fed|fled|forgot|froze|knew|left|lit|put|read|rose|said|sent|set|shone|showed|spoke|slept|spent|stood|told|taught|thought|threw|woke|wrote)\\b)');
 // Only a named tale introduces a separate narrative. Keep every sentence
 // in the third-person past. A player instruction needs its own parse.
 function plot(sentence){
@@ -35,8 +47,10 @@ function plot(sentence){
 }
 
 function tellsStory(clause){
+  clause=clause.replace(address,'');
   const offer=asFare.test(clause)||fareIntro.test(clause);
   const [intro,...body]=clause.replace(fareIntro,'').replace(asFare,'').split(/[.!:;] /);
+  if(body.length&&presentsTale(intro))return body.every(plot);
   const match=telling.exec(intro);
   if(!match)return false;
   const tale=match[3].replace(recipient,''),title=named.exec(tale);
@@ -59,7 +73,7 @@ const destination=/(?: (?:to|towards?|into) (?:the )?(?:ashen keep|keep|fortress
 const inverted='(?:off )?'+across.source+' (?:i|we) (?:go|walk|stride|step|head)';
 const move='(?:'+cross.source+'|'+depart.source+across.source+'|'+inverted+')'+destination.source;
 const journey=new RegExp('^(?:'+acceptance.source+',? (?:then )?'+move+'|'+move+'(?: '+acceptance.source+')?)$');
-const requestPassage=/^(?:please )?(?:let|send|wave|see) (?:me|us) (?:across|through|over|past)(?: (?:the |this )?(?:bridge|span))? (?:on|for|in exchange for) (?:that|this|my|our)(?: one| (?:story|tale|yarn|fable))?$/;
+const requestPassage=/^(?:please )?(?:let|send|wave|see) (?:me|us) (?:across|through|over|past)(?: (?:the |this )?(?:bridge|span))? (?:(?:on|for|in exchange for) (?:that|this|my|our)(?: one| (?:story|tale|yarn|fable))?|(?:to|into) (?:the )?(?:ashen keep|keep|fortress|far side|other side))$/;
 const stay=/^(?:but )?(?:i |we )?(?:(?:do not|don't|won't) cross(?: the bridge)?|(?:stay|wait|remain) (?:here|put|on this side))$/;
 const noSpend=/(?:[,.;!] | )(?:(?:with )?(?:(?:my|our) )?(?:purse(?: ?strings)? (?:shut|closed|tight|tied)|(?:gold|crowns|coins|money) (?:safe|untouched|intact))|without (?:paying|spending)(?: (?:a (?:crown|coin)|anything|any (?:gold|coins|crowns)))?)$/;
 
