@@ -37,6 +37,8 @@ const manner=/^(?:(?:gently|carefully|cautiously|slowly|quietly|just) ){1,2}/;
 function observation(text){
   const check=/^(?:probe|sound|gauge|measure|test|check|feel|explore|plumb)(?: for)? (.+)$/.exec(text);
   if(!check)return null;
+  const bottom=/^(?:the )?bottom (?:of|by|near|in|under|beside) (.+)$/.exec(check[1]);
+  if(bottom)return {place:bottom[1],depth:true};
   const depth=/^(?:how deep (.+?) (?:is|goes)|(?:the )?depth(?:s)? (?:of|in) (.+))$/.exec(check[1]);
   return {place:depth?.[1]||depth?.[2]||check[1],depth:!!depth||/^(?:probe|sound|plumb|measure) |\b(?:bottom|depths?)\b/.test(text)};
 }

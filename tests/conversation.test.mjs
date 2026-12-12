@@ -158,3 +158,56 @@ test('a second showing refreshes the subject across a save even when the witness
   assert.deepEqual(result.state.memory.testimony,s.memory.testimony);
   assert.deepEqual(loadGame(JSON.stringify(result.state)),result.state);
 });
+
+test('a watchful hunter explains her motive, including unfamiliar direct and indirect requests',()=>{
+  const met=travel(camp(),'Talk to Mara');
+  for(const raw of ['Mara, what keeps you watching that tower?', 'Why are you staring at the watchtower?',
+    'I ask her what she hopes to see at Starwatch.', 'Mara, what are you looking for at the old keep?',
+    'I ask the hunter what keeps her watching the distant tower.', 'Mara, could you tell me what draws your eye to Starwatch?']){
+    const reply=applyAction(met,raw);
+    assert.match(reply.outcome,/Mara.*keep.*answer/i,raw);
+    assert.equal(reply.intent.kind,'question');
+    assert.equal(reply.event.speech[0].text,raw);
+    assert.deepEqual(materialSnapshot(reply.state),materialSnapshot(met));
+    assert.deepEqual(reply.state.memory.commitments,[]);
+  }
+  for(const raw of ['I ask Mara for a map.', 'Mara, could you spare a coil of rope for the road?',
+    'What keeps you watching the tower? I light the signal.','Mara, what are you watching for at the bridge?',
+    'What keeps you watching that tower while I take your map?'])assert.equal(answerConversation(met,raw),null,raw);
+});
+
+test('asking the bridge keeper for his price cannot pay or travel',()=>{
+  const s=bridge();
+  for(const raw of ['Gorren, how much are you asking to let me through?', 'What do you charge for passage?',
+    'How much to cross the bridge?', 'Ask him what he wants to let us pass.',
+    'How many crowns do you want to let me through?', 'What is your price?', 'What would you charge to let me pass?']){
+    const reply=applyAction(s,raw);
+    assert.match(reply.outcome,/three crowns.*story/i,raw);
+    assert.equal(reply.intent.kind,'question');
+    assert.deepEqual(reply.event.speech[0].audience,['ogre']);
+    assert.deepEqual(materialSnapshot(reply.state),materialSnapshot(s));
+    assert.equal(reply.executedSteps,0);
+  }
+  for(const raw of ['I give Gorren one crown toward the toll, then ask what I still owe.',
+    'How much are you asking for my sword?', 'How much would I have left after paying the toll?',
+    'Mara, how much are you asking for passage?', 'Gorren, how much do I owe Mara?',
+    'I ask what I owe and hand him three coins.'])assert.equal(answerConversation(s,raw),null,raw);
+});
+
+test('failure, payment and waiver give distinct receipts and never infer credit from a claim',()=>{
+  const blocked=travel(bridge(),'Pay one crown','I tell Gorren I paid you already.');
+  assert.equal(blocked.gold,12);
+  for(const raw of ['Did I pay one crown?', 'Did you take my coin?', 'Did that crown count?', 'Did I give him a crown?'])
+    ask(blocked,raw,/no crown.*three crowns.*still due/i);
+  for(const raw of ['What do I still owe?', 'How much do I owe you?', 'I ask what I still owe.'])
+    ask(blocked,raw,/three crowns/i);
+  ask(blocked,'How much have I paid so far?',/not a coin/i);
+  const paid=travel(blocked,'Pay the toll');
+  assert.equal(paid.gold,9);
+  ask(paid,'Did I pay one crown?',/three crowns.*nothing left/i);
+  ask(paid,'How much do I owe?',/nothing.*already paid/i);
+  ask(paid,'Have I already paid?',/already paid three crowns/i);
+  const waived=bridge();
+  waived.flags.ogre='charmed';
+  ask(waived,'Do I still owe you anything?',/story.*nothing/i);
+});

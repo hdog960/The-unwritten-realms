@@ -86,7 +86,7 @@ export function landmarkReading(head,entities){
   if([trip[1],trip[3]].some(direction=>direction&&slope!==direction))
     return {reason:slope?'That trail leads '+slope+'. Which way do you want to go?':'The chapel is nearby. Do you mean to go inside?'};
   if(sound&&/silent|quiet|no longer|stopped|does not establish/i.test(cue.description)){
-    if(/^(?:follow|trace|track) |ringing|chiming|tolling|song|notes|sound|where /.test(head))
+    if(/^(?:follow|trace|track) |ringing|chiming|chimes?|tolling|song|notes|origin|source|sound|where /.test(head))
       return {reason:'You can’t pick out a bell to follow. Do you want to head for '+(cue.id==='valley.bell'?'the chapel':'the valley')+' anyway?'};
     return null;
   }

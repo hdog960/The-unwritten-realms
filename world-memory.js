@@ -240,7 +240,7 @@ export function recordWorldEvent(state,before,intent,action,outcome,options={}){
  }
  const attention=new Set(referenceTrail).size>1||
   referenceTrail.length&&previousReference!==null&&referenceTrail.at(-1)!==previousReference;
- if(!changes.length&&!speech&&!speechEntries.length&&!attention&&!options.renounce)return null;
+ if(!changes.length&&!speech&&!speechEntries.length&&!attention&&!options.observed&&!options.renounce)return null;
  const event={id:state.memory.nextId++,turn:state.turn,kind:speech?intent.kind:'world-change',
   scene:before.scene,action,outcome,
   entities:[...new Set([before.scene,after.scene,...(intent.targetIds||[]),...referenceTrail,...mentionedEntities(action),...(intent.audience||[]),

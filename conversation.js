@@ -58,25 +58,53 @@ function subject(words,previous){
   return subjects.find(([,pattern])=>pattern.test(noun))?.[0];
 }
 
+// Separate the price of a crossing, the amount still due and what actually
+// changed hands. Quoting an amount is never a handover or an installment.
+function tollQuestion(text){
+  const q=text.replace(/^(?:(?:i |we )?ask |(?:can|could|would) you tell me )/,'');
+  const base=q.replace(/ (?:for (?:the |this )?(?:toll|bridge|passage|crossing)|to (?:pass|cross|get across|get through|go across)(?: (?:the |this )?bridge)?|to let (?:me|us) (?:past|through|across|pass|cross))$/,'');
+  if(/^(?:what|how much(?: money)?|how many (?:coins|crowns)) (?:(?:do )?(?:i|we) (?:still )?owe(?: you| him| gorren| the ogre)?|is (?:still )?(?:due|owed|outstanding|left to pay))$/.test(base)||
+     /^(?:(?:do i|do we) (?:still )?owe (?:you |him |gorren )?anything|are we (?:square|even)|is (?:the |my )?(?:debt|toll) (?:paid|settled))$/.test(base))return 'due';
+  if(/^(?:(?:did (?:i|we) (?:already )?pay|have (?:i|we) (?:already )?paid|how much (?:did (?:i|we) pay|have (?:i|we) paid))(?: you| him| gorren| the ogre| the toll)?(?: yet| already| so far)?)$/.test(base))return 'receipt';
+  if(/^(?:(?:did (?:i|we) (?:pay|give|hand)|have (?:i|we) (?:paid|given|handed))(?: you| gorren| him| the ogre)?|did (?:you|he|gorren) (?:take|accept|count|keep|get)) (?:a|one|1|the|my|that) (?:coin|crown)(?: yet)?$/.test(base)||
+     /^did (?:a|one|1|the|my|that) (?:coin|crown) (?:count|go through)$/.test(base))return 'single';
+  if(/^(?:what|how much|how many (?:crowns|coins)) (?:are you (?:asking|charging)|(?:do|would|will) you (?:want|charge|ask|take|need)|(?:is he|he is) (?:asking|charging)|he (?:wants|charges|asks)|does (?:he|gorren) (?:want|ask|charge)|does it cost|will it cost(?: me)?|it costs|do (?:i|we) (?:need|have) to pay)$/.test(base)||
+     /^(?:how much is (?:the |your )?(?:toll|fee|crossing)|what(?:'s| is) (?:your |the )?(?:fee|price|toll|charge)|name your price)$/.test(base)||
+     base!==q&&/^(?:how much|how many (?:coins|crowns)|what do you want)$/.test(base))return 'price';
+  return null;
+}
+
+function watchMotive(text){
+  const lead=text.replace(/ (?:at |on |towards? )?(?:(?:the|this|that) )?(?:(?:old|distant|watch|starwatch) )?(?:tower|watchtower|keep|starwatch)$/,'');
+  if(lead===text)return /^(?:what (?:are you|is she) (?:watching|waiting|looking) for|why (?:keep|stand) watch)$/.test(text);
+  return /^(?:why (?:(?:do you|does she|you) (?:keep )?(?:watch|watching|keep watch|keep an eye|look|looking|stare|staring)|(?:are you|is she|she is|you're|she's) (?:still )?(?:watching|staring|looking|keeping watch|keeping an eye)|she (?:watches|keeps watching|keeps an eye)|watch)|what (?:draws|catches) (?:your|her) (?:eye|attention) (?:to|on)|what (?:keeps|has) (?:you|her) (?:watching|staring|looking|waiting|keeping watch)|what (?:are you|is she) (?:watching|looking|waiting) for|what (?:do you|does she) (?:hope|expect) to see|what she (?:hopes|expects) to see)$/.test(lead);
+}
+
 function question(raw,actor,previous){
   let text=raw.trim().toLowerCase().replace(/[’]/g,"'").replace(/\s+/g,' ').replace(/[?!.]+$/,'');
   const addressed=/^(?:(?:please )?(?:i |we )?(?:ask|question|ask of) )?(mara|gorren|the hunter|the ogre|her|him)(?:,? |: )(.+)$/.exec(text);
   if(addressed){
     if((actor==='mara')!==['mara','the hunter','her'].includes(addressed[1]))return null;
     text=addressed[2];
-  }else if(!previous&&!/^(?:(?:can|would|could) you |tell me |do you |why do you |did you |what do you |what are you )/.test(text))return null;
+  }
   // Full frames only. A quoted, hypothetical or compound turn belongs to the
   // general source compiler, even if it starts with a familiar question.
   if(/[,.!?;:"“”]|\b(?:then|and|but|unless|never|without|not|don't|instead|or)\b/.test(text))return null;
   if(actor==='mara'?/\b(?:he|him|his)\b/.test(text):/\b(?:she|her|hers)\b/.test(text))return null;
   if(!addressed&&/^(?:if|whether) /.test(text))return null;
+  if(actor==='gorren'){
+    const purpose=tollQuestion(text);
+    if(purpose)return {topic:'toll',purpose};
+  }
+  if(actor==='mara'&&watchMotive(text.replace(/^(?:(?:can|could|would) you )?tell me /,'')))return {topic:'signal',purpose:'why'};
+  if(!addressed&&!previous&&!/^(?:(?:can|would|could) you |tell me |do you |why do you |did you |what do you |what are you )/.test(text))return null;
   text=text.replace(/^(?:please |(?:could|can|would) you |to )/,'');
   if(/^(?:do you trust me|(?:whether|if) (?:she|he) trusts me|what do you think of me)$/.test(text))return {topic:'trust'};
   if(/^(?:do you believe me|(?:whether|if) (?:she|he) believes me|do you believe (?:it|that|what i (?:said|told you)))$/.test(text))return {topic:'claim'};
   if(/^(?:did i keep my (?:promise|word)|(?:have|did) i (?:kept|fulfilled|broken|break) my (?:promise|word)|do i still owe you anything)$/.test(text))return {topic:'pledge'};
   if(actor==='mara'&&/^(?:where (?:is|can i find) (?:the )?(?:tower|signal lantern|starwatch)|how (?:do|can) i (?:reach|get to|find) (?:the )?(?:tower|signal lantern|starwatch)|where (?:the )?(?:tower|signal lantern|starwatch) is)$/.test(text))
     return {topic:'signal',purpose:'directions'};
-  if(actor==='mara'&&/^(?:why (?:do you watch|are you watching|she watches|she is watching|you watch|watch) (?:the )?(?:tower|keep|starwatch)|why (?:do you|does she) (?:need|want) (?:me to light )?(?:the |a )?(?:signal |tower )?(?:light|lantern|signal)|what are you watching for)$/.test(text))
+  if(actor==='mara'&&/^(?:why (?:do you|does she) (?:need|want) (?:me to light )?(?:the |a )?(?:signal |tower )?(?:light|lantern|signal)|what are you watching for)$/.test(text))
     return {topic:'signal',purpose:'why'};
   if(actor==='mara'&&(/^(?:who (?:sent|gave|answered) the (?:light|signal)|did you see the (?:light|lantern|signal))$/.test(text)||
      previous==='signal'&&/^(?:did you see it|what did you see|who answered|who was it)$/.test(text)))
@@ -172,6 +200,19 @@ function reply(state,actor,topic,purpose,previous){
     if(purpose==='where'||purpose==='how'||again&&purpose!=='why')return '“Take the tracks uphill through the Thornwood,” Mara says. “Light the lantern at Starwatch. I can watch the keep from here.”';
     return 'Mara parts two pine branches. “From here I can see the tower and the keep together. If Starwatch shines, I want to see whether anyone answers.”';
   }
+  if(topic==='toll'&&!mara&&['price','receipt','single','due'].includes(purpose)){
+    const single=purpose==='single';
+    if(f.ogre==='paid')return single?
+      'Gorren holds up three fingers. “THREE CROWNS IN FULL. NOTHING LEFT TO PAY.”':
+      '“NOTHING MORE.” Gorren taps his purse. “YOU ALREADY PAID THREE CROWNS.”';
+    if(f.ogre==='waived')return 'Gorren shakes his head. “NO COINS CHANGED HANDS. I WAIVED THE TOLL. YOU OWE NOTHING.”';
+    if(f.ogre==='charmed')return '“NO COINS.” Gorren chuckles. “YOUR STORY SETTLED IT. YOU OWE NOTHING.”';
+    if(f.ogre==='evaded')return 'You slipped past Gorren without paying. No coins changed hands.';
+    if(single)return 'Gorren opens an empty hand. “I TOOK NO CROWN. ALL THREE CROWNS ARE STILL DUE.”';
+    if(purpose==='receipt')return '“NOT A COIN YET.” Gorren raises three fingers. “THREE CROWNS OR A GOOD STORY.”';
+    return pledged(state,'toll')?'“THREE CROWNS. YOU GAVE YOUR WORD.” Gorren waits.':
+      '“THREE CROWNS OR A GOOD STORY,” Gorren says. “THEN YOU CAN CROSS.”';
+  }
   if((topic==='toll'||topic==='story')&&!mara){
     if(f.ogre==='paid')return 'Gorren taps his purse. “THREE CROWNS. PAID. I DON’T CHARGE TWICE.”';
     if(f.ogre==='charmed')return '“YOUR STORY WAS ENOUGH.” Gorren is still chuckling.';
@@ -195,7 +236,7 @@ export function answerConversation(state,raw){
   // Suppress word-for-word repeats without making previous prose a source of
   // facts. A repeated question cannot manufacture an additional clue.
   const prior=state.memory.events.at(-1);
-  if(previous===frame.topic&&prior.interpretationSource==='conversation'&&prior.outcome===outcome){
+  if(frame.topic!=='toll'&&previous===frame.topic&&prior.interpretationSource==='conversation'&&prior.outcome===outcome){
     const limit=actor==='mara'?'Mara shakes her head. “That’s as much as I can tell you. What else is on your mind?”':
       'Gorren spreads his hands. “SAME ANSWER. GOT ANOTHER QUESTION?”';
     return {actor,topic:frame.topic,outcome:limit};

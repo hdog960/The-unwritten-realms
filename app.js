@@ -9,6 +9,7 @@ import {detectInterruptedAttempt,beginAttempt,updateAttempt,endAttempt,suspendAt
 import {buildInterpretationPrompt,parseInterpretation,interpretationFormat} from "./dm-context.js";
 import {commitSave} from "./save-store.js";
 import {createPCClient,discoverPCHost} from "./pc-client.js";
+import {witnessTask,inspectWitness,verifiedPassage} from "./witness-prose.js";
 import {buildNarrationComposition,inspectNarrationCompositionResponse} from "./dm-composition.js";
 import {interpretPCAction} from "./action-interpreter.js";
 import {interpretPCQuestions} from "./question-interpreter.js";
@@ -103,7 +104,7 @@ function render() {
     if(m.role==='narrator'&&m.text===m.canonical&&/^That operation names a different positive target from its original requested act\.$/.test(m.text))
       return textNode("div","entry narrator",playerClarification(state,state.history[index-1]?.text,m.text));
     const entry=textNode("div","entry "+m.role,m.text);
-    if(m.role==="narrator"&&m.canonical&&m.text!==m.canonical&&!m.text.startsWith(m.canonical+"\n\n")){
+    if(m.role==="narrator"&&m.canonical&&m.text!==m.canonical&&!m.text.startsWith(m.canonical+"\n\n")&&!verifiedPassage(m.canonical,m.text)){
       entry.append(textNode("div","confirmed-result","What happened: "+m.canonical));
     }
     return entry;
@@ -391,7 +392,9 @@ async function takeAction(raw,options={}) {
   }
   if(!commitState(result.state,{undo:true})){setBusy(false);return;}
   expectedState=result.state;
-  report(ready&&!result.recordedClarification?(hosted?'Waiting for PC…':'Waiting for device…'):
+  const directReply=hosted&&(result.event?.interpretationSource==='conversation'||result.sensory?.repeat||result.sensory?.question||
+    result.intent?.kind==='question'&&!result.executedSteps&&!result.pendingQuestions?.length&&!result.recordedClarification);
+  report(directReply?'Recorded answer':ready&&!result.recordedClarification?(hosted?'Waiting for PC…':'Waiting for device…'):
     model?'Clarification only':hosted&&!ready?'Game rules only · PC disconnected':'Game rules only');
   // The complete saved result is visible while the narrator works. PC narration
   // selects licensed current details; generated text never becomes a world fact.
@@ -401,15 +404,17 @@ async function takeAction(raw,options={}) {
   el("narrator-diagnostic").textContent = "";
   el("action").value = "";updateRequestHint();
   if(result.recordedClarification)setAIStatus('Your clarification is saved. You can choose a different approach.');
-  if (ready&&!result.recordedClarification) {
+  if(directReply)setAIStatus('Answer saved. No extra narration requested.');
+  if (ready&&!result.recordedClarification&&!directReply) {
     setAIStatus(pcInfo?"Your PC is narrating the consequences…":"Your device is narrating the consequences…");
     try {
       let checked;
       if(pcInfo){
-        const composition=buildNarrationComposition(result,sceneKnowledge(result.state),{version:2,opportunities:opportunities(result.state)});
+        const witness=witnessTask(result);
+        const composition=witness||buildNarrationComposition(result,sceneKnowledge(result.state),{version:2,opportunities:opportunities(result.state)});
         const response=await trackGeneration(composition.messages,composition.options);
         if(!isCurrent()){abandon();return;}
-        checked=inspectNarrationCompositionResponse(response,composition.context);
+        checked=witness?inspectWitness(response,witness):inspectNarrationCompositionResponse(response,composition.context);
       }else{
         let response;
         let sourceMessages=promptFor(result,{profileId:'smol360'});
@@ -437,7 +442,7 @@ async function takeAction(raw,options={}) {
             pcLead=playableLead(state,checked.lead);
             if(pcLead)roles.push('Suggested ✦');
           }
-          report(hosted?({sentence:'Composed a sentence',details:'Selected story details','follow-up':'Added a question',none:'No extra text'})[checked.contribution]:
+          report(hosted?({passage:'Wrote scene prose',sentence:'Composed a sentence',details:'Selected story details','follow-up':'Added a question',none:'No extra text'})[checked.contribution]:
             'On-device narration');
           setAIStatus(pcInfo
             ?checked.contribution==='none'

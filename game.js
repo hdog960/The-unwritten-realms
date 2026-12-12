@@ -10,8 +10,10 @@ import {resolveActionReference} from './action-references.js';
 import {validateActionRequest,validatePlanActionCoverage,compileTurnConstraints,validateTurnConstraints,normalizeSourcePlacement,resolveConsumptionRequest} from './action-contracts.js';
 import {bindActionSources} from './request-scope.js';
 import {MAX_REQUEST,pledged,objective,regionalMemory} from './campaign.js';
+import {phrasing,sightLine} from './action-phrasing.js';
 import {landmarkReading} from './scene-language.js';
 import {answerConversation} from './conversation.js';
+import {resolveSensoryEvidence} from './sensory-evidence.js';
 import {resolveFieldObservation} from './field-observation.js';
 import {BIBLE,carriedForm,knownExits,hasAlignment,routeStatus} from './world-bible.js';
 import {remaining,crowns,takeFromBowl,resolveRegionRequest,regionFrame,meetMara} from './region-rules.js';
@@ -1577,6 +1579,33 @@ function regionSequence(previous,raw,sources){
   return {state,action:raw,resolvedAction,outcome,previousScene:previous.scene,freeform:false,intent,event,steps,executedSteps:steps.length};
 }
 
+// Surface readings are complete, engine-authored paraphrases. Validate
+// their operations on a clone and check exact identities even if a handler
+// resolved a pronoun. Commit one turn under the original source. Never feed
+// a model proposal through this channel.
+function phrasedTurn(s,raw,reading){
+  const {command,operations}=reading;
+  const steps=operations.map(op=>{
+    const [capability,target]=op.split(' ');
+    return {capability,target};
+  });
+  const regional=steps.length===1&&['request','take'].includes(steps[0].capability)&&['valley.coins','camp.mara'].includes(steps[0].target);
+  const r=regional?applyAction(s,command,{literal:true}):applyActionPlan(s,command,{mode:'attempt',steps});
+  if(!r||r.freeform||r.recordedClarification||r.planRejected||!r.steps?.length||r.steps.length>steps.length)return null;
+  if(r.steps.some((done,i)=>done.capability!==steps[i].capability||(done.resolvedTarget||done.target)!==steps[i].target))return null;
+  if(r.steps.length<steps.length&&r.steps.at(-1).succeeded)return null;
+  const state=r.state;
+  const intent={kind:'region',normalized:normalizedInput(raw),targetIds:r.steps.map(step=>step.target)};
+  const resolvedAction=operations.slice(0,r.steps.length).join('; ');
+  state.memory=structuredClone(s.memory);
+  const performed=r.steps.map(step=>({...step,source:raw}));
+  const event=recordWorldEvent(state,materialSnapshot(s),intent,raw,r.outcome,{
+    resolvedAction,steps:performed,referenceTrail:r.event?.referenceTrail,interpretationSource:'grounded phrasing'});
+  state.history.at(-2).text=raw;
+  return {state,action:raw,outcome:r.outcome,previousScene:s.scene,freeform:false,intent,event,
+    resolvedAction,steps:performed,executedSteps:performed.length};
+}
+
 export function applyAction(previous,input,options={}){
   if(options.plan)return applyActionPlan(previous,input,options.plan,options);
   const raw=String(options.originalInput??input??'').trim();if(!raw)return null;
@@ -1584,6 +1613,41 @@ export function applyAction(previous,input,options={}){
   const s=loadGame(previous);if(!s)throw new Error('Invalid game state');
   if(!options.originalInput){
     const before=materialSnapshot(s);
+    const {entities}=getSceneAffordances(s);
+    if(!options.literal){
+      const head=raw.toLowerCase().replace(/’/g,"'").replace(/\s+/g,' ');
+      if(s.scene==='bridge'&&/^(?:i )?pay (?:gorren|the ogre|the toll)(?: (?:the )?(?:3|three) (?:crowns|coins))?[.,!] (?:actually,? )?(?:hold on,? |wait,? )?(?:don't|do not) pay (?:him|gorren|the ogre|the toll)(?: anything)?[.!]?$/.test(head)){
+        const outcome='You stop before a single crown changes hands. Your purse stays shut.';
+        s.turn++;s.history.push({role:'player',text:raw},{role:'narrator',text:outcome,canonical:outcome});s.history=s.history.slice(-60);
+        return {state:s,action:raw,outcome,previousScene:s.scene,freeform:false,intent:{kind:'cancelled',normalized:head},steps:[],executedSteps:0};
+      }
+      // An offer of less than the price is never authorization to
+      // substitute the full toll, even if accompanied by a balance question.
+      if(s.scene==='bridge'&&s.flags.ogre==='guarding'&&/^(?:i )?(?:give|hand|offer|pay) (?:gorren|the ogre|him) (?:one (?:crown|coin)|two (?:crowns|coins)) (?:toward|towards|as part of) (?:his |the )?toll(?:,? (?:then |and )(?:i )?ask (?:him )?(?:what|how much) i (?:still )?owe)?[.?!]?$/.test(head)){
+        const outcome='Gorren folds your fingers back over the money. “ALL AT ONCE, LITTLE ONE. THREE CROWNS, OR TELL ME A STORY.” You keep your coins. The whole toll is still due.';
+        const intent={kind:'region',targetIds:['bridge.ogre'],normalized:head};
+        const step={capability:'pay',target:'bridge.ogre',source:raw,succeeded:false,outcome};
+        s.turn++;s.history.push({role:'player',text:raw},{role:'narrator',text:outcome,canonical:outcome});s.history=s.history.slice(-60);
+        return {state:s,action:raw,outcome,previousScene:s.scene,freeform:false,intent,steps:[step],executedSteps:1};
+      }
+      const oath=/^you have my word,? (mara|gorren)[.,!] (?:i'll|i will) (.+)$/.exec(head);
+      if(oath&&entities.some(e=>e.id===(oath[1]==='mara'?'camp.mara':'bridge.ogre')&&e.visible)){
+        const audience=[oath[1]==='mara'?'mara':'ogre'],goal=objective({text:raw,audience});
+        if(goal){
+          const intent={kind:'promise',normalized:head,audience};
+          const outcome=resolveIntent(s,intent,raw);
+          s.turn++;
+          const event=recordWorldEvent(s,before,intent,raw,outcome,{speech:[{source:'s0',kind:'promise',audience,scene:s.scene,start:0,end:raw.length,text:raw}]});
+          s.history.push({role:'player',text:raw},{role:'narrator',text:outcome,canonical:outcome});s.history=s.history.slice(-60);
+          return {state:s,action:raw,outcome,previousScene:s.scene,freeform:false,intent,event,steps:[],executedSteps:0};
+        }
+      }
+      const reading=phrasing(s,raw,entities);
+      if(reading){
+        const result=phrasedTurn(s,raw,reading);
+        if(result)return result;
+      }
+    }
     const reply=answerConversation(s,raw);
     if(reply){
       const {outcome,actor,topic}=reply;
@@ -1598,9 +1662,24 @@ export function applyAction(previous,input,options={}){
       s.history=s.history.slice(-60);
       return {state:s,action:raw,resolvedAction,outcome,previousScene:s.scene,freeform:false,intent,event,steps:[],executedSteps:0};
     }
-    const {entities}=getSceneAffordances(s);
     const landmark=landmarkReading(directCommand(raw),entities);
     if(landmark?.reason)return recordClarification(s,raw,landmark.reason,null);
+    const sight=sightLine(s,raw);
+    const sensory=sight||resolveSensoryEvidence(s,raw,entities);
+    if(sight&&!sight.question)s.flags.focusId=sight.target;
+    if(sensory){
+      const {target,outcome,question}=sensory;
+      const intent={kind:question?'question':'region',question,targetIds:[target],normalized:normalizedInput(raw)};
+      const capability=/\b(?:listen|hear)\b/i.test(raw)?'listen':'observe';
+      const steps=question?[]:[{source:raw,capability,target,succeeded:true,outcome}];
+      const resolvedAction=(question?'ask':capability)+' '+target;
+      s.turn++;
+      const event=recordWorldEvent(s,before,intent,raw,outcome,{resolvedAction,interpretationSource:sight?'sight line':'sensory observation',
+        referenceTrail:question?[]:[target],observed:!question&&!sensory.repeat});
+      s.history.push({role:'player',text:raw},{role:'narrator',text:outcome,canonical:outcome});
+      s.history=s.history.slice(-60);
+      return {state:s,action:raw,resolvedAction,outcome,previousScene:s.scene,freeform:false,intent,event,steps,executedSteps:steps.length,sensory};
+    }
     const observation=resolveFieldObservation(s,raw,entities);
     if(observation){
       const {steps,outcome}=observation;

@@ -4,10 +4,11 @@ export const MAX_REQUEST=800;
 export function objective(note){
   if(note.audience.length!==1)return null;
   const words=note.text.toLowerCase().replace(/[’]/g,"'").trim()
+    .replace(/^you have my word,? (mara|gorren)[.,!] (?:i'll|i will) (.+?)(?: for you)?[.!]?$/,'i promise $1 to $2')
     .replace(/^(?:mara|gorren|the hunter|the ogre),\s*/,'')
     .replace(/^(?:i |we )?(?:promise|pledge|swear)(?: (?:to )?(?:mara|gorren|the hunter|the ogre|you))?[, ]+(?:that )?(?:i will |i'll |to )?/,'')
     .replace(/[.!;,\s]+$/,'').replace(/ (?:later|afterwards)$/,'');
-  if(note.audience[0]==='mara'&&/^(?:light|ignite|kindle) (?:the )?(?:(?:starwatch|tower|signal) )*(?:lantern|lamp|signal)(?: (?:at|in) (?:the )?(?:starwatch )?tower)?$/.test(words))return 'signal';
+  if(note.audience[0]==='mara'&&/^(?:light|ignite|kindle) (?:the )?(?:(?:starwatch|tower|signal) )*(?:lantern|lamp|signal)(?: (?:at|in) (?:the )?(?:(?:starwatch )?tower|starwatch))?$/.test(words))return 'signal';
   if(note.audience[0]==='ogre'&&/^pay(?: (?:you|him|gorren|the ogre))?(?: (?:the )?(?:toll|(?:three|3) (?:crowns|coins)))?$/.test(words))return 'toll';
   return null;
 }
