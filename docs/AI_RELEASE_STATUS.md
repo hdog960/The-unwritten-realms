@@ -1,5 +1,19 @@
 # AI development status — December 12, 2026 UTC
 
+## v0.12.7 development · Indirect requests
+
+[Runtime 2e8c419](https://github.com/hdog960/The-unwritten-realms/commit/2e8c4198ec3ea299e464cecd019d22af738d9bc6) · [Set 52, first submissions, failures and offline comparisons](ai-evidence/v0127-meaning.zip)
+
+**Both reviewers credited the same 11/24 on a fresh blind set.** Each found six wrong actions, with five in common. For example, the player asked to test the depth by the altar and the game inspected the stick. One scenario required 11 crowns after setup had left 10. The inscription was correctly read. Both reviewers marked this case blocked and kept it in the denominator. The rules-only comparison scored 0/24.
+
+The game now checks recent gifts and actual supplies before interpreting certain requests to Mara, answers linked inventory questions and protects the contents of a carried vessel. With actions supplied, all seven missed cases from set 51 had executable alternatives. None of those examples is blind anymore. All 731 earlier display-credited selections had unchanged acceptance, including 13 existing rejections. On the new set, reusing recorded responses showed that all 22 semantic calls had identical prompts and previews on v0.12.6 and v0.12.7. Those changes did not reach this wording. Two other turns used a separate planner.
+
+The original blind high remains 20/24. Across 21 subsequent sets on different builds, the best was 18/24 and both reviewers credited 317 of 504 turns. The only 24/24 was a familiar replay. **The blind goal remains open.**
+
+A single Qwen3.5 9B Q4_K_M cloud CPU slot served mobile Chromium. All 108 reloads matched. There were 26 calls including one repair, with no provider errors. Median turn time was 15.4 seconds and the maximum was 147.3 seconds. All 1,827 automated tests and five browser checks passed. The 97 built files matched. The 392 rules-only steps retained prior outcomes, including failures. No MSI or physical iPhone test or deployment occurred.
+
+Archive SHA-256 `4a605c075444b899c16b40c954c8f65597e5890da4a978d25199f76fbc64d85d`.
+
 ## v0.12.6 development · What the model gets to choose
 
 [Runtime 641cf4c](https://github.com/hdog960/The-unwritten-realms/commit/641cf4c2009333a06138b38e196a66809ace2469) · [Set 51, failures, raw calls and separate diagnostics](ai-evidence/v0126-meaning.zip)

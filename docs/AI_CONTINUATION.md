@@ -1,5 +1,9 @@
 # Unwritten Realms AI continuation — December 12, 2026 UTC
 
+## v0.12.7 · Reducing repeat inference
+
+Start from `2e8c419`. [Set 52](AI_RELEASE_STATUS.md) scored 11/24. All 52 sets and the contrast exercises are known. Compare candidate prompts and previews offline with verified-replay.mjs before spending time on another live test. Prioritize restoring missing action types and excluding unrelated observations. Use recorded responses for regression checks only. Verify setup balances before dispatch, keep the model serial and reserve a new independent author and fresh inference for any blind score.
+
 ## v0.12.6 · Separating proposals from execution
 
 Continue from runtime `641cf4c`. [Set 51](AI_RELEASE_STATUS.md) scored 17/24. All 51 sets and the wider selection diagnostic now count as known material. Keep the ground truth outside game prompts. Start with the diagnostic in EXTENSION4.md. Generate candidates from the state before filtering by phrasing, while retaining independent checks on method, ownership, order, quantity, source and duplicate acts. Measure newly reachable goals and regressions together. A plausible proposal is insufficient until it produces the right outcome through the game and survives reload. Keep the single inference slot and freeze before independent testing.
