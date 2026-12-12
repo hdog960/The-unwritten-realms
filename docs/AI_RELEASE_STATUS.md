@@ -1,5 +1,24 @@
 # AI development status — December 12, 2026 UTC
 
+## v0.12.2–3 development · Learning from retired turns
+
+[Runtime 3e927b3](https://github.com/hdog960/The-unwritten-realms/commit/3e927b3902021e8937b2bd7cb149c1cf0bf0b408) · [All five sets, including failures and audit scripts](ai-evidence/v0123-meaning.zip)
+
+**The 24/24 blind target remains open.** Two independent reviewers credited 82 of 120 first submissions across these builds.
+
+| Set | 40 | 41 | 42 | 43 | 44 |
+| --- | --- | --- | --- | --- | --- |
+| Complete out of 24 | 18 | 14 | 17 | 18 | 15 |
+| Build | 9b35521 | 28e683d | 9f4f985 | ae899e4 | 3e927b3 |
+
+The first three builds improved how an instruction refers to past observations, goals, balances and arrival actions. Set 43 introduced a small scene and word classifier trained on 659 retired examples through set 41. It suggests candidate IDs. The game checks what is currently possible, Qwen selects from the resulting options or declines, and the game verifies the effects. Qwen weights did not change. Reproduce the classifier with [learn.py](../scripts/ranker/learn.py). The training corpus stays out of the playable build.
+
+The first version admitted no new choices through the learned path on set 43. Set 44 extended it to social requests, repeated methods and travel. That path supplied one choice that succeeded. In set 44 the game still offered only the map when the player meant to show Mara the bowl. Eight other requests went unfulfilled. All 24 turns used inference. Of 23 semantic calls, 15 offered only one action plus declining. Median time was 14.5 seconds. Neither the older planner nor its retry solved the remaining turn.
+
+All 649 save checks matched across the five sets, with 126 calls to a single cloud CPU slot running Qwen3.5 9B Q4_K_M via llama.cpp and an Ollama test adapter. The last build passed 1,659 automated tests and five browser checks. All 392 previous rules-only comparisons matched, including old failures. The development work did not change the MSI or public Pages. Physical Safari and the expanded adventure gate remain unverified.
+
+The archive supplements the two older archives below. SHA-256 is `78f9708fdbeacceb460eba51d9d26a3438208f208fbf9efa6efed02911f923a5`.
+
 ## v0.12.1 development · Following the whole request
 
 [Runtime f8342a1](https://github.com/hdog960/The-unwritten-realms/commit/f8342a1c246451b444ce046aaaea4a4f5b54df97) · [First attempts, replay, grades and verification scripts](ai-evidence/v0121-meaning.zip)

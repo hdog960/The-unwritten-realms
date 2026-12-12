@@ -6,6 +6,10 @@ A free text RPG, independent of Mythwrought.
 
 [Play the public browser edition](https://hdog960.github.io/The-unwritten-realms/) · [Set up the PC development build](pc-host/README.md)
 
+## v0.12.3 development · Interpreting requests in context
+
+The paired game can use the same tool at a new location, remember a promise made just before asking for a favor, and distinguish the price of a crossing from an instruction to pay. A small local classifier now suggests actions for the game to check. [Blind results and remaining errors](docs/AI_RELEASE_STATUS.md) track how often it actually helps.
+
 ## v0.12.1 development · Following the whole request
 
 The paired game can follow two or three connected routes in one turn, check which objects are within reach, and distinguish money you picked up from the balance you can spend. [Blind playtest results and remaining problems](docs/AI_RELEASE_STATUS.md) cover the development branch.

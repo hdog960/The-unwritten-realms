@@ -1,5 +1,9 @@
 # Unwritten Realms AI continuation — December 12, 2026 UTC
 
+## v0.12.3 · Learned retrieval
+
+At `3e927b3` all [sets through 44](AI_RELEASE_STATUS.md) are known. Preserve the trainable classifier and separate first-attempt evidence. The next priority is grounding references in actual objects and methods when the player's wording implies a different target from the last one mentioned. Continue with a new independent set after freezing the next build. Leave prior MSI comparisons intact.
+
 ## v0.12.1 · Unfamiliar language
 
 Continue from `f8342a1` on PR #11. [Sets 32–39](AI_RELEASE_STATUS.md) and all earlier requests are known material. Preserve first submissions and the independent scoring standard. The next test must have new wording written after the next freeze. The known 24/24 replay did not pass the blind goal. No private or public installation was made.
