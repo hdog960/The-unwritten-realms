@@ -1,5 +1,36 @@
 # AI development status — December 12, 2026 UTC
 
+## v0.12.4–5 development · Checking the whole action
+
+[Runtime 4cac607](https://github.com/hdog960/The-unwritten-realms/commit/4cac607948186288d18788a914097a15ccb368c8) · [Six complete runs, first submissions, failures and audit scripts](ai-evidence/v0125-meaning.zip)
+
+**The latest independent test scored 15/24. The blind 24/24 target remains open.** Both reviewers agreed on 15 complete, five missed and four wrong. The game heard the bell instead of standing up and traveling, studied a bowl when asked to show it, pocketed coins meant to stay in a dish and added an unrequested inspection to a pickup. The last action wrote an unwanted journal clue. A saved action is consequential even when the prose sounds reasonable.
+
+| Set | 45 | 46 | 47 | 48 | 49 | 50 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Complete out of 24, both reviews | 12 | 17 | 16 | 15 | 15 | 15 |
+| Frozen build | fa7c024 | 7b0cdd3 | d4c5b50 | 0054aa9 | 0fffa14 | 4cac607 |
+| Median seconds | 15.2 | 16.4 | 15.5 | 15.9 | 15.3 | 13.0 |
+| Matched reloads, including setup | 121 | 115 | 111 | 110 | 123 | 117 |
+
+The six sets produced 90 jointly complete turns across 144 first submissions. All 90 used the semantic interpreter. The rules-only comparison earned zero complete turns. Five attempts used a bounded repair, with no joint full credit after repair. In total there were 134 semantic calls, nine initial planning calls, five repairs and three composition calls. E16 took 234.8 seconds. Local development tests shared CPU time during part of set 49. These cloud timings do not measure the MSI.
+
+Across all 19 fresh sets after the original 20/24 at set 31, the highest score was 18/24. The total was 289 of 456 submissions, with 47 marked wrong by at least one reviewer. Different sets ran on different builds. These totals describe the development history. The earlier 24/24 was a replay of known material. Only first attempts on a new set qualify for the blind goal.
+
+### What changed
+
+The interpreter checks a candidate against its subject, method, witness, source of money and time. It can validate two ordered clauses in their actual scenes and preserve the original words of a promise. Questions about receiving two gifts, passage after paying or learning the alignment versus sending the signal check recorded events. The game still restricts the choices before Qwen sees them. The classifier from set 43 and the Qwen weights stayed unchanged.
+
+In set 50 Qwen3.5 9B Q4_K_M ran once on every turn. There were no provider errors, retries or fallback calls. The median time was 13.0 seconds and the slowest was 19.2 seconds. Eighteen of 24 turns offered just one action plus declining. The game resolves the selected action and supplies the prose. This evaluates whole-turn fulfillment. It does not qualify imaginative narration.
+
+The open development exercise went from 31 to 48 executable plans out of 48 when given the proposed IDs. The new code rejected all 18 selected wrong proposals from the earlier challenge. See EXTENSION3.md in the archive. The contrast between previously studied failures and new failures is particularly instructive. Before seeing the content of set 49, we froze the build for set 50. It could execute supplied proposals for all 45 earlier misses in sets 44–48, and only one of nine misses in set 49. Those diagnostics award no new blind credit.
+
+### Verification and installation
+
+The last build passed 1,793 automated tests, the 500-example lesson check and five browser checks. The 392 rules-only comparison steps matched the earlier baseline including its failures. All 95 built files matched the frozen copy. Across the six sets, all 697 reloads matched. The model ran through llama.cpp and an Ollama adapter in mobile Chromium on one cloud CPU inference slot. Browser smoke tests include model doubles and stay separate from live results.
+
+Development only. The public edition stays on v0.7. The MSI and physical iPhone were inaccessible. The expanded-adventure gate, physical Safari behavior and private installation are outstanding. The archive supplements the earlier three. SHA-256 is `79678fe23dad4babeb3c46ddde999e053b47fee5b79ad249af6abd928b96a02d`.
+
 ## v0.12.2–3 development · Learning from retired turns
 
 [Runtime 3e927b3](https://github.com/hdog960/The-unwritten-realms/commit/3e927b3902021e8937b2bd7cb149c1cf0bf0b408) · [All five sets, including failures and audit scripts](ai-evidence/v0123-meaning.zip)

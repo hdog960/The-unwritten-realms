@@ -1,5 +1,9 @@
 # Unwritten Realms AI continuation — December 12, 2026 UTC
 
+## v0.12.5 · Incomplete action choices
+
+At `4cac607` the latest blind score is 15/24. [Sets through 50](AI_RELEASE_STATUS.md) and the associated practice and challenge prompts are now known. Keep their original grades. Prioritize preventing conflicting actions and giving the interpreter a complete set of grounded alternatives. In particular, a container may be carried without taking out its contents. A retained possession does not request its inspection. Check both action availability and unwanted effects on separately authored material before another blind set. Preserve the one-slot inference limit and prior MSI results.
+
 ## v0.12.3 · Learned retrieval
 
 At `3e927b3` all [sets through 44](AI_RELEASE_STATUS.md) are known. Preserve the trainable classifier and separate first-attempt evidence. The next priority is grounding references in actual objects and methods when the player's wording implies a different target from the last one mentioned. Continue with a new independent set after freezing the next build. Leave prior MSI comparisons intact.
