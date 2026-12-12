@@ -149,3 +149,89 @@ export function evidenceDisplay(s,raw,id){
   return parts.every(part=>custody(s,part,id,entities,display.addressed)||
     id==='show_cloak'&&/^(?:still |while )?wearing it$/.test(part))?id:null;
 }
+
+// The quotation may ask for an opinion, but cannot authorize a gesture.
+// Consume both spans independently and bind their references to the same
+// carried item. Never record a quoted assertion as an event or a promise.
+const address='(?:mara|hunter|cook|huntress)';
+const opening=new RegExp('^(?:hey,? )?'+address+'[,!:] ');
+const closing=new RegExp(', '+address+'(?=\\?$)');
+const attribution=/(?:i|we) (?:ask|say to) (?:mara|her|the (?:hunter|huntress|cook))/;
+const tag=new RegExp('^'+attribution.source+'$');
+const tagged=new RegExp('^'+attribution.source+'(?:, | as (?:i|we) )');
+const quotes=/^(?:(.+?) )?(?:"([^"“”]+\?)"|“([^"“”]+\?)”|['‘]([^"“”‘]+\?)')(?: (.+))?$/;
+function exchange(raw){
+  const match=quotes.exec(normalize(raw));
+  if(!match)return;
+  const question=(match[2]||match[3]||match[4]).trim();
+  const order=[];
+  for(const phrase of [match[1],match[5]]){
+    if(!phrase)continue;
+    const words=phrase.replace(/[.,:;!]+$/,'');
+    if(tag.test(words))continue;
+    const action=words.replace(tagged,'');
+    if(action!==words&&order.length)return;
+    order.push(action);
+  }
+  if(order.length!==1||/["“”‘?]/.test(order[0]))return;
+  const body=question.replace(opening,'').replace(closing,'');
+  return {body,action:order[0]};
+}
+
+const strength=/^(?:(?:(?:do )?you )?(?:think|reckon|suppose) (.+?)(?:'ll| will| would| can) |(?:will|would|can) (.+?) )(?:hold(?: up)?|last|stand up to use|do the job)\?$/;
+const sturdy=/^(?:is |(?:(?:do )?you )?(?:think|reckon|suppose) )(.+?)(?:'s| is)? (?:strong|sturdy|solid)(?: enough)?\?$/;
+const material=/^what(?:'s| is) (.+?) made (?:of|from)\?$/;
+const judgment=/^(?:what do you (?:think|make) of|how do you like) (.+?)\?$/;
+const invitation=/^(?:(?:can|could|would) you (?:take a look at|look at|inspect|examine)) (.+?)\?$/;
+const purposeOfDisplay=/ for (?:her|mara's|the (?:hunter|cook)'s) (?:inspection|appraisal|opinion|examination)$/;
+const clamped=/^(?:with )?(?:(?:my|our|both) )?(?:fingers|hands?|fist) (?:still |firmly |tightly )*(?:clamped|closed|wrapped|locked) (?:around|round|on) it$/;
+const placePrefix=/^((?:this|that|the|my|our) )(woodland|forest|thornwood|valley|marsh|chapel|camp) /;
+function namedExhibit(s,phrase,options){
+  const source=placePrefix.exec(phrase);
+  const item=reference(s,phrase.replace(placePrefix,'$1'),options);
+  if(!item)return;
+  if(source&&!findAt(s,source[2])?.items.has(item.item.slice('inventory.'.length)))return;
+  return item;
+}
+
+// These are opinions about visible gear, not a guarantee that a future
+// task will succeed. Other appraisals need their own supported answer.
+const acquiredFlags={show_branch:'branchFound',show_rope:'ropeGiven',show_bowl:'bowlTaken',
+  show_charm:'chapelRelic',show_map:'hunterMap'};
+const evaluations={
+  show_branch:'Mara sights along the branch. “Straight ash. I’d trust it as a walking stick.”',
+  show_rope:'Mara studies the coil in your hand. “Good hemp. Depends how much you hang from it.”'
+};
+export function witnessedExhibit(s,raw){
+  if(s?.scene!=='camp'||!s.flags||s.flags.ending||!Array.isArray(s.inventory)||!Array.isArray(s.memory?.events)||
+    typeof raw!=='string'||raw.length>MAX_REQUEST||!raw.includes('?'))return;
+  const pair=exchange(raw);
+  if(!pair)return;
+  const {action,body}=pair;
+  const load=strength.exec(body)||sturdy.exec(body),substance=material.exec(body);
+  const topic=load||substance||judgment.exec(body)||invitation.exec(body);
+  if(!topic)return;
+  const [first,...rest]=action.split(divide);
+  const motion=first.replace(lead,'');
+  if(/^brandish /.test(motion)&&!purposeOfDisplay.test(motion))return;
+  const gesture=motion.replace(/^brandish /,'hold up ').replace(/^holding /,'hold ')
+    .replace(/^raising /,'raise ').replace(/^showing /,'show ').replace(/^lifting /,'lift ')
+    .replace(purposeOfDisplay,' for her to inspect');
+  const show=presentation(gesture);
+  if(!show||show.inside||[show.viewer,show.observer].some(v=>author.test(v)))return;
+  const {entities}=getSceneAffordances(s);
+  const options=socialOptions(s,entities,'').filter(o=>o.kind==='show'&&o.ops[0]==='show camp.mara');
+  const item=namedExhibit(s,show.object,options);
+  if(!item||!rest.every(part=>clamped.test(part)||custody(s,part,item.id,entities,false)))return;
+  const subject=topic[1]||topic[2];
+  if(!/^(?:it|this|that|this one|that one)$/.test(subject)&&namedExhibit(s,subject,options)?.id!==item.id)return;
+  const info=BIBLE.equipment[item.item];
+  const site=info.provenance.split('.')[0];
+  if(!findAt(s,site)?.items.has(item.item.slice('inventory.'.length)))return;
+  if(!s.flags[acquiredFlags[item.id]])return;
+  if(!load&&!substance&&invitation.test(body))return item;
+  if(!Object.hasOwn(evaluations,item.id))return;
+  const displayReply=substance?
+    'Mara looks at your '+info.name.toLowerCase()+'. “That’s '+info.material+'.”':evaluations[item.id];
+  return {...item,displayReply};
+}

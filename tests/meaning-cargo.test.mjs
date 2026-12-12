@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,applyAction,loadGame} from '../game.js';
-import {carriedBalance,explicitAccounting} from '../meaning-cargo.js';
+import {carriedBalance,explicitAccounting,cargoConflict} from '../meaning-cargo.js';
+import {meaningTask,mayInterpret} from '../meaning-task.js';
 import {resolveMeaning} from '../meaning-runtime.js';
 import {meaningOptions} from '../meaning-options.js';
 import {remaining} from '../region-rules.js';
@@ -221,4 +222,76 @@ test('failed accounting cannot be retried as a simpler pickup',()=>{
     'Inspect my dish.', 'One last look at the bank.', 'Take one more.', 'I grabbed one. Read the map.',
     'Make it two in my wallet. Fish out one more, please.', 'I took one. Take the bowl and tell me my balance.'])
     assert.equal(explicitAccounting(one,raw),false,raw);
+});
+
+
+test('counts on a vessel describe cargo and never authorize a purse credit',()=>{
+  for(const [s,raw] of [
+    [two,'Two down, one remaining. Scoop up the entire bowl this time, final coin included as cargo.'],
+    [one,'One down. Two left. Hoist this dish, both crowns included.'],
+    [two,'Lift the little clay crock, last coin and all.'],
+    [two,'I will bring that vessel with the final crown riding inside.'],
+    [seen,'Pack the whole dish with all three old coins as cargo.'],
+    [seen,'Pick up the container, including all three coins.'],
+    [one,'Retrieve the cracked bowl with its two remaining crowns still inside.'],
+    [two,'The two I took stay with me. Carry the dish with the last one in tow.']
+  ]){
+    const before=structuredClone(s);
+    assert.equal(carriedBalance(s,raw)?.id,'take_bowl',raw);
+    assert.equal(mayInterpret(s,raw,applyAction(s,raw)),true,raw);
+    const task=meaningTask(s,raw);
+    assert.ok(task,raw);
+    const decode=acts=>task.decode({finishReason:'stop',text:JSON.stringify({acts})});
+    assert.deepEqual(Object.keys(JSON.parse(task.messages[1].content).choices),['take_bowl'],raw);
+    assert.deepEqual(decode(['take_bowl']),['take_bowl']);
+    for(const id of ['pocket_1','pocket_2','pocket_3']){
+      assert.equal(cargoConflict(s,raw,{id}),true,raw);
+      assert.equal(decode([id]),null);
+      assert.equal(resolveMeaning(s,raw,[id]),null);
+    }
+    assert.equal(cargoConflict(s,raw,{id:'take_bowl'}),false);
+    const r=resolveMeaning(s,raw,['take_bowl']);
+    assert.equal(r?.resolvedAction,'take valley.bowl',raw);
+    assert.deepEqual(s,before);
+    assert.equal(r.state.gold,s.gold);
+    assert.equal(remaining(r.state.flags),remaining(s.flags));
+    assert.deepEqual(r.state.inventory,[...s.inventory,'Cracked clay bowl']);
+    assert.deepEqual(loadGame(r.state),r.state);
+    assert.equal(carriedBalance(r.state,raw),undefined);
+  }
+});
+
+test('an unreachable vessel, false tally, unknown owner or extra order cannot reduce to a withdrawal',()=>{
+  const stale=play(two,'Look at the water');
+  const damaged=structuredClone(two);
+  damaged.memory.events.at(-1).changes.find(c=>c.field==='gold').after++;
+  for(const [s,text] of [
+    [two,'One down, one remaining. Take the bowl, final coin included as cargo.'],
+    [one,'One down, one remaining. Take the bowl, both coins included.'],
+    [stale,'Two down, one left. Take the bowl, last crown included.'],
+    [two,'Take the bowl with two coins inside.'],
+    [one,'Take that dish, final crown included.'],
+    [two,'Take the dish with two crowns as cargo.'],
+    [two,'Pick up her bowl with the last coin inside.'],
+    [one,'Take that dish with both crowns included. Then give one to her.'],
+    [two,'Count the last coin and lift the dish, coin included.'],
+    [two,'Grab the whole bowl with the final coin included if it is free.'],
+    [two,'I might hoist the vessel with one coin inside.'],
+    [two,'Could I take the bowl with the final coin included?'],
+    [away,'Take the bowl, two coins included.'],
+    [damaged,'Take the bowl, last coin included.'],
+    [play(two,'Go to the road'),'Take the bowl, last crown included.']
+  ]){
+    assert.ok(explicitAccounting(s,text),text);
+    assert.equal(carriedBalance(s,text),undefined,text);
+    for(const id of ['take_bowl','pocket_1','pocket_2','pocket_3'])
+      assert.equal(resolveMeaning(s,text,[id]),null,text);
+  }
+});
+
+test('validated withdrawal clauses remain distinct from later pickups and stationary cargo',()=>{
+  assert.equal(cargoConflict(seen,'Pocket one coin from the bowl.',{id:'pocket_1'}),false);
+  assert.equal(cargoConflict(seen,'One for my purse. The other two stay here, dish included.',{id:'pocket_1'}),false);
+  assert.equal(cargoConflict(seen,'Pocket one coin, then lift the bowl with the other two inside.',
+    {id:'pocket_1',count:1,clause:'Pocket one coin'}),false);
 });

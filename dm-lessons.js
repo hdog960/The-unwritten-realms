@@ -4,7 +4,7 @@
 import {terms,languageFeatures,topicScores} from './language-features.js';
 import {lessons,model} from './lesson-bank.js';
 
-export const DM_INSTRUCTIONS_VERSION='0.12.6';
+export const DM_INSTRUCTIONS_VERSION='0.12.7';
 const index=new Map();
 function exemplars(group){
   if(!index.has(group.topic)){

@@ -82,7 +82,8 @@ function separateSource(s,text){
 const handPayment=/^(?:please )?(?:(?:i|we)(?:'ll| will)? )?(?:count|tip|drop|place|put|press) (?:out )?(?:the |his )(?:(?:full|agreed) )?(?:toll|fare|fee|(?:price|cost) of (?:passage|crossing)) (?:into|onto) (his|gorren's|the (?:guard|ogre|tollkeeper)'s) (?:open |outstretched |waiting )?(?:palm|hands?)(?: for (?:me|us))?$/;
 const stays=/^(?:i|we) (?:want|need|would like) (?:a|another|one more) (?:moment|minute|second) (?:here|on this (?:bank|side)|where (?:i am|we are))(?: afterwards?| first)?$/;
 function payAndStay(s,text){
-  const parts=text.replace(/[.!]$/,'').split(/[,;.!] (?:so |and |then |but )?| (?:and then|and|then|but) /);
+  const local=text.replace(/\b(?:i'm|i am|we're|we are) (?:staying|waiting|remaining) (here|on this (?:bank|side)) for (?:a|one|another) (?:moment|minute|second)(?:,? though)?[.!]?$/,'stay $1');
+  const parts=local.replace(/[.!]$/,'').split(/[,;.!] (?:so |and |then |but )?| (?:and then|and|then|but) /);
   const declined=parts.length===3&&declinesStory.test(parts[0]);
   if(declined)parts.shift();
   if(parts.length!==2)return;
@@ -90,7 +91,7 @@ function payAndStay(s,text){
   const debit=hand?'hand the toll to '+(hand[1]==='his'?'him':hand[1].slice(0,-2)):parts[0].replace(walletPayment,'pay the toll ');
   const pause=stays.test(parts[1])?'stay here':parts[1].replace(/\bstay put (?=here\b|on |at )/,'stay ');
   if(!localPause.test(pause))return;
-  if(!declined&&debit===parts[0]&&pause===parts[1])return;
+  if(!declined&&local===text&&debit===parts[0]&&pause===parts[1])return;
   if(explicitToll(s,debit+'. '+pause)?.cross!==false)return;
   return {id:'pay_here',kind:'fare',fare:true,cross:false,ops:[],intoHand:!!hand,
     label:'Pay the full current toll to Gorren now and stay on this side'};
@@ -109,8 +110,22 @@ const assurance=/^(?:(?:gorren|sir|friend), )?(?:the|your|my|our) (?:(?:three|3)
 const afterQuote=new RegExp('^(?:i|we) (?:tell|say to) '+listener+
   ",? (?:though|although|even though|but) (?:of course )?(?:i|we) (?:haven't|have not|didn't|did not)[.!] "+
   "(?:that's|that is|it's|it is) (?:just )?a bluff[.,;!] (?:i'm|we're|i am|we are) keeping (?:my|our) (?:purse|wallet|pouch) (?:closed|shut)[.!]?$");
+// A restriction on money can follow any fully parsed noncash speech act.
+// Keep the original text for the ledger. It cannot authorize a payment.
+const retainMoney=/^(?:(?:(?:i|we)(?:'ll| will)? |i'm |we're )?(?:keep|keeping|leave|leaving) (?:my|our|the) (?:purse|wallet|pouch|money belt) (?:shut|closed|untouched)|(?:every (?:penny|coin|crown)|(?:all )?(?:my|our|the) (?:coins|crowns|money|cash)) (?:stays?|remains?) (?:(?:right )?here )?in (?:my|our) (?:pockets?|purse|wallet|pouch))$/;
+function withoutFunds(text){
+  const match=/[.!;] ([^.!;]+)[.!]?$/.exec(text);
+  return match&&retainMoney.test(match[1])?text.slice(0,match.index):text;
+}
+const disclaimer=/^(?:pure |just |only |a |just a |only a )?bluff[.!]?$/;
+const claimAddress=/^(?:(?:check|consult|look at) (?:your|the) (?:records|books|ledger|receipts), )?(?:(?:big (?:guy|fella|fellow)|keeper|guard|ogre|gorren|tollkeeper|sir|mate), )?/;
 function disputed(text){
   const quoted=/^(?:"([^"]+)"|“([^”]+)”) (.+)$/.exec(text);
+  if(quoted&&disclaimer.test(quoted[3])){
+    const claim=(quoted[1]||quoted[2]).replace(claimAddress,'')
+      .replace(/^(?:my|our|the|your) (?:fare|toll|fee|debt)'s /,p=>p.slice(0,-3)+' is ');
+    return assurance.test(claim)||alleged.test(claim);
+  }
   if(quoted&&afterQuote.test(quoted[3]))return /^(?:(?:i|we)(?:'ve| have)? (?:already )?paid (?:you|him|gorren)(?: already| before| earlier)?)[.!]?$/.test(quoted[1]||quoted[2]);
   const declared=bluff.test(text);
   if(!declared&&!tell.test(text))return false;
@@ -214,7 +229,12 @@ export function passageTerms(s,raw){
     !['landing','clear'].includes(s.flags.ogrePosition)||!Number.isSafeInteger(s.gold)||s.gold<0||s.gold>9999||
     typeof raw!=='string'||raw.length>MAX_REQUEST||routeStatus(s,'bridge','fortress')!=='guarded')return;
   const text=raw.toLowerCase().replace(/’/g,"'").replace(/\s+/g,' ').trim();
-  if(disputed(text)){
+  const speech=withoutFunds(text);
+  if(speech!==text){
+    const story=storyOption(s,speech)??performance(s,speech);
+    if(story&&!story.cross)return story;
+  }
+  if(disputed(text)||speech!==text&&disputed(speech)){
     const answer=answerConversation(s,'Gorren, did I pay the toll?')?.outcome;
     if(answer)return {id:'ask_toll',kind:'query',ops:[],label:'Challenge the toll with a bluff and hear Gorren’s reply',answer};
   }

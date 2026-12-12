@@ -1,3 +1,4 @@
+import {scopedOffers} from './meaning-offers.js';
 import {rolePair} from './meaning-roles.js';
 import {authorizedNow,conflictsWithRole} from './meaning-permission.js';
 import {personalQuestion} from './meaning-personal.js';
@@ -40,6 +41,8 @@ export function mayInterpret(s,raw,direct){
   const text=activeText(normalize(raw)),kind=direct.intent?.kind;
   // A bounded invitation or request may look like testimony to the
   // generic statement parser. Resolve the actual audience before saving.
+  const offers=scopedOffers(s,raw);
+  if(offers?.length&&(offers[0].kind==='show'||!direct.executedSteps||direct.freeform))return true;
   if(localExchange(s,raw)||priceInquiry(s,raw)||localSequence(s,raw))return true;
   if(direct.freeform&&(discoursePlan(s,raw)||splitHolding(s,raw)||orderedIntent(s,raw)||rolePair(s,raw)))return true;
   if((direct.executedSteps||direct.steps?.length)&&!direct.freeform)return false;
@@ -284,6 +287,8 @@ export function planForTurn(s,raw){
 }
 
 function sourcePlan(s,raw){
+  const offers=scopedOffers(s,raw);
+  if(offers)return {action:raw,report:null,options:offers};
   if(boundedIntent(s,raw)||personalQuestion(s,raw)||passageTerms(s,raw))return {action:raw,report:null,options:meaningOptions(s,raw)};
   const pair=localSequence(s,raw);
   if(pair)return pair;

@@ -66,11 +66,11 @@ export function resolveMeaning(s,raw,acts){
       const item=state.inventory.find(name=>'inventory.'+inventoryDefinition(name)?.id===available.item);
       if(!item)return null;
       const witness=turn.steps[0].target==='camp.mara'?'Mara':'Gorren';
-      if(!turn.outcome.toLowerCase().includes(available.id.slice(5))||/^Mara points to the tower/.test(turn.outcome))
+      if(!available.displayReply&&(!turn.outcome.toLowerCase().includes(available.id.slice(5))||/^Mara points to the tower/.test(turn.outcome)))
         lines.push('You hold up your '+item.toLowerCase()+' for '+witness+' to see.');
     }
     const detail=observationDetail(state,turn.state,available);
-    const account=available.onDiscovery?turn.outcome.replace(/ You leave the money where it lies\.$/,''):turn.outcome;
+    const account=available.kind==='show'&&available.displayReply?available.displayReply:available.onDiscovery?turn.outcome.replace(/ You leave the money where it lies\.$/,''):turn.outcome;
     lines.push(detail?account+' '+detail:account);
     steps.push(...turn.steps.map(z=>({...z,source:raw})));
     trail.push(...(turn.event?.referenceTrail??[]));

@@ -1,3 +1,4 @@
+import {scopedOffers} from './meaning-offers.js';
 import {evidenceDisplay,qualifiedDisplay} from './meaning-display.js';
 import {localQuestion} from './meaning-recall.js';
 import {pairedCheck} from './meaning-check.js';
@@ -530,6 +531,8 @@ export function boundedIntent(s,raw){
 }
 
 export function meaningOptions(s,raw){
+  const offers=scopedOffers(s,raw);
+  if(offers)return offers;
   const bound=boundedIntent(s,raw);
   if(bound)return [{...bound,contextBound:true,validatedRequest:true}];
   if(explicitAccounting(s,raw))return [];

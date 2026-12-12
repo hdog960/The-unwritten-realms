@@ -102,6 +102,49 @@ function cargoClaim(part){
     !!still&&(still[2]==='ride'||bank.test(still[3]));
 }
 
+// A named container can be the direct object of a pickup. A quantity
+// describing its load is evidence about the world, never a withdrawal.
+const pickup='(?:take|pick up|scoop up|gather up|bring|lift|hoist|grab|collect|pack|haul|carry|retrieve)';
+const object='(?:(?:the|that|this) )?(?:(?:whole|entire|full) )?'+vessel;
+const carrying=new RegExp('\\b'+pickup+" (?:(?:his|her|your|their|our|my|[a-z]+'s) )?"+object+'(?=[ ,;.!?—–]|$)');
+const contentsCue=/\b(?:coins?|crowns?|money|change|cash|contents|cargo|load|freight|inside|within|included|including|and all|remaining)\b/;
+const attachedLoad=/\b(?:cargo|freight|including|included|and all|riding|aboard|in tow|as a unit)\b/;
+function loadClaim(text){
+  const action=carrying.exec(text);
+  if(!action)return false;
+  const tail=text.slice(action.index+action[0].length);
+  // Unquantified surface inspections and ordinary carriage already
+  // have their own planners. Here we require a count or a load marker.
+  if(!/\b(?:one|two|three|four|five|six|seven|eight|nine|[0-9]+|both|single|last|final|cargo|freight|including|included|as a unit)\b/.test(tail))return false;
+  return attachedLoad.test(tail)||/^(?:,? (?:this time|now|along|away|with me|with us))?[, ]+with /.test(tail)&&contentsCue.test(tail);
+}
+export function cargoConflict(s,text,o){
+  if(!s?.flags?.reedsInspected||typeof text!=='string'||!o||
+     !(o.count>0||/^pocket_/.test(o.id)||o.ops?.includes('take valley.coins')))return false;
+  // A separately bound earlier withdrawal may precede a second pickup.
+  // Its own clause must still name an independent transfer.
+  const source=normalize(typeof o.clause==='string'&&o.clause?o.clause:text);
+  return carrying.test(source)&&(contentsCue.test(source)||attachedLoad.test(source));
+}
+
+const liftWithLoad=new RegExp("^(?:please )?(?:(?:i|we)(?:'ll| will)? |let's |let me )?(?:carefully |gently |now )?"+
+  pickup+' '+object+'(?: along| away| with (?:me|us))?(?: now| this time)?(?: (.+))?$');
+const cargoEnd=/ (?:and all|included(?: as (?:cargo|freight|part of the load))?|as (?:cargo|freight|a unit)|in tow|aboard|(?:still )?(?:(?:riding|resting|sitting|nestled|tucked|rattling|jingling)(?: around)? )?(?:inside|within|in it|inside it))$/;
+const creditNote=new RegExp('^'+amount+' (?:down|already (?:taken|pocketed)|pocketed|taken)$');
+const remainderNote=new RegExp('^'+amount+' (?:remaining|left|still inside)$');
+function loadSpan(s,parts,index,left,original){
+  const lift=liftWithLoad.exec(parts[index]);
+  if(!lift||containerOrder(s,'take the bowl')?.id!=='take_bowl')return;
+  const phrase=lift[1]||parts[index+1];
+  if(!phrase||!cargoEnd.test(phrase)&&!/^including /.test(phrase))return;
+  const name=phrase.replace(/^(?:including|with) /,'').replace(cargoEnd,'')
+    .replace(/^(?:that |this |its )/,'the ').replace(/^(?:the )?(?:a single|single|lone|only) /,'one ')
+    .replace(/^(?:the )?(one|two|three|[123]) remaining /,'$1 ');
+  if(!/^(?:(?:the|all|all its|all the) )?(?:contents|cash|change|money)$/.test(name)&&
+     !matchesPool(name,left,original))return;
+  return lift[1]?1:2;
+}
+
 // A failed accounting check must not leave a bare quantity or vessel for
 // the general pickup matcher. Keep unrelated history and questions out.
 const shareClaim=new RegExp('^(?:(?:keep|leave|keeping|leaving) )?'+myShare+' (?:stays?|remains?|can stay|will stay|is still|are still|in|with)\\b');
@@ -110,6 +153,7 @@ export function explicitAccounting(s,raw){
   if(!s?.flags?.reedsInspected||typeof raw!=='string'||!raw||raw.length>MAX_REQUEST)return false;
   const text=normalize(raw);
   if(countRequest(text))return true;
+  if(loadClaim(text)&&!containerOrder(s,raw))return true;
   if(raw.includes('?'))return false;
   if(!moneyOrVessel.test(raw))return false;
   const explicit=clauses(text).some(part=>cargoClaim(part)||shareClaim.test(part)||subtotal.test(part)||balance.test(part)||
@@ -124,7 +168,8 @@ export function carriedBalance(s,raw){
   const text=normalize(raw),query=countRequest(text);
   if(!query&&raw.includes('?'))return;
   const parts=clauses(text);
-  const cargo=parts.some(cargoClaim);
+  const loaded=loadClaim(text);
+  const cargo=loaded||parts.some(cargoClaim);
   if(!cargo&&!query&&parts.length===1&&!/ and all$/.test(parts[0]))return;
   const taken=s.flags.crownsTaken===0?0:priorTransfers(s);
   if(taken===0){
@@ -138,7 +183,24 @@ export function carriedBalance(s,raw){
   if(left<=0)return;
   const checks=[];
   let count;
-  for(const part of parts){
+  for(let i=0;i<parts.length;i++){
+    const part=parts[i];
+    if(loaded){
+      // A tally can name both the prior credit and what is left.
+      // Neither number is a new order. Reject a stale or false tally.
+      const credited=creditNote.exec(part),unmoved=remainderNote.exec(part);
+      if(credited||unmoved){
+        if(!focused(s)||count!==undefined||quantity(credited||unmoved)!==(credited?taken:left))return;
+        continue;
+      }
+      const span=loadSpan(s,parts,i,left,original);
+      if(span){
+        if(count!==undefined)return;
+        count=0;
+        i+=span-1;
+        continue;
+      }
+    }
     // The inclusion attaches to its own clause. A vessel named with a
     // stationary remainder must stay on the bank, even after a transfer.
     const group=part.replace(included,'');

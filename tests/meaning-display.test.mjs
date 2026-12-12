@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,applyAction,loadGame} from '../game.js';
-import {evidenceDisplay} from '../meaning-display.js';
+import {evidenceDisplay,witnessedExhibit} from '../meaning-display.js';
 import {resolveMeaning} from '../meaning-runtime.js';
 import {socialOptions} from '../social-options.js';
 import {getSceneAffordances} from '../world-affordances.js';
@@ -122,4 +122,55 @@ test('viewing requires a present invitation or gesture, a single owned item and 
     'If the hunter asks, show her my drawing.', 'I could show Mara my map.', 'Never show Mara my map.',
     'Did I show Mara my map?', '“Show Mara my map.”',null,' '.repeat(MAX_REQUEST)+'Show Mara my map.'
   ])assert.deepEqual(matches(camp,text),[],text);
+});
+
+test('one directed exhibit can frame a spoken question before or after the gesture',()=>{
+  const fromWoods=play(newGame(),'Go to Thornwood','Inspect the bootprints','Take the branch','Go to camp','Talk to Mara');
+  for(const [s,raw,id,reply] of [
+    [fromWoods,'“Mara, reckon this’ll hold?” I brandish my woodland walking stick for her inspection, fingers firmly clamped around it.','show_branch',/straight ash/i],
+    [met,'We raise our staff toward Mara, hands wrapped around it. “Do you think that will hold up?”','show_branch',/walking stick/i],
+    [met,'I show her the branch from the pines. "What is this made of?" I ask Mara.','show_branch',/ash/i],
+    [camp,'“Will this hold?” I ask Mara, holding up my coil for her to see.','show_rope',/hemp/i],
+    [camp,'I ask the cook, ‘What’s that made of?’ I turn the rope her way.','show_rope',/hemp/i],
+    [camp,'“Could you take a look at my dish?” We show the cook our bowl. Nothing changes hands.','show_bowl',null]
+  ]){
+    const snapshot=structuredClone(s);
+    const item=witnessedExhibit(s,raw);
+    assert.equal(item?.id,id,raw);
+    assert.deepEqual(item.ops,['show camp.mara']);
+    if(reply)assert.match(item.displayReply,reply);
+    const turn=applyAction(s,item.command);
+    assert.deepEqual(turn.steps.map(r=>[r.capability,r.target,r.item]),[['show','camp.mara',item.item]]);
+    assert.deepEqual(turn.state.inventory,s.inventory);
+    assert.deepEqual(turn.state.memory.commitments,s.memory.commitments);
+    assert.equal(turn.state.gold,s.gold);
+    assert.deepEqual(loadGame(turn.state),turn.state);
+    assert.deepEqual(s,snapshot);
+  }
+});
+
+test('speech alone cannot show an object and an extra act or contradictory reference fails closed',()=>{
+  const question='“Mara, will this hold?”';
+  const act='I lift my walking stick for her inspection.';
+  const raw=question+' '+act;
+  assert.equal(witnessedExhibit(camp,raw)?.id,'show_branch');
+  const unproven=structuredClone(camp);
+  unproven.memory.events=unproven.memory.events.filter(e=>e.scene!=='forest');
+  const noBranch=play(newGame(),'Go to Thornwood','Go to camp','Talk to Mara');
+  for(const s of [noBranch,unproven,valley,{...camp,flags:{...camp.flags,branchFound:false}},
+    {...camp,inventory:camp.inventory.filter(x=>x!=='Sturdy branch')},
+    {...camp,flags:{...camp.flags,ending:'restored'}}])assert.equal(witnessedExhibit(s,raw),undefined);
+  for(const text of [
+    question,act,question+' I ask Mara.', '“I lift my stick for her inspection. Will it hold?”',
+    raw.replace('Mara','Gorren'),raw.replace('her inspection','his inspection'),
+    raw.replace('this','the rope'),raw.replace('this','my stick from the marsh'),
+    raw.replace('walking stick','forest rope'), raw.replace('walking stick','map'),
+    raw.replace('I lift','If she asks, I lift'),raw.replace('I lift','I might lift'),
+    raw.replace('I lift','Mara lifts'),raw.replace('I lift','I read aloud, then lift'),
+    raw.replace('this hold','this hold my weight'), raw.replace('will this hold','how much is it worth'),
+    raw.replace('my','her'),raw.replace('her inspection','her inspection, her fingers wrapped around it'),
+    raw.replace('I lift','I hand'),raw+' I give it to her.',raw+' We take the coins.',
+    raw+' “How much do you want?”', '“I paid already. Will this hold?” '+act,
+    '“Will this hold?” I brandish my stick toward her.',null,' '.repeat(MAX_REQUEST)+raw
+  ])assert.equal(witnessedExhibit(camp,text),undefined,text);
 });

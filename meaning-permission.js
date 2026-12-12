@@ -1,3 +1,4 @@
+import {cargoConflict} from './meaning-cargo.js';
 import {inventoryDefinition} from './inventory-catalog.js';
 import {conflictingObject} from './meaning-ranked.js';
 import {mismatchedTravelGoal} from './meaning-pair.js';
@@ -21,6 +22,8 @@ const inspect=/\b(?:take a look|look at|inspect|study|peek|listen|sniff|read|exa
 const stalled=/(?:^|[.!;,] )(?:(?:i|we)(?:'m|'re| am| are)? )?(?:haven't (?:set off|set out|departed|left|gone anywhere)|not (?:going|leaving|setting out|setting off|moving|departing)|staying (?:here|put)|holding (?:here|still|position))(?: anywhere)?(?: (?:yet|for now|just yet|right now|today))?[.!]*$/;
 
 export function conflictsWithRole(s,text,o){
+  if(cargoConflict(s,text,o))return true;
+  if(o.kind==='take'&&!o.clause&&/\b(?:on (?:the|my|our) way back|when (?:i|we) (?:return|come back|get back))(?=[.!?;]|$)/.test(text))return true;
   if(o.kind==='move'&&stalled.test(text))return true;
   if(!['look','peek','read','listen','smell'].includes(o.kind))return false;
   const target=o.ops[0]?.split(' ')[1];
