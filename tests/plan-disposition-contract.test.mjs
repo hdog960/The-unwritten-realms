@@ -28,7 +28,7 @@ const contextFor=raw=>actionContext({...newGame(),scene:'valley'},raw);
 const step=(source,capability='observe',target='valley.reeds')=>({source,capability,target});
 const plan=(clauses,steps,mode='attempt')=>({version:2,mode,clauses,steps});
 const schemaFor=context=>JSON.parse(actionPlanFormat(context).schema);
-const pairs=groups=>groups.flatMap(group=>group.capabilities.flatMap(capability=>group.targets.map(target=>capability+'|'+target)));
+const pairs=groups=>groups.flatMap(([capabilities,targets])=>capabilities.flatMap(capability=>targets.map(target=>capability+'|'+target)));
 
 test('the compact source protocol defines every disposition and connects steps to attempted sources',()=>{
   const raw='I appraise the surroundings.',messages=buildActionPlanPrompt(raw,contextFor(raw)),system=messages[0].content;

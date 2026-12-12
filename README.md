@@ -6,7 +6,17 @@ A free text RPG, independent of Mythwrought.
 
 [Play the public browser edition](https://hdog960.github.io/The-unwritten-realms/) · [Set up the PC development build](pc-host/README.md)
 
-## v0.9.6 development — Preparation and useful investigation
+## v0.9.7 development — Complete contextual instructions
+
+The PC planner receives compact examples of independent actions, descriptive gestures, coordinated objects and restrictions alongside the current world and canonical history. The examples are complete and optional when the prompt is full; current scene facts and the original request are never truncated to make room. This teaches the interpreter through its context without changing the local model's weights.
+
+A precommit coverage check binds each proposed operation to an intended act and target in the original instruction. It checks the entire proposal before world effects begin, retaining source order and exact original history. A directed look cannot authorize unrelated discoveries; a genuine compound retains its separate operations. Unknown or unsupported interactions still need an honest result instead of an invented effect.
+
+Owned, authored weapons can be held ready defensively. The game records the particular weapon, preserves it through save/reload, and distinguishes it from raising your guard without equipment. Relaxing clears that readiness. Searching and collecting also share the current visit's narration history so unchanged discoveries and atmosphere are not added again as optional details.
+
+Development tests, actual native-model qualification and private deployment are separate. Consult the [release status](docs/AI_RELEASE_STATUS.md) and [continuation handoff](docs/AI_CONTINUATION.md) for the current verified result and installed build. The existing nine-scene proving ground and free local Qwen model remain in use.
+
+## v0.9.6 checkpoint — Preparation and useful investigation
 
 Bracing, raising or lowering your guard are now saved self actions throughout the nine scenes. Preparation and an inspection remain two ordered parts of a request, so the interpreter cannot quietly drop the preparation. Readiness does not initiate an attack or equip a weapon.
 

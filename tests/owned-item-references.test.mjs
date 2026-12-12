@@ -15,6 +15,13 @@ const propose=(state,text,capability,id)=>applyActionPlan(state,text,{version:2,
 const world=state=>({scene:state.scene,hp:state.hp,gold:state.gold,inventory:state.inventory,
   hunterMap:state.flags.hunterMap,towerLore:state.flags.towerLore,alignmentLearned:state.flags.alignmentLearned,
   ending:state.flags.ending,stewUsed:state.flags.stewUsed,visited:state.visited});
+const unchangedRejection=(before,result,label)=>{
+  assert.equal(result.executedSteps,0,label);
+  assert.deepEqual(target(result),[],label);
+  assert.equal(result.event,null,label);
+  for(const field of ['scene','hp','gold','inventory','flags','visited','journal','memory'])
+    assert.deepEqual(result.state[field],before[field],label+' preserves '+field);
+};
 const scopedPlan=(state,text,steps)=>{
   const context=actionContext(state,text);
   return {context,plan:{version:2,mode:'attempt',
@@ -25,8 +32,12 @@ const scopedPlan=(state,text,steps)=>{
 test('explicit carried ownership distinguishes an inventory map from nearby charts',()=>{
   const before=atCamp();
   for(const text of ['Examine my map','Inspect the map in my backpack','Study our charcoal map']){
-    const direct=applyAction(before,text),supplied=propose(before,text,'observe','camp.charts');
-    for(const result of [direct,supplied]){
+    unchangedRejection(before,propose(before,text,'observe','camp.charts'),text+' rejects the v2 target substitution');
+    const direct=applyAction(before,text),supplied=propose(before,text,'observe',mapId);
+    // The strict precommit policy is source-bound v2 behavior. Legacy plans
+    // retain their existing sensory reference resolution at execution.
+    const legacy=applyActionPlan(before,text,{mode:'attempt',steps:[{capability:'observe',target:'camp.charts'}]});
+    for(const result of [direct,supplied,legacy]){
       assert.deepEqual(target(result),[mapId],text);
       assert.equal(result.state.flags.focusId,mapId);
       assert.deepEqual(world(result.state),world(before));
@@ -116,8 +127,10 @@ test('body parts, tool modifiers and source boundaries retain their existing mea
     assert.equal(result.state.flags.focusId,before.flags.focusId);
   }
   const proposed=propose(before,'Scrutinize my map','observe','camp.charts');
-  assert.deepEqual(target(proposed),[mapId],'unfamiliar wording retains explicit ownership after interpretation');
-  assert.deepEqual(world(proposed.state),world(before));
+  unchangedRejection(before,proposed,'unfamiliar wording cannot authorize a different owned target');
+  const matching=propose(before,'Scrutinize my map','observe',mapId);
+  assert.deepEqual(target(matching),[mapId],'unfamiliar wording retains explicit ownership with the correct proposal');
+  assert.deepEqual(world(matching.state),world(before));
 });
 
 test('direct reads of missing or unreadable objects do not leak local readable lore',()=>{
@@ -153,13 +166,15 @@ test('existing authored reading still reveals only the selected local text',()=>
   assert.equal(inscriptions.state.flags.ending,null);
 });
 
-test('a known named reading target takes precedence over a different model-selected document',()=>{
+test('v2 rejects a substituted document while correct named reading proposals still execute',()=>{
   const camp=atCamp(),tower=['Return to the forest','Follow the tracks to the tower'].reduce(act,camp);
-  const map=propose(tower,'Read the charcoal map','read','tower.chart');
+  unchangedRejection(tower,propose(tower,'Read the charcoal map','read','tower.chart'),'the carried map cannot become the local chart');
+  unchangedRejection(tower,propose(tower,'Read the star chart','read',mapId),'the local chart cannot become the carried map');
+  const map=propose(tower,'Read the charcoal map','read',mapId);
   assert.deepEqual(target(map),[mapId]);
   assert.equal(map.state.flags.towerLore,false);
   assert.match(map.outcome,/Sunken Chapel/);
-  const chart=propose(tower,'Read the star chart','read',mapId);
+  const chart=propose(tower,'Read the star chart','read','tower.chart');
   assert.deepEqual(target(chart),['tower.chart']);
   assert.equal(chart.state.flags.towerLore,true);
   assert.match(chart.outcome,/Moonlight opens what iron cannot/);
@@ -183,9 +198,12 @@ test('explicit observation and reading cannot substitute a lore-bearing document
     assert.equal(result.state.flags.towerLore,false,request);
     assert.deepEqual(world(result.state),world(tower),request);
     assert.doesNotMatch(result.outcome,/moonlight opens what iron cannot|copied.*alignment|third moon is marked with a silver ring/i,request);
-    if(capability==='observe'&&request==='Examine the lantern')assert.deepEqual(target(result),['tower.lantern']);
-    else assert.equal(result.executedSteps,0,request);
+    unchangedRejection(tower,result,request);
   }
+  const lantern=propose(tower,'Examine the lantern','observe','tower.lantern');
+  assert.deepEqual(target(lantern),['tower.lantern']);assert.equal(lantern.executedSteps,1);
+  assert.deepEqual(world(lantern.state),world(tower));
+  assert.doesNotMatch(lantern.outcome,/moonlight opens what iron cannot|third moon is marked with a silver ring/i);
 });
 
 test('owned restrictions and perception use the same current owner identity',()=>{

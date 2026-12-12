@@ -205,10 +205,11 @@ test('only exact duplicate descriptions and identical pair groups are compacted'
   assert.equal(facts.description,c.description);
   assert.equal(facts.entities.find(([id])=>id==='bridge.scene')[2],'See scene description.');
   assert.equal(facts.entities.find(([id])=>id==='bridge.chain')[2],c.entities.find(entity=>entity.id==='bridge.chain').description);
-  const expanded=new Set(facts.allowed.flatMap(group=>group.capabilities.flatMap(capability=>group.targets.map(target=>capability+'|'+target))));
+  const edges=facts.allowed.flatMap(([capabilities,targets])=>capabilities.flatMap(capability=>targets.map(target=>capability+'|'+target))),expanded=new Set(edges);
   const expected=new Set(c.capabilities.flatMap(capability=>capability.targetIds.filter(target=>target!=='vault.secret').map(target=>capability.id+'|'+target)));
   assert.deepEqual(expanded,expected);
-  assert.ok(facts.allowed.some(group=>group.capabilities.includes('listen')&&group.capabilities.includes('peek')));
+  assert.equal(edges.length,expanded.size,'tuple groups preserve each exact public edge once');
+  assert.ok(facts.allowed.some(([capabilities])=>capabilities.includes('listen')&&capabilities.includes('peek')));
 });
 
 test('optional history keeps the newest whole contiguous suffix in chronological order',()=>{
@@ -264,9 +265,10 @@ function assertRequiredFacts(prompt,c,raw){
     else if(description==='You carry it.')assert.equal(original.description,'You carry '+label+'.',id);
     else assert.equal(description,original.description,id);
   }
-  const pairs=new Set(facts.allowed.flatMap(group=>group.capabilities.flatMap(capability=>group.targets.map(target=>capability+'|'+target))));
+  const edges=facts.allowed.flatMap(([capabilities,targets])=>capabilities.flatMap(capability=>targets.map(target=>capability+'|'+target))),pairs=new Set(edges);
   const expected=new Set(c.capabilities.flatMap(capability=>capability.targetIds.map(target=>capability.id+'|'+target)));
   assert.deepEqual(pairs,expected);
+  assert.equal(edges.length,pairs.size,'tuple groups preserve each exact public edge once');
   for(const operation of c.operations){
     if(['observe','listen','read'].includes(operation.capability)||operation.capability==='move'&&!operation.tools?.length)continue;
     assert.ok(facts.operations.some(([capability,targets,meaning])=>capability===operation.capability&&targets.includes(operation.target)&&meaning===operation.confirm),operation.capability+' '+operation.target);

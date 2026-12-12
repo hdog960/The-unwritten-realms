@@ -3,7 +3,7 @@
 // their identity without acquiring invented contents, uses, or statistics.
 const definitions = {
   'Rusty sword': {
-    id:'rusty_sword', aliases:['sword','blade'],
+    id:'rusty_sword', aliases:['sword','blade','rusty blade'], readyWeapon:true,
     description:'Rust marks the blade. It serves as your carried cutting and striking tool.'
   },
   'Travel cloak': {
@@ -19,7 +19,7 @@ const definitions = {
     description:'A straight ash branch, suitable for carving with a cutting tool.'
   },
   'Ash-wood spear': {
-    id:'ash_wood_spear', aliases:['spear'],
+    id:'ash_wood_spear', aliases:['spear'], readyWeapon:true,
     description:'An ash branch sharpened into a spear.'
   },
   'Silver moon charm': {

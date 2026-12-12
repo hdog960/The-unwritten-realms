@@ -235,7 +235,9 @@ test('v2 generation keeps complete disjoint active and inactive root schemas',()
     assert.deepEqual(variant.required,['version','mode','clauses','steps']);
     assert.equal(variant.properties.version.const,2);
   }
-  assert.equal(active.properties.steps.minItems,1);assert.equal(active.properties.steps.maxItems,4);
+  // The unfamiliar first source retains its nonacting interpretations. If it
+  // is selected as an attempt, it supplies one act, alongside the one inspect.
+  assert.equal(active.properties.steps.minItems,1);assert.equal(active.properties.steps.maxItems,2);
   assert.equal(inactive.properties.steps.minItems,0);assert.equal(inactive.properties.steps.maxItems,0);
   assert.ok(!inactive.properties.mode.enum.includes('attempt'));
   assert.deepEqual(active.properties.clauses.properties.s1.enum,['attempt']);

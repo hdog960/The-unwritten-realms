@@ -1,5 +1,5 @@
 import {getActionBinding,getSceneAffordances} from './world-affordances.js';
-import {commandHead,classifySourceForm,explicitExcludedTargets,explicitCoverTargets,sourceConstraints,createSourceClauses,validateSourceContext,validateSourcePlan,sourceDispositionOptions,families,outsideQuotes,namedObjectTargets} from './action-sources.js';
+import {commandHead,classifySourceForm,explicitExcludedTargets,explicitCoverTargets,sourceConstraints,createSourceClauses,validateSourceContext,validateSourcePlan,sourceDispositionOptions,families,outsideQuotes,namedObjectTargets,sourceActionSlots,objectOwnership} from './action-sources.js';
 import {canonicalReferenceHistory,resolveActionReference} from './action-references.js';
 
 // This is a bounded source/operation conflict check, not an unrestricted
@@ -396,7 +396,8 @@ export function validateActionRequest(state,sourceText,plan,{discourseReferences
 // Turn restrictions are compiled only from exact player sources. The language
 // plan selects actions; it cannot submit or weaken these predicates.
 const compiledTurns=new WeakSet();
-const NONCONTACT=new Set(['observe','listen','peek','read','talk','tell_story','warn','stand','crouch','lie_down','ready','relax','rest']);
+const NONCONTACT=new Set(['observe','listen','peek','read','talk','tell_story','warn','stand','crouch','lie_down','relax','rest']);
+const noncontactStep=step=>NONCONTACT.has(step.capability)||step.capability==='ready'&&step.target==='self';
 const POSTURES={stand:'standing',crouch:'crouched',lie_down:'prone',conceal:'crouched',move:'standing'};
 const constraintFailure=reason=>({allowed:false,reason,rules:[],summary:[]});
 const constraintName=text=>clean(text).trim().replace(/^(?:(?:the|a|an|my|this|that|these|those|current)\s+)+/,'').replace(/[.!?]+$/,'');
@@ -512,7 +513,7 @@ function operationRestriction(step,rule,contract){
     return 'That action conflicts with your instruction to use only the stated sensory method.';
   // Following a route is not reaching into or handling an object. Stationary
   // position has its own restriction and must not be inferred from this one.
-  if(rule.type==='noncontact'&&!NONCONTACT.has(step.capability)&&step.capability!=='move')
+  if(rule.type==='noncontact'&&!noncontactStep(step)&&step.capability!=='move')
     return 'That physical interaction conflicts with your instruction not to reach in or make contact.';
   if(rule.type==='location'){
     if(step.capability==='move'||contract?.movement.mode==='travel'){
@@ -530,7 +531,7 @@ function operationRestriction(step,rule,contract){
   if(rule.type==='excludeTarget'){
     const involved=rule.targetKind==='route'&&(target.startsWith('route.')||step.capability==='move'||contract?.movement.mode==='travel')||
       rule.targetIds.includes(target)||contract?.method.toolIds.some(id=>rule.targetIds.includes(id));
-    if(involved&&(rule.attention||!NONCONTACT.has(step.capability)))
+    if(involved&&(rule.attention||!noncontactStep(step)))
       return rule.attention?'You asked to leave that target alone; this step would interact with it.':
         'You asked not to touch or manipulate that target; this step uses it physically. Looking and listening remain possible.';
   }
@@ -681,7 +682,7 @@ export function compileTurnConstraints(initial,raw,sources,plan){
   if(sources.length!==canonical.length||sources.some((source,index)=>['id','start','end','text'].some(key=>source?.[key]!==canonical[index][key])))
     return constraintFailure('Restriction sources must be the exact original contiguous ranges.');
   if(plan.version===2){
-    const validation=validateSourcePlan({sourceText:raw,sourceClauses:canonical},plan);
+    const validation=validateSourcePlan({sourceText:raw,sourceClauses:canonical,entities:getSceneAffordances(initial).entities},plan);
     if(!validation.allowed)return constraintFailure(validation.reason);
   }
   const immediate=canonical.filter(source=>!source.guard);
@@ -790,4 +791,158 @@ export function validateTurnConstraints(before,after,step,compiled,spentSoFar={c
     if(rule.type==='minimumGold'&&after.gold<rule.amount)return fail('The candidate result would leave fewer crowns than you asked to retain.');
   }
   return {allowed:true,reason:null,spentSoFar:next};
+}
+
+function positiveNamedTargets(entities,phrase,{routeScope=false}={}){
+  const ownership=objectOwnership(entities,phrase);
+  if(['missing','ambiguous'].includes(ownership.status))return {status:ownership.status,ids:[]};
+  const routeNamed=routeScope||/\s+(?:route|path|trail)$/.test(ownership.name);
+  const name=routeNamed?ownership.name.replace(/\s+(?:route|path|trail)$/,''):ownership.name,found=[];
+  for(const entity of entities){
+    if(entity.visible===false||['context','scene','environment','self'].includes(entity.kind)||
+      (routeNamed?entity.kind!=='route':entity.kind==='route'))continue;
+    if(ownership.owner&&(entity.owner||(entity.id.startsWith('inventory.')?'self':null))!==ownership.owner)continue;
+    for(const alias of [entity.label,...entity.aliases||[]]){
+      const bare=clean(alias).replace(/^(?:the|a|an)\s+/,'');
+      if(name===bare||! /\b(?:and|or|of|from|with|in|on|at|to)\b/.test(name)&&
+        new RegExp('^(?:[a-z-]+\\s+){1,3}'+escapeConstraint(bare)+'$').test(name)){
+        found.push(entity);break;
+      }
+    }
+  }
+  const ordinary=found.filter(entity=>entity.kind!=='cover'),selected=ordinary.length?ordinary:found;
+  const ids=[...new Set(selected.map(entity=>entity.id))];
+  return {status:ids.length===1?'resolved':ids.length?'ambiguous':'missing',ids};
+}
+function positiveSlotTarget(context,slot,step,{afterTravel=false}={}){
+  // Food identity/quantity is resolved by the dedicated consumption contract
+  // against each actual intermediate state, including a preceding meal.
+  if(step.capability==='eat')return null;
+  // A destination observation names objects against the actual arrived scene,
+  // not the original scene's public catalog. The neutral placeholder retains
+  // the complete original method/target for ordered execution to resolve.
+  if(afterTravel&&step.target==='here'&&['observe','listen','peek','read'].includes(step.capability))return null;
+  const phrase=slot.targetText;
+  if(step.capability==='ready'&&!phrase&&step.target!=='self')return 'Body readiness does not name an item to ready.';
+  if(!phrase)return null;
+  const normalized=clean(phrase).trim().replace(/[.!?,;]+$/,'');
+  // These identities depend on the actual preceding operation, not on a
+  // precommit guess from the original state's focus. Execution resolves them.
+  if(/^(?:it|them|him|her|this|that|here|there)(?:$|\s+(?:again|now|once|more|where|with|without|from|under|beneath|above|below|behind|beside|near|after|before|at|in|on)\b)/.test(normalized))return null;
+  if(/^(?:myself|ourselves)$/.test(normalized)||
+    /^(?:my|our)\s+(?:own\s+)?(?:head|body|face|eyes?|ears?|gaze|hands?|fists?|feet|stance|balance|breathing|guard|posture|position|surroundings)\b/.test(normalized))
+    return step.capability==='ready'&&step.target!=='self'?'Body readiness cannot ready an unrequested item.':null;
+  if(/^(?:around|about|again|now|carefully|closely|quietly|slowly|briefly|out|ahead|back)(?:\s+(?:around|again|now|carefully|closely|quietly|slowly|briefly|out|ahead|back))*$/.test(normalized))return null;
+  if(slot.targetRole==='location'&&step.capability==='listen')return null;
+  if(['listen','peek','observe'].includes(step.capability)&&
+    /^(?:(?:the|my|our|this|current)\s+)?(?:room|area|place|scene|surroundings|activity|view|way|path ahead)$/.test(normalized)){
+    return ['here',context.scene+'.scene',context.scene+'.environment'].includes(step.target)?null:
+      'That general local observation does not name the proposed separate object.';
+  }
+  const resolved=positiveNamedTargets(context.entities||[],phrase);
+  const reference=resolveActionReference(context,slot.text,{capability:step.capability,namedTargets:true});
+  if(['missing','unavailable','ambiguous'].includes(reference.status))return reference.reason||'That requested object is not uniquely established.';
+  if(step.capability==='move'){
+    const destination=positiveNamedTargets(context.entities||[],phrase,{routeScope:true});
+    if(destination.status==='resolved'&&destination.ids[0]===step.target)return null;
+  }
+  if(resolved.status==='resolved'){
+    const expected=resolved.ids[0];
+    // A named cover relation and the obstruction it belongs to are distinct
+    // authored targets. Conceal may use its explicitly named cover identity.
+    if(step.capability==='conceal'&&explicitCoverTargets(slot.text,{entities:context.entities||[]}).includes(step.target))return null;
+    const entity=context.entities.find(entity=>entity.id===expected);
+    if(expected!==step.target&&!(step.capability==='move'&&entity?.routeTarget===step.target)&&
+      !(step.target==='here'&&['observe','peek','listen','read'].includes(step.capability)))return 'That operation names a different positive target from its original requested act.';
+    return null;
+  }
+  if(resolved.status==='ambiguous')return 'The positive target of that requested act is not uniquely established.';
+  // The existing contracts retain responsibility for abstract payment/travel
+  // wording and authored methods. Perceptual named objects cannot be replaced
+  // with a convenient nearby object simply because it has a legal capability.
+  if(['observe','listen','peek','read','ready'].includes(step.capability)){
+    const owned=objectOwnership(context.entities||[],phrase);
+    const otherName=namedObjectTargets(context.entities||[],slot.text,{exact:false,allowRoutes:true}).targetIds.length>0;
+    const relational=/\b(?:that|which|who|where)\b/.test(phrase);
+    if(!slot.families&&!owned.explicit&&!otherName&&!/\b(?:missing|unknown|nonexistent|imaginary)\b/.test(phrase)||relational)return null;
+    return 'The positive target is not uniquely established here. No other public object has been substituted for that named target.';
+  }
+  return null;
+}
+function coverageError(code,reason,sourceId){return {allowed:false,reason,code,...(sourceId?{sourceId}:{})};}
+
+/** Whole-plan source/act admission. No state, focus, history or effect is changed. */
+export function validatePlanActionCoverage(context,plan){
+  if(plan?.version!==2||plan.mode!=='attempt')return {allowed:true,reason:null,code:null,stepSources:[]};
+  let sources;
+  try{sources=validateSourceContext(context);}catch(error){return coverageError('invalid_context',error.message);}
+  const entities=context.entities||[],canonical=createSourceClauses(context.sourceText,{entities});
+  if(canonical.length!==sources.length||canonical.some((source,index)=>
+    ['id','start','end','text','guard','families'].some(key=>JSON.stringify(source[key])!==JSON.stringify(sources[index][key]))))
+    return coverageError('invalid_context','Requested acts must come from the complete original player sources.');
+  const stepSources=Array(plan.steps.length),stepReferences=Array(plan.steps.length).fill(null);let lexicalAntecedent=null;
+  for(const source of sources){
+    const indexed=plan.steps.map((step,index)=>({step,index})).filter(entry=>entry.step.source===source.id);
+    if(plan.clauses?.[source.id]!=='attempt'){
+      if(indexed.length)return coverageError('source_scope','A nonexecuting source cannot authorize an operation.',source.id);
+      continue;
+    }
+    const slots=sourceActionSlots(source,{entities});
+    if(slots===null){
+      // Unresolved syntax is not a quota of four free catalog acts. Multiple
+      // operations need independently grounded demands; neither duplicates nor
+      // unrelated targets can be certified by reusing an opaque source.
+      if(indexed.length>1)return coverageError('source_action','This source does not establish separate requested acts for all the proposed operations.',source.id);
+      if(!indexed.length)return coverageError('missing_action','A requested immediate source has no proposed action.',source.id);
+      const step=indexed[0].step;
+      const reference=resolveActionReference(context,source.text,{capability:step.capability,namedTargets:true});
+      if(reference.status==='resolved'&&reference.target!==step.target)
+        return coverageError('source_action','The proposed target differs from the original requested object.',source.id);
+      if(['missing','unavailable','ambiguous'].includes(reference.status))
+        return coverageError('source_action',reference.reason||'The requested object is not uniquely established.',source.id);
+      stepSources[indexed[0].index]=source.text;continue;
+    }
+    const minimum=slots.reduce((sum,slot)=>sum+slot.minSteps,0),maximum=slots.reduce((sum,slot)=>sum+slot.maxSteps,0);
+    if(indexed.length<minimum)return coverageError('missing_action','The plan omits an independently requested positive act.',source.id);
+    if(indexed.length>maximum||!slots.length)return coverageError('extra_steps','The plan adds operations beyond the requested positive acts.',source.id);
+    let position=0;
+    for(let index=0;index<slots.length;index++){
+      const slot=slots[index],remainingMin=slots.slice(index+1).reduce((sum,item)=>sum+item.minSteps,0);
+      let assigned=[indexed[position]];
+      if(slot.composite==='crouch_conceal'&&indexed.length-position>remainingMin+1){
+        const first=indexed[position]?.step,second=indexed[position+1]?.step;
+        const covers=explicitCoverTargets(slot.text,{entities});
+        if(first?.capability!=='crouch'||first.target!=='self'||second?.capability!=='conceal'||!covers.includes(second.target))
+          return coverageError('extra_steps','Only the declared crouch-and-enter-cover operation can cover this one placement request.',source.id);
+        assigned=[indexed[position],indexed[position+1]];
+      }
+      const referenceWord=/^(it|them|him|her|this|that|there)(?:$|\s+(?:again|now|once|more|where|with|without|from|under|beneath|above|below|behind|beside|near|after|before|at|in|on)\b)/.exec(clean(slot.targetText||'').trim())?.[1];
+      const antecedent=lexicalAntecedent&&entities.find(entity=>entity.id===lexicalAntecedent);
+      const compatible=antecedent&&referenceWord&&(referenceWord==='them'?antecedent.referenceNumber==='plural'||antecedent.pronouns?.includes('them'):
+        ['him','her'].includes(referenceWord)?['actor','body'].includes(antecedent.kind)&&antecedent.pronouns?.includes(referenceWord):
+        referenceWord==='it'?antecedent.referenceNumber!=='plural'&&(!['actor','body'].includes(antecedent.kind)||antecedent.pronouns?.includes('it')):true);
+      for(const entry of assigned){
+        const {step}=entry;
+        if(compatible){
+          if(step.target!==lexicalAntecedent&&!(step.target==='here'&&['observe','listen','peek','read'].includes(step.capability)))
+            return coverageError('source_action','That pronoun refers to the explicitly named object in the original request, not a different target.',source.id);
+          stepReferences[entry.index]=[lexicalAntecedent];
+        }
+        if(slot.families&&!slot.families.includes(step.capability))
+          return coverageError('source_action','That operation changes the family of its original requested act.',source.id);
+        const compositePosture=assigned.length===2&&step.capability==='crouch';
+        const mismatch=compositePosture?null:positiveSlotTarget(context,slot,step,{afterTravel:plan.steps.slice(0,entry.index).some(prior=>prior.capability==='move')});
+        if(mismatch)return coverageError('source_action',mismatch,source.id);
+        stepSources[entry.index]=slot.text;
+      }
+      if(!referenceWord&&slot.targetText){
+        const named=positiveNamedTargets(entities,slot.targetText);
+        lexicalAntecedent=named.status==='resolved'?named.ids[0]:null;
+      }
+      if(assigned.some(entry=>entry.step.capability==='move'))lexicalAntecedent=null;
+      position+=assigned.length;
+    }
+  }
+  if(stepSources.some(text=>typeof text!=='string'))return coverageError('source_scope','Every operation needs its original requested-act text.');
+  return {allowed:true,reason:null,code:null,stepSources,stepReferences};
 }

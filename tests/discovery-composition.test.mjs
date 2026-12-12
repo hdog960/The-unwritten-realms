@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newGame,applyAction,applyActionPlan,sceneKnowledge} from '../game.js';
+import {newGame,applyAction,applyActionPlan,sceneKnowledge,loadGame} from '../game.js';
 import {buildNarrationComposition,inspectNarrationCompositionResponse} from '../dm-composition.js';
 
 const BOWL='Three old crowns lie in the cracked clay bowl you spotted at the waterline.';
@@ -147,4 +147,23 @@ test('taking a revealed reward and a later empty search do not append the bowl r
     assert.equal(task.context.details.some(detail=>detail.id==='valley.bowl'),false);
     assert.equal(render(task).text.startsWith(result.outcome),true);
   }
+});
+
+test('a stationary discovery and collection thread does not recycle its searched target or older atmosphere after reload',()=>{
+  const inspected=applyAction(applyAction(newGame(),'Follow the bell').state,'Inspect the reeds');
+  const first=buildNarrationComposition(inspected,sceneKnowledge(inspected.state));
+  const written=render(first,['valley.environment']);
+  assert.equal(written.accepted,true);
+  inspected.state.history.at(-1).text=written.text;
+  const taken=applyAction(loadGame(inspected.state),'Take them');
+  const searched=applyActionPlan(loadGame(taken.state),'Search the reeds',{
+    version:2,mode:'attempt',clauses:{s0:'attempt'},steps:[{source:'s0',capability:'search',target:'valley.reeds'}]
+  });
+  const task=buildNarrationComposition(searched,sceneKnowledge(searched.state));
+  assert.equal(searched.state.gold,15);
+  assert.equal(searched.state.flags.reedsSearchPerformed,true);
+  assert.match(searched.outcome,/wet stones.*empty clay bowl/i);
+  for(const id of ['valley.reeds','valley.bowl','valley.water','valley.environment'])
+    assert.equal(task.context.details.some(detail=>detail.id===id),false,id+' repeats an already delivered finding or unchanged atmosphere');
+  assert.equal(render(task).text.startsWith(searched.outcome),true);
 });

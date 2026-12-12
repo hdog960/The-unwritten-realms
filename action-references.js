@@ -1,6 +1,6 @@
 // Resolve ordinary references from public identity and canonical attention,
 // never from generated prose, guessed gender, or unavailable world entities.
-import {commandHead,families,sourceConstraints,explicitExcludedTargets,objectOwnership} from './action-sources.js';
+import {commandHead,families,sourceConstraints,explicitExcludedTargets,objectOwnership,sourceActionSlots,TURN_SCOPE} from './action-sources.js';
 
 const normalize=value=>String(value).toLowerCase().replace(/[’‘]/g,"'");
 const escape=value=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -78,14 +78,30 @@ function ownedPerceptionReference(context,text,capability,{namedTargets=false}={
   if(capability==='listen'&&/^listen\s+(?:at|from|in|within|beside|near|behind)\b/.test(text))return null;
   let phrase=text.match(/^(?:read|inspect|examine|study|observe|check|scan|investigate|watch|survey|look|glance|gaze|peek|peer|listen)\s+(?:(?:at|to|toward|towards|over|into|for)\s+)?(.+)$/)?.[1];
   if(!phrase)phrase=text.match(/^take\s+(?:(?:a|another|careful|closer|quick)\s+)*look\s+(?:at\s+)?(.+)$/)?.[1];
-  const explicitPerception=!!phrase;
+  let explicitPerception=!!phrase;
+  if(!phrase&&namedTargets){
+    const slots=sourceActionSlots({text,start:0,end:text.length,guard:null,families:null},{entities:context.entities||[]});
+    if(slots?.length===1&&slots[0].targetText){
+      phrase=slots[0].targetText;
+      const identity=objectOwnership(context.entities||[],phrase);
+      explicitPerception=(context.entities||[]).some(entity=>[entity.label,...entity.aliases||[]].some(alias=>{
+        const name=normalize(alias).trim();
+        return identity.name===name||! /\b(?:and|or|of|from|with|in|on|at|to)\b/.test(identity.name)&&
+          new RegExp('^(?:[a-z-]+\\s+){1,3}'+escape(name)+'$').test(identity.name);
+      }));
+    }
+  }
   // A new verb followed immediately by an explicit possessive still names an
   // object. Leading prepositions, questions and reported intentions do not.
   if(!phrase&&!/^(?:with|without|using|near|beside|behind|from|in|at|on|under|over|before|after|while|when|if|unless|what|who|where|how|why|say|tell|promise|remember|recall)\b/.test(text))
     phrase=text.match(/^[a-z]+\s+((?:my|our|his|her|their|[a-z]+'s)\s+.+)$/)?.[1];
   if(!phrase)return null;
+  phrase=phrase.replace(/[,;]\s*(?:(?:but|and|while)\s+)?(?:without|not|never|do not|don't)\b.*$/,'');
   phrase=phrase.replace(/(?:[,;]\s*|\s+)(?:and then|then|and)\s*$/,'')
     .replace(/[.!?,;]+$/,'').trim();
+  // The declared turn-scope suffix qualifies the original restrictions; it
+  // does not become part of the inspected object's name.
+  phrase=phrase.replace(new RegExp('\\s+'+TURN_SCOPE+'$'),'').trim();
   // A recognized attached restriction is not part of the positive object's
   // name. It remains in the original source for independent execution checks.
   for(const boundary of phrase.matchAll(/[,;]\s*|\s+(?:and|but|while)\s+|\s+(?=without\b)/g)){
@@ -201,20 +217,48 @@ export function rememberReference(context,target){
   })].slice(0,32);
 }
 
-function readinessReference(raw){
-  // A defensive intention has no external referent: "my guard" is not a
-  // carried item, and "whatever is there" is not a selected attack target.
-  // The self operation also cannot claim to draw, equip or prepare an object.
-  const text=commandHead(String(raw)),positive=text.split(/\s+(?:without|but\s+not|not)\b/)[0];
+function readinessReference(context,raw){
+  const text=commandHead(String(raw)),positive=text.split(/\s+(?:without|but\s+not|not)\b/)[0].replace(/[,;]+$/,'').trim();
   const body=/^(?:myself|ourselves|(?:up\s+)?(?:my|our)\s+(?:guard|body|arms?|hands?|fists?|feet|stance|balance|breathing))\b/;
-  const object=positive.match(/^(?:brace|prepare|ready|steady|draw|unsheathe|equip|brandish|load|aim|raise|lower|drop|hold|keep)\s+(.+)$/)?.[1];
-  const requestedObject=object&&!body.test(object)&&!/^(?:to|for)\b/.test(object);
-  const nestedEquipment=positive.match(/\b(?:to|and|then)\s+(?:draw|unsheathe|equip|brandish|load|aim)\s+(.+)$/)?.[1];
+  const unsupported=()=>({status:'unavailable',kind:'equipment-method',candidates:[],
+    reason:'That equipment method is not an available owned-weapon readiness action. Drawing, equipping, loading, aiming or firing has not been carried out.'});
+  // Direct drawing, unsheathing and wielding share the readiness operation
+  // only for an existing owned authored weapon. Nested equipment requests,
+  // assumed preparation and distinct instrument methods stay protected.
+  if(/^(?:equip|load|aim|fire|shoot)\b/.test(positive)||
+    /\b(?:to|and|then)\s+(?:draw|unsheathe|wield|equip|load|aim|fire|shoot)\b/.test(positive)||
+    /\b(?:drawn|loaded|aimed)\b/.test(positive))return unsupported();
+  const directWeapon=/^(?:draw|unsheathe|wield)\b/.test(positive);
   const instrument=positive.match(/\b(?:with|using)\s+(.+)$/)?.[1];
-  const namedInstrument=instrument&&!body.test(instrument)&&!/^(?:care|caution|courage|determination|confidence|patience|resolve)\b/.test(instrument);
-  if(requestedObject||nestedEquipment||namedInstrument)return {status:'unavailable',kind:'equipment-method',candidates:[],
-    reason:'Preparing yourself does not draw, equip, or ready an item. That equipment action has not been carried out.'};
-  return {status:'none'};
+  if(instrument&&!body.test(instrument)&&!/^(?:care|caution|courage|determination|confidence|patience|resolve)\b/.test(instrument))return unsupported();
+  const object=positive.match(/^(?:brace|prepare|ready|steady|raise|lift|lower|drop|hold|bring|brandish|keep|draw|unsheathe|wield)\s+(.+)$/)?.[1];
+  if(!object||body.test(object)||/^(?:to|for)\b/.test(object))return directWeapon?unsupported():{status:'none'};
+  const phrase=object.replace(/\s+(?:up|out|between|across|in|at|for|to|towards?|against|beside|near|with|using|behind|without)\b.*$/,'').replace(/[.!?,;]+$/,'').trim();
+  let candidates=[];
+  if(/^(?:it|this|that)$/.test(phrase)){
+    const reference=resolveActionReference(context,raw,{capability:'observe',namedTargets:true});
+    if(reference.status!=='resolved')return reference;
+    candidates=(context.entities||[]).filter(entity=>entity.id===reference.target);
+  }else {
+    const ownership=objectOwnership(context.entities||[],phrase);
+    if(['missing','ambiguous'].includes(ownership.status))return unsupported();
+    candidates=(context.entities||[]).filter(entity=>publicEntity(entity)&&
+      (!ownership.owner||(entity.owner||(entity.id.startsWith('inventory.')?'self':null))===ownership.owner)&&
+      [entity.label,...entity.aliases||[]].some(alias=>{
+        const name=normalize(alias).trim();
+        if(name===ownership.name)return true;
+        // An authored label adjective may qualify an authored alias: the
+        // rusty sword is also a rusty blade, without acquiring a new property.
+        if(!ownership.name.endsWith(' '+name))return false;
+        const descriptors=ownership.name.slice(0,-name.length).trim().split(/\s+/);
+        const labelWords=new Set(normalize(entity.label).split(/\s+/));
+        return descriptors.length>0&&descriptors.every(word=>labelWords.has(word));
+      }));
+  }
+  if(candidates.length!==1)return unsupported();
+  const entity=candidates[0],allowed=context.capabilities?.find(entry=>entry.id==='ready')?.targetIds;
+  if(entity.owner!=='self'||!entity.capabilities?.includes('ready')||!allowed?.includes(entity.id))return unsupported();
+  return {status:'resolved',kind:'owned-weapon',target:entity.id};
 }
 
 /**
@@ -223,7 +267,7 @@ function readinessReference(raw){
  * Named objects and possessive/determiner phrases do not acquire a new target.
  */
 export function resolveActionReference(context,raw,{capability,namedTargets=false}={}){
-  if(['ready','relax'].includes(capability))return readinessReference(raw);
+  if(['ready','relax'].includes(capability))return readinessReference(context,raw);
   if(['stand','crouch','lie_down','rest'].includes(capability))return {status:'none'};
   // Instrument-first syntax supplies its target through the operative verb:
   // "use it to open the hatch" refers to the hatch, not to the instrument.

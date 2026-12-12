@@ -7,7 +7,7 @@ import {getSceneAffordances,getSceneEntity,getActionBinding,getSceneInspection,c
 import {parseActionPlan} from './action-plan.js';
 import {createSourceClauses,classifySourceForm,isRecallQuestion,isDescriptiveContext,descriptiveContextReferences,sourceClauseContent,outsideQuotes,families,commandHead} from './action-sources.js';
 import {resolveActionReference} from './action-references.js';
-import {validateActionRequest,compileTurnConstraints,validateTurnConstraints,normalizeSourcePlacement,resolveConsumptionRequest} from './action-contracts.js';
+import {validateActionRequest,validatePlanActionCoverage,compileTurnConstraints,validateTurnConstraints,normalizeSourcePlacement,resolveConsumptionRequest} from './action-contracts.js';
 import {bindActionSources} from './request-scope.js';
 import {interactionContext,naturalActionPlan,unavailableMethod,isBroadSurvey,splitActionClauses} from './action-runtime.js';
 import {readOnlyQuestionIntent,answerCompletionQuestion,questionSubjectMatches} from './question-intents.js';
@@ -30,7 +30,7 @@ const opening = "The forest falls unnaturally quiet as you reach a fork in the a
 const has = (s, pattern) => pattern.test(s);
 const DEFAULT_FLAGS = {
   ogre: "guarding", chapelRelic: false, campMet: false, bellHeard: false,
-  reedsSearched: false, reedsInspected: false, reedsSearchPerformed: false, combatReady: false, hunterMap: false, stewUsed: false, branchFound: false,
+  reedsSearched: false, reedsInspected: false, reedsSearchPerformed: false, combatReady: false, readiedWeapon: null, hunterMap: false, stewUsed: false, branchFound: false,
   spearCrafted: false, towerLore: false, vaultOpen: false, alignmentLearned: false,
   ending: null, bridgeSlab: 'suspended', bridgePeg: 'split', bridgeInspected: false, ogreWarned: false,
   bridgeReleaseDisclosed: false, ogrePosition: 'landing', bridgeApproach: 'unknown',
@@ -269,7 +269,7 @@ export function sceneKnowledge(s){
   publicEntities:context.entities.filter(entity=>entity.visible).map(({id,label,kind,description,detailFacts})=>({id,label,kind,description,
     ...(detailFacts?{detailFacts:detailFacts.map(fact=>({...fact}))}:{})})),
   playerPosition,sceneFacts,physicalState:bridgePhysicalState(s),proposalTargets,
-  interaction:{posture:context.posture,combatReady:!!s.flags.combatReady,cover:cover?{id:cover.id,label:cover.label,description:cover.description}:null,
+  interaction:{posture:context.posture,combatReady:!!s.flags.combatReady,readiedWeapon:s.flags.readiedWeapon,cover:cover?{id:cover.id,label:cover.label,description:cover.description}:null,
     focus:focus?{id:focus.id,label:focus.label,description:focus.description}:null},
   inventory:[...s.inventory],actors:actors.map(id=>({id,name:id==='mara'?'Mara':'Gorren',
    knownClaims:s.memory.testimony.filter(x=>x.audience.includes(id)).slice(-4).map(x=>({text:x.text,authority:'player-statement'}))}))};
@@ -962,7 +962,8 @@ function authoredDiscoveryReferences(before,state,step){
 function authoredOutcomeCoverage(state,step){
   // Only the authored resolver can declare that an outcome already delivers
   // an entire current public detail. Snapshot it so later changes remain new.
-  const ids=['observe','search'].includes(step.capability)&&step.target==='valley.reeds'?['valley.bowl','valley.coins']:
+  const ids=step.capability==='search'&&step.target==='valley.reeds'?['valley.reeds','valley.bowl','valley.coins']:
+    step.capability==='observe'&&step.target==='valley.reeds'?['valley.bowl','valley.coins']:
     step.capability==='take'&&step.target==='valley.coins'?['valley.bowl']:
     step.capability==='observe'&&step.target==='chapel.reliquary'?['chapel.charm']:[];
   const details=ids.map(id=>getSceneEntity(state,id)).filter(entity=>entity?.visible)
@@ -979,9 +980,16 @@ function genericStep(s,step){
   const entity=getSceneEntity(s,target);
   if(!entity?.visible)return null;
   const cover=context.entities.find(e=>e.id===s.flags.coverId&&e.kind==='cover');
+  if(step.capability==='ready'&&entity.owner==='self'&&entity.kind==='item'&&entity.capabilities.includes('ready')){
+    const already=s.flags.combatReady&&s.flags.readiedWeapon===entity.id;
+    s.flags.combatReady=true;s.flags.readiedWeapon=entity.id;
+    return already?'You keep your '+entity.label.toLowerCase()+' ready, watching for trouble.':
+      'You bring your '+entity.label.toLowerCase()+' into a defensive position, ready to react.';
+  }
   if(['ready','relax'].includes(step.capability)&&target==='self'){
     const ready=step.capability==='ready',already=!!s.flags.combatReady===ready;
     s.flags.combatReady=ready;
+    if(!ready)s.flags.readiedWeapon=null;
     return ready?(already?'You keep your guard up, ready to react.':'You steady yourself and raise your guard, ready to react.'):
       (already?'Your guard is already lowered.':'You ease out of your defensive readiness and lower your guard.');
   }
@@ -1073,7 +1081,14 @@ export function applyActionPlan(previous,input,proposal,options={}){
   }
   const scope=bindActionSources(initial,raw,rawIntent,plan,{classify:interpretIntent});
   if(!scope.allowed)return decline(scope.reason);
-  if(plan.version===2)return executeSourceTurn(initial,raw,plan,planningContext.sourceClauses,options);
+  if(plan.version===2){
+    // Validate the whole proposed instruction before the first world effect.
+    // A source's original wording must account for every proposed operation;
+    // an unfamiliar sentence cannot authorize unrelated catalog actions.
+    const coverage=validatePlanActionCoverage(planningContext,plan);
+    if(!coverage.allowed)return decline(coverage.reason);
+    return executeSourceTurn(initial,raw,plan,planningContext.sourceClauses,options,coverage.stepSources,coverage.stepReferences);
+  }
   if(plan.mode!=='attempt')return recordNonExecutingPlan(initial,raw,plan);
   return executePhysicalPlan(initial,raw,plan,scope,options,rawIntent);
 }
@@ -1187,12 +1202,16 @@ function executePhysicalPlan(previous,raw,plan,scope,options,rawIntent){
 // Source dispositions are an ordered schedule, not one label for the whole
 // message. Every substep is simulated privately. Only this aggregate result
 // reaches saving, undo, narration and the player's visible history.
-function executeSourceTurn(previous,raw,plan,sources,options){
+function executeSourceTurn(previous,raw,plan,sources,options,stepSources,stepReferences){
   if(plan.mode==='clarify'||Object.values(plan.clauses).includes('clarify'))
     return recordClarification(previous,raw,clarificationOutcome(previous,raw),plan);
   if(sources.length===1&&plan.mode!=='attempt'&&plan.mode!=='constraint')return recordNonExecutingPlan(previous,raw,plan);
   const compiled=compileTurnConstraints(previous,raw,sources,plan);
   if(!compiled.allowed)return recordClarification(previous,raw,compiled.reason,plan);
+  // These operative texts come only from the precommit coverage compiler.
+  // The original source stays authoritative for restrictions and history.
+  const operativeText=new Map(plan.steps.map((step,index)=>[step,stepSources[index]]));
+  const requestReferences=new Map(plan.steps.map((step,index)=>[step,stepReferences?.[index]??null]));
   let state=loadGame(previous),spent={crowns:0,sources:{}},referenceTrail=[],discourseReferences=[];
   const outcomes=[],steps=[],speech=[],clauseResults=[],normalizations=[],pendingQuestions=[];
   let stopped=false;
@@ -1237,8 +1256,12 @@ function executeSourceTurn(previous,raw,plan,sources,options){
     const requestedSteps=normalized.steps;
     normalizations.push(...normalized.reductions.map(reduction=>({...reduction,source:source.id})));
     for(const requested of requestedSteps){
-      const result=executePhysicalPlan(state,source.text,{version:2,mode:'attempt',clauses:{[source.id]:'attempt'},steps:[requested]},
-        {sources:[source.text]},{...options,discourseReferences},interpretIntent(state,source.text));
+      const stepSource=operativeText.get(requested);
+      const antecedents=requestReferences.get(requested);
+      const stepDiscourse=antecedents?.length?
+        [antecedents.length===1?antecedents[0]:antecedents,...discourseReferences]:discourseReferences;
+      const result=executePhysicalPlan(state,stepSource,{version:2,mode:'attempt',clauses:{[source.id]:'attempt'},steps:[requested]},
+        {sources:[stepSource]},{...options,discourseReferences:stepDiscourse},interpretIntent(state,stepSource));
       const executed=result.steps?.[0];
       if(!executed){
         outcomes.push((clauseResults.length?'For the next part: ':'')+result.outcome);

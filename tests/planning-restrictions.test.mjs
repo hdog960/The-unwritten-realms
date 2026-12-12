@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,applyAction,applyActionPlan,actionContext,loadGame} from '../game.js';
-import {actionPlanFormat,buildActionPlanPrompt,parseActionPlan,ACTION_PLAN_LIMITS} from '../action-plan.js';
+import {actionPlanFormat,buildActionPlanPrompt,inspectActionPlan,parseActionPlan,ACTION_PLAN_LIMITS} from '../action-plan.js';
+import {compileTurnConstraints} from '../action-contracts.js';
 import {createSourceClauses} from '../action-sources.js';
 import {materialSnapshot} from '../world-memory.js';
 
@@ -43,11 +44,18 @@ test('generation excludes the recorded forbidden payment while preserving the in
 });
 
 test('the original strict parser and execution guard still reject effects rather than rewriting saved native proposals',()=>{
- const state=bridge(),context=actionContext(state,recordedInput);
- assert.deepEqual(parseActionPlan(JSON.stringify(recordedQwen),{context}),recordedQwen);
+ const state=bridge(),context=actionContext(state,recordedInput),recorded=JSON.stringify(recordedQwen);
+ // Source-act coverage now rejects the surplus payment before execution. The
+ // preserved native response remains the same rejected evidence, not a repair.
+ assert.equal(parseActionPlan(recorded,{context}),null);
+ const inspected=inspectActionPlan(recorded,{context});
+ assert.equal(inspected.feedback.stage,'parse');assert.equal(inspected.feedback.code,'extra_steps');
+ assert.equal(inspected.feedback.sourceId,'s1');
  const blocked=applyActionPlan(state,recordedInput,recordedQwen);
  assert.equal(blocked.executedSteps,0);assert.deepEqual(materialSnapshot(blocked.state),materialSnapshot(state));
  assert.deepEqual(blocked.state.memory,state.memory);
+ assert.deepEqual(blocked.state.journal,state.journal);assert.deepEqual(blocked.state.visited,state.visited);
+ assert.equal(blocked.event,null);assert.equal(JSON.stringify(recordedQwen),recorded);
  // A restriction filter is not a semantic classifier: the original Gemma
  // substitution remains possible and is recorded honestly as unresolved.
  assert.equal(can(context,'s1','talk','bridge.ogre'),true);
@@ -115,14 +123,21 @@ test('source restrictions preserve noncontact observation while excluding physic
 
 test('unknown and ambiguous restriction antecedents stay unfiltered and are rejected by the authoritative resolver',()=>{
  const state=at('tower');
- for(const raw of ['I assess a mysterious box beside the lantern, leaving it untouched.',
-  'I assess the lantern and the chart, leaving them untouched.']){
+ for(const [raw,targets] of [
+  ['I assess a mysterious box beside the lantern, leaving it untouched.',['tower.lantern']],
+  ['I assess the lantern and the chart, leaving them untouched.',['tower.lantern','tower.chart']]
+ ]){
   const context=actionContext(state,raw);
   assert.equal(can(context,'s0','light','tower.lantern'),true,raw);
   assert.equal(can(context,'s0','observe','tower.lantern'),true,raw);
   for(const capability of ['observe','light']){
-   const result=applyActionPlan(state,raw,{version:2,mode:'attempt',clauses:{s0:'attempt'},
-    steps:[{source:'s0',capability,target:'tower.lantern'}]});
+   // Cover both named objects so this control reaches restriction binding,
+   // rather than failing the new requested-act quota for an omitted chart.
+   const plan={version:2,mode:'attempt',clauses:{s0:'attempt'},
+    steps:targets.map((target,index)=>({source:'s0',capability:index===0?capability:'observe',target}))};
+   const compiled=compileTurnConstraints(state,raw,context.sourceClauses,plan);
+   assert.equal(compiled.allowed,false);assert.match(compiled.reason,/not uniquely established/i);
+   const result=applyActionPlan(state,raw,plan);
    assert.equal(result.executedSteps,0,raw+' '+capability);
    assert.match(result.outcome,/not uniquely established/i);
    assert.deepEqual(materialSnapshot(result.state),materialSnapshot(state));
@@ -136,7 +151,9 @@ test('unestablished cover and unknown compound actions are not erased by generat
  assert.equal(can(uncovered,'s0','conceal','bridge.cover'),true);
  const unknown=actionContext(bridge(),'I size up the club and take stock of the hoist.');
  const schema=JSON.parse(actionPlanFormat(unknown).schema),active=(schema.oneOf||[schema]).find(root=>root.properties.mode.const==='attempt');
- assert.equal(active.properties.steps.maxItems,4);
+ // Two structurally distinct acts remain available even though neither needs
+ // a hand-written verb alias. Extra unrelated operations gain no extra slots.
+ assert.equal(active.properties.steps.minItems,2);assert.equal(active.properties.steps.maxItems,2);
  assert.equal(can(unknown,'s0','observe','bridge.club'),true);assert.equal(can(unknown,'s0','observe','bridge.hoist'),true);
 });
 

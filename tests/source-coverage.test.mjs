@@ -230,12 +230,12 @@ test('local and duration wrappers preserve one requested action without capping 
   assert.equal(result.executedSteps,1);assert.equal(result.state.flags.towerLore,true);
   assert.equal(result.state.flags.towerSignal,state.flags.towerSignal);
   const unknown=actionContext(at('bridge'),'I settle his demand and continue toward the keep.');
-  assert.equal(active(unknown).properties.steps.maxItems,4);
+  assert.equal(active(unknown).properties.steps.maxItems,2);
   assert.equal(can(unknown,'s0','pay','bridge.ogre'),true);assert.equal(can(unknown,'s0','move','route.fortress'),true);
   const compound='I spend a moment reading the chart and listening to the room.';
   const compoundContext=actionContext(state,compound);
   assert.equal(compoundContext.sourceClauses[0].families,null);
-  assert.equal(active(compoundContext).properties.steps.maxItems,4);
+  assert.equal(active(compoundContext).properties.steps.maxItems,2);
   const two=v2('attempt',{s0:'attempt'},[step('s0','read','tower.chart'),step('s0','listen','here')]);
   assert.deepEqual(parseActionPlan(JSON.stringify(two),{context:compoundContext}),two);
   assert.equal(applyActionPlan(state,compound,two).executedSteps,2);
@@ -349,17 +349,18 @@ test('discourse and answering prefixes expose one explicit command while preserv
 test('recognized discourse markers preserve unfamiliar compounds and nonexecuting outer forms',()=>{
   const state=at('bridge'),raw='Meanwhile, I settle his demand and continue toward the keep.';
   const context=actionContext(state,raw);
-  assert.equal(context.sourceClauses[0].families,null);assert.equal(active(context).properties.steps.maxItems,4);
+  assert.equal(context.sourceClauses[0].families,null);assert.equal(active(context).properties.steps.maxItems,2);
   const compound=v2('attempt',{s0:'attempt'},[step('s0','pay','bridge.ogre'),step('s0','move','route.fortress')]);
   assert.deepEqual(parseActionPlan(JSON.stringify(compound),{context}),compound);
-  for(const raw of ['Meanwhile, I inspect the chart and drift toward the stairs.',
-    'After answering, read the chart and inspect the lantern and drift toward the stairs.',
-    'Meanwhile, I inspect the chart and lantern.']){
+  for(const [raw,count] of [['Meanwhile, I inspect the chart and drift toward the stairs.',2],
+    ['After answering, read the chart and inspect the lantern and drift toward the stairs.',3],
+    ['Meanwhile, I inspect the chart and lantern.',2]]){
     const context=actionContext(at('tower'),raw);
     assert.equal(context.sourceClauses.length,1,raw);assert.equal(context.sourceClauses[0].families,null,raw);
-    assert.equal(active(context).properties.steps.maxItems,4,raw);
+    assert.equal(active(context).properties.steps.maxItems,count,raw);
     const two=v2('attempt',{s0:'attempt'},[step('s0','read','tower.chart'),step('s0','observe','tower.lantern')]);
-    assert.deepEqual(parseActionPlan(JSON.stringify(two),{context}),two,raw);
+    // A proven third act can no longer disappear from an unfamiliar compound.
+    assert.deepEqual(parseActionPlan(JSON.stringify(two),{context}),count===2?two:null,raw);
   }
   for(const [raw,guard] of [
     ['Meanwhile, I promise to read the chart and leave the lantern untouched.','promise'],
@@ -457,7 +458,7 @@ test('a later source can preserve cover actually established by an earlier sourc
 
 test('unfamiliar placement requests expose the existing requirement without narrowing unknown compounds or weakening the guard',()=>{
   const state=at('valley'),raw='I sink into a crouch behind the reeds beside the path.',context=actionContext(state,raw);
-  assert.equal(context.sourceClauses[0].families,null);assert.equal(active(context).properties.steps.maxItems,4);
+  assert.equal(context.sourceClauses[0].families,null);assert.equal(active(context).properties.steps.maxItems,2);
   const rows=planningRestrictionsFor(context);
   assert.deepEqual(rows,[{source:'s0',restrictions:[{placementFor:['crouch','conceal'],coverTargets:['valley.cover'],plainCrouchInsufficient:true}],forbidden:[]}]);
   assert.deepEqual(planningRestrictionsFor(JSON.parse(JSON.stringify(context))),rows);

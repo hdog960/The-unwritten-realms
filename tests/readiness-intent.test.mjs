@@ -65,7 +65,10 @@ test('a raised guard is bodily intent and does not become a carried possession o
 
 test('self readiness cannot silently perform explicitly requested equipment preparation',()=>{
   const context=interactionContext(valley());
-  for(const raw of ['I ready my sword','I ready my plasma rifle','I draw a bow','I raise my shield',
+  // Owned authored weapons now have their own ready operation; that does not
+  // make self readiness an equipment action or authorize other gear methods.
+  assert.equal(resolveActionReference(context,'I ready my sword',{capability:'ready'}).target,'inventory.rusty_sword');
+  for(const raw of ['I ready my plasma rifle','I draw a bow','I raise my shield',
     'I brace with my sword drawn','I prepare to fight using my bow','I prepare for combat using an enchanted shield',
     'I prepare for combat using enchanted armor']){
     const reference=resolveActionReference(context,raw,{capability:'ready'});

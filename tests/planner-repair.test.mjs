@@ -15,7 +15,7 @@ test('detailed inspection retains strict parser compatibility and explains inval
   const extra={...good,steps:[...good.steps,step('s0','observe','tower.lantern')]};
   const checked=inspectActionPlan(JSON.stringify(extra),{context});
   assert.equal(checked.plan,null);assert.equal(parseActionPlan(JSON.stringify(extra),{context}),null);
-  assert.deepEqual(checked.feedback,{stage:'parse',code:'extra_steps',sourceId:'s0',reason:'One explicit command cannot authorize additional or duplicated steps.'});
+  assert.deepEqual(checked.feedback,{stage:'parse',code:'extra_steps',sourceId:'s0',reason:'The requested acts cannot authorize additional or duplicated steps.'});
   assert.equal(inspectActionPlan('not JSON',{context}).feedback.code,'invalid_json');
   assert.equal(inspectActionPlan('{"version":2,"version":2}',{context}).feedback.code,'invalid_shape');
   const hidden={...good,steps:[step('s0','read','hidden.chart')]};

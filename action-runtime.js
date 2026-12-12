@@ -57,7 +57,7 @@ export function interactionContext(state){
       recent.push({action:action.text,outcome:outcome.canonical});
   }
   const records=recent.length?recent:(state.memory?.events||[]).map(e=>({action:e.action,outcome:e.outcome}));
-  return {...context,operations:actionContracts(state),posture:state.flags.posture||'standing',combatReady:state.flags.combatReady===true,
+  return {...context,operations:actionContracts(state),posture:state.flags.posture||'standing',combatReady:state.flags.combatReady===true,readiedWeapon:state.flags.readiedWeapon??null,
     coverId:publicIds.has(state.flags.coverId)?state.flags.coverId:null,
     focus:publicIds.has(state.flags.focusId)?state.flags.focusId:context.focus,
     referenceHistory:canonicalReferenceHistory(state,context.entities),

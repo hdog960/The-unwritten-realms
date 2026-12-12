@@ -51,8 +51,10 @@ export function readOnlyQuestionFacts(state,raw){
   add('player.location','Your current place, posture, and cover','You are at '+place+'. Your recorded posture is '+(state.flags.posture||'standing')+'. '+
     (cover?'You are using '+cover.label.toLowerCase()+' as cover. That does not guarantee that a watcher cannot see you.':'You have not established a position behind cover.'));
   add('player.health','Your current health','Your health is '+state.hp+' out of '+state.maxHp+'.');
+  const readied=entities.find(entity=>entity.id===state.flags.readiedWeapon&&entity.owner==='self'&&entity.capabilities.includes('ready'));
   add('player.readiness','Your current defensive readiness',state.flags.combatReady?
-    'Your guard is raised and you are ready to react. Preparing did not initiate an attack or equip a weapon.':
+    (readied?'You hold your '+readied.label.toLowerCase()+' ready to defend yourself. You have not attacked.':
+      'Your guard is raised and you are ready to react. Preparing did not initiate an attack or equip a weapon.'):
     'Your guard is lowered; no defensive preparation is currently recorded.');
   add('scene.current','Your current public surroundings',catalog.description);
   for(const entity of entities){

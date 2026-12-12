@@ -154,10 +154,10 @@ function sceneEntities(scene, flags) {
       e('cover','Cover beside the dripping boughs','cover',['cover','boughs','branches','roadside'], 'Dripping boughs and the roadside trees offer nearby obstruction. Taking cover does not establish that a watcher cannot see you.', ['conceal'], GROUP_REFERENCE)
     ];
     case 'valley': return [
-      e('reeds','Reeds beside the path','object',['reeds','growth','marsh','rushes'], flags.reedsSearched ?
+      e('reeds','Reeds beside the path','object',['reeds','reed','growth','marsh','rushes','stalk','stalks','stem','stems','gap','gaps','gaps between the stems'], flags.reedsSearched ?
         'Reeds surround the shallow water and the cracked clay bowl, empty since you collected its three crowns.' : flags.reedsInspected ?
         'A cracked clay bowl rests at the waterline between the reeds. The three old crowns you spotted are still inside.' :
-        'Reeds crowd the shallow water beside the path. Something stirs within them; no creature has been identified.', ['search'], GROUP_REFERENCE),
+        'Reeds crowd the shallow water beside the path, with narrow gaps between their stems. Something stirs within them; no creature has been identified.', ['search'], GROUP_REFERENCE),
       e('water','Shallow valley water','object',['water','mud','pool','pond'], 'A cold current stirs the shallow water beside the chapel.',[],
         {detailFacts:[{id:'valley.current',text:'A cold current stirs the shallow water beside the chapel.'}]}),
       e('bell','Chapel bell','sound',['bell','ringing'], bellDescription(flags)),
@@ -211,7 +211,7 @@ function sceneEntities(scene, flags) {
     case 'fortress': return [
       e('throne','Ruined throne','object',['throne','seat'], 'A ruined throne stands beneath cracked banners; writing is carved into its arm.', ['search','read']),
       e('hatch','Moon-locked hatch','object',['hatch','lock','door','keyhole'], flags.vaultOpen ? 'The hatch is already open; the existing stair descends to the vault.' : 'The hatch beneath the throne is closed and locked with a crescent-moon lock. It may be opened with the silver charm or forced at a cost.', ['open','force']),
-      e('stair','Descending spiral stair','object',['stair','stairs','staircase','steps'], 'Pale light rises from the spiral stair beneath the keep. The hatch controls access.'),
+      e('stair','Descending spiral stair','object',['stair','stairs','staircase','steps'], 'Pale light rises from the spiral stair beneath the keep. The hatch controls access.',[],{routeTarget:'route.vault'}),
       e('banners','Cracked banners','object',['banner','banners'], 'Old cracked banners hang over the ruined throne room.', [], GROUP_REFERENCE),
       e('cover','Cover beside the throne','cover',['cover','throne','seat'], 'The bulk of the ruined throne offers local obstruction. Taking cover does not change whether the hatch is open.', ['conceal'])
     ];
@@ -264,11 +264,12 @@ export function getSceneAffordances(state) {
     })),
     ...unique(Array.isArray(state.inventory)?state.inventory.filter(name=>typeof name==='string'):[]).map(name=>({
       id:inventoryTargetId(name),label:name,kind:'item',aliases:unique([name.toLowerCase(),...(inventoryDefinition(name)?.aliases||[])]),
-      description:`You carry ${name}.`,
+      description:`You carry ${name}.`+(flags.readiedWeapon===inventoryTargetId(name)?' You hold it ready.':''),
       ...(inventoryDefinition(name)?.description?{inspection:`You carry ${name}. `+inventoryDefinition(name).description}:{}),
       ...(inventoryDefinition(name)?.reading?{reading:inventoryDefinition(name).reading}:{}),
       visible:true,owner:'self',...(Object.hasOwn(ITEM_REFERENCES,name)?ITEM_REFERENCES[name]:{}),
       capabilities:[...PERCEPTION,...(name==='Dried rations'?['eat']:[]),
+        ...(inventoryDefinition(name)?.readyWeapon?['ready']:[]),
         ...(inventoryDefinition(name)?.reading?['read']:[]),
         ...(scene==='forest'&&name==='Sturdy branch'?['craft']:[])]
     }))

@@ -50,7 +50,7 @@ function commandHead(raw){
   text=presentCommandPrefix(text).text;
   text=text.replace(/^(?:without|not)\b[^,;]+[,;]\s*/,'');
   text=text.replace(/^please\s+/,'').replace(/^(?:i|we)\s+/,'');
-  for(let n=0;n<3;n++)text=text.replace(/^(?:will|try to|attempt to|want to|decide to|choose to|begin to|start to|am going to|please|[a-z]+ly)\s+/,'');
+  for(let n=0;n<3;n++)text=text.replace(/^(?:will|try to|attempt to|want to|decide to|choose to|begin to|start to|am going to|please|only|just|merely|also|[a-z]+ly)\s+/,'');
   // In an instrument-first command the infinitive supplies the action family.
   // The original source is retained for the separate tool/method agreement.
   text=text.replace(/^use\s+[^;.!?]+?\s+to\s+(?=[a-z])/,'');
@@ -236,7 +236,7 @@ function stayConstraint(raw){
 // language. The compiler resolves names/anchors against the public world.
 const CONSTRAINT_NUMBER='(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\\d+(?:\\.\\d+)?)';
 const CONSTRAINT_NUMBERS={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12};
-const TURN_SCOPE='(?:(?:during|throughout|for)\\s+(?:this(?: whole| entire)?|the whole|the entire)\\s+(?:turn|request)|(?:this(?: whole| entire)?|the whole|the entire)\\s+turn|in total|overall)';
+export const TURN_SCOPE='(?:(?:during|throughout|for)\\s+(?:this(?: whole| entire)?|the whole|the entire)\\s+(?:turn|request)|(?:this(?: whole| entire)?|the whole|the entire)\\s+turn|in total|overall)';
 const turnScopePattern=new RegExp('\\b'+TURN_SCOPE+'\\b','g');
 const constraintNumber=text=>Object.hasOwn(CONSTRAINT_NUMBERS,text)?CONSTRAINT_NUMBERS[text]:Number(text);
 const MONEY_RETENTION=/^(?:keep|retain)\s+(?:all\s+(?:of\s+)?)?my\s+(?:crowns?|coins?|money)$/;
@@ -255,6 +255,8 @@ function excludedTarget(name,attention){
 }
 function parseConstraintFragment(raw){
   const text=constraintHead(raw);let match;
+  if(/^(?:keep|hold)\s+(?:my|our)\s+(?:feet|legs|body|position)\s+(?:planted|still|in place)$/.test(text))
+    return {type:'location',anchor:'here',stationary:true};
   if(/^(?:stay|remain)\s+(?:here|put|still|where i am|in (?:this|the same) (?:room|place|location))$/.test(text))
     return {type:'location',anchor:'here',stationary:/\b(?:put|still|where i am)\b/.test(text)};
   if(/^(?:stay|remain)\s+on\s+(?:this|the same|my current)\s+side$/.test(text))
@@ -352,6 +354,8 @@ const ownerPronouns={his:'him',her:'her',their:'them'};
 // absent or ambiguous owner cannot be replaced with a convenient local item.
 export function objectOwnership(entities,raw){
   let name=ordinaryObjectName(raw),owner=null,word=null,selfNamed=false;
+  const carried=name.match(/\s+(?:(?:that|which)\s+)?(?:i(?:'m| am)|we(?:'re| are))\s+carrying$/);
+  if(carried){owner='self';selfNamed=true;name=name.slice(0,carried.index).trim();}
   const pack=name.match(/\s+(?:in|inside|from|out of)\s+(?:my|our)\s+(?:own\s+)?(?:pack|backpack|bag|inventory)$/);
   if(pack){owner='self';selfNamed=true;name=name.slice(0,pack.index).trim();}
   const personal=name.match(/^(my|our)\s+(?:own\s+)?/);
@@ -774,18 +778,24 @@ export function validateSourcePlan(context,plan){
   for(const source of sources){
     if(!sourceDispositionOptions(source).includes(plan.clauses[source.id]))return {allowed:false,code:'source_disposition',sourceId:source.id,reason:'An explicit requested action cannot be dropped or a protected clause turned into an action.'};
   }
-  const byId=new Map(sources.map(source=>[source.id,source])),used=new Set(),counts=new Map();let previous=-1;
+  const byId=new Map(sources.map(source=>[source.id,source])),used=new Set(),counts=new Map();
+  const slotsById=new Map(sources.map(source=>[source.id,sourceActionSlots(source,{entities:context.entities||[]})]));let previous=-1;
   for(const step of plan.steps||[]){
     const source=byId.get(step.source),index=sources.indexOf(source);
     if(!source||plan.clauses[source.id]!=='attempt')return {allowed:false,reason:'An executable step must cite an immediate original clause.'};
     if(index<previous)return {allowed:false,reason:'The proposed steps change the order of your instructions.'};
-    if(source.families&&!source.families.includes(step.capability))return {allowed:false,code:'source_action',sourceId:source.id,reason:'That action differs from the command in its original clause.'};
-    counts.set(source.id,(counts.get(source.id)||0)+1);
-    if(source.families&&counts.get(source.id)>1)return {allowed:false,code:'extra_steps',sourceId:source.id,reason:'One explicit command cannot authorize additional or duplicated steps.'};
+    const slots=slotsById.get(source.id),position=counts.get(source.id)||0;
+    const fixed=slots?.every(slot=>slot.maxSteps===1);
+    const expected=fixed?slots[position]?.families:slots===null?source.families:null;
+    if(expected&&!expected.includes(step.capability))return {allowed:false,code:'source_action',sourceId:source.id,reason:'That action differs from the command in its original requested act.'};
+    counts.set(source.id,position+1);
+    const maximum=slots?slots.reduce((sum,slot)=>sum+slot.maxSteps,0):source.families?1:4;
+    if(counts.get(source.id)>maximum)return {allowed:false,code:'extra_steps',sourceId:source.id,reason:'The requested acts cannot authorize additional or duplicated steps.'};
     used.add(source.id);previous=index;
   }
   for(const source of sources){
-    if(plan.clauses[source.id]==='attempt'&&!used.has(source.id))return {allowed:false,code:'missing_action',sourceId:source.id,reason:'A requested immediate clause has no proposed action.'};
+    const slots=slotsById.get(source.id),minimum=slots?slots.reduce((sum,slot)=>sum+slot.minSteps,0):1;
+    if(plan.clauses[source.id]==='attempt'&&(!used.has(source.id)||(counts.get(source.id)||0)<minimum))return {allowed:false,code:'missing_action',sourceId:source.id,reason:'A requested immediate act has no proposed action.'};
   }
   if(plan.mode==='attempt'&&Object.values(plan.clauses).includes('clarify'))return {allowed:false,reason:'An unresolved clause needs clarification before the combined turn can proceed.'};
   if(plan.mode!=='attempt'&&(plan.steps?.length||Object.values(plan.clauses).includes('attempt')))return {allowed:false,reason:'A nonexecuting reply cannot contain an immediate action.'};
@@ -796,4 +806,202 @@ export function validateSourcePlan(context,plan){
   return {allowed:true,reason:null,sources:(plan.steps||[]).map(step=>byId.get(step.source).text),
     schedule:sources.map(source=>({source:source.id,start:source.start,end:source.end,text:source.text,
       disposition:plan.clauses[source.id],steps:(plan.steps||[]).filter(step=>step.source===source.id)}))};
+}
+
+// Semantic operation slots retain their original source identity. Their ranges
+// name original UTF-16 spans; coordinated objects may reuse the original verb
+// span rather than pretending the resulting operative text was contiguous.
+function slotCommandView(raw){
+  let text=outsideQuotes(raw).toLowerCase().replace(/[’‘]/g,"'"),start=0;
+  const remove=pattern=>{const match=pattern.exec(text);if(!match)return false;start+=match[0].length;text=text.slice(match[0].length);return true;};
+  remove(/^\s*/);remove(/^(?:and then|then),?\s+/);
+  const prefixed=presentCommandPrefix(text);start+=text.length-prefixed.text.length;text=prefixed.text;
+  remove(/^(?:without|not)\b[^,;]+[,;]\s*/);
+  remove(/^(?:(?:standing|sitting|crouching|kneeling)\s+)?(?:with|using|from|beside|near|behind|under|inside|within|at|in|on)\b[^,;]+,\s*/)||
+    remove(/^(?:standing|sitting|crouching|kneeling)\s+(?:here|there)\s*,\s*/)||
+    remove(/^(?:from|beside|near|behind|under|inside|within|at|in|on)\b.+?\s+(?=(?:i|we)\s+)/);
+  remove(/^please\s+/);remove(/^(?:i|we)(?:'ll)?\s+/);
+  for(let n=0;n<5;n++)if(!remove(/^(?:will|try to|attempt to|want to|decide to|choose to|begin to|start to|am going to|please|only|just|merely|also|[a-z]+ly)\s+/))break;
+  remove(/^use\s+[^;.!?]+?\s+to\s+(?=[a-z])/);
+  const duration=/^(?:spend|take)\s+(?:(?:a|an|one|some|a few|several|\d+)\s+)?(?:moments?|minutes?|seconds?|time)\s+(?:on\s+)?(?=[a-z]+ing\b)/.exec(text);
+  if(duration){start+=duration[0].length;text=text.slice(duration[0].length);}
+  return {start,text};
+}
+function slotFamilies(raw,entities){
+  const direct=families(raw,{entities});if(direct)return direct;
+  const head=slotCommandView(raw).text.replace(/[.!?,;]+$/,'').trim();
+  // These requested methods already have an explicit capability boundary in
+  // the physical engine. Their absence from the current catalog must not
+  // turn a whole requested spell or power into an unrelated observation.
+  const power=/^(conjure|summon|teleport|levitate|fly|cast (?:a |the |my )?spell|turn invisible)\b/.exec(head)?.[1];
+  if(power)return [power.startsWith('cast')?'cast':power==='turn invisible'?'invisibility':power];
+  if(new RegExp('^(?:set|plant|position|square|steady)\\s+(?:my|our)\\s+(?:feet|stance|body|balance|shoulders)\\s+'+READINESS_PURPOSE+'$').test(head))return ['ready'];
+  const weapon=catalogReadinessFamily(raw,entities);if(weapon)return [weapon];
+  const view=slotCommandView(raw),gerund=/^([a-z]+)ing\b(.*)$/.exec(view.text);
+  if(gerund)for(const base of [gerund[1],gerund[1]+'e',gerund[1].replace(/([a-z])\1$/,'$1')]){
+    const found=families(base+gerund[2],{entities});if(found)return found;
+  }
+  return families(view.text,{entities});
+}
+function slotBodyMethod(raw){
+  const head=slotCommandView(raw).text.replace(/[.!?,;]+$/,'').trim();
+  // A sensory body movement supplies a method for the following perception,
+  // not another world interaction. Owned weapons and other objects never fit.
+  const method=/^(?:cup|raise|lift|angle|turn|tilt|direct|point|bring|hold)\s+(?:(?:a|an|my|our|one|both)\s+)*(?:hand|hands|head|face|ear|ears|eyes|gaze)\s+(?:up\s+)?(?:to|towards?|at|over|around)\s+(?:my|our)\s+(ear|ears|eyes)\s*$/.exec(head);
+  return method?(method[1]==='eyes'?['observe','peek','read']:['listen']):null;
+}
+function slotObjectView(raw,entities=[]){
+  const view=slotCommandView(raw);let text=view.text,offset=view.start;
+  let prefix=/^(?:make|get|take|gain|form|have)\s+(?:(?:a|an|some|the|my|our)\s+)?(?:sense|understanding|assessment|view|look)\s+(?:of|at|on)\s+/.exec(text)||
+    /^take\s+(?:(?:a|an|another|one more|careful|closer|quick)\s+)*look\s+(?:at\s+)?/.exec(text);
+  if(!prefix)prefix=/^[a-z][a-z-]*\s+(?:(?:up|down|out|over|off|at|to|towards?|on|into|of)\s+)*/.exec(text);
+  if(!prefix)return null;
+  const preposition=prefix[0].trim().split(/\s+/).at(-1);
+  offset+=prefix[0].length;text=text.slice(prefix[0].length);
+  // A body movement followed by an infinitival perceptual purpose has no
+  // literal direct object named "see ...". The full method remains in text.
+  if(preposition==='to'&&/^(?:see|look|hear|listen|identify|find|learn|discover|understand)\b/.test(text))return null;
+  const writing=/^(?:(?:the|some)\s+)?(?:words|text|writing|markings|letters|inscriptions|notes|runes)\s+(?:on|in)\s+/.exec(text);
+  if(writing){offset+=writing[0].length;text=text.slice(writing[0].length);}
+  // A subordinate purpose names a method, not a second direct object.
+  if(/^(?:to|for|with|using|from|beside|near|behind|below|above|after|before|where|what|whether|if)\b/.test(text))return null;
+  let end=text.length;
+  for(const match of text.matchAll(/[,;.!?]|\s+(?:for|with|using|from|beside|near|behind|under|above|below|before|after|between|beyond|through|past|without|of|at|on|in|towards?)\b/g)){
+    if(/\s+(?:from|in)\b/.test(match[0])&&/^\s+(?:from|in|inside|out of)\s+(?:my|our)\s+(?:own\s+)?(?:pack|backpack|bag|inventory)\b/.test(text.slice(match.index)))continue;
+    if(match[0]===','){
+      const after=text.slice(match.index+1).replace(/^\s*(?:and\s+)?/,'');
+      const first=after.split(/\s+and\s+|[,;.!?]/)[0].trim();
+      if(/^(?:the|a|an|my|our|your|his|her|their|this|that|these|those)\s+\S/.test(after)||slotNamedIds(entities,first).length)continue;
+    }
+    end=match.index;break;
+  }
+  let phrase=text.slice(0,end).trimEnd();
+  phrase=phrase.replace(/\s+(?:up|down|again|now|instead|carefully|closely|briefly|quietly|slowly|open|closed|shut|unlocked|loose|free|apart|broken|alight)$/,'').trimEnd();
+  if(!phrase)return null;
+  return {text:phrase,start:offset,end:offset+phrase.length,verbStart:view.start,verbEnd:offset,
+    role:/^(?:listen|hear)(?:ing)?\b/.test(view.text)&&['at','from','in','beside','near','behind'].includes(preposition)?'location':'object'};
+}
+function slotNamedIds(entities,text){
+  const named=namedObjectTargets(entities,text,{allowRoutes:true}),ids=named.targetIds;
+  const objects=ids.filter(id=>entities.find(entity=>entity.id===id)?.kind!=='cover');
+  return objects.length?objects:ids;
+}
+function slotIndependentTail(raw,entities){
+  const head=slotCommandView(raw).text;
+  if(!head||classifySourceForm(raw,{entities})||sourceConstraints(raw,{entities}).complete)return false;
+  if(slotFamilies(raw,entities))return true;
+  if(/^[a-z]+(?:ing|ed)\b/.test(head))return false;
+  if(/^(?:to|for|with|using|from|beside|near|behind|after|before|when|once|until|if|unless|the|a|an|my|our|your|his|her|its|their|this|that|these|those|he|she|it|they|there|here)\b/.test(head))return false;
+  // Unfamiliar predicates can still head an independent verb phrase. A bare
+  // adjective+noun is not enough; keep that coordination explicitly opaque.
+  return /^[a-z][a-z-]*\s+(?:(?:myself|ourselves|my|our|his|her|their|your|the|a|an|this|that|these|those|it|them|him|me|us|to|towards?|at|on|into|up|down|out|over|off|for|with|from|behind|under|around)\b)/.test(head)||
+    /^(?:i|we)\s+/i.test(raw.trim());
+}
+
+/**
+ * [] means protected/constraint-only; null means unresolved coordination.
+ * Otherwise each ordered slot is one requested authored operation. The only
+ * variable-size slot is the already-declared crouch/conceal equivalence.
+ */
+export function sourceActionSlots(source,{entities=[]}={}){
+  if(!source||typeof source.text!=='string'||!Number.isSafeInteger(source.start)||source.start<0)
+    throw new TypeError('Operation slots require an original source range.');
+  const raw=source.text,base=source.start;
+  if(source.guard||classifySourceForm(raw,{entities}))return [];
+  const masked=outsideQuotes(raw),ranges=[];let from=0,methodRanges=[],methodFamilies=null;
+  const makeRange=(start,end)=>{
+    while(start<end&&/\s/.test(raw[start]))start++;
+    while(end>start&&/[\s;,]/.test(raw[end-1]))end--;
+    const connector=/(?:,\s*|\s+)(?:and then|then|and|while)\s*$/i.exec(raw.slice(start,end));
+    if(connector)end=start+connector.index;
+    return {start,end};
+  };
+  for(const match of masked.matchAll(/,\s*(?:(?:and then|then|and|while)\s+)?|\s+(?:and then|then|and|while)\s+/gi)){
+    const boundary=match.index,nextStart=boundary+match[0].length;
+    const before=raw.slice(from,boundary),after=raw.slice(nextStart);
+    if(!before.trim()||!after.trim())continue;
+    const remaining=raw.slice(from).toLowerCase().replace(/[’‘]/g,"'");
+    const discourse=presentCommandPrefix(remaining);
+    if(remaining.length-discourse.text.length>=nextStart-from)continue;
+    if(/^(?:(?:standing|sitting|crouching|kneeling)\s+)?(?:with|using|from|beside|near|behind|under|inside|within|at|in|on)\b|^(?:standing|sitting|crouching|kneeling)\s+(?:here|there)\b/i.test(before.trim()))continue;
+    if(sourceConstraints(before,{entities}).complete)continue;
+    if(sourceConstraints(after,{entities}).complete)continue;
+    const serving=/^[a-z]+\s+(?:myself|ourselves)\s+to\s+(.+)$/.exec(slotCommandView(before).text);
+    if(serving&&/^(?:eat|consume|chew|drink)\s+(?:it|them)(?:\s+(?:here|right now|now))*[.!?]?$/.test(slotCommandView(after).text.trim())){
+      const food=serving[1].replace(/^(?:(?:a|an|one|the)\s+)?(?:bowl|serving|portion)\s+of\s+/,'');
+      const named=namedObjectTargets(entities,food);
+      if(named.targetIds.length===1&&entities.find(entity=>entity.id===named.targetIds[0])?.capabilities?.includes('eat')){methodFamilies=['eat'];continue;}
+    }
+    const bodyMethod=slotBodyMethod(before);
+    if(bodyMethod&&slotIndependentTail(after,entities)){
+      const nextFamily=slotFamilies(after,entities);
+      if(nextFamily&&!nextFamily.some(capability=>bodyMethod.includes(capability)))return null;
+      methodRanges.push([base+from,base+boundary]);methodFamilies=bodyMethod;from=nextStart;continue;
+    }
+    if(!slotIndependentTail(after,entities))continue;
+    if(classifySourceForm(before,{entities}))return null;
+    const range=makeRange(from,boundary);
+    if(range.end<=range.start)return null;
+    ranges.push({...range,methodRanges,methodFamilies});methodRanges=[];methodFamilies=null;from=nextStart;
+  }
+  const last=makeRange(from,raw.length);if(last.end>last.start)ranges.push({...last,methodRanges,methodFamilies});
+  if(!ranges.length)return [];
+  const result=[];
+  for(const range of ranges){
+    const part=raw.slice(range.start,range.end),object=slotObjectView(part,entities),family=slotFamilies(part,entities);
+    const add=(text,spans,primary,extra={})=>{
+      const inferred=slotFamilies(text,entities)||family;
+      const capability=range.methodFamilies?(inferred?inferred.filter(value=>range.methodFamilies.includes(value)):range.methodFamilies):inferred;
+      const placement=!capability&&explicitCoverTargets(text,{entities}).length>0;
+      const target=slotObjectView(text,entities);
+      result.push({start:base+primary.start,end:base+primary.end,text,ranges:spans.map(([start,end])=>[base+start,base+end]),
+        families:capability,minSteps:1,maxSteps:placement?2:1,...(placement?{composite:'crouch_conceal'}:{}),
+        ...(range.methodRanges.length?{methodRanges:range.methodRanges}:{}),
+        ...(target?{targetText:target.text,targetRole:target.role}:{}),...extra});
+    };
+    const objectParts=object?[...object.text.matchAll(/,\s*(?:and\s+)?|\s+and\s+/g)]:[];
+    if(objectParts.length){
+      const starts=[0,...objectParts.map(match=>match.index+match[0].length)],ends=[...objectParts.map(match=>match.index),object.text.length];
+      const pieces=starts.map((start,index)=>({start,end:ends[index],text:object.text.slice(start,ends[index]).trim()}));
+      const nouns=pieces.every(piece=>/^(?:the|a|an|my|our|your|his|her|their|this|that|these|those)\s+\S/.test(piece.text)||
+        slotNamedIds(entities,piece.text).length>0);
+      if(!nouns)return null;
+      for(const piece of pieces){
+        const prefix=part.slice(0,object.start),suffix=part.slice(object.end);
+        const text=prefix+piece.text+suffix;
+        const objectStart=range.start+object.start+piece.start,objectEnd=range.start+object.start+piece.end;
+        const spans=[[range.start,range.start+object.start],[objectStart,objectEnd]];
+        if(object.end<part.length)spans.push([range.start+object.end,range.end]);
+        add(text,spans,{start:objectStart,end:objectEnd},{sharedVerb:true});
+      }
+    }else {
+      // Unknown nominal coordination within the operative object remains
+      // opaque. Coordination confined to a manner/instrument/location tail
+      // does not create another verb ("with care and patience").
+      const head=slotCommandView(part),and=/\s+(?:and|or)\s+/.exec(head.text);
+      if(and&&(!object||and.index<head.start+object.end-range.start)&&
+        !/\b(?:with|using|from|beside|near|behind|under|above|below|between|for|to)\b/.test(head.text.slice(0,and.index)))return null;
+      add(part,[[range.start,range.end]],range);
+    }
+  }
+  return result;
+}
+
+function catalogReadinessFamily(raw,entities){
+  const head=commandHead(raw);
+  const match=/^(?:ready|prepare|raise|lift|hold|bring|brandish|keep|steady|draw|unsheathe|wield)\s+(.+)$/.exec(head);
+  if(!match)return null;
+  const phrase=match[1].replace(/\s+(?:up|out|between|across|in|at|for|to|towards?|against|beside|near|with|using|behind|without)\b.*$/,'').replace(/[.!?,;]+$/,'').trim();
+  const identity=objectOwnership(entities,phrase);
+  if(['missing','ambiguous'].includes(identity.status))return null;
+  const candidates=entities.filter(entity=>entity.visible!==false&&
+    (!identity.owner||(entity.owner||(entity.id.startsWith('inventory.')?'self':null))===identity.owner)&&
+    [entity.label,...entity.aliases||[]].some(alias=>{
+      const name=normalized(alias);if(name===identity.name)return true;
+      if(!identity.name.endsWith(' '+name))return false;
+      const descriptors=identity.name.slice(0,-name.length).trim().split(/\s+/);
+      const labelWords=new Set(normalized(entity.label).split(/\s+/));
+      return descriptors.length>0&&descriptors.every(word=>labelWords.has(word));
+    }));
+  return candidates.length===1&&candidates[0].owner==='self'&&candidates[0].capabilities?.includes('ready')?'ready':null;
 }

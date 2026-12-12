@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,applyAction,applyActionPlan,actionContext,loadGame,memoryFor} from '../game.js';
-import {parseActionPlan} from '../action-plan.js';
+import {inspectActionPlan,parseActionPlan} from '../action-plan.js';
 import {sourceConstraints} from '../action-sources.js';
 import {compileTurnConstraints,validateTurnConstraints,validateActionRequest} from '../action-contracts.js';
 import {materialSnapshot} from '../world-memory.js';
@@ -26,16 +26,20 @@ const recordedPlan={version:2,mode:'attempt',clauses:{s0:'promise',s1:'attempt'}
 ]};
 
 test('recorded extra-payment proposal cannot spend under preview or synthetic confirmed replay',()=>{
- const state=bridge(),before=JSON.stringify(state),context=actionContext(state,recordedInput);
- assert.deepEqual(parseActionPlan(JSON.stringify(recordedPlan),{context}),recordedPlan);
+ const state=bridge(),before=JSON.stringify(state),context=actionContext(state,recordedInput),recorded=JSON.stringify(recordedPlan);
+ assert.equal(parseActionPlan(recorded,{context}),null);
+ const inspected=inspectActionPlan(recorded,{context});
+ assert.equal(inspected.feedback.stage,'parse');assert.equal(inspected.feedback.code,'extra_steps');
+ assert.equal(inspected.feedback.sourceId,'s1');
  for(const result of [applyActionPlan(state,recordedInput,recordedPlan),
   applyAction(state,recordedInput,{plan:recordedPlan,confirmedProposal:true})]){
   assert.equal(result.executedSteps,0);
   assert.deepEqual(materialSnapshot(result.state),materialSnapshot(state));
   assert.deepEqual(result.state.memory,state.memory,'The contradiction must be caught before the earlier promise is delivered');
-  assert.match(result.outcome,/spending|spend|crown/i);
+  assert.deepEqual(result.state.journal,state.journal);assert.deepEqual(result.state.visited,state.visited);
+  assert.equal(result.event,null);
  }
- assert.equal(JSON.stringify(state),before);
+ assert.equal(JSON.stringify(state),before);assert.equal(JSON.stringify(recordedPlan),recorded);
 });
 
 test('the exact intended promise and club observation still complete and survive save/reload',()=>{
@@ -134,9 +138,10 @@ test('quoted, reported, promised, deferred and questioned retention does not res
 });
 
 test('zero-spending retention cannot be bypassed by earlier income',()=>{
- const state=bridge(),raw='Keep my money. I size up the surroundings.';
- const {plan,compiled}=setup(state,raw,[[1,'observe','bridge.club'],[1,'observe','bridge.ravine']]);
+ const state=bridge(),raw='Keep my money. I inspect the club. I inspect the ravine.';
+ const {plan,compiled}=setup(state,raw,[[1,'observe','bridge.club'],[2,'observe','bridge.ravine']]);
  assert.equal(compiled.allowed,true,compiled.reason);
+ assert.ok(compiled.rules.some(rule=>rule.type==='maxSpend'&&rule.amount===0&&rule.scope.kind==='turn'));
  // Deliberately faulty candidates check the spending invariant; observing
  // these targets does not actually award or charge crowns in the game.
  const funded=structuredClone(state);funded.gold+=5;

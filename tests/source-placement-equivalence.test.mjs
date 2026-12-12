@@ -65,12 +65,13 @@ test('original refusals and object constraints are validated before any equivale
   assert.equal(renewed.executedSteps,1,'An ordinary earlier cancellation does not forbid a later independent positive request');
 });
 
-test('source completion counts whole sources and retains real partial attempts without retrying them',()=>{
+test('source coverage rejects missing or extra semantics before effects and counts complete sources',()=>{
   const state=at('valley');
   const partial=applyActionPlan(state,raw,plan({s0:'attempt'},[pair[1],pair[0]]));
-  assert.equal(partial.executedSteps,1);assert.equal(partial.completedClauses,0);
-  assert.deepEqual(partial.completedSourceIds,[]);assert.equal(partial.state.flags.coverId,'valley.cover');
-  assert.match(partial.outcome,/earlier completed parts remain/i);assert.equal(uncommittedPlanFeedback(state,partial),null);
+  // This reversed pair adds an unrequested posture operation. Whole-plan
+  // semantic admission now rejects it before the conceal prefix can commit.
+  assert.equal(partial.executedSteps,0);assert.equal(partial.state.flags.coverId,state.flags.coverId);
+  assert.deepEqual(materialSnapshot(partial.state),materialSnapshot(state));
   const unknown='I settle behind the reeds and listen for activity.';
   const complete=applyActionPlan(state,unknown,plan({s0:'attempt'},[pair[1],step('s0','listen','here')]));
   assert.equal(complete.executedSteps,2);assert.equal(complete.completedClauses,1);
@@ -80,8 +81,8 @@ test('source completion counts whole sources and retains real partial attempts w
     ['fortress','Force the hatch with my sword hilt. I conjure a shield.',step('s0','force','fortress.hatch'),(before,after)=>assert.equal(after.hp,before.hp-3)]
   ]){
     const before=at(scene),result=applyActionPlan(before,input,plan({s0:'attempt',s1:'attempt'},[first,step('s1','observe','here')]));
-    assert.equal(result.executedSteps,1,input);assert.equal(result.completedClauses,1,input);
-    assert.deepEqual(result.completedSourceIds,['s0'],input);assertEffect(before,result.state);
-    assert.equal(uncommittedPlanFeedback(before,result),null,input);
+    // An invented observation cannot stand in for the second requested act.
+    // Reject that semantic proposal before spending or forcing the hatch.
+    assert.equal(result.executedSteps,0,input);assert.deepEqual(materialSnapshot(result.state),materialSnapshot(before),input);
   }
 });

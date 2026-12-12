@@ -55,9 +55,9 @@ export function bindActionSources(state,raw,intent,plan,{classify}={}){
   const entities=getSceneAffordances(state).entities;
   if(plan.version===2){
     let sources;
-    try{sources=createSourceClauses(raw,{entities:getSceneAffordances(state).entities});}
+    try{sources=createSourceClauses(raw,{entities});}
     catch(error){return deny(error.message);}
-    const result=validateSourcePlan({sourceText:raw,sourceClauses:sources},plan);
+    const result=validateSourcePlan({sourceText:raw,sourceClauses:sources,entities},plan);
     if(!result.allowed)return deny(result.reason);
     const revoked=laterRevocation(state,sources,plan);if(revoked)return deny(revoked);
     return {...allow(result.sources),schedule:result.schedule};

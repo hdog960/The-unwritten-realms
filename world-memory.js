@@ -1,6 +1,7 @@
 // Consequential records are retained independently of the rolling chat display.
 // This module does not run a model or infer facts from generated prose.
 import {outsideQuotes,wordCommitmentForm} from './action-sources.js';
+import {inventoryDefinition} from './inventory-catalog.js';
 export const MEMORY_VERSION = 1;
 export const MAX_SAVE_CHARACTERS = 4 * 1024 * 1024;
 const copy=value=>JSON.parse(JSON.stringify(value));
@@ -10,7 +11,7 @@ const safeKey=value=>typeof value==='string'&&/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/.te
 const boundedText=(value,max)=>typeof value==='string'&&value.length<=max;
 const inventoryValid=value=>Array.isArray(value)&&value.length<=100&&value.every(x=>boundedText(x,160)&&x.length>0);
 const booleanFlags=new Set(['chapelRelic','campMet','bellHeard','reedsSearched','reedsInspected','reedsSearchPerformed','combatReady','hunterMap','stewUsed','branchFound','spearCrafted','towerLore','vaultOpen','alignmentLearned','bridgeInspected','ogreWarned','ogreDistracted','towerSignal','bridgeReleaseDisclosed','noiseInvestigated']);
-const enumFlags={bellState:['tolling','silent','unknown'],ogre:['guarding','paid','charmed','evaded','fled','dead'],ogrePosition:['landing','clear','away','under-debris','unknown'],bridgeApproach:['west','east','unknown'],ending:[null,'restored','sealed','claimed'],bridgeSlab:['suspended','fallen','lowered','unknown'],bridgePeg:['split','released','repaired','unknown'],posture:['standing','crouched','prone']};
+const enumFlags={readiedWeapon:[null,'inventory.rusty_sword','inventory.ash_wood_spear'],bellState:['tolling','silent','unknown'],ogre:['guarding','paid','charmed','evaded','fled','dead'],ogrePosition:['landing','clear','away','under-debris','unknown'],bridgeApproach:['west','east','unknown'],ending:[null,'restored','sealed','claimed'],bridgeSlab:['suspended','fallen','lowered','unknown'],bridgePeg:['split','released','repaired','unknown'],posture:['standing','crouched','prone']};
 const safeEntity=value=>typeof value==='string'&&/^[a-zA-Z][a-zA-Z0-9_.-]{0,95}$/.test(value)&&!['constructor','prototype','__proto__'].includes(value);
 const MAX_EVENT_SPEECH=8;
 const speechKeys=['source','start','end','text','kind','audience','scene'];
@@ -58,7 +59,12 @@ function materialFieldValid(field,value){
  return false;
 }
 export function validateMaterialSnapshot(value){
- return plain(value)&&['scene','hp','gold','inventory'].every(key=>materialFieldValid(key,value[key]))&&validateFlags(value.flags);
+ if(!plain(value)||!['scene','hp','gold','inventory'].every(key=>materialFieldValid(key,value[key]))||!validateFlags(value.flags))return false;
+ const weapon=value.flags.readiedWeapon;
+ return weapon==null||value.flags.combatReady===true&&value.inventory.some(name=>{
+  const definition=inventoryDefinition(name);
+  return definition?.readyWeapon&&'inventory.'+definition.id===weapon;
+ });
 }
 const aliases=[
  ['mara',/\b(mara|hunter)\b/i],['ogre',/\b(ogre|gorren)\b/i],
