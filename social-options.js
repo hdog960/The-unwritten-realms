@@ -3,6 +3,7 @@
 import {answerConversation} from './conversation.js';
 import {objective,pledged,relationship} from './campaign.js';
 import {BIBLE} from './world-bible.js';
+import {inventoryDefinition} from './inventory-catalog.js';
 
 // Share the same dialogue cues when offering and checking actions. The
 // player can address the local actor by name, role or pronoun. An item
@@ -10,7 +11,7 @@ import {BIBLE} from './world-bible.js';
 const words=(...patterns)=>new RegExp('\\b(?:'+patterns.map(p=>p.source).join('|')+')\\b','i');
 const greeting=/hello|hi|howdy|greetings|salutations|good (?:day|morning|evening|afternoon)|greet|hail/;
 const hunter=words(greeting,/hey|mara|hunt(?:er|ress)|woman|lady|stranger|her|she|you|cook|chef|artist|cartographer|mapmaker|host|chat|talk|speak|conversation|introduce|introductions|company|acquaintance|meet|name/);
-const rope=words(/ropes?|cord(?:s|age)?|coils?|line|hemp|twine|tether|length|lashings?|hank|hawser|cable|cording/);
+const rope=words(/ropes?|cord(?:s|age)?|coils?|line|hemp|twine|tether|length|lashings?|hank|hawser|cable|cording|braid(?:ed hemp)?|climbing line|lifeline/);
 const map=words(/maps?|copy|chart|sketch|drawing|charcoal|parchment|directions|route|paper|draw|drawn|landmarks?|diagram|layout/);
 
 export const socialIntent=words(greeting,
@@ -22,16 +23,21 @@ export const socialIntent=words(greeting,
 
 // Deliberately turning a carried item towards a witness is distinct from
 // turning it for a personal inspection. Keep the witness in the same clause.
-const witness=/(?:she|he|they|you|mara|gorren|the (?:woman|man|hunter|cook|artist|mapmaker|cartographer|ogre|guard|keeper))/;
-const recipient=/(?:her|him|them|you|mara|gorren|the (?:woman|man|hunter|cook|artist|mapmaker|cartographer|ogre|guard|keeper))/;
-const view=/(?:see|read|look|inspect|study|examine|view|check|recognize|recognise|make out|get a look|get a good look)/;
-const displayVerb=/(?:angle|point|turn|tilt|lift|rotate|raise|unroll|spread|open|unfold|orient|lay out|face|so)/;
+const woman=/(?:mara|the (?:woman|lady|huntress|hunter|cook|chef|artist|mapmaker|cartographer))/;
+const man=/(?:gorren|the (?:ogre|guard|keeper|big guy|giant|tollkeeper|toll collector|fellow))/;
+const witness=words(woman,man,/she|he|they|you/);
+const recipient=words(woman,man,/her|him|them|you/);
+const glimpse=/a (?:closer |quick |proper |good |better |clear )?(?:look|peek|view|glimpse)/;
+const view=words(/see|read|look|inspect|study|examine|view|check|recognize|recognise|make out/,new RegExp('get '+glimpse.source));
+const displayVerb=/(?:angle|point|turn|tilt|lift|rotate|raise|unroll|spread|open|unfold|orient|lay out|face|so|hold|dangle|present|wave|position)/;
 const toward=new RegExp(displayVerb.source+'\\b[^.!?;]*\\b(?:'+
-  witness.source+' (?:can|could|may|might|will) '+view.source+
+  witness.source+' (?:can|could|may|might|will) (?:also |clearly |better )?'+view.source+
   '|(?:towards?|to|facing) '+recipient.source+'|for '+recipient.source+' to '+view.source+')');
-export const displayIntent=words(toward,
+const invite=new RegExp('(?:want|invite|allow|ask|encourage|like|need) '+recipient.source+' to '+view.source+
+  '|give '+recipient.source+' '+glimpse.source+'|(?:so|where) '+witness.source+' gets? '+glimpse.source);
+export const displayIntent=words(toward,invite,
   /show|offer a look|present|display|flash|reveal|brandish/,
-  /hold\b[^.!?;]*\b(?:up|out|towards?|for)|let\b[^.!?;]*\b(?:see|look|examine|inspect)/,
+  /hold\b[^.!?;]*\b(?:up|out|towards?|for)|let\b[^.!?;]*\b(?:see|look|peek|read|check|view|examine|inspect)/,
   /(?:put|bring|place|dangle|wave|raise)\b[^.!?;]*\b(?:in front of (?:her|him|them|mara|gorren)|(?:in|into|within) (?:her|his|their) (?:sight|view))/);
 
 // A request for supplies is different from a question about stock. Use
@@ -43,7 +49,8 @@ export const stock=words(
 export const gift=words(
   /spare (?:me|us|a|the|some|any)|(?:you|she|mara) (?:could |can |would )?spare|(?:hand|pass|give|make|draw) (?:me|us)|let (?:me|us) have/,
   /lend|borrow|could i have|(?:may|can|could|might) (?:i|we) (?:get|have|keep|take|use)|(?:lend|loan|offer|swing|toss|throw|slide|spot|float) (?:me|us)/,
-  /(?:you|she|mara|the hunter) (?:could |can |would |will )?(?:part with|let go of|share)|(?:ask|beg) (?:her|mara|the hunter) for/);
+  /(?:you|she|mara|the hunter) (?:could |can |would |will )?(?:part with|let go of|share)|(?:ask|beg) (?:her|mara|the hunter) for/,
+  /(?:lend|spare|pass|hand|throw|slide|toss|loan|spot) (?:it|one|that|some) (?:to |over to |over for |for )(?:me|us)|let (?:me|us) (?:keep|take|carry|borrow|use)|(?:set|fix|hook) (?:me|us) up with/);
 export const request=words(gift,
   /have|get|obtain|borrow|spare|give|giv\w*|pass|lend|loan|use|share|sell|trade|buy|let me|supply|part with|hand|draw|make|sketch|copy|need|want|ask\b.*\bfor|request|take along|for me|any chance|like|carry|offer|accept|can i|may i|could i/,
   /(?:ask|beg|request) (?:her|mara|the hunter) to|(?:spare|share|loan|lend) (?:a|one|some)|(?:could|would) (?:you|she) (?:help me out|set me up|fix me up) with/);
@@ -58,12 +65,41 @@ const toll=words(
 );
 const display=[
   ['rope','hemp_rope',rope],
-  ['branch','sturdy_branch',/\b(?:stick|branch|staff|wood|limb|pole|bough|rod|cane|twig)\b/i],
-  ['bowl','clay_bowl',/\b(?:bowl|dish|vessel|cup|clay|pottery|rim|etching|picture|figures?|container|crock|ceramic|pot|engraving)\b/i],
-  ['charm','silver_moon_charm',/\b(?:charm|amulet|relic|pendant|silver|talisman|trinket|keepsake|necklace)\b/i],
+  ['branch','sturdy_branch',/\b(?:stick|branch|staff|wood|limb|pole|bough|rod|cane|twig|ash|timber|walking aid|hiking aid|wooden length)\b/i],
+  ['bowl','clay_bowl',/\b(?:bowl|dish|vessel|cup|clay|pottery|rim|etching|picture|figures?|container|crock|ceramic|pot|engraving|earthenware|crockery|basin|saucer)\b/i],
+  ['charm','silver_moon_charm',/\b(?:charm|amulet|relic|pendant|silver|talisman|trinket|keepsake|necklace|jewell?ery|bauble|locket|medallion)\b/i],
   ['shard','dark_moon_shard',/\b(?:shard|splinter|fragment|sliver)\b/i],
   ['map','charcoal_star_map',/\b(?:map|copy|hook|mark|stroke|sign|seal|countersign|vouch|charcoal|paper|parchment|sketch|drawing|diagram|handiwork|drew|sketched)\b/i]
 ];
+// A place of origin can distinguish an older find from the last gift.
+// Use only recorded additions still in the pack. A visit or the player's
+// account of a find is never proof they acquired the object.
+const origins=[
+  ['forest',words(/thorn ?wood|woods|forest|pines?|woodland|trees/)],
+  ['valley',words(/valley|reeds?|reed ?bed|shallows|rushes|marsh|stalks/)],
+  ['chapel',words(/chapel|church|reliquary|sanctuary|shrine|altar/)],
+  ['camp',words(/camp|campfire|campsite/)],
+  ['vault',words(/vault|beacon room/)]
+];
+function displaySource(s,raw){
+  if(!displayIntent.test(raw))return null;
+  const phrase=/\b(?:found|salvaged|collected|got|picked up|fetched|took|recovered|lifted|fished|hauled|brought|retrieved|acquired|pulled|carried|find|thing|what i|item|object|souvenir|something|one)\b[^.!?;,]{0,45}?\b(?:in|from|out of|off|at|by|near|among|under|beside)\s+([^.!?;,]{1,46})/i.exec(raw);
+  if(!phrase)return null;
+  const matches=origins.filter(([,place])=>place.test(phrase[1]));
+  if(!matches.length)return null;
+  const [site,place]=matches[0];
+  const items=new Set();
+  if(matches.length===1)for(const event of s.memory.events){
+    if(event.scene!==site)continue;
+    const pack=event.changes.find(c=>c.field==='inventory');
+    if(!pack?.before)continue;
+    for(const label of pack.after){
+      const id=inventoryDefinition(label)?.id;
+      if(id&&s.inventory.includes(label)&&!pack.before.includes(label))items.add(id);
+    }
+  }
+  return {items,place};
+}
 const query=(id,label,anchor,answer)=>({id,label,anchor,answer,kind:'query',ops:[]});
 const act=(id,label,anchor,kind,command,op)=>({id,label,anchor,kind,command,ops:[op]});
 
@@ -176,15 +212,19 @@ export function socialOptions(s,entities,raw=''){
   options.push(...(atCamp?camp(s,carried):bridge(s,carried,raw)));
   // A visit to one speaker cannot deliver an exhibition to a different
   // one. A mention of who made the object need not name its recipient.
-  const elsewhere=atCamp?/(?:\b(?:show|towards?|to|for|let) (?:gorren|him|the ogre|the guard)|\b(?:gorren|he|the ogre) (?:can|could|may|will) (?:see|inspect|read|look))\b/i:
-    /(?:\b(?:show|towards?|to|for|let) (?:mara|her|the hunter|the cook)|\b(?:mara|she|the hunter) (?:can|could|may|will) (?:see|inspect|read|look))\b/i;
-  if(elsewhere.test(raw)||/\b(?:show (?:me|us)|let (?:me|us) (?:see|read|look)|(?:she|he|mara|gorren) (?:shows|displays))\b/i.test(raw))return options;
+  const other=atCamp?words(man,/he|him/):words(woman,/she|her/);
+  const elsewhere=new RegExp('\\b(?:(?:show|towards?|to|for|let|facing|give|want|invite|ask|allow|like) '+other.source+
+    '|'+other.source+' (?:can|could|may|would|will|gets?|to) (?:'+view.source+'|'+glimpse.source+'))\\b','i');
+  if(elsewhere.test(raw)||/\b(?:show (?:me|us)|let (?:me|us) (?:see|read|look)|(?:she|he|mara|gorren) (?:shows|displays)|(?:him|her|mara|gorren) to (?:display|show)|(?:do|did|can|could|would) (?:you|she|he|mara|gorren) (?:show|display|see|read)|(?:your|his|her|their) (?:own )?(?:map|rope|chart|stick|branch|coil|bowl|charm))\b/i.test(raw))return options;
+  const source=displaySource(s,raw);
+  const named=source&&display.filter(([, ,anchor])=>anchor.test(raw));
   for(const [noun,item,anchor] of display){
     if(!carried(item))continue;
+    if(source&&(!source.items.has(item)||(named.length?!anchor.test(raw):source.items.size!==1)))continue;
     // The marked copy at the bridge can settle a toll. Leave that special
     // transaction to the existing explicit showing path.
     if(noun==='map'&&(!s.flags.hunterMap||!atCamp&&s.flags.maraVouched))continue;
-    options.push({...act('show_'+noun,'Show my '+noun+' to '+name+' and keep it',anchor,'show',
+    options.push({...act('show_'+noun,'Show my '+noun+' to '+name+' and keep it',source?words(anchor,source.place):anchor,'show',
       'Show '+name+' my '+noun,'show '+actor),item:'inventory.'+item});
   }
   return options;

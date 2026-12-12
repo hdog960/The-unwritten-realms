@@ -1,3 +1,4 @@
+import {transport,standOrder,travelOrder} from './meaning-language.js';
 // An interpreter can suggest IDs only. Resolve each against the live scene,
 // verify the authored operation and its effects, then rebuild one event using
 // the player's words. No model text or canonical paraphrase enters the save.
@@ -36,6 +37,10 @@ function covered(s,text,choices,catalog){
   if(!physical.length)return choices.every(x=>x.answer);
   if(choices.length===1&&(choices[0].cross||choices[0].story||addressedDialogue(s,text)?.includes(choices[0].id)))return true;
   // Do not silently drop an independent command in a two-part request.
+  if(standOrder.test(positive)&&catalog.some(o=>o.id==='stand')&&!choices.some(o=>o.id==='stand'))return false;
+  if(transport.test(positive)&&catalog.some(o=>o.kind==='take')&&catalog.some(o=>o.kind==='move')&&
+     (!has('take')||!has('move')))return false;
+  if(travelOrder(text)&&catalog.some(o=>o.kind==='move')&&!has('move'))return false;
   const ordered=/\b(?:and|then|next|afterwards|followed by|also|first)\b|[.!?;] /.test(text);
   if(ordered&&catalog.some(o=>o.kind==='light')&&catalog.some(o=>o.kind==='read')&&
      /\b(?:read|decode|decipher|translate|understand|make sense|interpret|study|learn|means?|says?|say)\b/.test(positive)&&
@@ -57,7 +62,7 @@ function covered(s,text,choices,catalog){
   if(costly.length>1){
     if(costly.length!==2||costly[0].kind!=='take'||costly[1].kind!=='move')return false;
     const split=positive.search(inTransit.test(positive)?inTransit:motion);
-    if(split<0||!/\b(?:take|bring|pick|grab|carry|pack|pocket|stow|sling|snag|collect|lift|retrieve)\b/.test(positive.slice(0,split)))return false;
+    if(!transport.test(positive)&&(split<0||!/\b(?:take|bring|pick|grab|carry|pack|pocket|stow|sling|snag|collect|lift|retrieve)\b/.test(positive.slice(0,split))))return false;
   }
   if(has('pose')&&choices[0].kind!=='pose')return false;
   const stances=choices.filter(x=>x.kind==='pose');

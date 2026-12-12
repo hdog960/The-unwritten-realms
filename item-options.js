@@ -4,14 +4,14 @@
 import {remaining,crowns} from './region-rules.js';
 
 const bowl=/\b(?:bowl|dish|vessel|container|crock|cup|pottery|clay|crockery|earthenware|crockpot|ceramic|pot|thing)\b/i;
-const art=/\b(?:etch(?:ing|ings|ed)?|rim|lip|picture|drawing|image|design|engraving|markings?|pattern|carving|sketch|motif|illustration|grime|silt|decoration|figures?)\b/i;
-const coins=/\b(?:coins?|crowns?|money|pouch|metal|cash|change|contents|treasure|currency|pieces?|purse|pocket|pair|couple|both|those|them|these|others|rest)\b/i;
-const charm=/\b(?:charm|silver|moon|trinket|talisman|relic|pendant|amulet|treasure|keepsake|necklace)\b/i;
-const branch=/\b(?:branch|ash|stick|wood|bough|limb|pole|rod|staff|sapling|baton|twig|cane|timber)\b/i;
-const lantern=/\b(?:lantern|lamp|wick|blaze|signal(?:ing|ling)?|flame|beacon|light|flash|fire)\b/i;
+const art=/\b(?:etch(?:ing|ings|ed)?|rim|lip|picture|drawing|image|design|engraving|markings?|pattern|carving|sketch|motif|illustration|grime|silt|decoration|inscription|illustration|relief|etch\w*|figures?)\b/i;
+const coins=/\b(?:coins?|crowns?|money|pouch|wallet|loot|metal|cash|change|contents|treasure|currency|pieces?|purse|pocket|pair|couple|both|those|them|these|others|rest)\b/i;
+const charm=/\b(?:charm|silver|moon|jewel\w*|locket|bauble|ornament|token|accessory|medallion|trinket|talisman|relic|pendant|amulet|treasure|keepsake|necklace)\b/i;
+const branch=/\b(?:branch|ash|stick|wood|bough|limb|pole|rod|staff|wooden|walking aid|walking stick|sapling|baton|twig|cane|timber)\b/i;
+const lantern=/\b(?:lantern|lamp|wick|blaze|signal(?:ing|ling)?|flame|beacon|light|flash|flame|torch|wick|lighthouse|fire)\b/i;
 const map=/\b(?:map|copy|paper|parchment|sketch|landmarks?|places|locations|charcoal|drawing|unfold|unroll|directions)\b/i;
 const surface=/\b(?:water|pool|pond|current|flow|stream|shallows|flood(?:waters?)?|flooded steps|surface|ripples?|foam)\b/i;
-const reeds=/\b(?:reeds?|rushes|stems?|stalks?|reed ?bed)\b/i;
+const reeds=/\b(?:reeds?|rushes|stems?|stalks?|reed ?bed|marsh grass|bulrushes|cattails)\b/i;
 const study=/\b(?:examine|study|investigate|look|see|check|scrutinize|scrutinise|identify|peer|closer|read|wipe|clean|rub|inspect(?:ion)?|examination)\b/i;
 const pronoun=/\b(?:it|its|that|this)\b/i;
 const plural=/\b(?:those|these|them|rest|others|remaining|both)\b/i;

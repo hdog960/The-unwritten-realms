@@ -440,3 +440,42 @@ test('a separate promise stores only its own words and settles after reload',()=
   assert.equal(after.memory.commitments.at(-1).status,'fulfilled');
   assert.equal(resolveMeaning(camp,"Don't "+words,['pledge_signal']),null);
 });
+
+test('turn a direction into travel only when the player is actually setting off',()=>{
+  const s=arrive('Hide','Look behind me');
+  const raw="Up we get. We're heading for the trees after all.";
+  const r=pretend(s,raw,'stand','go_forest');
+  assert.equal(r.state.scene,'forest');
+  assert.equal(r.state.flags.posture,'standing');
+  assert.equal(resolveMeaning(s,raw,['stand']),null);
+  assert.equal(resolveMeaning(s,raw,['go_forest']),null);
+  for(const request of ["I'm only considering heading for the trees. I stay put.",
+      'Were I heading for those trees, where would I end up?','I follow the route into the trees with my gaze.'])
+    assert.equal(resolveMeaning(s,request,['go_forest']),null);
+});
+
+test('carrying a new object to a named exit outranks an older route reference',()=>{
+  const s=arrive('Enter forest','Inspect the bootprints');
+  const raw="That sturdy branch should do nicely. Haul it back to the junction.";
+  const r=pretend(s,raw,'take_branch','go_crossroads');
+  assert.ok(r.state.inventory.includes('Sturdy branch'));
+  assert.equal(r.state.scene,'crossroads');
+  for(const acts of [['go_crossroads'],['take_branch'],['take_branch','go_tower']])
+    assert.equal(resolveMeaning(s,raw,acts),null);
+});
+
+test('an earlier transaction is background, not an extra quantity to move',()=>{
+  const s=arrive('Go to the valley','Inspect the reeds','Take one crown','Take the bowl');
+  const raw='We took one earlier. Slip both of the remaining coins into my wallet.';
+  const r=pretend(s,raw,'pocket_2');
+  assert.equal(r.state.gold,15);
+  assert.equal(r.state.flags.crownsTaken,3);
+  assert.equal(resolveMeaning(s,raw,['pocket_1']),null);
+  assert.equal(resolveMeaning(s,raw,['study_bowl']),null);
+});
+
+test('a sounding can meet resistance without targeting another character',()=>{
+  const r=pretend(pole,'With my feet dry, I press the staff down till it hits the riverbed.','sound_water');
+  assert.equal(r.state.flags.probeValley,true);
+  assert.equal(resolveMeaning(pole,'Hit him with the staff then measure the depth.',['sound_water']),null);
+});

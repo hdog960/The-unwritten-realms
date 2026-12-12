@@ -233,3 +233,47 @@ test('an item can be tilted toward its maker without changing hands',()=>{
   for(const raw of ['I unfold my copy for a closer look.','I raise the drawing. Can she see the path?'])
     assert.ok(!displayIntent.test(raw),raw);
 });
+
+test('a find can be selected by its recorded origin even after two other acquisitions',()=>{
+  const s=play(newGame(),'Go to the valley','Inspect the reeds','Take the bowl','Go to the chapel',
+    'Take the silver moon charm','Go back to the valley','Go to the road',
+    'Go to Thornwood','Take the branch','Go to camp','Talk to Mara','Ask Mara for rope');
+  const shows=raw=>socialOptions(s,getSceneAffordances(s).entities,raw).filter(o=>o.kind==='show');
+  for(const [raw,id] of [
+    ["I'd like the cook to inspect my find from Thornwood.",'branch'],
+    ['I invite her to examine what I took from the reeds.','bowl'],
+    ['I show her the souvenir I pulled out of the reliquary.','charm'],
+    ['I let her have a peek at what I brought back from the pines.','branch'],
+    ['I show her the cord I got at camp.','rope']
+  ]){
+    const menu=shows(raw);
+    assert.deepEqual(menu.map(o=>o.id),['show_'+id],raw);
+    assert.ok(displayIntent.test(raw)&&menu[0].anchor.test(raw),raw);
+    assert.deepEqual(execute(s,menu[0]).inventory,s.inventory);
+  }
+  for(const raw of ['I show the cook my find from camp.','I show the cook the bowl I found in the forest.',
+    'I show the cook what I got from the vault.', 'I want the toll collector to see my hiking staff.',
+    'I want Mara to show me the rope.', 'I invite her to inspect her own map.'])
+    assert.deepEqual(shows(raw),[],raw);
+  const noBranch=getSceneAffordances(s).entities.filter(e=>e.id!=='inventory.sturdy_branch');
+  assert.ok(!socialOptions(s,noBranch,'Show the cook my find from the forest.').some(o=>o.kind==='show'));
+});
+
+test('a reported find cannot substitute for a recorded acquisition',()=>{
+  const met=play(camp,'Talk to Mara','Ask Mara for rope','I tell Mara I found a rope in the valley.');
+  const raw='I bring out my find from the valley so she gets a closer look.';
+  assert.ok(displayIntent.test(raw));
+  assert.ok(!socialOptions(met,getSceneAffordances(met).entities,raw).some(o=>o.kind==='show'));
+});
+
+test('casual witness invitations and practical requests use different cues',()=>{
+  for(const text of ['I ask Mara to take this rope off my hands.', 'Could you hook me up with some cord?',
+    "Will you let me borrow a line?",'I sit down and examine my own map.'])
+    assert.ok(!displayIntent.test(text),text);
+  for(const text of ['Could she lend that to me?', 'Can the cook set me up with a length of rope?',
+    'Could you let me take some cord?'])
+    assert.ok(request.test(text)&&gift.test(text)&&!stock.test(text),text);
+  for(const text of ['I want the artist to see my medallion.', 'I hold this rod so the hunter gets a clear view.',
+    'I invite the toll collector to inspect my earthenware.', 'I give her a closer look at the clay dish.'])
+    assert.ok(displayIntent.test(text),text);
+});

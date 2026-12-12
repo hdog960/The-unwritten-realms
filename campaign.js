@@ -1,6 +1,32 @@
 // Consequences are derived from typed changes, never from displayed text.
 // Only promises with a complete, measurable objective can settle automatically.
 export const MAX_REQUEST=800;
+// Spoken assurances can put their binding words before or after the
+// undertaking. Parse the entire sentence. A plan, report, conditional
+// or incomplete pledge must never become a settleable commitment.
+const future=/^(?:i'll|i will|we'll|we will) /;
+const assent=/^(?:you (?:can (?:count on|trust|rely on) (?:me|us)|have (?:my|our) word)|(?:count on|trust|rely on) (?:me|us)|(?:i |we )?(?:pledge|promise|vow|swear)(?: (?:to )?(?:you|mara|the hunter|her))?(?: that)?)[,.! :]+/;
+const ending=/[,!. ]+((?:i |we )?(?:promise|swear|vow)(?: it| to you)?|(?:you have )?(?:my|our) word(?: on it)?|you can count on (?:me|us))$/;
+const lightGoal=/^(?:light|ignite|kindle|fire up|set|get) (?:(?:the|that|this) )?(?:(?:starwatch|tower|signal) )*(?:lantern|lamp|signal|beacon)(?: (?:burning|lit|alight|going|shining|ablaze))?(?: (?:up )?(?:at|in|on) (?:the )?(?:(?:starwatch )?tower|starwatch))?$/;
+function lighting(words){
+  return lightGoal.test(words)&&(!/^(?:get|set) /.test(words)||/\b(?:burning|lit|alight|going|shining|ablaze)\b/.test(words));
+}
+export function signalAssurance(raw){
+  if(typeof raw!=='string'||raw.length>MAX_REQUEST)return false;
+  const text=raw.toLowerCase().replace(/[’]/g,"'").trim().replace(/\s+/g,' ')
+    .replace(/^(?:mara|the hunter|hunter|the cook)[,.! :]+/,'')
+    .replace(/[.!]+$/,'');
+  const lead=assent.test(text),end=ending.test(text);
+  if(!lead&&!end)return false;
+  const declaration=text.replace(assent,'').replace(ending,'');
+  if(!future.test(declaration)&&!(/^(?:i |we )?(?:promise|pledge|vow|swear)\b/.test(text)&&/^to /.test(declaration)))return false;
+  const act=declaration.replace(future,'').replace(/^to /,'').replace(/ (?:for (?:you|her)|later|afterwards)$/,'');
+  if(lighting(act)||/^(?:send|give|raise|flash) (?:the |a )?(?:tower |starwatch )?signal(?: (?:at|from|on) (?:the )?(?:tower|starwatch))?$/.test(act))return true;
+  const ensure=/^(?:see (?:to it )?that|make (?:sure|certain)(?: that)?|ensure(?: that)?) (.+)$/.exec(act);
+  if(!ensure)return false;
+  return /^(?:the )?(?:tower|starwatch(?: tower)?) (?:sends|gives|flashes) (?:its|the|a) signal$/.test(ensure[1])||
+    /^(?:the )?(?:tower |starwatch |signal )*(?:lamp|lantern|signal|beacon) (?:(?:is|gets) (?:lit|lighted|ignited)|burns|shines|glows)$/.test(ensure[1]);
+}
 export function objective(note){
   if(note.audience.length!==1)return null;
   const words=note.text.toLowerCase().replace(/[’]/g,"'").trim()
@@ -11,8 +37,7 @@ export function objective(note){
     .replace(/^you have (?:my|our) word[.,! ]+(?:i'll|i will|we'll|we will) /,'')
     .replace(/^(?:i |we )?(?:promise|pledge|swear)(?: (?:to )?(?:mara|gorren|the hunter|the ogre|you))?[, ]+(?:that )?(?:i will |i'll |to )?/,'')
     .replace(/[.!;,\s]+$/,'').replace(/ (?:later|afterwards)$/,'');
-  if(note.audience[0]==='mara'&&/^(?:light|ignite|kindle|fire up|set|get) (?:(?:the|that|this) )?(?:(?:starwatch|tower|signal) )*(?:lantern|lamp|signal|beacon)(?: (?:burning|lit|alight|going))?(?: (?:up )?(?:at|in|on) (?:the )?(?:(?:starwatch )?tower|starwatch))?$/.test(words)&&
-    (!/^(?:get|set) /.test(words)||/\b(?:burning|lit|alight|going)\b/.test(words)))return 'signal';
+  if(note.audience[0]==='mara'&&(lighting(words)||signalAssurance(note.text)))return 'signal';
   if(note.audience[0]==='ogre'&&/^pay(?: (?:you|him|gorren|the ogre))?(?: (?:the )?(?:toll|(?:three|3) (?:crowns|coins)))?$/.test(words))return 'toll';
   return null;
 }

@@ -1,0 +1,68 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {applyAction,loadGame,newGame} from '../game.js';
+import {objective,pledged} from '../campaign.js';
+import {localPledge,recallPledge} from '../meaning-pledge.js';
+
+const play=(s,...moves)=>moves.reduce((s,move)=>loadGame(JSON.stringify(applyAction(s,move).state)),s);
+const camp=play(newGame(),'Enter the forest','Follow the smoke','Talk to Mara');
+const assigned=play(camp,'I promise Mara to light the signal lantern','Ask Mara for rope');
+
+test('a whole first-person assurance can precede or follow its measurable goal',()=>{
+  for(const raw of ["You can rely on me, I'll ensure the signal lamp gets lit.",
+    "I’ll make sure the tower beacon shines. I promise!",
+    "Hunter, trust me. I will send the signal from Starwatch.",
+    "Mara, I vow to ignite the tower lantern.",
+    "We'll see to it that Starwatch flashes a signal, you have our word."]){
+    const p=localPledge(camp,raw);
+    assert.equal(p?.id,'pledge_signal',raw);
+    assert.equal(p.speech.text,raw);
+    assert.equal(p.speech.text,raw.slice(p.speech.start,p.speech.end));
+    assert.equal(objective(p.speech),'signal');
+    assert.equal(objective({...p.speech,audience:['ogre']}),null);
+    assert.equal(localPledge(assigned,raw),null);
+    assert.equal(localPledge(newGame(),raw),null);
+  }
+});
+
+test('quotes, plans, conditions, mixed tasks and wrong listeners are not new assurances',()=>{
+  for(const raw of [
+    "Mara, I'll ignite the beacon.",
+    "Did I swear to ignite the tower beacon?",
+    "I'll light it if I get there, I promise.",
+    "I’ll set the lamp ablaze and bring you flowers. I promise!",
+    "The cook said I promised to light the lantern.",
+    "I promise Gorren to light the signal.",
+    "I tell her ‘I’ll light the lantern, I swear!’",
+    "Go to the tower and promise Mara to light the signal.",
+    "You can rely on us. We might light the beacon.",
+    "Mara, trust me. I will get the lamp.",
+    "I'll ensure the beacon stays dark. I promise."
+  ])assert.equal(localPledge(camp,raw),null,raw);
+});
+
+test('recalling a duty after another favor follows its actual status, also away from camp',()=>{
+  const question="I said I’d do a favor for her. Remind me which one?";
+  assert.equal(recallPledge(camp,question),null);
+  const before=structuredClone(assigned);
+  assert.match(recallPledge(assigned,question).answer,/Mara.*signal lantern.*still stands/);
+  assert.deepEqual(assigned,before);
+  const tower=play(assigned,'Return to forest','Go to tower','Read the chart');
+  assert.ok(pledged(tower,'signal'));
+  assert.equal(recallPledge(tower,"What had I agreed to do for Gorren?"),null);
+  const lit=play(tower,'Light the lantern');
+  assert.match(recallPledge(lit,"Was there a favor I was meant to do for the hunter?").answer,/kept your word/);
+  const broken=play(assigned,'Withdraw my promise to Mara');
+  assert.match(recallPledge(broken,question).answer,/broken/);
+});
+
+test('ambiguous obligations, testimony and a second action cannot be replaced with recall',()=>{
+  const both=play(assigned,'Return to forest','Go to the road','Go to the bridge','I promise Gorren to pay the toll');
+  assert.equal(recallPledge(both,'Which promises have I made?'),null);
+  assert.equal(recallPledge(both,'Remind me what I promised the ogre.').id,'recall_toll');
+  assert.equal(recallPledge(both,'What did I promise her?').id,'recall_signal');
+  for(const raw of ['What did the hunter promise me?', 'What did she say about my map?',
+    'What did I promise Mara? Then do it.', 'What if I promised to pay him?',
+    'What did I promise to Mara and Gorren?', 'Do I still have the rope?'])
+    assert.equal(recallPledge(assigned,raw),null,raw);
+});
