@@ -34,7 +34,7 @@ const via={
   'bridge.fortress':'across the toll bridge','fortress.vault':'down through hatch'
 };
 const travel=/\b(?:go|move|walk|follow|pursue|head|cross|reach|enter|climb|descend|ascend|take|travel|make|set|return|back|hike|trek|continue|carry on|through|towards?|off|stride|leave|bound|into|toward|downhill|uphill|race|over|lead|leads|end up|brings?|where|leaving|venture|step|check out|down|up|to|after|out|visit|approach|trail|try|rush|sprint|hurry|push|slip|creep|sneak|advance|wander|march|tracking|trace|track|find|way|path|route|runs?)\b/;
-const negative=/\b(?:don't|do not|cannot|can't|shouldn't|wouldn't|won't|will not|not|never|no|without|avoid|before|instead of|rather than|except|unless|until|but not|refuse to|refrain from)\b/;
+const negative=/\b(?:against|cancel|scrap|forget about|hold off on|decide not to|don't|do not|cannot|can't|shouldn't|wouldn't|won't|will not|not|never|no|without|avoid|before|instead of|rather than|except|unless|until|but not|refuse to|refrain from)\b/;
 const question=/\b(?:where|whether|how|which|what|why|is there|could i|does|can i|would|if|might|should|can we|will|are there|is it|wonder|tell me)\b|\?/;
 const reference=/\b(?:they|them|those|these|it|its|that one|that|there|the same|whatever|which one|this)\b/;
 
@@ -89,30 +89,51 @@ const branch=/\b(?:branch|staff|stick|bough|wood|pole|rod|cane|twig|limb)\b/;
 const request=/\b(?:have|get|obtain|borrow|spare|give|giv\w*|pass|lend|loan|use|share|sell|trade|buy|let me|supply|part with|hand|draw|make|sketch|copy|need|want|ask\b.*\bfor|request|take along|for me|any chance|like|carry|offer|accept|can i|may i|could i)\b/;
 export function coinCount(s,text){
   const n=remaining(s.flags);
-  const numbers={one:1,two:2,three:3,single:1,both:2,all:n,every:n,rest:n,remaining:n};
+  const numbers={one:1,two:2,three:3,single:1,both:2,pair:2,couple:2};
   const read=x=>numbers[x]||Number(x);
-  if(/\b(?:zero|none|no coins?|no crowns?|four|five|six|seven|eight|nine|ten|dozen|half|some|few|couple more|[4-9]|\d{2,})\b/.test(text))return null;
-  const leave=/\b(?:leave|leaving|keep|keeping|except|apart from|all but) (?:the )?(?:other |last )?(one|two|three|[123]|a single)\b/.exec(text);
-  const first=text.split(/\b(?:except|apart from|all but|and leave|leaving|keep the|the rest|the other)\b/)[0];
-  const amount=/\b(one|two|three|[123]|both|single)\b/.exec(first);
-  const count=amount?read(amount[1]):leave?n-read(leave[1].replace('a ','')):
+  if(/\b(?:zero|none|no coins?|no crowns?|four|five|six|seven|eight|nine|ten|dozen|half|some|few|couple more|a second|another|several|or more|at least|up to|[4-9]|\d{2,})\b/.test(text))return null;
+  // A fronted description of the available pool is not the amount to
+  // remove. Bind quantities within the pickup clause. Reject conflicts.
+  const action=takeVerb.exec(text);
+  if(action&&action.index>0){
+    const lead=text.slice(0,action.index);
+    if(/(?:^\s*(?:out )?(?:of|among|from)|\b(?:there are|holds|contains))\b/.test(lead)&&
+       !/\b(?:leave|leaving|except|apart from|all but|only|just)\b/.test(lead))
+      text=text.slice(action.index);
+  }
+  const leave=/\b(?:leave|leaving|keep(?:ing)?(?= [^,;.!]*\b(?:in (?:the |that )?(?:dish|bowl)|behind|there|untouched)\b)|except|apart from|all but) (?:the )?(?:other |last )?(one|two|three|[123]|a single)\b/.exec(text);
+  const first=leave?text.slice(0,leave.index):text;
+  const target=first.split(/\b(?:of|from|out of) (?:the |those |these |my )?(?:three|two|[23])\b/)[0];
+  const amounts=target.match(/\b(?:one|two|three|[123]|both|single|pair|couple)\b/g)??[];
+  if(amounts.length>1)return null;
+  const amount=amounts[0];
+  if(leave&&/\b(?:one|two|three|[123]|both|single|pair|couple)\b/.test(text.slice(leave.index+leave[0].length))){
+    const later=text.slice(leave.index+leave[0].length);
+    if(!takeVerb.test(later)||coinCount(s,later)!==n-read(leave[1].replace('a ','')))return null;
+  }
+  const count=amount?read(amount):leave?n-read(leave[1].replace('a ','')):
     /\b(?:a|an) (?:single |old )?(?:coin|crown)\b/.test(text)?1:
     /\b(?:all|every|rest|remaining|contents|coins|crowns|money|them)\b/.test(text)?n:null;
   return count>0&&count<=n&&(!leave||count+read(leave[1].replace('a ',''))===n)?count:null;
 }
 
+// Treat availability as a question even when "spare" describes an item.
+const stock=/\b(?:how (?:much|many|long)|what (?:kind|sort|size|length)|(?:do you|does (?:she|mara|the hunter)) (?:still )?(?:have|own|carry|possess)|(?:if|whether) (?:you|she|mara|the hunter) (?:have|has|carries|carry|owns)|(?:got|have you) (?:a |any |some )?spare|is there|can i see)\b/;
+const gift=/\b(?:spare (?:me|us|a |the |some |any )|(?:you|she|mara) (?:could |can |would )?spare|hand me|pass me|let me have|lend|give me|borrow|make me|draw me|could i have)\b/;
+
 function permission(s,o,text,positive){
   const focused=o.ops[0]?.split(' ')[1]===s.flags.focusId;
   if(!o.anchor.test(text)&&!(focused&&reference.test(text)&&['look','peek','listen','read'].includes(o.kind)))return false;
-  if(s.scene==='camp'&&/\b(?:spare|pass me|give me|hand me|let me have|draw me|lend|borrow)\b/.test(positive)&&
+  if(s.scene==='camp'&&gift.test(positive)&&
      /\b(?:maps?|copy|rope|hemp|coil|cord\w*)\b/.test(positive)&&
      ['view_hunter','view_charts','greet_mara','meet_mara'].includes(o.id))return false;
   if(o.kind==='query'){
-    if((o.id==='ask_rope'||o.id==='ask_map')&&/\b(?:spare|hand me|pass me|lend|give me|borrow|make me|draw me|could i have)\b/.test(positive))return false;
+    if((o.id==='ask_rope'||o.id==='ask_map')&&!stock.test(text)&&gift.test(positive))return false;
     return true;
   }
   const material=['move','take','light','request','talk','probe','skim','search','show'].includes(o.kind);
   const hypothetical=/\b(?:what if|what would|suppose|imagine|pretend|might|would i|should i|were i|if i|if we|only if|unless|when i|in case|planning to|plan to|thinking (?:about|of))\b/.test(text);
+  if(material&&/\b(?:changed? my mind|think better of (?:it|that)|on second thought|decide(?:d)? against|cancel(?:led)?|back out|stop short|call (?:it|that) off)\b/.test(text))return false;
   if(material&&(hypothetical||!o.anchor.test(positive)))return false;
   if(hypothetical&&(o.kind!=='pose'||!o.anchor.test(positive.split(/\bif\b/)[0])))return false;
   if(material&&!['request','show'].includes(o.kind)&&
@@ -136,10 +157,12 @@ function permission(s,o,text,positive){
   if(o.kind==='move')return depart.test(positive)&&
     (!question.test(text)||/\b(?:curious|wondering|want to know)\b.*\b(?:i|we) (?:go|follow|head|walk|set)\b/.test(text))&&
     (!eye.test(positive)||/\b(?:go|walk|head for|head to|travel|move|enter|climb|approach|run)\b/.test(positive))&&
-    !/\b(?:stay(?:ing)? (?:here|put)|keep my distance|without (?:moving|leaving)|from (?:here|afar|a distance)|with my eyes|visually|in my mind)\b/.test(text);
+    !/\b(?:(?:stay(?:ing)?|remain(?:ing)?) (?:here|put|at|by|on|in|behind|where|near)|stop (?:before|and|at|myself)|keep my distance|without (?:moving|leaving)|from (?:here|afar|a distance)|with my eyes|visually|in my mind)\b/.test(text);
   if(o.kind==='talk')return /\b(?:introduce|introductions|meet|talk|speak|chat|conversation|converse|acquainted)\b/.test(positive);
-  if(o.kind==='request')return request.test(positive)&&!/\b(?:do you have|does she have|whether she has|if she has|can i see|do you carry)\b/.test(text);
-  if(o.kind==='show')return /\b(?:show|offer a look|present|display|hold|let|see|flash|reveal|brandish)\b/.test(positive)&&!/\b(?:sell|trade|give|hand over|give away|pay)\b/.test(positive);
+  if(o.kind==='request')return request.test(positive)&&!stock.test(text)&&
+    (gift.test(positive)||!/\b(?:a|any|some|your|her|the) spare\b/.test(positive)||/\b(?:ask .* for|please|i (?:need|want)|for me)\b/.test(positive));
+  if(o.kind==='show')return /\b(?:show|offer a look|present|display|flash|reveal|brandish|hold\b.*\b(?:up|out|towards?|for)|let\b.*\b(?:see|look|examine|inspect))\b/.test(positive)&&
+    !/\b(?:sell|trade|give|hand over|pay|conceal\w*|hide|hid\w*|out of (?:\w+['s]* )?(?:sight|view)|away from|behind|unseen|secret|private|can't see|cannot see)\b/.test(text);
   if(o.kind==='light')return /\b(?:light(?:ing)? (?:it|that|this|the|a|up)|kindle|set .* (?:alight|ablaze)|fire (?:it |the \w+ )?up|ignite|burn|spark|put .*flame|send (?:the |a )?signal|signal (?:the |to )|shine|torch|illuminate|touch .* (?:flame|fire))\b/.test(positive)&&!/\b(?:unlit|lit yet|leave|later|alone|off|can wait)\b/.test(text);
   if(o.kind==='probe'||o.kind==='skim'){
     if(!branch.test(positive)||/\b(?:lost|missing|empty handed|without my|with my (?:hand|finger|foot|toe))\b/.test(text))return false;

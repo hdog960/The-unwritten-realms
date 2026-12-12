@@ -139,3 +139,29 @@ test('no unsupported extra operations, negated material choices or quoted instru
     assert.ok(options.every(x=>x.kind!=='pay'&&!x.ops.some(z=>/attack|release|claim/.test(z))));
   }
 });
+
+test('a pool size, a supply inquiry, a reversal or a concealed item cannot grant consent',()=>{
+  for(const raw of ['Of the three coins in the bowl, I pocket just one.', 'I pocket one of the three coins.']){
+    assert.equal(coinCount(bowl,raw.toLowerCase()),1);
+    assert.equal(resolveMeaning(bowl,raw,['pocket_3']),null);
+    assert.ok(meaningOptions(bowl,raw).some(o=>o.id==='pocket_1'));
+  }
+  assert.equal(coinCount(bowl,'i pocket two coins, leaving one'),2);
+  assert.equal(coinCount(bowl,'i take one or two coins'),null);
+  assert.equal(coinCount(bowl,'i put a couple of coins in my sack'),2);
+  assert.equal(coinCount(bowl,'i take two from the three in my bowl'),2);
+  assert.equal(coinCount(bowl,'leave one in the vessel and take just one'),null);
+  assert.equal(coinCount(bowl,'leave one in the vessel and take two'),2);
+  assert.equal(coinCount(bowl,'i keep one coin for myself'),1);
+  const query='I ask Mara how much spare rope she has.';
+  assert.equal(resolveMeaning(camp,query,['request_rope']),null);
+  assert.ok(meaningOptions(camp,query).some(o=>o.id==='ask_rope'));
+  const sworn=arrive('Go to the forest','Go to the camp','Talk to Mara',
+    'I promise Mara to light the signal lantern','Return to the forest','Go to the tower');
+  assert.equal(sworn.memory.commitments.at(-1).status,'open');
+  assert.equal(resolveMeaning(sworn,'I decide against lighting the lantern.',['light_lantern']),null);
+  const carrying=arrive('Go to the valley','Inspect the reeds','Take the bowl','Return to the road',
+    'Go to the forest','Go to the camp');
+  assert.equal(resolveMeaning(carrying,"I hold my bowl out of Mara's sight.",['show_bowl']),null);
+  assert.equal(resolveMeaning(road,'I start to walk to the bridge, then stop and stay at the crossroads.',['go_bridge']),null);
+});
