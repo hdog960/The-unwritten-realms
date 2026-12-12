@@ -635,3 +635,29 @@ test('a journey cannot turn an ordinary gift, testimony or additional orders int
   assert.equal(storyOption(bridge,story+'. I cross using that if the wind dies.'),null);
   assert.equal(storyOption(bridge,story+'. I cross using that and take his money.'),null);
 });
+
+test('a penniless third party in a hypothetical crossing question is not testimony',()=>{
+  const s=applyAction(newGame(),'Go to the bridge').state;
+  for(const raw of [
+    "Say a traveller hasn't got a penny to his name. How'd he get you to let him across, Gorren?",
+    'Suppose she does not have a single copper. Could she cross the bridge?',
+    "Suppose we haven't got a cent. Can we still pass?",
+    "A traveler doesn't have any coins. Is there another way across?"
+  ]){
+    assert.ok(asksStory(s,raw),raw);
+    const r=resolveMeaning(s,raw,['ask_story']);
+    assert.ok(r,raw);
+    assert.match(r.outcome,/good story/i);
+    assert.equal(r.state.scene,'bridge');
+    assert.equal(r.state.flags.ogre,'guarding');
+    assert.equal(r.state.gold,s.gold);
+    assert.deepEqual(r.state.memory,s.memory);
+    assert.equal(resolveMeaning(s,raw,['tell_story']),null);
+  }
+  for(const raw of [
+    'Suppose he has no gold. What does he owe you?',
+    'She has no crowns. I cross the bridge?',
+    'He does not have a penny. I pay him. Can he pass?',
+    'What if she has no money? How much is the toll?'
+  ])assert.equal(asksStory(s,raw),false,raw);
+});

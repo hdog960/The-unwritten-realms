@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {applyAction,loadGame,newGame} from '../game.js';
 import {getSceneAffordances} from '../world-affordances.js';
 import {resolveMeaning} from '../meaning-runtime.js';
-import {meaningTask} from '../meaning-task.js';
+import {mayInterpret,meaningTask} from '../meaning-task.js';
 import {socialOptions,socialIntent,displayIntent,displayFocus,displayToWitness,wantsDirections,conversationOpener,introductoryGift,supplyOrder,repeatSupply,tollEstimate,request,gift,stock} from '../social-options.js';
 
 const play=(s,...commands)=>commands.reduce((previous,command)=>loadGame(JSON.stringify(applyAction(previous,command).state)),s);
@@ -946,4 +946,47 @@ test('a need for additional length addresses Mara without moving a second item',
   assert.match(request.label,/ask Mara to spare/i);
   assert.deepEqual(request.ops,[]);
   assert.equal(supplied.inventory.filter(item=>item==='Hemp rope').length,1);
+});
+
+test('an admiring aside and a custody limit still invite only the named witness to look',()=>{
+  const met=play(newGame(),'Go to Thornwood','Take the branch','Go to camp','Talk to Mara');
+  const equipped=play(met,'Ask Mara for rope');
+  const crossing=play(newGame(),'Go to Thornwood','Take the branch','Go to the road','Go to the bridge');
+  for(const [s,text,id,actor] of [
+    [met,'Nice bit of timber, eh? Let Mara admire my branch up close, still firmly in my grasp.','show_branch','camp.mara'],
+    [equipped,"Quite a lovely drawing, isn't it? Let the cook study my map closely. It stays in my hands.",'show_map','camp.mara'],
+    [equipped,'What a fine length of hemp! Let her admire my coil at close range, safely in my possession.','show_rope','camp.mara'],
+    [crossing,'“Nice piece of wood, right?” I let the guard admire my walking stick in my hands.','show_branch','bridge.ogre']
+  ]){
+    assert.ok(displayIntent.test(text),text);
+    assert.deepEqual(displayToWitness(s,text),[id],text);
+    assert.ok(mayInterpret(s,text,applyAction(s,text)),text);
+    const task=meaningTask(s,text);
+    assert.deepEqual(Object.keys(JSON.parse(task.messages[1].content).choices),[id],text);
+    const r=resolveMeaning(s,text,[id]);
+    assert.ok(r,text);
+    assert.deepEqual(r.steps.map(x=>[x.capability,x.target,x.item]),[['show',actor,option(s,id).item]]);
+    assert.deepEqual(r.state.inventory,s.inventory);
+    assert.equal(r.state.gold,s.gold);
+    assert.equal(r.state.flags.ogre,s.flags.ogre);
+    assert.deepEqual(loadGame(JSON.stringify(r.state)),r.state);
+    assert.equal(resolveMeaning(s,text,['inspect_branch']),null);
+  }
+});
+
+test('a question, different observer, handover or extra order prevents a single display',()=>{
+  const met=play(newGame(),'Go to Thornwood','Take the branch','Go to camp','Talk to Mara','Ask Mara for rope');
+  for(const text of [
+    'Would I let Mara admire my branch?', "Don't let Mara admire my branch.",
+    'If she asks, let Mara admire my branch.', 'Let the ogre admire my branch.',
+    'Let Mara admire my branch in her hands.', 'Let Mara admire my branch, then lend it to her.',
+    'Let Mara admire my branch and read the map.', 'Let Mara admire my branch and rope.',
+    'Lovely map, eh? Let Mara admire my branch.', 'How much is the wood worth? Let Mara admire my branch.',
+    '“Let Mara admire my branch,” I say.'
+  ]){
+    assert.equal(displayToWitness(met,text),null,text);
+    assert.equal(resolveMeaning(met,text,['show_branch']),null,text);
+    assert.equal(resolveMeaning(met,text,['inspect_branch']),null,text);
+  }
+  assert.equal(displayToWitness(camp,'Let the cook admire my branch up close.'),null);
 });

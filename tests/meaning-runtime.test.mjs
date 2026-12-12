@@ -1302,3 +1302,25 @@ test('a short sensory request after a deferred greeting leaves introductions for
     assert.equal(resolveMeaning(s,raw,['smell_camp','meet_mara']),null);
   }
 });
+
+test('a journey can use the flow as a bearing without doing a water test',()=>{
+  for(const raw of ["I'm curious where this stream ends up. Off I go, same direction as the current.",
+    "Let's head downriver.","I walk downstream.",'We move along the bank in the direction of the water.',
+    "I'm going the same way as the river."]){
+    const r=pretend(valley,raw,'go_chapel');
+    assert.equal(r.state.scene,'chapel');
+    assert.equal(r.steps.length,1);
+    assert.equal(r.state.gold,valley.gold);
+    assert.deepEqual(r.state.inventory,valley.inventory);
+  }
+  for(const raw of ['If it looks safe I walk downstream.', 'Follow the current with my eyes.',
+    'I go against the current.', 'Can we go downstream?', 'I run a hand along the stream.',
+    'I go with the current to the village.', 'She told me to head downstream.'])
+    assert.equal(resolveMeaning(valley,raw,['go_chapel']),null,raw);
+});
+
+test('the motion of an item into a purse never offers a journey as a substitute',()=>{
+  const s=arrive('go to the valley','inspect the reeds','take one crown','take one crown','take the bowl');
+  for(const raw of ["The last crown in my bowl. Into my wallet they go!",'Into my backpack the coins go.'])
+    assert.ok(!meaningOptions(s,raw).some(o=>o.kind==='move'),raw);
+});

@@ -225,8 +225,14 @@ function pocketAmount(s,part,left,reserve,checked){
 // A later instruction can refer to an exact selection. A bare pronoun
 // must agree with the count and cannot skip over a different subject.
 const withFunds=/ (?:in with|with|to) (?:the rest of )?(?:my|our) (?:other |own |spending |loose )?(?:money|cash|coins|crowns|change|funds|gold)$/;
+// The destination can come first. In either order an overt motion
+// verb and matching pronoun are required to act on a previous selection.
+const destination='(?:straight |right )?(?:in|into|to) (?:my|our) (?:coin |money )?(?:purse|wallet|pouch|pockets?)';
+const directed=new RegExp('^(?:'+destination+' (it goes|they go)|(it goes|they go) '+destination+')$');
 function claimsShare(part,nearbyCount){
   const order=part.replace(/^(?:then )?(?:i(?:'ll| will)? )?(?:just |only |simply )?/,'');
+  const motion=directed.exec(order);
+  if(motion)return (motion[1]||motion[2])==='it goes'?nearbyCount===1:nearbyCount>1;
   const move=order.replace(purse,'').replace(withFunds,'');
   const verb=move===order?/^(?:pocket|take|collect|claim|keep|stash|stow|pick up) /:
     /^(?:pocket|put|tuck|slide|slip|drop|pop|move|transfer|stash|stow|add|mix|place|tip|pour) /;
@@ -236,7 +242,18 @@ function claimsShare(part,nearbyCount){
   return nearbyCount===1?/^(?:it|this one|that one)$/.test(object):
     nearbyCount>1&&/^(?:them|'?em|these|those|these ones|those ones)$/.test(object);
 }
-function declaredAmount(part){
+// Adjectives like "lone" count the entire remainder, never one
+// arbitrary coin out of several. A remark about where coins belong
+// does not itself authorize moving them.
+const companions=/ (?:belongs?|should be) with (?:its|their|the) (?:friends|fellows|mates|pals|companions|others)$/;
+const singleton=/^(?:the|that|this) (?:last|lone|lonely|sole|only|remaining|final) (?:old )?(?:crown|coin|piece|one)$/;
+function declaredAmount(s,part,left){
+  const subject=part.replace(companions,'');
+  if(nested.test(subject)&&!namedVessel.test(subject)&&!focusedFind(s))return null;
+  const selected=subject.replace(nested,'');
+  if(singleton.test(selected))return left===1&&priorTransfers(s)?'one':null;
+  if(/^both(?: (?:remaining |old )?(?:crowns|coins))?$/.test(selected))return left===2&&priorTransfers(s)?'two':null;
+  if(counted.test(selected))return selected;
   const before=/^(?:my (?:share|cut|portion|part)(?: is|'s| will be)|choose|select|pick out|settle on|opt for|go with) /;
   const after=/ (?:for (?:me|myself|my (?:share|cut|portion|part))|(?:is |are )?mine|go(?:es)? to me)$/;
   const enough=/(?:'ll| will| should| would)? (?:do(?: (?:me|us))?(?: (?:just )?(?:fine|nicely))?|suffice|be (?:plenty|enough))(?: for (?:me|us))?$| (?:is|are) (?:enough|plenty|all (?:i|we) need)$/;
@@ -270,7 +287,10 @@ export function directAllocation(s,raw){
       adjacent=false;
       continue;
     }
-    if(nextVisitor.test(part)||stays.test(part)||unmoved.test(part)||/^(?:leave|leaving) /.test(part)){
+    // A following transfer can take a location as its source. Explicit
+    // instructions to leave the coins there never parse as a selection.
+    const pointsBack=clauses.length===2&&!creditPart&&directed.test(clauses[1])&&nested.test(part);
+    if(nextVisitor.test(part)||!pointsBack&&stays.test(part)||unmoved.test(part)||/^(?:leave|leaving) /.test(part)){
       // A future passerby can find coins left on the bank. This is never
       // a gift to another actor or a request to drop carried currency.
       if(reserve!==null||f.bowlTaken&&!insideVessel.test(part)&&!unmoved.test(part))return null;
@@ -283,7 +303,7 @@ export function directAllocation(s,raw){
       continue;
     }
     if(creditPart!==null){
-      const share=declaredAmount(creditPart);
+      const share=declaredAmount(s,creditPart,left);
       if(!share||!namedVessel.test(creditPart)&&!/\b(?:coins?|crowns?)\b/.test(creditPart)&&!focusedFind(s))return null;
       if(!claimsShare(part,adjacent?allocationCount(share,left):null))return null;
       creditPart='pocket '+share;

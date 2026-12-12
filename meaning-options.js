@@ -3,7 +3,7 @@
 import {localPledge,recallPledge} from './meaning-pledge.js';
 export {localPledge};
 import {openSubjects,perceptionMenu,observingArrival} from './meaning-perception.js';
-import {explicitToll,tollProjection} from './meaning-payment.js';
+import {withheldToll,explicitToll,tollProjection} from './meaning-payment.js';
 import {directAllocation,additionalCoins,discoveryTransfer} from './meaning-balance.js';
 import {wantsPossession,studyingDesign,exploring,fieldTest,limitedSense,watchFromCover,followupReport,activeText,pickupScope,manualTest,handInWater,takeCover,currentOrder,travelOrder,directive,transport,standOrder,watchOrder,deepTest,priceQuestion,cashAndCross,followupOrder,landmarkChoice,callForLight,rod} from './meaning-language.js';
 import {knownAnswers,memoryMenu} from './meaning-facts.js';
@@ -40,7 +40,7 @@ const roads={
 const via={
   'crossroads.valley':'left fork, bell in the mist','crossroads.bridge':'right fork',
   'crossroads.forest':'woodland trail into pines','forest.camp':'toward smoke downhill',
-  'forest.tower':'along bootprints uphill','valley.chapel':'beside the water',
+  'forest.tower':'along bootprints uphill','valley.chapel':'along the bank, downstream with the current',
   'bridge.fortress':'across the toll bridge','fortress.vault':'down through hatch'
 };
 const travel=/\b(?:turn back|retrace|backtrack|get (?:us|me)|double back|wind|amble|trudge|tramp|jog|saunter|slink|make|bear|veer|cut through|off|go|move|walk|follow\w*|pursu\w*|head|cross|reach|enter|climb|descend|ascend|take|travel|make|set|return|back|hike|trek|continue|carry on|through|towards?|off|stride|leave|bound|into|toward|downhill|uphill|race|over|lead|leads|end up|brings?|where|leaving|venture|step|check out|down|up|to|after|out|visit|approach|trail|try|rush|sprint|hurry|push|slip|creep|sneak|advance|wander|march|tracking|trace|track|find|way|path|route|runs?)\b/;
@@ -112,6 +112,16 @@ export function settleHere(s,raw){
   const observe=senseOptions(s,getSceneAffordances(s).entities).find(o=>o.id===id);
   return observe&&{id:'pay_then_'+id,kind:'fare',fare:true,ops:[],afterPay:observe,
     label:'Pay three crowns now then '+observe.label+', stay here'};
+}
+
+// The direction of a moving landmark can identify a route. A request
+// to observe its direction, even with the word "follow", cannot.
+const flowCuriosity=/^(?:i'm curious|i am curious|we're curious|we are curious|i wonder|we wonder|let's find out|i want to know) (?:where|which way) (?:the |this |that )?(?:water|stream|river|flow|current|brook) (?:goes|leads|flows|runs|ends up|is (?:headed|going))[,!.;] /;
+const departure=/^(?:(?:i|we)(?:'ll| will|'m| am|'re| are)? |let's |let us )?(?:now |just |carefully |slowly |straight |quickly )*(?:off (?:i|we) go|(?:go|walk|head|travel|hike|trek|move|set off|set out|carry on|march|stride|stroll|run|continue|wander|proceed|going|walking|heading|moving|running|travelling|traveling)(?: on| off| straight)?|make (?:my|our) way),? /;
+const alongFlow=/^(?:downstream|downriver|down (?:the |this |that )?(?:river|stream|brook)|(?:(?:in )?(?:the )?same (?:way|direction|course) as|with|along(?:side)?|beside|in the direction of) (?:the |this |that )?(?:water|stream|river|flow|current|brook)|(?:wherever|(?:in )?(?:the )?(?:way|direction)) (?:the |this |that )?(?:water|stream|river|current|brook) (?:goes|runs|flows|moves|heads))(?: on foot| along the bank)?[!.]*$/;
+function travellingWithFlow(text){
+  const order=text.replace(flowCuriosity,'');
+  return departure.test(order)&&alongFlow.test(order.replace(departure,'').replace(/^along the bank /,''));
 }
 
 function localOptions(s,entities,text){
@@ -454,6 +464,8 @@ export function meaningOptions(s,raw){
       label:(discovery.manual?'physically search the reeds':'study the reeds closely')+
         ', then pocket '+discovery.count+' coin(s) only if that many are found there'}));
   }
+  const refusal=withheldToll(s,raw);
+  if(refusal)return [refusal];
   const payment=explicitToll(s,raw);
   if(payment)return [{id:payment.cross?'pay_cross':'pay_here',kind:'fare',fare:true,ops:[],
     cross:payment.cross,label:'Pay the full current toll to Gorren now'+(payment.cross?', then cross to the keep':', stay on this side')}];
@@ -499,6 +511,10 @@ export function meaningOptions(s,raw){
   const bySense=travelOrder(text)||poses.some(([, , ,cue])=>cue.test(positive))?[]:
     perceptionMenu(text,senseOptions(s,entities));
   if(bySense.length)return bySense.map(o=>({...o,sensoryOnly:true}));
+  // A downstream destination is unambiguous here. Restrict the offer
+  // to an already visible open exit and do not add a water observation.
+  if(s.scene==='valley'&&travellingWithFlow(text))
+    return localOptions(s,entities,'walk to the chapel').filter(o=>o.id==='go_chapel');
   const conflict=routeConflict(s,text,entities),hints=memoryHints(s,text);
   if(crossingOrder(s,raw))return [{id:'pay_cross',kind:'fare',fare:true,cross:true,ops:[],
     label:'Pay the full toll to Gorren now, then cross into the keep'}];

@@ -779,3 +779,47 @@ test('informal reminders resolve the player’s undertaking to its beneficiary',
     'I tell Mara I signed myself up for another shift.'
   ])assert.equal(recallPledge(s,raw),null,raw);
 });
+
+test('gratitude addressed around a past gift leaves only the explicit undertaking',()=>{
+  const prior=play(camp,'Ask Mara for rope');
+  for(const raw of [
+    "Much obliged for the rope, Mara. In return I swear I'll kindle Starwatch's beacon.",
+    'Thank you, Mara, for the charcoal star map. By way of thanks I promise to ignite the lamp.',
+    'Mara, we’re grateful for your help. To return the favour, we’ll give you our word to send the signal.',
+    '“Many thanks for that coil of rope, hunter! As thanks, you have my word the beacon will shine.”',
+    'I appreciate the chart, cook. I vow to light the lantern.',
+    'Thank you Mara. I promise to light the beacon.'
+  ]){
+    assert.ok(mayInterpret(prior,raw,applyAction(prior,raw)),raw);
+    assert.deepEqual(Object.keys(JSON.parse(meaningTask(prior,raw).messages[1].content).choices),['pledge_signal'],raw);
+    const r=resolveMeaning(prior,raw,['pledge_signal']);
+    assert.ok(r,raw);
+    assert.deepEqual(r.steps,[]);
+    const saved=loadGame(JSON.stringify(r.state));
+    assert.equal(saved.scene,prior.scene);
+    assert.deepEqual(saved.flags,prior.flags);
+    assert.deepEqual(saved.inventory,prior.inventory);
+    assert.equal(saved.memory.commitments.length,1);
+    const [note]=saved.memory.commitments;
+    assert.equal(note.text,raw);
+    assert.deepEqual(note.audience,['mara']);
+    assert.ok(pledged(saved,'signal'));
+    assert.ok(pledged(play(saved,'Return to forest','Go to tower','Light the lantern'),'signal','fulfilled'));
+  }
+  for(const raw of [
+    'Much obliged for the rope, Gorren. In return I swear to light the beacon.',
+    'Thanks, Mara. In return I promise the guard I will light the lamp.',
+    'Mara: Thank you for your help. In return I swear to light the beacon.',
+    'Thank you, hunter. To return the favor she promises to light the beacon.',
+    'Grateful for the map, Mara. In return I said I would light the lamp.',
+    'Much obliged for the rope, Mara. In return I will light the lantern.',
+    'Thank you, Mara. In return for more rope I promise to light the beacon.',
+    'Many thanks. I promise to light the lantern if you grant me a favor.',
+    'Mara, thanks for the chart. Hand me the rope. I swear to light the lamp.',
+    'I appreciate the chart. I vow to light the signal and pay Gorren.',
+    '“Thanks for the map, Mara. I will give you my word to light the signal.”'
+  ]){
+    assert.equal(localPledge(prior,raw),null,raw);
+    assert.equal(resolveMeaning(prior,raw,['pledge_signal']),null,raw);
+  }
+});

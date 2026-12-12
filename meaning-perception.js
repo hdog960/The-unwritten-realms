@@ -65,7 +65,10 @@ export function openSubjects(text,available,allowed,conflict){
   if(blocked.test(text)||!target.test(text))return allowed;
   const pickup=transfer.test(text)&&!funds.test(text)&&
     !/\b(?:pick up (?:a|the|that|any|some) (?:sound|noise|smell|pace|trail|scent|trace|movement)|breath|myself|speed|attention|look after)\b/.test(text);
-  const moving=finish.test(text)&&!/^run (?:a |the )?(?:tally|check|test|survey|audit|list|count|numbers|finger|hand|palm|thumb|stick)\b/.test(text)&&!conflict&&
+  // Motion into a personal container belongs to the item, even
+  // when no transfer was offered because its reference was ambiguous.
+  const packed=/\b(?:into|inside|in|to) (?:my|our|the) (?:wallet|purse|pockets?|pouch|satchel|kit|pack|backpack|knapsack|rucksack|bag|bowl|inventory)\b/.test(text);
+  const moving=!packed&&finish.test(text)&&!/^run (?:a |the )?(?:tally|check|test|survey|audit|list|count|numbers|finger|hand|palm|thumb|stick)\b/.test(text)&&!conflict&&
     !/\b(?:eyes?|with my gaze|peek|gaze|glimpse|study|look|listen|examine|read|track down|find out|visually|with my finger|point|hand|test|water|current|inspect|check|stop|through the air|turn back if)\b/.test(text);
   const additions=[];
   if(pickup&&!allowed.some(o=>o.kind==='take')){

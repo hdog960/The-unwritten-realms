@@ -167,3 +167,11 @@ test('permissions depend on possession, local visibility and the state of the si
   assert.equal(itemOptions(forest,unavailable).some(o=>o.id==='take_branch'),false);
   assert.equal(itemOptions(forest,[]).length,0);
 });
+
+test('letting another person inspect a possession cannot silently switch the observer',()=>{
+  const s=play(forest,'Take the branch','Go to camp','Talk to Mara');
+  assert.ok(!find(s,'inspect_branch','Let the cook admire my branch, still in my hands.'));
+  assert.ok(!find(s,'read_map','Let Mara study my map.'));
+  assert.ok(find(s,'inspect_branch','Let me admire my branch.'));
+  assert.ok(find(s,'inspect_branch','I inspect my branch before I let her study it.'));
+});

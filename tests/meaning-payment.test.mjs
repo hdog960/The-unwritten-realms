@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,applyAction,loadGame} from '../game.js';
 import {BIBLE} from '../world-bible.js';
-import {explicitToll,tollProjection} from '../meaning-payment.js';
+import {explicitToll,tollProjection,withheldToll} from '../meaning-payment.js';
 import {resolveMeaning} from '../meaning-runtime.js';
 import {meaningTask,mayInterpret} from '../meaning-task.js';
 
@@ -458,4 +458,61 @@ test('read-only toll projections link a price or crossing to a proposed balance'
   ])assert.equal(tollProjection(bridge,raw),false,raw);
   for(const s of [newGame(),applyAction(bridge,'Pay the ogre three crowns').state,null])
     assert.equal(tollProjection(s,'How much remains after the toll?'),false);
+});
+
+test('correcting an assumption about a fare keeps the purse shut and leaves the crossing guarded',()=>{
+  for(const raw of [
+    "Hang on, big fella. I said I've GOT the fare. Didn't say you could have it.",
+    "We have the fee but we won't pay it.",
+    "Hold on, Gorren! We told you we can afford three coins. We never said you could take them.",
+    "I can pay the toll, but I did not say you could have it."
+  ]){
+    assert.equal(withheldToll(bridge,raw)?.id,'keep_toll',raw);
+    assert.equal(explicitToll(bridge,raw),null,raw);
+    const task=meaningTask(bridge,raw);
+    assert.deepEqual(Object.keys(JSON.parse(task.messages[1].content).choices),['keep_toll']);
+    const r=resolveMeaning(bridge,raw,['keep_toll']);
+    assert.ok(r,raw);
+    assert.match(r.outcome,/your coins/i);
+    assert.equal(r.executedSteps,0);
+    assert.equal(r.state.gold,bridge.gold);
+    assert.equal(r.state.scene,'bridge');
+    assert.equal(r.state.flags.ogre,'guarding');
+    assert.deepEqual(r.state.memory,bridge.memory);
+    assert.equal(resolveMeaning(bridge,raw,['pay_here']),null);
+  }
+  for(const raw of [
+    'I have the fare.', 'I never said you could have it.', 'I told you I have a rope. I never said you could take it.',
+    "I won't pay the fare. Look over the edge.", 'I did not say you could have the fare?',
+    "I have the toll. I didn't say you could have it. Take it now.", 'He said I would not pay the fare.'
+  ])assert.equal(withheldToll(bridge,raw),null,raw);
+});
+
+test('a direct allocation to the named collector spends once, and waiting stays local',()=>{
+  for(const raw of [
+    "Three out of my purse for you, Gorren. I'll be hanging around this end a while yet.",
+    'Gorren, three coins from my purse for you. I stay here.',
+    'Three crowns from our own pocket to you, tollkeeper!',
+    '3 out of my pouch for you, bridge guard. We will be lingering at the landing.'
+  ]){
+    assert.deepEqual(explicitToll(bridge,raw),{cross:false},raw);
+    const r=resolveMeaning(bridge,raw,['pay_here']);
+    assert.ok(r,raw);
+    assert.equal(r.state.gold,bridge.gold-fee);
+    assert.equal(r.state.scene,'bridge');
+    assert.equal(r.state.flags.ogre,'paid');
+    assert.deepEqual(r.steps.map(z=>z.capability),['pay']);
+    assert.deepEqual(loadGame(r.state),r.state);
+    assert.equal(explicitToll(r.state,raw),null);
+    assert.equal(resolveMeaning(bridge,raw,['pay_cross']),null);
+  }
+  const trip='3 out of my purse for you, Gorren. I walk over the bridge.';
+  assert.deepEqual(explicitToll(bridge,trip),{cross:true});
+  for(const raw of [
+    'Three for you, Gorren.', 'Three from my purse for you.', 'Three from his pocket to you, Gorren.',
+    'Three out of my purse for you, Mara.', 'Two coins from my purse for you, Gorren.',
+    'Gorren, three out of my purse for you?', 'Three from my purse for you, Gorren, tomorrow.',
+    'Gorren, three out of my purse for you if you let me pass.', 'Three from my purse for you, Gorren. Inspect the brake.',
+    'Not three from my purse for you, Gorren!', 'He said three from my purse for you, Gorren.'
+  ])assert.equal(explicitToll(bridge,raw),null,raw);
 });

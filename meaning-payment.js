@@ -151,6 +151,12 @@ const funds='(?:'+amount+purse+'|(?:his |the |my |our )?'+numeral+source+')';
 const consent=new RegExp('^(?:'+subject+' can have '+funds+'|let '+collector+' have '+funds+'|'+
   '(?:my|our) '+numeral+' (?:crowns|coins) go to '+collector+')(?: now)?$');
 const agreed=new RegExp('^'+subject+' gets '+funds+'(?: now)?$');
+// An addressed allocation can omit the transfer verb. Require all three
+// roles: the exact price, the player's purse, and the collector named
+// as the person receiving the money now.
+const addressee='(?:gorren|ogre|bridge guard|tollkeeper|toll collector)';
+const personalTender=numeral+'(?: crowns| coins)?'+source+' (?:for|to) you';
+const addressedTender=new RegExp('^(?:'+addressee+'[,!:] '+personalTender+'|'+personalTender+',? '+addressee+')(?=$|[,;.!] | (?:and|but|then) )');
 const allocated=new RegExp('^'+subject+' gets '+amount+source+'(?: now)?$');
 // Resolve an unnumbered price only when the player specifies a monetary
 // tender. A story is also a valid way to satisfy Gorren, so the word
@@ -181,10 +187,10 @@ function monetaryFare(clause){
   // They must all pass the same checks as a literal toll instruction.
   return transfer.replace(pricedInMoney,' the toll');
 }
-const local='(?:here|(?:on|at) (?:this|the near|the west|my|our) (?:bank|side|end)|at the landing)';
+const local='(?:here|this (?:side|end)|(?:on|at) (?:this|the near|the west|my|our) (?:bank|side|end)|at the landing)';
 const remain=new RegExp("^(?:(?:i|we)(?: will|'ll|'m|'re| am| are)? )?"+
-  '(?:stay(?:ing)?|remain(?:ing)?|linger(?:ing)?|paus(?:e|ing)|hang(?:ing)? (?:around|about)|wait(?:ing)?) (?:right )?(?:put|'+local+')'+
-  '(?: for now| for a (?:bit|moment|while)| a (?:bit|little|while)(?: longer)?| a moment longer)?(?: though)?$');
+  '(?:(?:stay|remain|linger|pause|hang (?:around|about)|wait)|(?:be )?(?:staying|remaining|lingering|pausing|hanging (?:around|about)|waiting)) (?:right )?(?:put|'+local+')'+
+  '(?: for now| for a (?:bit|moment|while)| a (?:bit|little|while)(?: longer| yet)?| a moment longer)?(?: though)?$');
 const lead=/^(?:please,? )?(?:(?:i|we)(?: will|'ll)? |let's )?(?:now |just |promptly |carefully )?/;
 const destination='(?:the )?(?:ashen keep|keep|fortress|castle|(?:far|other|opposite) (?:side|bank|end)|ruins)';
 const bridge='(?: (?:the |this |that )?(?:bridge|span|gap))?';
@@ -259,6 +265,22 @@ export function tollProjection(s,raw){
   return !/(?:^|[.,;!?] | (?:then|and|but) )(?:(?:i|we)(?:'ll| will)? )?(?:please )?(?:pay|hand|give|toss|pass|take|cross|move|go|walk|step|run|look|inspect|show|drop|let's)\b/.test(text);
 }
 
+// Having the fare does not grant permission to take it. A correction
+// can refer to the money in a second clause without repeating its name.
+const possession=new RegExp("^(?:(?:i|we) (?:just |only )?(?:said|told you)(?: that)? )?(?:i|we)(?:'ve got| have got| have| got| can afford| can pay) "+amount+'$');
+const refusal=new RegExp("^(?:(?:i|we) )?(?:(?:(?:didn't|did not) (?:say|tell you)|never (?:said|told you))(?: that)? (?:you|he) (?:could|can|should) (?:take|have|get)|(?:won't|will not|refuse to) (?:pay|hand over|give (?:him|you))) (it|them|"+amount+")(?: now| yet| today)?$");
+const interruption=new RegExp('^(?:(?:hang on|hold on|hold up|wait|easy|hey|no|slow down)[,!:.]? )?(?:(?:'+addressee+'|big (?:guy|fella|fellow)|friend|sir)[,.!:] )?');
+export function withheldToll(s,raw){
+  if(!activeToll(s)||typeof raw!=='string'||raw.length>MAX_REQUEST)return null;
+  const text=raw.toLowerCase().replace(/’/g,"'").replace(/\s+/g,' ').trim().replace(/[!.]$/,'');
+  const parts=text.replace(interruption,'').split(/(?:[.;!,] (?:but )?| but )/);
+  if(parts.length>2||parts.length===2&&!possession.test(parts[0]))return null;
+  const object=refusal.exec(parts.at(-1))?.[1];
+  if(!object||parts.length===1&&/^(?:it|them)$/.test(object))return null;
+  return {id:'keep_toll',kind:'query',ops:[],label:'Withhold the bridge fee and keep the money',
+    answer:'Gorren pulls back his hand. “YOUR COINS, YOUR CALL.” He still guards the crossing.'};
+}
+
 export function explicitToll(s,raw){
   if(!activeToll(s)||s.gold<price||
      typeof raw!=='string'||raw.length>MAX_REQUEST||/[?"“”\x60]/.test(raw))return null;
@@ -279,7 +301,8 @@ export function explicitToll(s,raw){
   const limited=acts.length!==sentences.length;
   if(limited&&(sentences.length-acts.length!==1||pair||!s.flags.bowlTaken||!s.inventory?.includes('Cracked clay bowl')))return null;
   const instructions=limited?acts.join('. '):priced;
-  const clauses=instructions.split(/(?:[,;.!] (?!so )(?:and then |and |then )?| (?:and then|and|then|but) | (?=without crossing\b))/);
+  const addressed=pair?instructions:instructions.replace(addressedTender,'pay the toll');
+  const clauses=addressed.split(/(?:[,;.!] (?!so )(?:and then |and |then )?| (?:and then|and|then|but) | (?=without crossing\b))/);
   if(clauses.length===3&&receipt.test(clauses[1]))clauses.splice(1,2,clauses[1]+' '+clauses[2]);
   if(clauses.length===3&&remain.test(clauses[1])&&scenicPause.test(clauses[2]))clauses.pop();
   if(clauses.length===3&&staying(clauses[1])&&trailingReason.test(clauses[2]))clauses.pop();

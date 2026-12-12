@@ -90,7 +90,7 @@ const address=new RegExp('^(?:(?:i|we) )?(?:(?:tell|assure|say to) '+witness.sou
 // The player may announce a speech act with the same first-person
 // future used for other immediate commands. Require an explicit listener
 // and a self-contained pledge. This does not apply to words in quotes.
-const delivery=new RegExp('^(i|we) (?:will|shall) (?=(?:(?:give '+witness.source+' (?:my|our) word|give (?:my|our) word to '+witness.source+')|(?:promise|swear|pledge) (?:to )?'+witness.source+'|(?:tell|assure|say to) '+witness.source+'|let '+witness.source+' know)\\b)');
+const delivery=new RegExp('^(i|we) (?:will|shall) (?=(?:(?:give (?:you|'+witness.source+') (?:my|our) word|give (?:my|our) word to '+witness.source+')|(?:promise|swear|pledge) (?:to )?'+witness.source+'|(?:tell|assure|say to) '+witness.source+'|let '+witness.source+' know)\\b)');
 const recipientFirst=new RegExp('^((?:(?:i|we) )?give) (my|our) word to ('+witness.source+')\\b');
 const deadline=/ (?:before (?:i'm|i am|we're|we are) (?:done|through|finished)|by the time (?:i|we) finish|for (?:you|her)|later|afterwards)$/;
 // A direct quotation can be followed by the speaker explicitly declaring
@@ -108,14 +108,18 @@ const kindness=/(?:(?:did|done) (?:me|us) a (?:good turn|(?:real |big |great )?f
 // must be past or completed, with no request, condition or future trade.
 const provision=/(?:(?:equipped|supplied|provisioned|outfitted|helped|prepared) (?:me|us)|(?:set|fixed|kitted|fitted|decked) (?:me|us) (?:up|out)|seen to (?:my|our) needs)(?: (?:very |really |quite )?(?:well|nicely|generously|properly))?/;
 const gratitude=new RegExp('^(?:'+benefactor.source+"(?:'s|'ve| has| have)? (?:"+kindness.source+'|'+provision.source+')|(?:i|we) owe (?:you|her|mara|the hunter) (?:one|a favou?r))[.,!;:—]+ *(?:(?:and )?so |and )?');
-const reciprocity=/^(?:in (?:return|thanks)|to (?:repay|thank) (?:her|you|mara))(?: for (?:her|your|the) (?:help|kindness|generosity|hospitality))?[,.:;— ]+(?=(?:i|we|you|my|our|mara)\b)/;
+const reciprocity=/^(?:in (?:return|thanks|gratitude)|(?:as|by way of) thanks|to return the favou?r|to (?:repay|thank) (?:her|you|mara|the hunter))(?: for (?:her|your|the) (?:help|kindness|generosity|hospitality))?[,.:;— ]+(?=(?:i|we|you|my|our|mara)\b)/;
 const campHost=/\b(?:the|my|our) (?:(?:camp|kind|generous|helpful) )?(?:host(?:ess)?|benefactor|cook|hunter|mapmaker|cartographer)\b/g;
-const greeting=/^(?:(?:thanks|thank you)(?: (?:mara|for (?:that|this|everything|your help|the (?:map|rope))))?|you(?:'ve| have) been (?:so |very )?(?:helpful|kind|generous)|i appreciate (?:it|your help))[.,!]+ +/;
 // A vocative or a present-tense speech instruction may introduce direct
 // words. A speaker attribution ("Mara:"), a past report and an embedded
 // quotation are different constructions and cannot bind the player.
 const vocative=/(?:(?:dear|good|kind) )?(?:mara|hunter|cook|the hunter|the cook)/;
 const addressed=new RegExp('^'+vocative.source+'[,!.—]+ *');
+// A salutation can precede the thanks, follow them or separate them
+// from a past gift. The gift is context, never a new supply request.
+const favour=/(?:it|this|that|everything|(?:your|her|the) (?:help|kindness|generosity|hospitality)|(?:the|that|this|your|her) (?:(?:coil of )?(?:hemp )?(?:rope|cord|line)|(?:charcoal )?(?:star )?(?:map|chart)))/;
+const thanks=/(?:(?:many )?thanks|thank you|(?:(?:i(?:'m| am)|we(?:'re| are)) )?(?:much obliged|(?:very |so )?grateful))/;
+const greeting=new RegExp('^(?:'+thanks.source+'(?:,? '+vocative.source+'(?:,(?= for ))?)?(?: for '+favour.source+')?|(?:i|we) appreciate '+favour.source+')[.,!;—]+ *(?:(?:and )?so |and )?');
 const speaking=new RegExp('^(?:(?:(?:i|we) (?:say|speak|declare) )?to '+witness.source+'|(?:i|we) (?:tell|address) '+witness.source+')[,:—]+ *(?=["“\'‘])');
 // A possessive oath or an emphatic appeal can decorate a commitment.
 // It supplies neither a verifiable act nor a listener. Keep requiring
@@ -153,7 +157,8 @@ function declarationParts(text){
 function playerAssurance(raw,quoted){
   let words=raw.toLowerCase().replace(/[’‘]/g,"'").trim().replace(/\s+/g,' ')
     .replace(campHost,'the hunter')
-    .replace(greeting,'').replace(gratitude,'').replace(reciprocity,'')
+    .replace(addressed,'').replace(greeting,'').replace(addressed,'')
+    .replace(gratitude,'').replace(reciprocity,'')
     .replace(/\b(starwatch|tower)'s (?=(?:beacon|light|lamp|lantern|signal)\b)/g,'$1 ')
     .replace(/\b(i|we|you|she|mara|hunter|cook|tower|starwatch|lantern|beacon|signal|light|lamp)'ll\b/g,'$1 will')
     .replace(/\byou've\b/g,'you have').replace(/\bthat's\b/g,'that is')

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {applyAction,newGame,loadGame} from '../game.js';
 import {additionalCoins,directAllocation,discoveryTransfer} from '../meaning-balance.js';
 import {resolveMeaning} from '../meaning-runtime.js';
-import {meaningTask} from '../meaning-task.js';
+import {mayInterpret,meaningTask} from '../meaning-task.js';
 
 const play=(s,...steps)=>steps.reduce((s,t)=>loadGame(JSON.stringify(applyAction(s,t).state)),s);
 const seen=play(newGame(),'Go to the valley','Inspect the reeds');
@@ -423,4 +423,62 @@ test('allocation rejects hidden or inaccessible sources, inconsistent shares and
     'Take the container to my pouch.', 'Put the bowl in my pocket.', 'Tip my purse into the bowl.',
     'Two from the chest into my purse.', 'One for the wallet, then run for the bridge.'
   ])assert.equal(directAllocation(seen,raw),null,raw);
+});
+
+test('a personal destination and motion verb move an exact prior selection in either word order',()=>{
+  const last=play(two,'Take the bowl');
+  const pair=play(one,'Take the bowl');
+  for(const [s,text,count] of [
+    [last,'That lonely crown rattling around inside my bowl belongs with its pals. Into my purse it goes!',1],
+    [last,'The last coin in my dish. Into our pouch it goes!',1],
+    [last,'That lone crown inside it. It goes into my pocket.',1],
+    [pair,'Both crowns in my bowl. Into my coin purse they go!',2],
+    [pair,'Two coins. They go straight into my pouch!',2],
+    [seen,'I choose one crown. Into my wallet it goes!',1],
+    [away,'The sole coin clinking about in my bowl. Right into my wallet it goes.',1]
+  ]){
+    const before=structuredClone(s);
+    assert.equal(directAllocation(s,text),count,text);
+    assert.ok(mayInterpret(s,text,applyAction(s,text)),text);
+    const menu=JSON.parse(meaningTask(s,text).messages.at(-1).content).choices;
+    assert.deepEqual(Object.keys(menu),['pocket_'+count],text);
+    const r=resolveMeaning(s,text,['pocket_'+count]);
+    assert.deepEqual(s,before);
+    assert.equal(r.steps.length,1);
+    assert.equal(r.state.turn,s.turn+1);
+    assert.equal(r.state.gold,s.gold+count);
+    assert.equal(r.state.flags.crownsTaken,s.flags.crownsTaken+count);
+    assert.equal(r.state.scene,s.scene);
+    assert.equal(r.state.flags.ogre,s.flags.ogre);
+    assert.deepEqual(r.state.inventory,s.inventory);
+    assert.deepEqual(loadGame(JSON.stringify(r.state)),r.state);
+    assert.equal(resolveMeaning(s,text,['pocket_'+(3-count)]),null);
+  }
+});
+
+test('an ambiguous selection or motion to another pocket does not authorize a withdrawal',()=>{
+  const last=play(two,'Take the bowl');
+  const pair=play(one,'Take the bowl');
+  const single='The last crown in my bowl. Into my wallet it goes!';
+  const broken=structuredClone(last);
+  broken.memory.events.find(e=>e.changes.some(c=>c.field==='gold')).changes.find(c=>c.field==='gold').after++;
+  for(const s of [pair,two,broken,play(last,'Take one crown'),{...last,gold:9999}])
+    assert.equal(directAllocation(s,single),null);
+  for(const [s,text] of [
+    [pair,'Both crowns in my bowl. Into my purse it goes!'],
+    [pair,'Two in the bowl. Into her pocket they go.'],
+    [pair,'Some coins. Into my pouch they go!'],
+    [last,'The sole coin in my bowl belongs with its pals.'],
+    [last,'The last coin in her dish. Into my purse it goes.'],
+    [last,'The only coin in my bowl. Into my purse it goes if no one sees.'],
+    [last,'The lonely crown in my bowl. It might go into my pocket.'],
+    [last,'The lonely coin in my dish. Into my purse it goes?'],
+    [last,'The last coin stays in my dish. Into my wallet it goes.'],
+    [last,'Leave one in my dish. Into my purse it goes.'],
+    [last,'One coin. Into my wallet it goes. Then I inspect the bowl.'],
+    [last,'That final coin in my bowl. Into my purse they go!']
+  ]){
+    assert.equal(directAllocation(s,text),null,text);
+    for(const id of ['pocket_1','pocket_2'])assert.equal(resolveMeaning(s,text,[id]),null,text);
+  }
 });

@@ -2,6 +2,7 @@
 // destination inventory, a tool, or an award of its own. All material changes
 // still go through the world's handlers when the chosen command is replayed.
 import {handInWater,immersion} from './meaning-language.js';
+import {letObserve} from './social-options.js';
 import {remaining,crowns} from './region-rules.js';
 
 const bowl=/\b(?:bowl|dish|vessel|container|crock|cup|pottery|clay|crockery|earthenware|crockpot|ceramic|pot|thing)\b/i;
@@ -29,6 +30,10 @@ const personal=[
 ];
 
 export function itemOptions(s,entities,raw,hints={}){
+  // The observer is the other person. An unavailable display must not
+  // turn into the player's inspection of the same item.
+  if((s.scene==='camp'||s.scene==='bridge')&&letObserve.test(raw)&&
+    !/\b(?:i|we|let me|let us) (?:also |then )?(?:inspect|study|admire|look at|examine|read)\b/i.test(raw))return [];
   const options=[];
   const visible=new Map(entities.filter(e=>e.visible).map(e=>[e.id,e]));
   const can=(key,method)=>visible.get(key)?.capabilities.includes(method);

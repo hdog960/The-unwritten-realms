@@ -93,7 +93,7 @@ const storyNoun=/\b(?:story|tale|anecdote|yarn|fable|legend|parable|saga)\b/;
 const storyInquiry=/\b(?:stories|joke|story|tale|yarn|fable|anecdote|legend|parable|saga)\b/;
 // A traveler may not know the alternative's name. Keep price estimates,
 // cash transfers and other ways around the bridge out of this answer.
-const shortOfCash=/\b(?:broke|penniless|skint|empty purse|purse is empty|(?:without|short of|out of|no|don't have any|haven't got any) (?:cash|money|coins?|crowns?|gold|a penny)|(?:can't|cannot|couldn't) (?:pay|afford))\b/;
+const shortOfCash=/\b(?:broke|penniless|skint|empty purse|purse is empty|(?:without|short of|out of|no|(?:do not|does not|don't|doesn't) have|(?:have not|has not|haven't|hasn't) got) (?:any |a single |a )?(?:cash|money|coins?|crowns?|gold|penny|cent|copper)|(?:can't|cannot|couldn't) (?:pay|afford))\b/;
 const paymentMedium=/\b(?:cash|money|coins?|crowns?|gold|silver|payment|pay(?:ing)?)\b/;
 const passage=/\b(?:bridge|cross(?:ing)?|pass(?:age)?|across|through|past (?:him|you|the guard)|toll|fare|fee)\b/;
 function asksAlternative(text){
