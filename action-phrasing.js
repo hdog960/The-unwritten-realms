@@ -3,6 +3,7 @@
 // checks the resulting operation list against the actual world handlers.
 import {directCommand} from './action-sources.js';
 import {describedObjects} from './scene-language.js';
+import {remaining} from './region-rules.js';
 import {localRoute} from './route-language.js';
 
 export function sightLine(s,raw){
@@ -39,7 +40,7 @@ function inspection(text,entities){
   rest=rest.replace(movement,'').replace(restriction,'');
   const look=/^(?:(?:take |have |get |lean in for |bend down for |lean closer for )?(?:a )?(?:quick |brief |closer |better |good )?(peek|glimpse|glance|look) (at|over|past|through|toward|towards)|(?:inspect|study|examine|observe|look closely (?:at|through)|peer through)) (?:the |that |those |these )?(.+?)(?: (closely|up close|from here|from where i stand))?$/.exec(rest);
   if(!look)return null;
-  const peek=!!(look[1]&&look[1]!=='look'||look[4]?.startsWith('from '));
+  const peek=/\b(?:quick|brief) look\b/.test(rest)||!!(look[1]&&look[1]!=='look'||look[4]?.startsWith('from '));
   if(!pose&&!limited&&!question&&!peek)return null;
   if(look[2]==='past'||look[2]==='over'&&!peek)return null;
   const method=peek?'peek':'observe';
@@ -57,10 +58,19 @@ function inspection(text,entities){
 
 // Normalize only a complete transfer. The finite supply and the number the
 // player asks to leave behind are both checked by the regional handler.
-function transfer(text){
+function transfer(text,flags){
+  // Only an explicitly numbered share can leave an unspecified rest.
+  const spare=/,? (?:and|but) (?:let the rest be|leave the rest (?:alone|untouched|in place|there|in the bowl))$/;
+  const remainder=spare.test(text);
+  text=text.replace(/^scoop up /,'pick up ').replace(/ of (the|those|these) little (coins|crowns)\b/,' of $1 $2').replace(spare,'');
+
   const match=/^(pocket|take|pick up|collect|slip|put|tuck|drop) (?:just |only )?(a|a single|one|two|three|[123])(?: of (?:the|these|those))? (?:old )?(?:coins?|crowns?)(?: (?:from|out of) (?:the )?bowl)?( into (?:my|our) (?:purse|pouch|pocket|pack))?(?:,? (?:and|but) (?:leave|leaving|keep) (?:the )?(?:other |remaining )?(one|two|three|[123])(?: coins?| crowns?)?(?: in (?:the )?bowl| there| behind)?)?$/.exec(text);
-  if(!match||!match[3]&&!match[4]||!match[3]&&/^(?:slip|put|tuck|drop)$/.test(match[1]))return null;
+  if(!match||!match[3]&&!match[4]&&!remainder||remainder&&match[4]||!match[3]&&/^(?:slip|put|tuck|drop)$/.test(match[1]))return null;
   const amount=match[2].startsWith('a')?'one':match[2];
+  if(remainder){
+    const count=({one:1,two:2,three:3})[amount]||Number(amount);
+    if(count>=remaining(flags))return null;
+  }
   return {command:'Pocket '+amount+' coins'+(match[4]?' and leave '+match[4]:''),operations:['take valley.coins']};
 }
 
@@ -101,7 +111,7 @@ export function phrasing(s,raw,entities){
       (!/coins|crowns/.test(text)||visible('valley.coins')))return form('Take the bowl','take valley.bowl');
   }
   if(s.flags.bowlTaken||visible('valley.bowl')){
-    const portion=transfer(text);
+    const portion=transfer(text,s.flags);
     if(portion)return portion;
     const carried=s.flags.bowlTaken;
     const focus=carried?'inventory.clay_bowl':'valley.bowl';

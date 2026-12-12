@@ -62,6 +62,7 @@ function subject(words,previous){
 // changed hands. Quoting an amount is never a handover or an installment.
 function tollQuestion(text){
   const q=text.replace(/^(?:(?:i |we )?ask |(?:can|could|would) you tell me )/,'');
+  if(/^(?:what|how much) (?:(?:the |a )?(?:crossing|passage|trip across) (?:will |would )?costs?|(?:will|would|does) (?:the |a )?(?:crossing|passage|trip across) cost)(?: me| us)?$/.test(q))return 'price';
   const base=q.replace(/ (?:for (?:the |this )?(?:toll|bridge|passage|crossing)|to (?:pass|cross|get across|get through|go across)(?: (?:the |this )?bridge)?|to let (?:me|us) (?:past|through|across|pass|cross))$/,'');
   if(/^(?:what|how much(?: money)?|how many (?:coins|crowns)) (?:(?:do )?(?:i|we) (?:still )?owe(?: you| him| gorren| the ogre)?|is (?:still )?(?:due|owed|outstanding|left to pay))$/.test(base)||
      /^(?:(?:do i|do we) (?:still )?owe (?:you |him |gorren )?anything|are we (?:square|even)|is (?:the |my )?(?:debt|toll) (?:paid|settled))$/.test(base))return 'due';
@@ -82,7 +83,7 @@ function watchMotive(text){
 
 function question(raw,actor,previous){
   let text=raw.trim().toLowerCase().replace(/[’]/g,"'").replace(/\s+/g,' ').replace(/[?!.]+$/,'');
-  const addressed=/^(?:(?:please )?(?:i |we )?(?:ask|question|ask of) )?(mara|gorren|the hunter|the ogre|her|him)(?:,? |: )(.+)$/.exec(text);
+  const addressed=/^(?:(?:please )?(?:i |we )?(?:ask|question|ask of) )?(mara|gorren|the hunter|the ogre|the big guy|the bridge keeper|the toll keeper|her|him)(?:,? |: )(.+)$/.exec(text);
   if(addressed){
     if((actor==='mara')!==['mara','the hunter','her'].includes(addressed[1]))return null;
     text=addressed[2];

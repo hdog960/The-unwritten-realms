@@ -1,3 +1,4 @@
+import {gestureSubject} from './method-analogies.js';
 import {sceneReading,landmarkReading} from './scene-language.js';
 import {getActionBinding,getSceneAffordances} from './world-affordances.js';
 import {directCommand,immediateTollHandover,commandHead,classifySourceForm,explicitExcludedTargets,explicitCoverTargets,sourceConstraints,createSourceClauses,validateSourceContext,validateSourcePlan,sourceDispositionOptions,families,outsideQuotes,namedObjectTargets,sourceActionSlots,objectOwnership,directedOperation} from './action-sources.js';
@@ -873,6 +874,8 @@ function positiveSlotTarget(context,slot,step,{afterTravel=false}={}){
       return 'That proposal changes the requested method or its destination. No different target has been substituted.';
     return null;
   }
+  const gesture=gestureSubject(slot.text,context.entities||[]);
+  if(gesture)return gesture.target===step.target&&gesture.allows(step.capability)?null:'That would change what you focused on or how you approached it.';
   const sense=sceneReading(head,context.entities||[]);
   if(sense?.ambiguous)return 'Which do you mean — '+sense.candidates.map(e=>e.label.toLowerCase()).join(' or ')+'?';
   if(sense)return sense.target===step.target&&sense.methods.includes(step.capability)?null:'That would change what you wanted to examine or how you approached it.';

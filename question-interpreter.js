@@ -1,3 +1,4 @@
+import {lessonPackets} from './dm-lessons.js';
 import {MAX_REQUEST} from './campaign.js';
 // The PC interprets unresolved information requests by selecting whole authored
 // facts from the state at each question's actual position in the turn. It has
@@ -67,6 +68,12 @@ export function buildQuestionSelection(result){
   const messages=[{role:'system',content:SYSTEM},{role:'user',content:JSON.stringify(packet)}];
   if(messages.reduce((sum,message)=>sum+message.content.length,0)>QUESTION_SELECTION_LIMITS.maxPromptChars)
     throw new RangeError('Complete question and fact packet exceeds the PC budget; no question or fact was truncated.');
+  // The answer picker cannot take actions, even in a mixed question.
+  // Never spend space on teaching until every original fact set fits.
+  for(const packet of lessonPackets(packetQuestions.map(q=>q.text).join(' '),{questions:true,limit:2})){
+    if(messages[0].content.length+messages[1].content.length+packet.length>QUESTION_SELECTION_LIMITS.maxPromptChars)continue;
+    messages[0].content+=packet;break;
+  }
   return {messages,options:{maxTokens:768,temperature:0,responseFormat:formatFor(questions)},
     context:{version:1,questions,maxFactsPerQuestion:QUESTION_SELECTION_LIMITS.maxFactsPerQuestion}};
 }

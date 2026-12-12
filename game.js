@@ -14,6 +14,7 @@ import {phrasing,sightLine} from './action-phrasing.js';
 import {landmarkReading} from './scene-language.js';
 import {answerConversation} from './conversation.js';
 import {resolveSensoryEvidence} from './sensory-evidence.js';
+import {methodAnalogy,gestureSubject} from './method-analogies.js';
 import {resolveFieldObservation} from './field-observation.js';
 import {BIBLE,carriedForm,knownExits,hasAlignment,routeStatus} from './world-bible.js';
 import {remaining,crowns,takeFromBowl,resolveRegionRequest,regionFrame,meetMara} from './region-rules.js';
@@ -1262,6 +1263,18 @@ export function applyActionPlan(previous,input,proposal,options={}){
   const plan=parseActionPlan(encoded,{context:planningContext});
   if(!plan)return rejectedPlan(initial,raw);
   const decline=reason=>plan.version===2?recordClarification(initial,raw,reason,plan):rejectedPlan(initial,raw,reason);
+  // External proposals must also preserve limits such as a fleeting
+  // glance and every independent posture in a recognized expression.
+  if(plan.mode==='attempt'){
+    const {entities}=getSceneAffordances(initial);
+    const reading=methodAnalogy(raw,entities);
+    const gesture=!reading&&gestureSubject(raw,entities);
+    if(gesture&&(plan.steps.length!==1||plan.steps[0].target!==gesture.target||!gesture.allows(plan.steps[0].capability)))
+      return decline('That would go beyond the attention you directed at it. Nothing has changed.');
+    if(reading&&(plan.steps.length!==reading.operations.length||
+      plan.steps.some((step,i)=>step.capability+' '+step.target!==reading.operations[i])))
+      return decline('I couldn’t match every part of your request. Nothing has been carried out.');
+  }
   const rawIntent=interpretIntent(initial,raw);
   const immediate=immediateInput(rawIntent,raw);
   if(plan.version!==2&&(nonExecutingKinds.has(rawIntent.kind)||
@@ -1342,7 +1355,15 @@ function executePhysicalPlan(previous,raw,plan,scope,options,rawIntent){
     // examination/read bindings reveal an authored close-inspection discovery.
     const binding=step.capability==='peek'?null:getActionBinding(s,step.capability,step.target);
     let outcome,succeeded=true;
-    if(step.capability==='eat'){
+    // Gestures of visual attention do not authorize deciphering text
+    // or wiping an object. Explicit inspection and reading keep their
+    // original bindings. A gaze gets the public appearance of these items.
+    const visualOnly=step.capability==='observe'&&
+      ['tower.chart','sluice.marks','vault.inscriptions','inventory.clay_bowl'].includes(step.target)&&
+      (options.visualOnly||gestureSubject(stepSource,context.entities)||methodAnalogy(stepSource,context.entities)?.visualOnly);
+    if(visualOnly){
+      outcome=context.entities.find(e=>e.id===step.target&&e.visible)?.description;
+    }else if(step.capability==='eat'){
       // Source agreement and current public availability were checked above.
       // The canonical binding executes that identity and retains shared
       // post-action housekeeping. Reinterpreting the original sentence here
@@ -1611,7 +1632,7 @@ function phrasedTurn(s,raw,reading){
     return {capability,target};
   });
   const regional=steps.length===1&&['request camp.mara','take valley.coins','search valley.reeds','show camp.mara','show bridge.ogre'].includes(operations[0]);
-  const r=regional?applyAction(s,command,{literal:true}):applyActionPlan(s,command,{mode:'attempt',steps});
+  const r=regional?applyAction(s,command,{literal:true}):applyActionPlan(s,command,{mode:'attempt',steps},{visualOnly:reading.visualOnly});
   if(!r||r.freeform||r.recordedClarification||r.planRejected||!r.steps?.length||r.steps.length>steps.length)return null;
   if(r.steps.some((done,i)=>done.capability!==steps[i].capability||(done.resolvedTarget||done.target)!==steps[i].target))return null;
   if(r.steps.length<steps.length&&r.steps.at(-1).succeeded)return null;
@@ -1692,12 +1713,18 @@ export function applyAction(previous,input,options={}){
     const landmark=landmarkReading(directCommand(raw),entities);
     if(landmark?.reason)return recordClarification(s,raw,landmark.reason,null);
     const sight=sightLine(s,raw);
-    const sensory=sight||resolveSensoryEvidence(s,raw,entities);
+    const method=!options.literal&&methodAnalogy(raw,entities);
+    // Reuse the same observation and evidence ledger for an idiomatic
+    // description of a single sense. A posture remains a separate operation.
+    const simple=method?.operations?.length===1&&method.operations[0];
+    const observationText=simple==='observe forest.tracks'?'Inspect the tracks':
+      simple==='listen chapel.water'||simple==='listen bridge.ravine'?'Listen to the water':raw;
+    const sensory=sight||resolveSensoryEvidence(s,observationText,entities);
     if(sight&&!sight.question)s.flags.focusId=sight.target;
     if(sensory){
       const {target,outcome,question}=sensory;
       const intent={kind:question?'question':'region',question,targetIds:[target],normalized:normalizedInput(raw)};
-      const capability=/\b(?:listen|hear)\b/i.test(raw)?'listen':'observe';
+      const capability=/\b(?:listen|hear)\b/i.test(observationText)?'listen':'observe';
       const steps=question?[]:[{source:raw,capability,target,succeeded:true,outcome}];
       const resolvedAction=(question?'ask':capability)+' '+target;
       s.turn++;
@@ -1718,6 +1745,11 @@ export function applyAction(previous,input,options={}){
       s.history.push({role:'player',text:raw},{role:'narrator',text:outcome,canonical:outcome});
       s.history=s.history.slice(-60);
       return {state:s,action:raw,resolvedAction,outcome,previousScene:s.scene,freeform:false,intent,event,steps,executedSteps:steps.length};
+    }
+    if(method){
+      const result=phrasedTurn(s,raw,method);
+      if(result)return result;
+      return recordClarification(s,raw,'I couldn’t carry out that whole request here. Nothing has changed.',null);
     }
   }
   let sources;

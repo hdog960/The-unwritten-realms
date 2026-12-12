@@ -6,7 +6,7 @@ const descriptions={
   'crossroads.noise':['crack|cracking|rustling|racket|branch snap|snapped branch|snapping branch|twig snap|snapping twig','sudden|sharp|loud','behind me|behind us|in the ferns'],
   'crossroads.pines':['woodline|treeline|evergreens|pine trees','black|dark','ahead|in front of me'],
   'crossroads.road':['junction|crossing|fork','ancient|old','under the boughs'],
-  'valley.reeds':['vegetation|plants|rushes|marsh grass|reed stalks|reed stems|tall grass|grass|clump of reeds','tall|dense|wet|rustling',"at the water's edge|at the waterline|along the bank|in the shallows|beside the path|by the water|in the water"],
+  'valley.reeds':['vegetation|plants|rushes|marsh grass|reed stalks|reed stems|tall grass|grass|clump of reeds|clump of plants|patch of rushes|patch of reeds|patch of grass|clump of grass','tall|dense|wet|rustling',"at the water's edge|at the waterline|along the bank|in the shallows|beside the path|by the water|in the water"],
   'valley.water':['stream|current|shallows','cold|shallow','near the chapel|by the path'],
   'valley.chapel':['ruin|building|church','sunken|flooded|half-sunken','beyond the reeds'],
   'valley.bowl':['vessel|pottery|dish|container','small|little|cracked|clay|earthenware',"at the water's edge|in the shallows|in the reeds|at the waterline"],

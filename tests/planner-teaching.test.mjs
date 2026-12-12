@@ -51,12 +51,16 @@ test('source slot quotas preserve complete genuine compounds and independent pre
   }
 });
 
-test('the full optional curriculum teaches contrasts without becoming current world facts',()=>{
+test('targeted examples change with the request and stay separate from world facts',()=>{
   const raw='I appraise the surroundings.',context=actionContext(at('valley'),raw),messages=buildActionPlanPrompt(raw,context),data=packet(messages);
   assert.equal(data.teaching_examples,true);
   assert.match(messages[0].content,/Interpretation examples only/);
-  for(const phrase of ['scratch','door and window','steady myself for trouble','posted fee','promise to inspect later'])
-    assert.ok(messages[0].content.includes(phrase),phrase);
+  assert.match(messages[0].content,/\[look\.\d+\]/);
+  const other='I steal a fleeting glimpse of the plants.';
+  const glimpse=buildActionPlanPrompt(other,actionContext(at('valley'),other));
+  assert.match(glimpse[0].content,/\[peek\.\d+\]/);
+  assert.doesNotMatch(messages[0].content,/\[peek\.\d+\]/);
+  assert.doesNotMatch(JSON.stringify(data.current_public_facts),/\[look\.\d+\]|Interpretation examples only/);
   assert.match(messages[0].content,/choices, not tasks|choices, never tasks/);
   assert.match(messages[0].content,/source_actions/);
   assert.equal(JSON.stringify(data.current_public_facts).includes('posted fee'),false);

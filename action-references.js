@@ -1,3 +1,4 @@
+import {gestureSubject} from './method-analogies.js';
 import {sceneReading} from './scene-language.js';
 // Resolve ordinary references from public identity and canonical attention,
 // never from generated prose, guessed gender, or unavailable world entities.
@@ -272,6 +273,8 @@ export function resolveActionReference(context,raw,{capability,namedTargets=fals
   if(['ready','relax'].includes(capability))return readinessReference(context,raw);
   if(['stand','crouch','lie_down','rest'].includes(capability))return {status:'none'};
   if(namedTargets&&['observe','read','peek','listen'].includes(capability)){
+    const gesture=gestureSubject(raw,context.entities||[]);
+    if(gesture?.allows(capability))return {status:'resolved',target:gesture.target,kind:'described',word:null};
     const sense=sceneReading(directCommand(raw),context.entities||[]);
     if(sense?.ambiguous)return {status:'ambiguous',reason:'Which do you mean — '+sense.candidates.map(e=>e.label.toLowerCase()).join(' or ')+'?'};
     if(sense?.methods.includes(capability))return {status:'resolved',target:sense.target,kind:'described',word:null};

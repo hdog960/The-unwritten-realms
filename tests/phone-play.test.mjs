@@ -98,7 +98,7 @@ test('a phone playtest pairs with a fresh code and refuses to displace a busy po
   const {token}=await response.json();
   const status=await (await fetch(origin+'/api/dm/status',{headers:{Authorization:'Bearer '+token}})).json();
   assert.ok(status.ready&&status.baselinePinned);
-  assert.match(await (await fetch(origin)).text(),/Prototype v0\.10\.0/);
+  assert.match(await (await fetch(origin)).text(),/Prototype v0\.11\.0/);
   assert.equal((await fetch(origin+'/pc-host/phone-play.mjs')).status,404);
   assert.equal((await fetch(origin+'/Play%20on%20MSI.cmd')).status,404);
   assert.ok(!f.state.paths.includes('/api/chat'));
