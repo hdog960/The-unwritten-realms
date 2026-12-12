@@ -1,3 +1,5 @@
+import {currentBellState} from './world-affordances.js';
+import {waterSense} from './current-investigation.js';
 // These are physical observations. The conclusions a player can draw from
 // them have their own answers. None of them opens a route, takes an object,
 // or identifies a creature before it has appeared.
@@ -66,7 +68,10 @@ export function observedFacts(state,entities){
 
 function identify(s,head){
   const {scene,flags}=s;
-  const sniff=scent.test(head)||airQuestion.test(head);
+  const sniff=scent.test(head)||airQuestion.test(head)||
+    /^(?:sniff|smell) (?:the )?(?:air|breeze)[.?!] what (?:am i smelling|can i smell|do i smell)(?: here| on (?:this|the) (?:road|trail|path))?\??$/.test(head);
+  if(scene==='camp'&&/^(?:lean (?:over|toward) (?:the )?(?:stew )?pot and )?(?:take (?:a )?(?:long |good |deep )?sniff(?: (?:of|at) (?:the )?(?:stew |empty )?pot)?|sniff (?:the )?(?:stew |empty )?pot)(?:[.?!] (?:anything left of (?:that |the )?smell|what (?:can|do) i smell)\??)?$/.test(head)&&(!/empty/.test(head)||flags.stewUsed))
+    return flags.stewUsed?'embers':'supper';
   if(scene==='crossroads'){
     if(sniff)return 'road';
     if(flags.noiseInvestigated&&trackSearch.test(head)&&!/boot|foot/.test(head))return 'hoof';
@@ -92,9 +97,35 @@ export function resolveSensoryEvidence(s,raw,entities){
   if(!head)return null;
   const known=key=>s.memory.events.some(e=>e.scene===s.scene&&e.outcome===scenes[key].canonical&&e.interpretationSource==='sensory observation');
   const visible=id=>entities.some(e=>e.id===id&&e.visible);
-  const key=identify(s,head);
+  const answer=(target,outcome)=>visible(target)?{question:true,target,outcome}:null;
+  if(s.scene==='sluice'&&/^(?:is (?:the )?(?:iron )?(?:grate|gate) (?:raised|open|up)|did (?:the )?(?:grate|gate) (?:open|rise|move))\??$/.test(head))
+    return answer('sluice.grate',s.flags.sluiceOpen?'The iron bars are up. You can take the stair to the keep.':'The iron bars are still down. The stair beyond them is out of reach.');
+  if(s.scene==='chapel'&&/^(?:check (?:whether|if) (?:the )?(?:chapel )?bell(?: here)? is|is (?:the )?(?:chapel )?bell(?: here)?) (?:still )?(?:sounding|ringing|tolling)\??$/.test(head)){
+    const bell=currentBellState(s.flags);
+    return answer('chapel.bell',bell==='silent'?'The bell hangs still. You can hear the water lapping at the pews.':bell==='tolling'?'The bell is still ringing. You feel each note through the stone.':'You can’t tell whether the bell is sounding.');
+  }
+  if(s.scene==='forest'&&/^(?:where|which way|in what direction) (?:do|are) (?:the |those |these )?(?:muddy |fresh |old )?(?:boot ?prints|boot tracks|tracks|footprints|prints) (?:go|lead|head|point|going|heading|leading)(?: to)?\??$/.test(head))
+    return answer('forest.tracks','The bootprints lead uphill. Above the pines, you can make out the stone watchtower.');
+  if(s.scene==='tower'&&s.flags.towerSignal&&/^(?:can (?:i|you|we) tell|is there (?:any |a )?way to tell|do (?:i|we) know) who (?:answered|sent|made) (?:that |the )?(?:flash|light|signal|reply)\??$/.test(head))
+    return answer('tower.lantern','A flash came back from the keep. From this far away you couldn’t see a face behind the light.');
+  if(s.scene==='tower'&&/^(?:read|decipher|study) (?:the )?(?:brass )?(?:star )?chart (?:by touch|with my fingers)(?: with my eyes (?:shut|closed))?$/.test(head))
+    return answer('tower.chart','The brass chart is here, but you can’t make out its markings by touch. You haven’t read them.');
+  if(s.scene==='crossroads'&&s.flags.noiseInvestigated&&/^(?:any sign of|can (?:i|we) see) (?:where (?:it|the deer) (?:stepped|put its feet|ran|went)|(?:its|the deer’s) (?:prints|tracks))\??$/.test(head))
+    return answer('crossroads.noise','Split hoofprints point toward the black pines. Water is already gathering in the tips.');
+  if(s.flags.reedsInspected&&/^(?:how many|what number) of (?:those|the|these) (?:old )?(?:coins|crowns) (?:are|did i put) (?:actually |already )?in my (?:purse|pocket|wallet)\??$/.test(head)){
+    const n=s.flags.reedsSearched?3:s.flags.crownsTaken||0;
+    return answer(s.scene+'.scene','You pocketed '+['none','one','two','all three'][n]+' of the bowl’s crowns. Your purse holds '+s.gold+' crowns in all.');
+  }
+  if(s.scene==='crossroads'){
+    const path=/^(?:if (?:i|we) (?:took|went down|followed) (?:the )?(left|right|woodland) (?:fork|trail|path|road),? where would (?:that|it) (?:take|get|lead) (?:me|us)|where does (?:the )?(left|right|woodland) (?:fork|trail|path|road) (?:go|lead))\??$/.exec(head);
+    if(path)return answer('crossroads.road',({left:'The left fork drops into Bell-Mist Valley.',right:'The right fork leads to the broken bridge. The keep stands on the far side.',woodland:'The narrow path between the pines enters the Thornwood.'})[path[1]||path[2]]);
+  }
+  const water=waterSense(raw,s.scene);
+  const trace=s.scene==='forest'&&/^(?:take|have|get) a (?:good|closer|proper) look at (?:the |these |those )?(?:prints|footprints|tracks|boot ?prints) (?:on|along|beside) (?:the )?(?:uphill |muddy )?(?:path|trail|slope)$/.test(head);
+  const key=trace?'tracks':water?.key??identify(s,head);
   const trail=s.scene==='forest'?'tracks':s.scene==='crossroads'&&s.flags.noiseInvestigated?'hoof':null;
-  if(!key&&trail&&age.test(head)&&known(trail)&&visible(scenes[trail].target)&&
+  const estimate=/^can (?:you|i|we) tell (?:if|whether) (?:these|they)(?:'re| are) (?:minutes|hours|days) old or (?:hours|days|weeks) old\??$/.test(head);
+  if(!key&&trail&&(age.test(head)||estimate&&s.flags.focusId===scenes[trail].target)&&known(trail)&&visible(scenes[trail].target)&&
     !((trail==='hoof'?/boot|foot/:/hoof|animal/).test(head))&&
     (!/\bthey\b/.test(head)||s.flags.focusId===scenes[trail].target&&s.memory.events.at(-1)?.outcome===scenes[trail].canonical)){
     return {question:true,target:scenes[trail].target,outcome:trail==='hoof'?
@@ -103,7 +134,7 @@ export function resolveSensoryEvidence(s,raw,entities){
   }
   if(!key||!visible(scenes[key].target))return null;
   const {target,canonical:outcome}=scenes[key];
-  const question=airQuestion.test(head)||head.endsWith('?')||/^what does /.test(head);
+  const question=water?.question===true||airQuestion.test(head)||head.endsWith('?')||/^what does /.test(head);
   if(!question)s.flags.focusId=target;
   return {target,outcome,question,repeat:known(key)};
 }

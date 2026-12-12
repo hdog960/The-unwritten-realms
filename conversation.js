@@ -11,6 +11,14 @@ const witnesses={
   gorren:{gorrenSawBowl:'bowl',gorrenSawShard:'shard',gorrenFavor:'toll'}
 };
 
+const shownItems={'inventory.clay_bowl':'bowl','inventory.silver_moon_charm':'charm',
+  'inventory.dark_moon_shard':'shard','inventory.charcoal_star_map':'mark'};
+function showing(event,actor){
+  if(event.interpretationSource!=='regional rule'||event.resolvedAction!=='show '+(actor==='mara'?'camp.mara':'bridge.ogre'))return null;
+  const item=event.referenceTrail?.[0];
+  return Object.hasOwn(shownItems,item)?shownItems[item]:null;
+}
+
 // A bare follow-up must belong to this exchange, in this visit. A later
 // explicit question can still call on old testimony or a settled promise.
 function previousTopic(state,actor){
@@ -22,11 +30,8 @@ function previousTopic(state,actor){
     const [kind,speaker,topic]=event.resolvedAction?.split(' ')||[];
     if(kind==='conversation'&&speaker===actor)return topic;
   }
-  if(event.interpretationSource==='regional rule'&&event.resolvedAction==='show '+(actor==='mara'?'camp.mara':'bridge.ogre')){
-    const item=event.referenceTrail?.[0];
-    const shown={'inventory.clay_bowl':'bowl','inventory.silver_moon_charm':'charm','inventory.dark_moon_shard':'shard','inventory.charcoal_star_map':'mark'};
-    if(Object.hasOwn(shown,item))return shown[item];
-  }
+  const item=showing(event,actor);
+  if(item)return item;
   if(event.kind==='promise'&&state.memory.commitments.some(n=>n.eventId===event.id&&n.audience.includes(listener)))return 'pledge';
   if(event.kind==='statement'&&state.memory.testimony.some(n=>n.eventId===event.id&&n.audience.includes(listener)))return 'claim';
   const topics=event.changes.flatMap(change=>{
@@ -52,59 +57,167 @@ const subjects=[
   ['claim',/^(?:report|claim|what i (?:said|told you|told her|told him))$/]
 ];
 
-function subject(words,previous){
+function subject(words,previous,state,actor){
   const noun=words.replace(/^(?:this |that |the |my |our |those )/,'');
-  if(/^(?:it|this|that|thing i showed you)$/.test(noun))return previous;
-  return subjects.find(([,pattern])=>pattern.test(noun))?.[0];
+  if(/^(?:it|this|that)$/.test(noun))return previous;
+  const described=noun.replace(/ (?:that )?i (?:showed|held up to) (?:you|her|him|mara|gorren)(?: earlier| before| last time)?$/,'');
+  if(described===noun)return subjects.find(([,pattern])=>pattern.test(noun))?.[0];
+  // An explicit reference can outlive this visit. Never let the last
+  // conversational subject stand in for something actually shown.
+  if(actor==='mara'?/\bgorren\b/.test(noun):/\bmara\b/.test(noun))return null;
+  const seen=new Set(state.memory.events.map(e=>showing(e,actor)).filter(Boolean));
+  if(/^(?:what|thing|item|object)$/.test(described))return seen.size===1?[...seen][0]:null;
+  const topic=subjects.find(([,pattern])=>pattern.test(described))?.[0];
+  return seen.has(topic)?topic:null;
 }
 
 // Separate the price of a crossing, the amount still due and what actually
 // changed hands. Quoting an amount is never a handover or an installment.
-function tollQuestion(text){
-  const q=text.replace(/^(?:(?:i |we )?ask |(?:can|could|would) you tell me )/,'');
-  if(/^(?:what|how much) (?:(?:the |a )?(?:crossing|passage|trip across) (?:will |would )?costs?|(?:will|would|does) (?:the |a )?(?:crossing|passage|trip across) cost)(?: me| us)?$/.test(q))return 'price';
-  const base=q.replace(/ (?:for (?:the |this )?(?:toll|bridge|passage|crossing)|to (?:pass|cross|get across|get through|go across)(?: (?:the |this )?bridge)?|to let (?:me|us) (?:past|through|across|pass|cross))$/,'');
-  if(/^(?:what|how much(?: money)?|how many (?:coins|crowns)) (?:(?:do )?(?:i|we) (?:still )?owe(?: you| him| gorren| the ogre)?|is (?:still )?(?:due|owed|outstanding|left to pay))$/.test(base)||
-     /^(?:(?:do i|do we) (?:still )?owe (?:you |him |gorren )?anything|are we (?:square|even)|is (?:the |my )?(?:debt|toll) (?:paid|settled))$/.test(base))return 'due';
-  if(/^(?:(?:did (?:i|we) (?:already )?pay|have (?:i|we) (?:already )?paid|how much (?:did (?:i|we) pay|have (?:i|we) paid))(?: you| him| gorren| the ogre| the toll)?(?: yet| already| so far)?)$/.test(base))return 'receipt';
-  if(/^(?:(?:did (?:i|we) (?:pay|give|hand)|have (?:i|we) (?:paid|given|handed))(?: you| gorren| him| the ogre)?|did (?:you|he|gorren) (?:take|accept|count|keep|get)) (?:a|one|1|the|my|that) (?:coin|crown)(?: yet)?$/.test(base)||
-     /^did (?:a|one|1|the|my|that) (?:coin|crown) (?:count|go through)$/.test(base))return 'single';
-  if(/^(?:what|how much|how many (?:crowns|coins)) (?:are you (?:asking|charging)|(?:do|would|will) you (?:want|charge|ask|take|need)|(?:is he|he is) (?:asking|charging)|he (?:wants|charges|asks)|does (?:he|gorren) (?:want|ask|charge)|does it cost|will it cost(?: me)?|it costs|do (?:i|we) (?:need|have) to pay)$/.test(base)||
-     /^(?:how much is (?:the |your )?(?:toll|fee|crossing)|what(?:'s| is) (?:your |the )?(?:fee|price|toll|charge)|name your price)$/.test(base)||
-     base!==q&&/^(?:how much|how many (?:coins|crowns)|what do you want)$/.test(base))return 'price';
+function tollQuestion(text,context){
+  const q=text.replace(/^(?:(?:i |we )?ask |(?:if|whether) )/,'');
+  if(q===text&&/^(?:i|we) /.test(q))return null;
+  if(/^(?:how much|what) (?:he|gorren|the ogre|you) (?:normally |usually |generally )?(?:charges?|asks?)(?: for (?:the )?(?:toll|crossing|passage))?$/.test(q))return 'price';
+  const base=q.replace(/ (?:for (?:me|us) to |to let (?:me|us) |to )(?:get |go |walk |make it )?(?:pass|past|cross|across|through|over)(?: (?:the |this |your )?(?:broken )?bridge)?$/,'')
+    .replace(/ (?:for|on|at) (?:the |this |your |a )?(?:bridge toll|toll|bridge|passage|crossing|trip across|way across)$/,'');
+  // Share one amount slot between direct and reported price, balance and
+  // payment questions. A named object outside this grammar is not the toll.
+  const amount=/^(?:what|how much(?: money| gold)?|how many (?:gold )?(?:coins|crowns))\b ?/.exec(base);
+  const predicate=amount?base.slice(amount[0].length):base;
+  if(amount){
+    if(!context&&base===q&&/^(?:is|are) (?:still )?left$/.test(predicate))return null;
+    if(!predicate&&(base!==q||context&&base!=='what'))return 'price';
+    if(/^(?:(?:do |would |will )?(?:i|we) (?:still )?(?:have|need|got) to (?:give|hand|pay)(?: you| him| gorren)?|(?:do |would |will )?you (?:charge|want|need|ask|take|accept|expect)(?: from me| me)?)$/.test(predicate)||
+       /^(?:(?:are you|is he|he is) (?:asking|charging)|(?:he|gorren) (?:charges|wants|needs|asks|takes|expects)|does (?:he|gorren) (?:want|ask|charge|take))$/.test(predicate))return 'price';
+    const cost=predicate.replace(/(?:the |a )?(?:crossing|passage|trip across)\b/,'it');
+    if(/^(?:(?:will|would|does) it (?:take|cost|run)|it (?:will |would )?(?:take|cost)s?)(?: me| us)?$/.test(cost))return 'price';
+    if(/^(?:(?:do )?(?:i|we) (?:still )?owe(?: you| him| gorren| the ogre)?(?: still| now| yet)?|(?:is|are) (?:still )?(?:left|due|unpaid|outstanding|owed)(?: to pay| to you)?)$/.test(predicate)||
+       /^more (?:do )?(?:i|we) (?:have to pay|owe(?: you| him)?)$/.test(predicate))return 'due';
+  }
+  const price=base.replace(/^(?:what(?:'s| is)|how much is) /,'').replace(/^(?:what|how much) (.+) is$/,'$1');
+  if(price!==base&&/^(?:the |your |his )?(?:going rate|asking price|damage|price of passage|bridge toll|cost|toll|price|fee|charge|crossing)$/.test(price))return 'price';
+  if(/^(?:what(?:'s| is) (?:it|that) (?:going to|gonna) (?:cost(?: me| us)?|take)|name your price)$/.test(base))return 'price';
+  if(/^(?:would|will|could|can|do|does|is|are) (?:(?:you|he) (?:accept|take|settle for) )?(?:a|one|two|three|1|2|3) (?:coins?|crowns?)(?: be enough| enough| do| work| cover it| suffice)?$/.test(base))return 'price';
+  if(/^(?:do )?(?:i|we) (?:still )?owe (?:you |him |gorren )?(?:anything|something)(?: else| more| now)?$/.test(base)||
+     /^(?:are we (?:all )?(?:square|even|settled|paid up)(?: now| yet)?|is (?:the |my )?(?:debt|toll) (?:paid|settled)|what(?:'s| is) (?:still )?(?:left to pay|due|outstanding|my balance))$/.test(base))return 'due';
+  const receipt=predicate.replace(/ (?:yet|already|so far)$/,'');
+  if(/^(?:did (?:i|we) (?:already )?pay|have (?:i|we) (?:already )?paid)(?: you| him| gorren| the ogre| the toll)?$/.test(receipt))return 'receipt';
+  const transfer=receipt.replace(/ (?:a|one|1|the|my|that) (?:coin|crown)$/,'');
+  if(transfer!==receipt&&/^(?:(?:did (?:i|we) (?:pay|give|hand)|have (?:i|we) (?:paid|given|handed))(?: you| gorren| him| the ogre)?|did (?:you|he|gorren) (?:take|accept|count|keep|get))$/.test(transfer)||
+     /^did (?:a|one|1|the|my|that) (?:coin|crown) (?:count|go through)$/.test(receipt))return 'single';
   return null;
+}
+
+function storyQuestion(text,context){
+  if(/^(?:i|he) /.test(text))return false;
+  const q=text.replace(/^(?:if|whether) /,'')
+    .replace(/ (?:instead(?: of (?:paying )?(?:you |the )?(?:coins|crowns|money|gold|toll|three crowns|paying))?|in (?:place|lieu) of (?:the )?(?:coins|crowns|money|toll)|for (?:the )?(?:toll|passage|crossing))$/,'');
+  const story=/\b(?:a |my |one )?(?:good )?(?:story|tale|stories)\b/;
+  if(!story.test(q))return context&&/^what (?:kind|sort)(?: would you like)?$/.test(q);
+  const frame=q.replace(story,'STORY');
+  return /^(?:(?:can|could|would|will|do|does) (?:you|he) (?:accept|take|like|want|settle for)|he (?:would|will|can|could) (?:take|accept)|he (?:accepts|takes|likes)|(?:can|could|may) i (?:tell(?: you| him)?|pay (?:you |him )?with|offer(?: you| him)?)|i (?:can|could) (?:tell(?: you| him)?|pay with)|what about|how about) STORY$/.test(frame)||
+    /^(?:(?:will|would|can|could|does) STORY |STORY (?:will|would|could|can) )(?:do|work|be enough|count|suffice|cover (?:it|the toll)|get me (?:across|past|through))$/.test(frame)||
+    /^(?:what (?:kind|sort|type) of )?STORY(?: (?:do you (?:like|want|take|accept)|would you (?:like|take|accept)|he (?:wants|likes)|are you after))?$/.test(frame)&&(context||q!==text||q.startsWith('what '));
+}
+
+function towerRoute(text,previous){
+  const goal=text.replace(/ (?:from here|from camp|from the camp)$/,'').replace(/^where (.+) is$/,'where is $1');
+  const destination=/ (?:the |that |your )?(?:(?:old |starwatch )?(?:tower|watchtower)|signal lantern|lantern|starwatch)$/.exec(goal)
+    ||previous==='signal'&&/ (?:there|up there|it)$/.exec(goal);
+  if(!destination)return false;
+  return /^(?:where(?:'s| is)|where (?:can|do) (?:i|we) find|how (?:(?:do |can |should |would )?(?:i|we) |to )(?:reach|find|get (?:up )?to|get|head to|make (?:my|our) way to)|(?:which|what) (?:way|path|trail|route|road|tracks) (?:(?:takes?|leads?) (?:me |us )?)?to|(?:what's|what is) the (?:best |quickest )?(?:way|route|path) to|(?:show me |point out |tell me |for )?(?:the )?(?:way|route|path|directions) to)$/.test(goal.slice(0,destination.index));
 }
 
 function watchMotive(text){
   const lead=text.replace(/ (?:at |on |towards? )?(?:(?:the|this|that) )?(?:(?:old|distant|watch|starwatch) )?(?:tower|watchtower|keep|starwatch)$/,'');
   if(lead===text)return /^(?:what (?:are you|is she) (?:watching|waiting|looking) for|why (?:keep|stand) watch)$/.test(text);
+  if(/^(?:why (?:do you|does she|you) (?:care(?: so much)? about|keep looking (?:up|back)|keep glancing|keep checking|keep your eye)|why she (?:cares about|keeps looking|keeps glancing)|what (?:are you|is she) (?:hoping|expecting|waiting) to see|what (?:are you|is she) looking for)$/.test(lead))return true;
   return /^(?:why (?:(?:do you|does she|you) (?:keep )?(?:watch|watching|keep watch|keep an eye|look|looking|stare|staring)|(?:are you|is she|she is|you're|she's) (?:still )?(?:watching|staring|looking|keeping watch|keeping an eye)|she (?:watches|keeps watching|keeps an eye)|watch)|what (?:draws|catches) (?:your|her) (?:eye|attention) (?:to|on)|what (?:keeps|has) (?:you|her) (?:watching|staring|looking|waiting|keeping watch)|what (?:are you|is she) (?:watching|looking|waiting) for|what (?:do you|does she) (?:hope|expect) to see|what she (?:hopes|expects) to see)$/.test(lead);
 }
 
-function question(raw,actor,previous){
-  let text=raw.trim().toLowerCase().replace(/[’]/g,"'").replace(/\s+/g,' ').replace(/[?!.]+$/,'');
-  const addressed=/^(?:(?:please )?(?:i |we )?(?:ask|question|ask of) )?(mara|gorren|the hunter|the ogre|the big guy|the bridge keeper|the toll keeper|her|him)(?:,? |: )(.+)$/.exec(text);
-  if(addressed){
-    if((actor==='mara')!==['mara','the hunter','her'].includes(addressed[1]))return null;
-    text=addressed[2];
-  }
-  // Full frames only. A quoted, hypothetical or compound turn belongs to the
-  // general source compiler, even if it starts with a familiar question.
-  if(/[,.!?;:"“”]|\b(?:then|and|but|unless|never|without|not|don't|instead|or)\b/.test(text))return null;
+// Resolve only a vocative or the complement of an explicit request. The
+// addressee has to be here, even when named at the end of a question.
+function exchange(raw,actor){
+  let text=raw.trim().toLowerCase().replace(/’/g,"'").replace(/\s+/g,' ').replace(/[?!.]+$/,'')
+    .replace(/^(?:hey|so|okay|well|please),? /,'').replace(/,? please$/,'');
+  const start=/^(?:((?:i |we )?(?:ask(?: of)?|question)) )?(mara|gorren|(?:the )?(?:hunter|huntress|ogre|big guy|bridge keeper|toll keeper)|her|him)(?:[,:]? |:)(.+)$/.exec(text);
+  const end=!start&&/^(.+?), (mara|gorren|hunter|ogre)$/.exec(text);
+  const who=start?.[2]||end?.[2];
+  if(who&&(actor==='mara')!==/^(?:mara|(?:the )?hunt(?:er|ress)|her)$/.test(who))return null;
+  text=(start?.[3]||end?.[1]||text).replace(/^(?:so|well|please),? /,'');
+  // Don't detach part of a compound turn, quotation, condition or refusal.
+  if(/[,.!?;:"“”]|\b(?:then|and|but|unless|never|without|not|don't|or)\b/.test(text))return null;
   if(actor==='mara'?/\b(?:he|him|his)\b/.test(text):/\b(?:she|her|hers)\b/.test(text))return null;
-  if(!addressed&&/^(?:if|whether) /.test(text))return null;
+  if(!who&&/^(?:if|whether) /.test(text))return null;
+  return {text,addressed:!!who,indirect:!!start?.[1]};
+}
+
+// A request for a thing is different from asking what someone owns or
+// whether a deal is possible. Delegate availability and trust to the region.
+function requestItem(turn){
+  if(!turn?.addressed)return null;
+  let {text,indirect}=turn;
+  text=text.replace(/^any chance (?:that )?i (?:might|could|can) /,'could i ').replace(/ of my own$/,'');
+  if(indirect&&/^(?:if|whether) (?:she|mara) (?:could|can|will) (?:give|spare|lend) (?:me )?(?:a |some |her )?(?:hemp )?rope$/.test(text))return 'rope';
+  const asking=indirect&&text.startsWith('for ');
+  if(asking)text=text.slice(4);
+  else{
+    const lead=indirect?/^to (?:please )?/:/^(?:(?:could|would|can|will) you (?:please )?)?/;
+    const verb=text.replace(lead,'');
+    if(indirect&&verb===text)return null;
+    if(/^(?:(?:sign|mark|countersign|endorse) my (?:charcoal )?(?:star )?map|(?:put|draw|leave) (?:your|her) (?:mark|sign|hook) on my map|vouch for me)(?: (?:for|with|to) (?:gorren|the crossing|the bridge))?$/.test(verb))return 'mark';
+    text=verb.replace(/^(?:(?:spare|lend|give|hand|pass|loan|share)(?: me)?|let me (?:have|borrow)|(?:may|can|could) i (?:please )?(?:borrow|have|get)) /,'');
+    if(text===verb)return null;
+  }
+  return supply(text);
+}
+
+function supply(text){
+  const object=text.replace(/ (?:for (?:me|(?:the|my) (?:road|trip|journey|bridge|hoist))|to me|with me)$/,'')
+    .replace(/^(?:a |the |some |your |her |that |any )/,'');
+  if(/^(?:(?:length|coil|piece|bit) of )?(?:spare )?(?:hemp )?(?:rope|cord)$/.test(object)||/^(?:length|coil) of hemp$/.test(object))return 'rope';
+  if(/^(?:copy of (?:your |her |the )?)?(?:charcoal )?(?:star )?map$/.test(object))return 'map';
+  return null;
+}
+
+export function npcRequest(state,raw){
+  if(typeof raw!=='string')return null;
+  if(actorAt(state)==='gorren'&&/^(?:gorren|ogre|the ogre),? (?:can|could|will|would) you (?:please )?(?:waive|forgive|drop) (?:the |my )?(?:toll|fee)(?: (?:in return |in exchange )?for (?:the repair|fixing (?:it|that|the brake)|my help))?[?!.]?$/i.test(raw))
+    return {command:'Ask Gorren to waive the toll',operations:['bargain bridge.ogre']};
+  if(actorAt(state)!=='mara')return null;
+  const item=requestItem(exchange(raw,'mara'));
+  if(item==='rope')return {command:'Ask Mara for rope',operations:['request camp.mara']};
+  if(item==='mark'&&state.inventory.includes('Charcoal star map'))
+    return {command:'Show Mara my map',operations:['show camp.mara']};
+  if(item==='map'&&!state.flags.hunterMap)return {command:'Talk to Mara',operations:['talk camp.mara']};
+  return null;
+}
+
+function question(raw,actor,previous,state){
+  const turn=exchange(raw,actor);
+  if(!turn)return null;
+  let {text,addressed}=turn;
+  if(actor==='mara'){
+    const item=text.replace(/^(?:do you have|have you got|(?:can|could|would) you show me|(?:if|whether) she (?:has|(?:might|could|can) (?:have|spare|lend me|give me))) /,'');
+    if(item!==text){
+      const topic=supply(item.replace(/ (?:to spare|i (?:can|could) borrow)$/,''));
+      if(topic)return {topic};
+    }
+  }
+  if(actor==='mara'&&state.flags.hunterMap&&(!turn.indirect||text.startsWith('to '))&&requestItem(turn)==='map')return {topic:'map'};
+  text=text.replace(/^(?:(?:can|could|would|will) you (?:please )?|to )?(?:tell me|remind me|explain) (?=(?:why|where|what|how|which|whether|if) )/,'');
   if(actor==='gorren'){
-    const purpose=tollQuestion(text);
+    const context=addressed||previous==='toll'||previous==='story';
+    if(storyQuestion(text,context))return {topic:'story'};
+    const purpose=tollQuestion(text,context);
     if(purpose)return {topic:'toll',purpose};
   }
-  if(actor==='mara'&&watchMotive(text.replace(/^(?:(?:can|could|would) you )?tell me /,'')))return {topic:'signal',purpose:'why'};
-  if(!addressed&&!previous&&!/^(?:(?:can|would|could) you |tell me |do you |why do you |did you |what do you |what are you )/.test(text))return null;
+  if(actor==='mara'&&towerRoute(text.replace(/^(?:can|could|would) you /,''),previous))return {topic:'signal',purpose:'directions'};
+  if(actor==='mara'&&watchMotive(text))return {topic:'signal',purpose:'why'};
+  if(!addressed&&!previous&&!/^(?:(?:can|would|could) you |tell me |do you |why do you |did you |what did you |what do you |what are you )/.test(text))return null;
   text=text.replace(/^(?:please |(?:could|can|would) you |to )/,'');
   if(/^(?:do you trust me|(?:whether|if) (?:she|he) trusts me|what do you think of me)$/.test(text))return {topic:'trust'};
   if(/^(?:do you believe me|(?:whether|if) (?:she|he) believes me|do you believe (?:it|that|what i (?:said|told you)))$/.test(text))return {topic:'claim'};
   if(/^(?:did i keep my (?:promise|word)|(?:have|did) i (?:kept|fulfilled|broken|break) my (?:promise|word)|do i still owe you anything)$/.test(text))return {topic:'pledge'};
-  if(actor==='mara'&&/^(?:where (?:is|can i find) (?:the )?(?:tower|signal lantern|starwatch)|how (?:do|can) i (?:reach|get to|find) (?:the )?(?:tower|signal lantern|starwatch)|where (?:the )?(?:tower|signal lantern|starwatch) is)$/.test(text))
-    return {topic:'signal',purpose:'directions'};
   if(actor==='mara'&&/^(?:why (?:do you|does she) (?:need|want) (?:me to light )?(?:the |a )?(?:signal |tower )?(?:light|lantern|signal)|what are you watching for)$/.test(text))
     return {topic:'signal',purpose:'why'};
   if(actor==='mara'&&(/^(?:who (?:sent|gave|answered) the (?:light|signal)|did you see the (?:light|lantern|signal))$/.test(text)||
@@ -112,15 +225,15 @@ function question(raw,actor,previous){
     return {topic:'signal',purpose:'witness'};
   if(actor==='gorren'&&/^(?:why (?:do you|does he) (?:guard|watch) (?:this|the) bridge|why (?:do you|does he) (?:charge|collect|demand) (?:the |a )?toll|why three crowns)$/.test(text))
     return {topic:'toll',purpose:'why'};
-  if(actor==='gorren'&&/^(?:what (?:kind|sort) of (?:story|tale) (?:do you (?:like|want)|would you (?:like|take)|he wants)|will (?:a |my )?(?:story|tale) (?:do|work|be enough))$/.test(text))
-    return {topic:'story'};
+  if(previous&&/^(?:how come|why (?:is that|so|though)|why's that)$/.test(text))return {topic:previous,purpose:'why'};
+  if(previous&&/^(?:where (?:exactly|to|first)|which way|where (?:do|should) i (?:go|start))$/.test(text))return {topic:previous,purpose:'where'};
   const follow=/^(why|how|where|what next|now what|what should i do(?: next)?|what do i do next|what do you mean|tell me more|go on|explain|how so)$/.exec(text);
   if(follow&&previous)return {topic:previous,purpose:follow[1]};
-  const query=/^(about|regarding|what (?:do you|does (?:she|he)) (?:know|think) about|what (?:she|he) (?:knows|thinks) about|tell me (?:more )?about|explain|what (?:do you|does (?:she|he)) make of|what (?:she|he) makes of|what about|why|how (?:do|should|can) i (?:use|read)|what (?:do|should|can) i do with|how about) (.+)$/.exec(text);
+  const query=/^(about|regarding|what (?:do you|does (?:she|he)) (?:know|think) (?:about|of)|what (?:she|he) (?:knows|thinks) (?:about|of)|what did you (?:think|make) of|what (?:she|he) (?:thought|made) of|do you remember|(?:whether|if) (?:she|he) remembers|tell me (?:more )?about|explain|what (?:do you|does (?:she|he)) make of|what (?:she|he) makes of|what about|why|how (?:do|should|can) i (?:use|read)|what (?:do|should|can) i do with|how about) (.+)$/.exec(text);
   const meaning=/^(?:what (?:does|do) (.+) mean|what (.+) means?|what(?: is|'s) (.+) for)$/.exec(text);
   const words=query?.[2]||meaning?.slice(1).find(Boolean);
   if(!words)return null;
-  const topic=subject(words,previous);
+  const topic=subject(words,previous,state,actor);
   return topic?{topic,purpose:query?.[1]??'meaning'}:null;
 }
 
@@ -162,6 +275,11 @@ function pledge(state,mara){
 
 function reply(state,actor,topic,purpose,previous){
   const f=state.flags,mara=actor==='mara',again=topic===previous;
+  if(topic==='rope'&&mara)return f.ropeGiven?
+    'Mara shakes her head. “I gave you my only coil.”':
+    '“One coil of hemp rope,” Mara says, patting her pack.';
+  if(topic==='map'&&mara&&!f.hunterMap)return 'Mara unfolds a charcoal map. “The keep, the chapel and Starwatch. See?”';
+  if(topic==='map'&&mara&&f.hunterMap)return '“You have my copy already,” Mara says. “Keep the charcoal dry.”';
   if(topic==='claim')return claim(state,mara);
   if(topic==='pledge')return pledge(state,mara);
   if(topic==='trust'){
@@ -219,7 +337,7 @@ function reply(state,actor,topic,purpose,previous){
     if(f.ogre==='charmed')return '“YOUR STORY WAS ENOUGH.” Gorren is still chuckling.';
     if(f.ogre==='waived')return '“I GAVE MY WORD.” Gorren gestures across the bridge. “NO TOLL FOR YOU.”';
     if(f.ogre!=='guarding')return null;
-    if(topic==='story')return '“A GOOD ONE.” Gorren settles in to listen. “MAKE ME FORGET I’M STANDING HERE.”';
+    if(topic==='story')return '“A GOOD ONE.” Gorren settles in to listen. “TELL ME A STORY THAT MAKES ME FORGET I’M STANDING HERE AND YOU CAN KEEP YOUR CROWNS.”';
     if(purpose==='why')return 'Gorren stamps one broad foot. “I KEEP THIS CROSSING IN ORDER. THREE CROWNS FOR THE ROAD. OR A STORY FOR ME.”';
     return pledged(state,'toll')?'“I REMEMBER YOUR PROMISE.” Gorren stretches out a hand. “THREE CROWNS.”':
       '“THREE CROWNS OR A GOOD STORY,” Gorren says. “YOUR CHOICE.”';
@@ -230,7 +348,7 @@ function reply(state,actor,topic,purpose,previous){
 export function answerConversation(state,raw){
   const actor=actorAt(state);
   if(!actor||typeof raw!=='string')return null;
-  const previous=previousTopic(state,actor),frame=question(raw,actor,previous);
+  const previous=previousTopic(state,actor),frame=question(raw,actor,previous,state);
   if(!frame)return null;
   const outcome=reply(state,actor,frame.topic,frame.purpose,previous);
   if(!outcome)return null;

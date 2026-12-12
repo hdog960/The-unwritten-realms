@@ -5,8 +5,9 @@ import {BIBLE, regionalObject} from './world-bible.js';
 
 const article=/^(?:my|our|the|a|an|this|that|some) (?:own )?/;
 function implement(words){
-  const noun=words.replace(/^(?:(?:the |one )?(?:tip|end|length) of )?/,'').replace(article,'');
-  if(/^(?:bare )?(?:hand|hands|fingers?|fingertips?|palm)$/.test(noun))return 'hand';
+  const noun=words.replace(/^(?:just |only )?(?:(?:the |one )?(?:tip|end|length|point) of )?/,'')
+    .replace(article,'').replace(/(?:'s)? (?:tip|end)$/,'');
+  if(/^(?:(?:bare|left|right|outstretched) ){0,2}(?:hand|hands|fingers?|fingertips?|palm)$/.test(noun))return 'hand';
   if(/^(?:(?:long|sturdy|straight|fallen|ash|wooden) ){0,3}(?:branch|stick|pole|wood)(?: from the (?:forest|thornwood))?$/.test(noun))
     return 'inventory.sturdy_branch';
   if(/^(?:hemp |braided |control )?(?:line|rope)(?: from mara)?$/.test(noun))return 'inventory.hemp_rope';
@@ -14,18 +15,19 @@ function implement(words){
 }
 
 function site(words,entities){
-  const name=words.replace(article,'').replace(/ here$/,'');
+  const name=words.replace(/^(?:in|under|by|beneath|beside|near|at|among|between) /,'water $&')
+    .replace(article,'').replace(/ here$/,'');
   const candidates=entities.filter(e=>e.visible&&e.kind==='object'&&Object.hasOwn(BIBLE.soundings,e.id));
   // A locality restriction is part of the target. Never fall back to some
   // other body of water merely because the specified one isn't present.
-  const reeds=/^(?:(?:water|current) (?:between|in|among|by|under|beside) (?:the )?)?(?:reeds|rushes|stalks|reed ?bed|stems)$/;
+  const reeds=/^(?:(?:water|current) (?:between|in|among|by|under|beside|near|around|through|at) (?:the )?)?(?:reeds|rushes|stalks|reed ?bed|stems)$/;
   const local=candidates.filter(e=>{
     if(reeds.test(name))return e.id==='valley.reeds';
     if(e.id==='valley.reeds')return false;
     if(/^(?:depths?|bottom|water|pool|current|flow|flow of (?:the )?water)$/.test(name))return true;
-    if(e.id==='vault.pool')return name==='black pool';
-    if(e.id==='valley.water')return /^(?:stream|shallow water|valley water|water in the valley|water beside the chapel)$/.test(name);
-    if(e.id==='chapel.water')return /^(?:floodwater|flooded steps|chapel water|water (?:near|beside|by|in|under|at) the (?:pews|altar|chapel|steps))$/.test(name);
+    if(e.id==='vault.pool')return /^(?:water in (?:the )?)?(?:(?:black|dark|vault|moonlit) )?pool$/.test(name);
+    if(e.id==='valley.water')return /^(?:stream|shallows|pond|shallow water|valley water|water in the valley|water beside the chapel)$/.test(name);
+    if(e.id==='chapel.water')return /^(?:floodwater|flooded steps|chapel water|(?:water|current) (?:near|beside|by|in|under|beneath|around|between|at) (?:the )?(?:pews?|(?:collapsed |chapel |stone )?altar(?: stone)?|chapel|(?:flooded )?steps))$/.test(name);
     return false;
   });
   if(local.length===1)return local[0].id;
@@ -33,71 +35,142 @@ function site(words,entities){
   return null;
 }
 
-const manner=/^(?:(?:gently|carefully|cautiously|slowly|quietly|just) ){1,2}/;
-function observation(text){
-  const check=/^(?:probe|sound|gauge|measure|test|check|feel|explore|plumb)(?: for)? (.+)$/.exec(text);
-  if(!check)return null;
-  const bottom=/^(?:the )?bottom (?:of|by|near|in|under|beside) (.+)$/.exec(check[1]);
-  if(bottom)return {place:bottom[1],depth:true};
-  const depth=/^(?:how deep (.+?) (?:is|goes)|(?:the )?depth(?:s)? (?:of|in) (.+))$/.exec(check[1]);
-  return {place:depth?.[1]||depth?.[2]||check[1],depth:!!depth||/^(?:probe|sound|plumb|measure) |\b(?:bottom|depths?)\b/.test(text)};
-}
+const manner=/^(?:(?:gently|carefully|cautiously|slowly|quietly|lightly|just|only) ){1,2}/;
+const direction=/(?:which way|what direction|in which direction|where)/;
+const driftSubject=/(?:the )?(?:water|current|(?:threads? of |surface )?foam|ripples?)/;
+const movement=/(?:flow|drift|run|move|go|pull|travel|float|lead|head)/;
+const drifting=/(?:flowing|drifting|running|moving|going|pulling|travelling|floating|leading|heading)/;
+const directDrift=new RegExp('^'+direction.source+' (?:(?:does|do) '+driftSubject.source+' '+movement.source+'|(?:is|are) '+driftSubject.source+' '+drifting.source+')(?: here)?$');
+const indirectDrift=new RegExp('^'+direction.source+' (?:it|'+driftSubject.source+') (?:'+movement.source+'(?:s|es)?|(?:is|are) '+drifting.source+')(?: here)?$');
 
-function inquiry(request){
-  // Exact complements express what the traveler hopes to learn. A separate
-  // action, conditional, extra tool or conflicting location never fits.
-  const descent=/^(?:how deep (?:it|the water|the pool) (?:is|goes)|(?:the )?depth|(?:the )?bottom|(?:whether|if) (?:it|the tip) (?:touches|reaches|hits) (?:the )?bottom)$/;
-  const drift=/^(?:(?:a |any |the )?(?:flow|pull|current|movement)|(?:the )?direction of the (?:water|current|flow)|(?:which way|where) (?:it|the water|the current) (?:runs|flows|goes|pulls|is flowing|is moving))$/;
-  if(descent.test(request))return 'depth';
-  if(drift.test(request))return 'flow';
+// Match sight and hearing separately from physical probes. Return the key of
+// an existing local observation so a question never causes a sounding.
+export function waterSense(raw,scene){
+  const head=raw.trim().toLowerCase().replace(/\s+/g,' ').replace(/[.!?]$/,'')
+    .replace(/^(?:please )?(?:i |we )?/,'').replace(manner,'');
+  if(scene==='valley'){
+    if(directDrift.test(head))return {key:'current',question:true};
+    const watch=/^(?:watch|observe|study|trace|follow with my eyes|look at|look to see|see|check) (.+)$/.exec(head);
+    if(watch&&(indirectDrift.test(watch[1])||/^(?:the )?(?:(?:threads? of |surface )?foam|water|ripples?)(?: (?:on|across) the (?:water|surface|shallows))?$/.test(watch[1])))
+      return {key:'current'};
+  }
+  if(scene==='chapel'){
+    const ear=/^(?:put|press|place|hold|lay) my ear (?:close to|near|to|on|against) (?:the )?(?:collapsed |ruined |fallen |stone )?altar(?: stone)?(?: (?:and|to) (?:listen(?: closely| carefully)?|hear (?:what's (?:going on|happening) )?(?:underneath|beneath it)))?$/;
+    const listen=/^(?:listen(?: closely| carefully| hard)?(?: (?:for|to) (?:the )?(?:sound of )?(?:running |moving |flowing )?water)?|what (?:do|can) i hear) (?:at|near|by|beside|under|beneath|against|to) (?:the )?(?:collapsed |ruined |fallen |stone )?altar(?: stone)?$/;
+    if(ear.test(head)||listen.test(head))return {key:'echo',question:head.startsWith('what ')};
+  }
   return null;
 }
 
+const bottomSite=/^(?:the )?(?:bottom|bed)(?: of (.+)| ((?:by|near|in|under|beneath|beside|at|between|among) .+))?$/;
+function observation(text){
+  const check=/^(probe|sound|gauge|measure|test|check|feel|explore|plumb|touch|skim|brush|reach|find|see|determine|find out)(?: (?:down )?for)? (.+)$/.exec(text);
+  if(!check)return null;
+  const [,verb,subject]=check;
+  if(indirectDrift.test(subject)||/^(?:a |any |the )?(?:flow|pull|current|movement)$/.test(subject)&&verb==='feel')
+    return {place:'water',shallow:true,depth:false};
+  const face=/^(?:the )?surface(?: of (.+))?$/.exec(subject);
+  const shallow=!!face||/^(?:touch|skim|brush)$/.test(verb);
+  const bottom=bottomSite.exec(subject.replace(/^(?:for )?(?:the )?(?:river|stream|lake) ?bed$/,'the bottom'));
+  const depth=/^(?:how deep (.+?) (?:is|goes)|(?:the )?depths? (?:of|in) (.+))$/.exec(subject);
+  if(/^(?:see|find out|determine)$/.test(verb)&&!depth&&!bottom)return null;
+  let place=depth?.[1]||depth?.[2]||subject;
+  if(face)place=face[1]||'water';
+  if(bottom)place=bottom[1]||bottom[2]||'water';
+  return {place,shallow,depth:!!bottom||!!depth||!shallow&&(/^(?:probe|sound|plumb|measure)$/.test(verb)||/^(?:the )?depths?$/.test(subject))};
+}
+
+function inquiry(request){
+  const descent=/^(?:how deep (?:it|the water) (?:is|goes)|(?:the )?depth|(?:the )?bottom|(?:whether|if) (?:(?:it|the tip) (?:touches|reaches|hits)|(?:i|we) can (?:feel|touch|reach|find|hit)) (?:the )?bottom)$/;
+  const drift=/^(?:(?:a |any |the )?(?:flow|pull|current|movement)|(?:the )?direction of the (?:water|current|flow))$/;
+  if(descent.test(request))return 'depth';
+  if(drift.test(request)||indirectDrift.test(request))return 'flow';
+  return null;
+}
+
+// A stance can restrict the site, but cannot relocate the traveler.
+function position(text,entities){
+  const pose=/^(?:(?:kneel(?:ing)?|crouch(?:ing)?|squat(?:ting)?|bend(?:ing)?)(?: down)? |stand(?:ing)? |stay(?:ing)? )?(?:from|at|by|beside|near|on) (?:the )?(.+?)(?:, (?:and )?| and | (?=i |we ))(.+)$/;
+  const prefix=pose.exec(text);
+  const suffix=/^(.+?) from (?:the )?(.+)$/.exec(text);
+  if(!prefix&&(!suffix||/^(?:forest|thornwood|mara)$/.test(suffix[2])))return {text:text.replace(/^(?:kneel|crouch|bend)(?: down)? and /,'')};
+  const where=prefix?prefix[1]:suffix[2];
+  const rest=(prefix?prefix[2]:suffix[1]).replace(/^(?:i |we )?/,'').replace(manner,'');
+  if(/^(?:bank|shore|edge|water's edge|waterline|dry land|safety of the bank)$/.test(where))return {text:rest};
+  if(where==='ledge')return entities.some(e=>e.visible&&e.id==='vault.pool')?{text:rest}:null;
+  const location=where.replace(/^edge of (?:the )?/,'');
+  const target=site(/(?:altar|pews?|steps)/.test(location)?'by '+location:location,entities);
+  return target?{text:rest,target}:null;
+}
+
+function contact(text){
+  const lower=/^(dip|lower|dangle|put|place|poke|stick|push|slide|sink|press|trail|run|drag|skim|reach|extend|hold) (.+)$/.exec(text);
+  if(!lower)return null;
+  let body=lower[2],extent,subject;
+  const end=/ (?:until (?:i|we|it|the tip|the stick|the branch) (?:feel|touch|reach|hit|find)s? (?:the )?bottom|(?:down )?to (?:the )?bottom|as (?:deep|far) as (?:i can|it (?:will )?go(?:es)?))$/.exec(body);
+  const purpose=/,? (?:(?:to|and) (?:try to )?(?:see|find out|feel|check|measure|gauge|test|determine|reach|touch|find)|feeling|checking|testing|looking)(?: for)? (.+)$/.exec(body);
+  if(end||purpose){
+    subject=purpose&&/^how deep (the (?:stream|(?:black )?pool)) (?:is|goes)$/.exec(purpose[1])?.[1];
+    extent=end||subject?'depth':inquiry(purpose[1]);
+    if(!extent)return null;
+    body=body.slice(0,(end||purpose).index);
+  }
+  const placement=/^(.+?) (?:down )?(into|in|through|between|among|under|beneath|across|along|on|over|against|to|toward) (.+)$/.exec(body);
+  if(!placement&&!extent)return null;
+  const tool=implement(placement?placement[1]:body.replace(/ down$/,''));
+  if(!tool)return null;
+  const place=placement?placement[3]:'water';
+  const face=/^(?:the )?surface(?: of (.+))?$/.exec(place);
+  const shallow=!!face||/^(?:skim|trail|drag)$/.test(lower[1])||/^(?:just|only) /.test(body);
+  const bottom=bottomSite.exec(place);
+  const depth=extent==='depth'||!!bottom;
+  if(shallow&&depth)return null;
+  let location=place;
+  if(face)location=face[1]||'water';
+  else if(bottom)location=bottom[1]||bottom[2]||'water';
+  else if(/^(?:under|beneath)$/.test(placement?.[2]))location=placement[2]+' '+place;
+  return {tool,place:location,subject,depth,shallow:!depth};
+}
+
 export function currentFrame(raw,entities){
-  let text=raw.toLowerCase().trim().replace(/\s+/g,' ').replace(/[.!]$/,'')
+  let text=raw.toLowerCase().trim().replace(/’/g,"'").replace(/^(?:this time|now|again),? /,'').replace(/\s+/g,' ').replace(/[.!]$/,'')
     .replace(/^(?:please )?(?:i |we )?(?:want to |try to |would like to )?/,'').replace(manner,'');
   if(/^(?:compare|recall|review) (?:my |the |both )?(?:two )?(?:soundings|currents|water readings|depth readings)$/.test(text))
     return {capability:'probe',target:'self',method:'compare'};
   const pair=/^compare (?:the )?(?:current|water|flow|depth) here (?:with|to) (?:the )?(?:one|current|water|flow|depth|that) (?:in|at) (?:the )?(valley|chapel)$/.exec(text);
   if(pair&&entities.some(e=>e.visible&&e.id===(pair[1]==='valley'?'chapel.water':'valley.water')))
     return {capability:'probe',target:'self',method:'compare',scope:'valley-chapel'};
-  text=text.replace(/(?:,? without (?:getting in|wading in|stepping in|entering the water))$/,'');
-  let test,tool,extent;
+  text=text.replace(/(?:,? without (?:getting in|wading in|stepping in|entering the water|leaving the (?:bank|ledge)))$/,'');
+  const stance=position(text,entities);
+  if(!stance)return null;
+  text=stance.text.replace(/^(?:drag|run|trail) the (?:very )?tip of (.+?) (?:over|across|along) the surface(?:,? (?:nothing deeper|no deeper))?$/,'skim the surface with $1')
+    .replace(/^(probe|sound|plumb) (?:deep|right) (?:under|beneath|below) /,'$1 the water under ')
+    .replace(/^(skim|brush|touch) (?:the )?(?:foam|ripples) (with|using) /,'$1 the surface $2 ')
+    .replace(/^(push|lower|dip|press) (.+?) (?:right |all the way )?down to /,'$1 $2 to ')
+    .replace(/(branch|stick|pole) (?:i|we) (?:brought|picked up|collected)$/,'$1');
   const use=/^use (.+?) to (.+)$/.exec(text);
-  const front=/^(?:using|with) (.+?),? (?:i |we )?((?:probe|sound|gauge|measure|test|check|feel|explore|plumb) .+)$/.exec(text);
+  const front=/^(?:using|with) (.+?),? (?:i |we )?((?:probe|sound|gauge|measure|test|check|feel|explore|plumb|touch|skim|brush|reach|find) .+)$/.exec(text);
   const trailing=/^(.+?) (?:with|using) (.+)$/.exec(text);
-  const lower=/^(?:dip|lower|dangle|put|place|poke|stick|push|slide|sink|press|trail) (.+?) (?:into|in|through|between|among) (.+)$/.exec(text);
-  if(use||front){
-    const [,noun,purpose]=use||front;
+  let test,tool;
+  if(use||front||trailing){
+    const [,noun,purpose]=use||front||[null,trailing[2],trailing[1]];
     tool=implement(noun);
-    test=observation(purpose.replace(manner,'').replace(/^(?:see|find out|determine) how deep /,'check how deep '));
-  }else if(trailing){
-    tool=implement(trailing[2]);
-    test=observation(trailing[1]);
-  }else if(lower){
-    tool=implement(lower[1]);
-    const parts=lower[2].replace(/ until (?:i|we) (?:feel|touch|reach|hit) (?:the )?bottom$/,' to feel the bottom').split(/ (?:to|and) (?:see|find out|feel|check|measure|gauge|test|determine)(?: for)? /);
-    if(parts.length>2)return null;
-    if(parts.length===2){
-      extent=inquiry(parts[1]);
-      if(!extent)return null;
+    test=observation(purpose.replace(manner,''));
+  }else{
+    test=contact(text);
+    if(test)tool=test.tool;
+    else if(/^(?:probe|sound|plumb) (?:the )?(?:bottom|depths?|depth of .+)$/.test(text)){
+      test=observation(text);
+      tool='inventory.sturdy_branch';
+    }else if(/^(?:touch|feel|reach|skim|brush) /.test(text)){
+      test=observation(text);
+      tool='hand';
     }
-    test={place:parts[0],depth:extent==='depth'};
-  }else if(/^(?:probe|sound|plumb) (?:the )?(?:bottom|depths?|depth of .+)$/.test(text)){
-    // A deliberate sounding can use a suitable carried branch when no
-    // competing tool or contrary method was named.
-    test=observation(text);
-    tool='inventory.sturdy_branch';
-  }else if(/^(?:touch|feel) (?:the )?(?:water|current|flow|stream|pool)$/.test(text)){
-    tool='hand';
-    test={place:text.slice(text.indexOf(' ')+1),depth:false};
   }
   if(!test||!tool)return null;
-  const target=site(test.place,entities);
-  if(!target)return null;
-  // Dipping just the tip doesn't measure depth. A deliberate full probe
-  // with a rigid implement can reach the authored sounding.
-  const shallow=!!lower&&extent!=='depth';
+  const target=stance.target&&/^(?:the )?(?:water|current|flow|bottom|depths?)$/.test(test.place)?stance.target:site(test.place,entities);
+  if(!target||stance.target&&target!==stance.target||test.subject&&site(test.subject,entities)!==target)return null;
+  const shallow=test.shallow&&!test.depth;
   return {capability:'probe',target,...(tool==='hand'?{}:{item:tool}),
     method:tool==='hand'?'hand':shallow?'dip':'sound',depth:test.depth};
 }

@@ -4,6 +4,7 @@ export const MAX_REQUEST=800;
 export function objective(note){
   if(note.audience.length!==1)return null;
   const words=note.text.toLowerCase().replace(/[’]/g,"'").trim()
+    .replace(/^(?:i |we )?give (mara|the hunter|gorren|the ogre) (?:my|our) word(?: that)?[ ,]+(?:i'll|i will|we'll|we will|to) (.+?)(?: for (?:her|him|you))?[.!]?$/,'i promise $1 to $2')
     .replace(/^you have my word,? (mara|gorren)[.,!] (?:i'll|i will) (.+?)(?: for you)?[.!]?$/,'i promise $1 to $2')
     .replace(/^(?:mara|gorren|the hunter|the ogre),\s*/,'')
     .replace(/^(?:i |we )?(?:promise|pledge|swear)(?: (?:to )?(?:mara|gorren|the hunter|the ogre|you))?[, ]+(?:that )?(?:i will |i'll |to )?/,'')

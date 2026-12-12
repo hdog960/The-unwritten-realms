@@ -26,7 +26,7 @@ const patterns={
     'give [the rose] a cursory look','give [the wall] a passing glance','give [the screen] a quick glance',
     'flick my eyes toward [the curtain]','get a glimpse of [the panel]','glimpse [the portrait]',
     'peep at [the display]','risk a look at [the window]','cast a glance at [the carving]',
-    'a brief look at [the canopy]','a quick squiz at [the booth]','peek over at [the column]',
+    'a brief look at [the canopy]','a glance at [the cabinet]','a quick squiz at [the booth]','peek over at [the column]',
     'take a quick look at [the window]','glance over at [the portrait]'
   ],
   listen:[
@@ -61,7 +61,7 @@ function methodPhrase(text,pose){
       return {method,noun:phrase.slice(start.length,phrase.length-end.length)};
   }
   if(!pose)return null;
-  const match=/^(?:for (?:a |another )?(?:good|closer|better|proper) look at|(?:get|take) a closer look at|look closely (?:at|through)|examine|inspect|study|look at) (.+)$/.exec(text);
+  const match=/^(?:for (?:a |another )?(?:good|closer|better|proper|careful) look (?:at|between|through)|(?:get|take) a closer look at|look (?:closely|carefully) (?:at|through|between)|examine|inspect|study|look at) (.+)$/.exec(text);
   if(match)return {method:'observe',noun:match[1]};
   const sound=/^listen (?:for|to) (.+)$/.exec(text);
   return sound?{method:'listen',noun:sound[1]}:null;
@@ -79,7 +79,8 @@ export function methodAnalogy(raw,entities){
   if(distant)text=text.slice(distant[0].length);
   const restriction=/,? (?:taking care to |careful to )?leave (?:it|them|everything) (?:alone|untouched|in place)$/.exec(text);
   if(restriction)text=text.slice(0,-restriction[0].length);
-  const act=methodPhrase(text,pose);
+  const act=methodPhrase(text.replace(/ from (?:here|where i stand)$/,''),pose);
+  if(/ from (?:here|where i stand)$/.test(text)&&act?.method!=='peek')return null;
   if(!act||distant&&act.method!=='peek')return null;
   const method=act.method==='observe'&&/\bbriefly\b/i.test(raw)?'peek':act.method;
   let noun=act.noun;

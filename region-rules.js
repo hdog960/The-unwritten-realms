@@ -31,7 +31,10 @@ function named(entities,description,predicate){
 export function regionFrame(text,entities){
   const cmd=text.toLowerCase().trim().replace(/[.!]$/,'').replace(/\s+/g,' ')
     .replace(/^(?:please )?(?:i |we )?(?:want to |try to |would like to )?/,'');
-  const turn=/^(?:turn|rotate|crank|spin|wind) (?:the )?(?:bronze )?(?:wheel|winch|handle)(?: (?:to the )?(clockwise|counterclockwise|counter-clockwise|anticlockwise|left|right))?$/.exec(cmd);
+  const motion=cmd.replace(/^(?:all right|okay|ok|now|next),? (?:i )?/,'').replace(/^try turning /,'turn ')
+    .replace(/^give (the (?:bronze )?(?:wheel|winch|handle)) a turn/,'turn $1')
+    .replace(/(?: anyway|,? against (?:the )?(?:marks|instructions))$/,'');
+  const turn=/^(?:turn|rotate|crank|spin|wind) (?:the )?(?:bronze )?(?:wheel|winch|handle)(?: (?:to the )?(clockwise|counterclockwise|counter-clockwise|anticlockwise|left|right))?$/.exec(motion);
   if(turn)return {capability:'turn',target:'sluice.wheel',direction:turn[1]??null};
   if(/^(?:(?:take|collect|pocket|pick up) (?:no|zero|none of the) (?:coins|crowns)|leave (?:all )?(?:the )?(?:coins|crowns)(?: there| alone| in (?:the )?bowl| untouched| in place)?)$/.test(cmd))
     return {capability:'leave',target:'valley.coins'};

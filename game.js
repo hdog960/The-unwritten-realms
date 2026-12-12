@@ -11,8 +11,10 @@ import {validateActionRequest,validatePlanActionCoverage,compileTurnConstraints,
 import {bindActionSources} from './request-scope.js';
 import {MAX_REQUEST,pledged,objective,regionalMemory} from './campaign.js';
 import {phrasing,sightLine} from './action-phrasing.js';
+import {routeConflict} from './route-language.js';
+import {currentFrame} from './current-investigation.js';
 import {landmarkReading} from './scene-language.js';
-import {answerConversation} from './conversation.js';
+import {answerConversation,npcRequest} from './conversation.js';
 import {resolveSensoryEvidence} from './sensory-evidence.js';
 import {methodAnalogy,gestureSubject} from './method-analogies.js';
 import {resolveFieldObservation} from './field-observation.js';
@@ -1627,14 +1629,19 @@ function regionSequence(previous,raw,sources){
 // a model proposal through this channel.
 function phrasedTurn(s,raw,reading){
   const {command,operations}=reading;
-  const steps=operations.map(op=>{
+  const steps=operations.map((op,index)=>{
     const [capability,target]=op.split(' ');
+    // A pickup can change the identity of the second step. Submit
+    // the original visible identity, then check the actual carried ID.
+    const prior=index&&operations[index-1].split(' ');
+    if(prior&&prior[0]==='take'&&capability==='observe'&&carriedForm(prior[1])?.id===target)
+      return {capability,target:prior[1]};
     return {capability,target};
   });
-  const regional=steps.length===1&&['request camp.mara','take valley.coins','search valley.reeds','show camp.mara','show bridge.ogre'].includes(operations[0]);
+  const regional=steps.length===1&&['request camp.mara','bargain bridge.ogre','take valley.coins','search valley.reeds','show camp.mara','show bridge.ogre'].includes(operations[0]);
   const r=regional?applyAction(s,command,{literal:true}):applyActionPlan(s,command,{mode:'attempt',steps},{visualOnly:reading.visualOnly});
   if(!r||r.freeform||r.recordedClarification||r.planRejected||!r.steps?.length||r.steps.length>steps.length)return null;
-  if(r.steps.some((done,i)=>done.capability!==steps[i].capability||(done.resolvedTarget||done.target)!==steps[i].target))return null;
+  if(r.steps.some((done,i)=>done.capability+' '+(done.resolvedTarget||done.target)!==operations[i]))return null;
   if(r.steps.length<steps.length&&r.steps.at(-1).succeeded)return null;
   const state=r.state;
   const intent={kind:'region',normalized:normalizedInput(raw),targetIds:r.steps.map(step=>step.target)};
@@ -1665,6 +1672,8 @@ export function applyAction(previous,input,options={}){
       }
       // An offer of less than the price is never authorization to
       // substitute the full toll, even if accompanied by a balance question.
+      if(s.scene==='bridge'&&s.flags.ogre==='guarding'&&/^(?:i )?(?:put|place|make) (?:one|two|1|2) (?:coins?|crowns?) on offer(?:,? and (?:that's|that is) (?:as high as i'll go|my limit))?[.!]?$/.test(head))
+        return recordClarification(s,raw,'Gorren shakes his head. “THREE CROWNS OR A STORY.” Your money stays in your purse.',null);
       if(s.scene==='bridge'&&s.flags.ogre==='guarding'&&/^(?:i )?(?:give|hand|offer|pay) (?:gorren|the ogre|him) (?:one (?:crown|coin)|two (?:crowns|coins)) (?:toward|towards|as part of) (?:his |the )?toll(?:,? (?:then |and )(?:i )?ask (?:him )?(?:what|how much) i (?:still )?owe)?[.?!]?$/.test(head)){
         const outcome='Gorren folds your fingers back over the money. “ALL AT ONCE, LITTLE ONE. THREE CROWNS, OR TELL ME A STORY.” You keep your coins. The whole toll is still due.';
         const intent={kind:'region',targetIds:['bridge.ogre'],normalized:head};
@@ -1684,7 +1693,7 @@ export function applyAction(previous,input,options={}){
           return {state:s,action:raw,outcome,previousScene:s.scene,freeform:false,intent,event,steps:[],executedSteps:0};
         }
       }
-      const reading=phrasing(s,raw,entities);
+      const reading=npcRequest(s,raw)??phrasing(s,raw,entities);
       if(reading){
         const result=phrasedTurn(s,raw,reading);
         if(result)return result;
@@ -1696,7 +1705,7 @@ export function applyAction(previous,input,options={}){
       const reply=applyLegacyAction(s,raw);
       return {...reply,intent:{...reply.intent,kind:'region'}};
     }
-    const reply=answerConversation(s,raw);
+    const reply=readOnlyQuestionIntent(raw)?.kind==='balance'?null:answerConversation(s,raw);
     if(reply){
       const {outcome,actor,topic}=reply;
       const audience=[actor==='gorren'?'ogre':actor],resolvedAction='conversation '+actor+' '+topic;
@@ -1746,6 +1755,8 @@ export function applyAction(previous,input,options={}){
       s.history=s.history.slice(-60);
       return {state:s,action:raw,resolvedAction,outcome,previousScene:s.scene,freeform:false,intent,event,steps,executedSteps:steps.length};
     }
+    const conflict=routeConflict(s,raw,entities);
+    if(conflict)return recordClarification(s,raw,conflict,null);
     if(method){
       const result=phrasedTurn(s,raw,method);
       if(result)return result;
@@ -1762,7 +1773,10 @@ export function applyAction(previous,input,options={}){
       const sequence=regionSequence(s,raw,sources);
       if(sequence)return sequence;
     }
-    if(sources.length===1&&!sources[0].guard){
+    // A purpose such as "to see if I can reach" describes the probe.
+    // Only allow a full depth-method frame, never an actual condition.
+    if(sources.length===1&&(!sources[0].guard||sources[0].guard==='conditional'&&
+      /\bto (?:see|check|find out) if\b/i.test(raw)&&currentFrame(raw,getSceneAffordances(s).entities))){
       const before=materialSnapshot(s);
       const resolution=resolveRegionRequest(s,raw,getSceneAffordances(s).entities);
       if(resolution){

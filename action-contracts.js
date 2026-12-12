@@ -156,7 +156,7 @@ function consumptionRequest(state,sourceText,{proposed=false,discourseReferences
   return {requested:true,allowed:true,target:target.id,reason:null};
 }
 const numberWords={a:1,an:1,zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12};
-const amountPattern=/\b(a|an|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+(?:\.\d+)?)\s+(?:golden\s+)?(?:crowns?|coins?)\b/g;
+const amountPattern=/\b(a|an|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+(?:\.\d+)?)\s+(?:of (?:the |these |those )?)?(?:(?:single|little|last|old|remaining|small|golden|gold|silver|more)\s+){0,3}(?:crowns?|coins?)\b/g;
 function moneyConstraints(text){
   const found=[];
   for(const match of text.matchAll(amountPattern)){
@@ -398,12 +398,21 @@ export function validateActionRequest(state,sourceText,plan,{discourseReferences
     if(!contract)continue; // Public pair and generic sensory validation belong to the engine.
     if(contract.movement.mode==='travel'&&movement.noTravel||contract.movement.mode==='local'&&movement.stationary)
       return denied('That would change your position, but you asked to stay here. You remain where you are.');
+    // These public bindings collect the entire balance. A model cannot
+    // enlarge a smaller share by naming the pile or searching its container.
+    // Explicit shares use the regional quantity handler instead.
+    if(step.target==='valley.coins'&&step.capability==='take'||step.target==='valley.reeds'&&step.capability==='search'){
+      const amounts=moneyConstraints(positive);
+      const pile=step.target==='valley.coins'?contract.amount.value:getActionBinding(state,'take','valley.coins')?.contract.amount?.value;
+      if(amounts.some(x=>x.value!==pile)||
+         /\b(?:single|one of|two of|only one|only two|just one|just two|a pair|a couple|some of|half of|all but|except|few of|one more|two more)\b/.test(positive)||
+         pile!==1&&/\b(?:coin|crown)\b/.test(positive)&&!amounts.length)
+        return denied('That would take a different number of coins. You leave them where they are.');
+    }
     if(step.target==='valley.coins'&&step.capability==='take'){
       // Quantity is income, not a toll. A model proposal for the whole
       // pile cannot stand in for a request for a portion.
-      const n=contract.amount.value;
-      if(moneyConstraints(positive).some(x=>x.value!==n)||
-         /\b(?:half|some|few|couple|part|either|each|all but|another|one of|two of|leave|except)\b/.test(positive))
+      if(/\b(?:half|some|few|couple|part|either|each|all but|another|one of|two of|leave|except)\b/.test(positive))
         return denied('That would take a different number of coins. You leave them where they are.');
     }else if(contract.amount?.unit==='crowns'){
       const fixed=contract.amount.value;
