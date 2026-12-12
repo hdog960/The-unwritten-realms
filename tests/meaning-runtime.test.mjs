@@ -1288,3 +1288,17 @@ test('an unresolved choice of amount never becomes permission to empty a bowl',(
     assert.equal(resolveMeaning(bowl,t,['pocket_3']),null,t);
   }
 });
+
+test('a short sensory request after a deferred greeting leaves introductions for later',()=>{
+  const s=arrive('go to Thornwood','take the branch','go to camp');
+  for(const raw of ["Before I say hello, a long sniff over the cookpot. What's gone into supper that smells so strong?",
+    "Hmm... Before we greet her—one deep whiff of that stew!",
+    "Before I say hi,a quick sniff of the soup."]){
+    const r=pretend(s,raw,'smell_camp');
+    assert.equal(r.steps.length,1);
+    assert.match(r.outcome,/onion/i);
+    assert.equal(r.state.flags.hunterMap,false);
+    assert.deepEqual(r.state.inventory,s.inventory);
+    assert.equal(resolveMeaning(s,raw,['smell_camp','meet_mara']),null);
+  }
+});

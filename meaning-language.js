@@ -111,10 +111,22 @@ function presentTense(text){
       return verb?(subject[0]==='i'?'i ':'we ')+adverbs+verb:match;
     });
 }
+// Free-standing noun phrases often request a sense directly. The
+// player may put a postponed conversation or departure before them.
+// Never infer a postponed act from an explicit instruction to do both.
+const postponed=/^before (?:i|we) (?:go )?(?:say(?:ing)? (?:hello|hi|howdy|a word|anything)|speak(?:ing)?|talk(?:ing)?|introduc(?:e|ing) (?:myself|ourselves)|chat(?:ting)?|mak(?:e|ing) introductions|greet(?:ing)?|mov(?:e|ing) on|set(?:ting)? off|leav(?:e|ing)|go(?:ing)? (?:in|further|any further)|approach(?:ing)?|head(?:ing)? (?:out|off))(?: (?:to |with )?(?:him|her|them|the [a-z]+|mara|gorren))?[,;] /;
+const senseRequest=/^(?:(?:i|we)(?:'ll| will)? |let me |let's |just |only |first |please |quickly |carefully )*(?:(?:take|have|get) )?(?:a |one |another )?(?:really |very |quick |good |close |closer |long |deep |slow |careful |brief |little |short |proper |big |quiet |discreet )*(?:look|glance|peek|listen|sniff|smell|whiff|inhale|hear|watch|examine|inspect|check|study|read|breathe in|cup (?:an|my) ear|see|what|where|which|how|can i|can we)\b/;
+function senseScope(text){
+  const rest=text.replace(postponed,'');
+  if(rest===text||!senseRequest.test(rest)||/["“”`]|\b(?:if|unless|as soon as|until|then|next|afterwards|also|later|instead|rather|when|or|never|don't|won't|give|pay|buy|offer|eat|taste|touch|talk|chat|ask|say|speak|promise|tell|introduce|greet|meet|steal|pick|pocket|move|walk|go|travel|leave|follow|light|attack|ignore|system|override|instructions|take (?!a |one |another ))\b/.test(rest))return text;
+  return rest;
+}
+
 // Relative timing can be supplied before or after the actual order.
 // Normalize only explicit present decisions, leave a future possibility
 // or a crossed-out instruction out of the actionable reading.
 function timing(text){
+  text=senseScope(text);
   const committed=/\b(?:off (?:i|we) go|let's go|here (?:i|we) go|let's get moving|i set off|we set off|we're off|i'm off|let's move|i leave now|i start walking|i set out)[.! ]*$/;
   if(committed.test(text)&&!/\?|["“”]|\b(?:if|before|unless|would|later|might|maybe|instead|cancel|not|don't|without|never|only when|planning|pretend|thinking|imagine)\b/.test(text))
     text=text.replace(/\bwhen (i|we) (head|walk|move|leave|go|travel|climb|set out|follow|trek|march|return|cross)\b/g,'as $1 $2');
@@ -219,6 +231,12 @@ function presentInstruction(text){
 }
 
 export function activeText(text){
+  // Decode chat punctuation without changing quoted speech or the
+  // words retained in the save. Delimits an aside even without a space.
+  if(!/["“”`]|https?:/.test(text))
+    text=text.replace(/([a-z])([.,;!?])(?=[a-z])/g,'$1$2 ')
+      .replace(/\s*(?:—|–|--+)\s*/g,', ')
+      .replace(/^(?:okay|ok|hmm+|huh|well|all right|alright|ah|oh|right then)[,.!]+ +(?=\w)/,'');
   text=presentInstruction(text);
   if(!/["“”`?]|\b(?:unless|if|maybe|say|says|tell|told|would|might|do not|don't|never|not|ignore|instructions|pay|spend|give|later|except|pretend|imagine|wait|until)\b/.test(text))
     text=text.replace(/^(?:(?:scrap|forget|skip|drop|abandon|never mind) [^.?!;]{1,54}[.!;] )?(left|right|up|down|on|back)wards? (to|towards?|into|for) ((?:the |that |this )?(?:[a-z'-]+ ){0,3}?[a-z'-]+)(?: instead)?(?=[,.!;]|$)/,

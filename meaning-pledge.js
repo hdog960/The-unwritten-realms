@@ -37,7 +37,13 @@ const remembered=new RegExp('\\b'+actor.source+'(?:(?:'+words.source+') (?:that 
 // An exchange can be recalled from the player's side without naming
 // its terms. The other person's part and a prospective price are distinct.
 const exchange=/\b(?:(?:what|which) (?:favou?r|service) did (?:i|we) (?:take on|accept|undertake|agree to|sign up for)|(?:what|which) (?:favou?r|service) (?:(?:do|did) )?(?:i|we) (?:still )?owe|(?:my|our) (?:side|end|part|half|share) (?:(?:of|in) (?:that|this|the|our) (?:arrangement|agreement|deal|bargain|exchange|pact)|(?:of things )?with (?:her|him|mara|gorren|the (?:hunter|cook|ogre|guard)))|(?:i|we) (?:still )?owe (?:her|him|mara|gorren|the (?:hunter|cook|ogre|guard)) (?:one(?=[.?!,;:]|$)|a favou?r)|(?:was i|were we|am i|are we|(?:do|did) (?:i|we) (?:have|need)) to do (?:for (?:her|him|mara|gorren) )?in (?:return|exchange))\b/;
-const task=new RegExp(obligation.source+'|'+remembered.source+'|'+exchange.source);
+// In a reminder, the player's reflexive can imply an undertaking
+// without naming the promise. Require a retrospective question and
+// a known beneficiary. Neither another speaker nor a new offer qualifies.
+const selfDuty=/(?:talk(?:ed)?|got(?:ten)?|get|sign(?:ed)?|volunteer(?:ed)?|commit(?:ted)?|let) (?:myself|ourselves) (?:into(?: doing)?|up (?:to do|for)|to do|to doing|in for|for)/;
+const reflexiveDuty=new RegExp('\\bwhat (?:exactly )?(?:have|did|had) '+actor.source+selfDuty.source+
+  ' (?:for|with) '+listener.source+'(?: again| earlier| back at camp)?(?=[?.!,;]|$)');
+const task=new RegExp(obligation.source+'|'+remembered.source+'|'+exchange.source+'|'+reflexiveDuty.source);
 const otherSpeaker=/\b(?:mara|gorren|hunter|cook|host(?:ess)?|benefactor|cartographer|mapmaker|ogre|guard|she|he|they) (?:just |already |actually )?(?:agree[ds]?|say|said|tell|told|swear|swore|promise[ds]?|pledge[ds]?|vow(?:ed)?|commit(?:ted)?|undertook|signed up|volunteered)\b/;
 const unrelated=/["“”\x60]|\b(?:if|unless|suppose|pretend|imagine|withdraw|renounce|ignore|break my|break our|what would|i'll now|then|and (?:i|we|go|take|tell|pay|walk|light|ask|read|inspect|show|head|make)|(?:her|his|their) (?:word|promises?|pledges?|oath|vow))\b/;
 const mara=/\b(?:mara|her|she|hunter|woman|cook|cartographer|mapmaker|lady|host(?:ess)?|benefactor)\b/;
@@ -174,7 +180,7 @@ export function recallPledge(s,raw){
   const subject=recallSubject(text);
   if(!subject)return null;
   const focus=subject.text;
-  const indirect=exchange.test(focus)||!!related;
+  const indirect=exchange.test(focus)||reflexiveDuty.test(focus)||!!related;
   if(indirect&&(!inquiry.test(text)||/\b(?:(?:their|his|her|your) (?:end|side|part|share|half)|both|every|whose|how much|how many|instead|price|cost|reward|new deal)\b/.test(focus)||otherSubject.test(focus)))return null;
   if(work.test(focus)){
     if(!/\b(?:what|which|remind|recall|remember|forgot|forget|memory|recap|refresh|my|our|accepted|agreed|signed up|took on|still|already|did i|have i)\b/.test(text))return null;

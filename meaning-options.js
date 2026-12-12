@@ -471,6 +471,8 @@ export function meaningOptions(s,raw){
   const gifts=giftsAtCamp(s,text,recollection);
   if(gifts)return [gifts];
   if(recollection)return [recollection];
+  const facts=knownAnswers(s,text);
+  if(facts[0]?.balanceOnly)return facts;
   const dialogue=addressedDialogue(s,text);
   if(dialogue)return socialOptions(s,entities,raw).filter(o=>dialogue.includes(o.id));
   // Asking someone to sketch directions during an introduction is
@@ -490,7 +492,6 @@ export function meaningOptions(s,raw){
   // possession. A recently mentioned item cannot displace that origin.
   const find=inspectionOfFind(s,text,entities);
   if(find)return find;
-  const facts=knownAnswers(s,text);
   if(facts.length)return facts;
   const memories=memoryMenu(s,text);
   if(memories.length)return memories;

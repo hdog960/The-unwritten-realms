@@ -37,7 +37,9 @@ function lighting(words){
   if(!command)return false;
   const target=command[2].replace(/ (?:burning|lit|alight|going|shining|blazing|glowing|ablaze)(?=$| (?:up )?(?:at|in|on|above|atop) )/,'');
   if(/^(?:get|set)$/.test(command[1])&&target===command[2])return false;
-  return signalLamp(target);
+  // One can get a station lit or shining by lighting its beacon.
+  // A promise to ignite the structure itself has a different meaning.
+  return signalLamp(target)||command[1]==='get'&&stationGoal.test(target)&&/ (?:lit|shining|glowing)$/.test(command[2]);
 }
 // The station can stand for the light it sends. In a future declaration
 // the subject must be the station or its lamp, never an unrelated light.
@@ -182,6 +184,9 @@ const personalStart=new RegExp('^'+personal.source+' ');
 // A first-person attribution at the end can modify a future result
 // rather than a first-person verb. Do not strip another person's agency.
 const ownAgency=/,? (?:by (?:my|our) (?:own )?hands?|with (?:my|our) (?:own )?(?:two )?hands|through (?:my|our) (?:own )?efforts)$/;
+// A cleft highlights who accepts the duty. Require the player to be
+// that person, a future act, and an independently expressed assurance.
+const speakerFocus=/^(?:i(?:'m| am| will be| shall be) the one|we(?:'re| are| will be| shall be) the ones) (?:(?:who|that)(?:'ll| will| shall)|to) /;
 const personalEnd=new RegExp(' '+personal.source+'$');
 export function signalAssurance(raw){
   if(typeof raw!=='string'||raw.length>MAX_REQUEST)return false;
@@ -191,7 +196,7 @@ export function signalAssurance(raw){
   if(!parts.explicit&&!vow.test(text)&&!assent.test(text)&&!ending.test(text)&&!accountable.test(text))return false;
   const core=text.replace(assent,'');
   const declaration=core.replace(vow,'').replace(assent,'').replace(ending,'')
-    .replace(deadline,'').replace(ownAgency,'');
+    .replace(deadline,'').replace(ownAgency,'').replace(speakerFocus,'i will ');
   if(signalResult(declaration,false))return true;
   if(accountable.test(declaration)){
     const duty=ensuring.exec(declaration.replace(/^(?:i|we) /,''));

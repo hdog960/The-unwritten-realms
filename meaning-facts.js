@@ -149,6 +149,41 @@ function purseCount(text){
 }
 const purseBalance=s=>'You have '+s.gold+' spendable '+(s.gold===1?'crown':'crowns')+' in your purse.';
 
+// In a balance question, past credits and debits can qualify the time
+// without being the subject. Match the entire qualifier against completed
+// events. Never replay them, estimate an item's value, or add a held stash.
+const moneyQuestion=/\b(?:how much|how many|what)\b/;
+const credit=/^(?:(?:the|that|this|my|our) )?(?:(?:little|small|lucky|recent|extra|unexpected) ){0,2}(?:find|windfall|haul|gain|winnings|bonus|payout|coins|crowns)$/;
+const debit=/^(?:(?:paying|settling|covering) )?(?:(?:the|that|my|our|his|gorren's|the ogre's) )?(?:bridge )?(?:cut|share|due|dues|toll|fare|fee|payment)$/;
+function recordedChanges(flags,phrase){
+  const changes=phrase.replace(/^(?:after|since|now that) /,'').split(/,? (?:and|plus|minus) /);
+  return changes.every(change=>
+    flags.crownsTaken>0&&credit.test(change)||
+    flags.ogre==='paid'&&(debit.test(change)||paidAside.exec(' since '+change)?.index===0));
+}
+const historicalBalance=/\b(?:before|earlier|previously|back then|used to|what was|how (?:much|many) (?:did|was|were))\b/;
+const liquid=/^(?:(?:ready|hard|loose|spendable|available|spending|actual|pocket) ){0,2}(?:cash|money|gold|funds|change|crowns|coins)\b/;
+const worth=/^(?:how much|what) (?:am i|are we) worth in (.+)$/;
+const onHand=/^(?: (?:do (?:i|we) (?:still )?have|have (?:i|we) (?:still )?got|am i (?:carrying|left with)|are we (?:carrying|left with)|is|are))?(?: left| remaining)?(?: on (?:me|us|hand)| in (?:my|our) (?:purse|wallet|pockets?))?$/;
+function currentBudget(s,text){
+  if(!moneyQuestion.test(text))return false;
+  const clean=text.replace(/[?!.]+$/,'').replace(/^(?:(?:well|so|wait|hang on|okay|hey|right|sorry|quick check|please|remind me)[,.:! ]+)+/,'');
+  const prefix=/^((?:after|since|now that) .+?)[, —–]+(?=how |what\b)/.exec(clean);
+  const suffix=/[, ]+((?:after|since|now that) .+)$/.exec(clean);
+  const context=prefix||suffix;
+  if(context&&!recordedChanges(s.flags,context[1]))return false;
+  const q=(context?clean.replace(context[0],''):clean).replace(/ (?:right now|now|today|at the moment)$/,'').replace(/^what's /,'what is ');
+  const value=worth.exec(q)?.[1];
+  if(value)return liquid.exec(value)?.[0]===value;
+  if(!context)return false;
+  if(availableFunds.test(q)||q.startsWith('what is ')&&ownFunds.test(q.slice(8)))return true;
+  const subject=/^(?:how much|how many|what) (.+)$/.exec(q)?.[1];
+  if(!subject)return false;
+  const unit=liquid.exec(subject)?.[0];
+  return onHand.test(unit?subject.slice(unit.length):' '+subject)&&
+    (!!unit||/\b(?:left|remaining|purse|wallet|pockets?)\b/.test(subject));
+}
+
 // In a count question, the sound of a hypothetical shake can refer to
 // the contents. Never perform the gesture, infer a sound from a hidden
 // object, or answer a question about what would spill or be withdrawn.
@@ -178,7 +213,8 @@ function contentsTally(text){
 export function knownAnswers(s,text){
   if(!s?.flags||!text||text.length>MAX_REQUEST)return [];
   const normalized=text.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
-  if(purseCount(normalized))return [{id:'fact_purse',kind:'query',ops:[],anchor:countVerb,
+  const budget=currentBudget(s,normalized);
+  if(budget||purseCount(normalized))return [{id:'fact_purse',kind:'query',ops:[],anchor:budget?moneyQuestion:countVerb,balanceOnly:budget,
     label:'Count only my current spendable money, excluding any coins held separately. No payment or transfer.',answer:purseBalance(s)}];
   if(s.flags.reedsInspected&&(separateBalance(normalized)||contentsTally(normalized)))
     return answerFor(s,'how many crowns are left in the bowl');
@@ -261,7 +297,7 @@ function answerFor(s,q){
       (n?' The bowl’s contents are separate.':''));
   }
   if(availableFunds.test(q))return answer('purse','Report the money I can spend right now',availableFunds,balance);
-  if(purse.test(q)&&/\b(?:how many|how much|my balance|have left|still have|still got)\b/.test(q)&&
+  if(purse.test(q)&&!historicalBalance.test(q)&&/\b(?:how many|how much|my balance|have left|still have|still got)\b/.test(q)&&
      !/\b(?:afford|worth|earn|hers?|his|their|you|your|mara|gorren|ogre|hunter|they|he|she|spend|pay|price|cost|charge|bowl|reeds|toll|spare|lend)\b/.test(q))
     return answer('purse','Count spendable crowns',purse,balance);
   if(pack.test(q)&&/\b(?:i|we|me|us|my|our|mine|inventory)\b/.test(q)&&!/\b(?:your|her|his|their|offer|lend|borrow|spare|another|more|cost|worth|enough|yesterday)\b/.test(q)){
@@ -357,6 +393,6 @@ export function memoryMenu(s,text){
   offer(f.ogre!=='guarding','was the toll paid');
   offer(true,'what did my water soundings reveal');
   offer(true,'what am i carrying');
-  offer(true,'how much is in my purse');
+  offer(!historicalBalance.test(text),'how much is in my purse');
   return records;
 }

@@ -190,6 +190,52 @@ test('requests to count only spending money preserve a carried stash and any com
   ])assert.deepEqual(knownAnswers(s,q),[],q);
 });
 
+test('past gains and payments qualify a read-only question about current spending money',()=>{
+  const found=start('Go to the valley','Inspect the reeds','Take one crown','Take one crown');
+  const paid=from=>play(from,'Go to the road','Go to the bridge','Pay the ogre three crowns');
+  for(const s of [paid(found),paid(play(found,'Take the bowl'))]){
+    assert.equal(s.gold,11);
+    assert.equal(s.flags.crownsTaken,2);
+    assert.equal(s.flags.ogre,'paid');
+    for(const q of [
+      'Hang on, how much am I worth in ready cash after my little windfall and his cut?',
+      'After the toll and my lucky find, how much have I got left?',
+      'Since we paid him, how much cash do we have?',
+      'What’s our purse balance after that haul minus Gorren’s share?',
+      'How many loose crowns are left now that Gorren’s had his cut?',
+      'After paying the fare, what’s left in my wallet?',
+      'How much money after the toll?'
+    ]){
+      const words=answer(s,q,'purse');
+      assert.equal(words,'You have 11 spendable crowns in your purse.');
+      assert.ok(mayInterpret(s,q,applyAction(s,q)),q);
+      const menu=JSON.parse(meaningTask(s,q).messages[1].content).choices;
+      assert.deepEqual(Object.keys(menu),['fact_purse'],q);
+      const turn=resolveMeaning(s,q,['fact_purse']);
+      assert.equal(turn?.outcome,words,q);
+      assert.deepEqual(turn.steps,[]);
+      for(const k of ['gold','inventory','flags','journal','scene'])assert.deepEqual(turn.state[k],s[k],q);
+      assert.equal(resolveMeaning(s,q,['pocket_1']),null);
+    }
+  }
+  assert.match(answer(found,'What am I worth in cash?','purse'),/14 spendable/);
+  assert.match(answer(newGame(),'What are we worth in hard cash?','purse'),/12 spendable/);
+  assert.deepEqual(knownAnswers(found,'What am I worth in cash after his cut?'),[]);
+  for(const q of [
+    'How much is the ogre worth in cash?',
+    'How much is my charm worth in ready cash?',
+    'How much am I worth in cash after I pay him again?',
+    'What would I be worth if I sold the bowl?',
+    'What am I worth in cash after the toll and his next payment?',
+    'What am I worth in cash? Take the last coin.',
+    'After my windfall and his cut, what was my balance before the toll?'
+  ]){
+    const s=paid(found);
+    assert.ok(!knownAnswers(s,q).some(o=>o.id==='fact_purse'),q);
+    assert.equal(resolveMeaning(s,q,['fact_purse']),null,q);
+  }
+});
+
 test('only earned discoveries can be recalled, including routes after two soundings',()=>{
   const unseen='What was that sudden noise back on the road?';
   assert.deepEqual(knownAnswers(start('Listen behind me'),unseen),[]);
