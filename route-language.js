@@ -65,6 +65,8 @@ function travelText(raw){
   const inverted=/^(.+?),? (?:i|we) (go|head|walk|come|return|travel)( back)?$/.exec(text);
   if(inverted)text=inverted[2]+(inverted[3]||'')+' '+inverted[1];
   return text.replace(/^(?:just |please )/,'')
+    .replace(/^(?:make|set (?:a |my )?course) for /,'head for ')
+    .replace(/ as far as /,' to ')
     .replace(/^take (?:a|the) (left|right)\b/,'take $1')
     .replace(/^(go|head|turn|veer|bear) to (?:the |my |our )?(left|right)\b/,'$1 $2')
     .replace(/\b(road|path|trail|fork) (?:on|to) (?:the |my |our )?(left|right)\b/,'$1 $2');

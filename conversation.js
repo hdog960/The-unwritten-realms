@@ -76,6 +76,7 @@ function subject(words,previous,state,actor){
 function tollQuestion(text,context){
   const q=text.replace(/^(?:(?:i |we )?ask |(?:if|whether) )/,'');
   if(q===text&&/^(?:i|we) /.test(q))return null;
+  if(/^(?:do (?:i|we) )?(?:(?:i|we) )?(?:owe|need to pay|have to pay) (?:anything|again|another toll)(?: to (?:pass|cross)(?: again)?)?$/.test(q))return 'due';
   if(/^(?:how much|what) (?:he|gorren|the ogre|you) (?:normally |usually |generally )?(?:charges?|asks?)(?: for (?:the )?(?:toll|crossing|passage))?$/.test(q))return 'price';
   const base=q.replace(/ (?:for (?:me|us) to |to let (?:me|us) |to )(?:get |go |walk |make it )?(?:pass|past|cross|across|through|over)(?: (?:the |this |your )?(?:broken )?bridge)?$/,'')
     .replace(/ (?:for|on|at) (?:the |this |your |a )?(?:bridge toll|toll|bridge|passage|crossing|trip across|way across)$/,'');
@@ -111,11 +112,11 @@ function storyQuestion(text,context){
   if(/^(?:i|he) /.test(text))return false;
   const q=text.replace(/^(?:if|whether) /,'')
     .replace(/ (?:instead(?: of (?:paying )?(?:you |the )?(?:coins|crowns|money|gold|toll|three crowns|paying))?|in (?:place|lieu) of (?:the )?(?:coins|crowns|money|toll)|for (?:the )?(?:toll|passage|crossing))$/,'');
-  const story=/\b(?:a |my |one )?(?:good )?(?:story|tale|stories)\b/;
+  const story=/\b(?:a |my |one )?(?:good )?(?:story|tale|stories|yarn)\b/;
   if(!story.test(q))return context&&/^what (?:kind|sort)(?: would you like)?$/.test(q);
   const frame=q.replace(story,'STORY');
   return /^(?:(?:can|could|would|will|do|does) (?:you|he) (?:accept|take|like|want|settle for)|he (?:would|will|can|could) (?:take|accept)|he (?:accepts|takes|likes)|(?:can|could|may) i (?:tell(?: you| him)?|pay (?:you |him )?with|offer(?: you| him)?)|i (?:can|could) (?:tell(?: you| him)?|pay with)|what about|how about) STORY$/.test(frame)||
-    /^(?:(?:will|would|can|could|does) STORY |STORY (?:will|would|could|can) )(?:do|work|be enough|count|suffice|cover (?:it|the toll)|get me (?:across|past|through))$/.test(frame)||
+    /^(?:(?:will|would|can|could|does) STORY |STORY (?:will|would|could|can) )(?:do|work|be enough|count|suffice|cover (?:it|the toll)|get me (?:across|past(?: him| you)?|through))$/.test(frame)||
     /^(?:what (?:kind|sort|type) of )?STORY(?: (?:do you (?:like|want|take|accept)|would you (?:like|take|accept)|he (?:wants|likes)|are you after))?$/.test(frame)&&(context||q!==text||q.startsWith('what '));
 }
 
@@ -173,7 +174,7 @@ function requestItem(turn){
 
 function supply(text){
   const object=text.replace(/ (?:for (?:me|(?:the|my) (?:road|trip|journey|bridge|hoist))|to me|with me)$/,'')
-    .replace(/^(?:a |the |some |your |her |that |any )/,'');
+    .replace(/^(?:some of )?(?:a |the |some |your |her |that |any )/,'');
   if(/^(?:(?:length|coil|piece|bit) of )?(?:spare )?(?:hemp )?(?:rope|cord)$/.test(object)||/^(?:length|coil) of hemp$/.test(object))return 'rope';
   if(/^(?:copy of (?:your |her |the )?)?(?:charcoal )?(?:star )?map$/.test(object))return 'map';
   return null;

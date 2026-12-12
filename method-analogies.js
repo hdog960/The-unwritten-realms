@@ -49,7 +49,7 @@ const templates=Object.entries(patterns).flatMap(([method,lines])=>lines.map(lin
   return {method,start,end};
 }));
 const prepositions=[
-  ['crouch',/(?:hunker down|squat down|squat|crouch(?: down)?|get down low|duck down|drop into a crouch|lower myself into a crouch)/],
+  ['crouch',/(?:hunker down|squat down|squat|crouch(?: down)?|get down low|duck down|get down on one knee|drop to one knee|kneel down|drop into a crouch|lower myself into a crouch)/],
   ['ready',/(?:get ready for trouble|put my guard up|prepare for trouble|brace myself|ready myself)/]
 ].map(([method,re])=>[method,new RegExp('^'+re.source+'(?:,? (?:then |and then |and |to |while )| (?=for ))(?:i )?')]);
 function methodPhrase(text,pose){
@@ -61,6 +61,7 @@ function methodPhrase(text,pose){
       return {method,noun:phrase.slice(start.length,phrase.length-end.length)};
   }
   if(!pose)return null;
+  text=text.replace(/^(?:take|have|get) (?:a |another )?(?:really |particularly |very )?(good|proper|careful|closer|better) look (at|between|through) /,'for a $1 look $2 ');
   const match=/^(?:for (?:a |another )?(?:good|closer|better|proper|careful) look (?:at|between|through)|(?:get|take) a closer look at|look (?:closely|carefully) (?:at|through|between)|examine|inspect|study|look at) (.+)$/.exec(text);
   if(match)return {method:'observe',noun:match[1]};
   const sound=/^listen (?:for|to) (.+)$/.exec(text);

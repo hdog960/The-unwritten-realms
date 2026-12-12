@@ -327,7 +327,8 @@ export function getSceneInspection(state,target){
     case 'chapel.altar':return flags.chapelRelic?'The collapsed altar stands above the now-empty reliquary. It remains a place to pray.':
       'The altar has collapsed over the open reliquary. The silver moon charm is reachable inside, and you can pray at the altar without taking it.';
     case 'fortress.hatch':return flags.vaultOpen?'The open hatch exposes the descending stair. Looking through the opening leaves you in the throne room.':
-      'The hatch is shut, with a crescent-shaped lock. The silver moon charm fits that shape; forcing the hatch is a separate, potentially injuring way to open it.';
+      'The hatch is shut. A crescent is cut into its lock.'+
+      (state.inventory?.includes('Silver moon charm')?' It has the same curve as the silver moon charm in your pack.':'');
     case 'fortress.stair':return flags.vaultOpen?'The stair descends through the open hatch toward the vault. You can go down when you choose.':
       'The spiral stair descends beneath the throne, but the closed hatch blocks entry. Opening that hatch is the immediate obstacle.';
     case 'camp.stew':case 'camp.pot':return flags.stewUsed?'The pot has been emptied. Only the embers remain beside it.':

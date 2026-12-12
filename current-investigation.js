@@ -143,7 +143,8 @@ export function currentFrame(raw,entities){
   text=text.replace(/(?:,? without (?:getting in|wading in|stepping in|entering the water|leaving the (?:bank|ledge)))$/,'');
   const stance=position(text,entities);
   if(!stance)return null;
-  text=stance.text.replace(/^(?:drag|run|trail) the (?:very )?tip of (.+?) (?:over|across|along) the surface(?:,? (?:nothing deeper|no deeper))?$/,'skim the surface with $1')
+  text=stance.text.replace(/^(?:lower|push|press|sink|dip) (.+?) (?:all the way |right )?down (beside|by|beneath|under|among|between) (.+?)(?: to (?:feel|check|test) (?:for )?(?:a |the )?(?:current|flow))?$/,'lower $1 to the bottom $2 $3')
+    .replace(/^(?:drag|run|trail) the (?:very )?tip of (.+?) (?:over|across|along) the surface(?:,? (?:nothing deeper|no deeper))?$/,'skim the surface with $1')
     .replace(/^(probe|sound|plumb) (?:deep|right) (?:under|beneath|below) /,'$1 the water under ')
     .replace(/^(skim|brush|touch) (?:the )?(?:foam|ripples) (with|using) /,'$1 the surface $2 ')
     .replace(/^(push|lower|dip|press) (.+?) (?:right |all the way )?down to /,'$1 $2 to ')

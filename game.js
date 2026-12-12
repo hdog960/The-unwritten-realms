@@ -1139,7 +1139,7 @@ function authoredOutcomeCoverage(state,step){
     .map(({id,description})=>({id,description}));
   return details.length?{details,factIds:[]}:null;
 }
-function genericStep(s,step,justPickedUp=false){
+function genericStep(s,step,justPickedUp=false,options={}){
   const context=actionContext(s),target=step.target==='here'?`${s.scene}.scene`:step.target;
   const entity=getSceneEntity(s,target);
   if(!entity?.visible)return null;
@@ -1157,7 +1157,12 @@ function genericStep(s,step,justPickedUp=false){
     return ready?(already?'You keep your guard up, ready to react.':'You steady yourself and raise your guard, ready to react.'):
       (already?'Your guard is already lowered.':'You ease out of your defensive readiness and lower your guard.');
   }
-  if(step.capability==='read')return typeof entity.reading==='string'&&entity.capabilities.includes('read')?entity.reading:null;
+  if(step.capability==='read'){
+    if(typeof entity.reading!=='string'||!entity.capabilities.includes('read'))return null;
+    const endorsement=target==='inventory.charcoal_star_map'&&s.flags.maraVouched?
+      ' A hooked stroke in Mara’s charcoal crosses the bridge. She told you to show it to Gorren.':'';
+    return entity.reading+endorsement;
+  }
   if(step.capability==='conceal'){
     if(entity.kind!=='cover')return null;
     s.flags.posture='crouched';s.flags.coverId=entity.id;
@@ -1212,7 +1217,8 @@ function genericStep(s,step,justPickedUp=false){
       if(s.flags.bowlStudied)return entity.description+' '+mark;
       s.flags.bowlStudied=true;
       log(s,'The bowl shows two places to sound the water with a branch — the reeds and the chapel.');
-      return (justPickedUp?'':entity.description+' ')+'You rub a thumb across the muddy rim. What looked like a second crack is a drawing. '+mark;
+      const wipe=options.cloth?'You wipe the muddy rim with your sleeve. ':'You rub a thumb across the muddy rim. ';
+      return (justPickedUp?'':entity.description+' ')+wipe+'What looked like a second crack is a drawing. '+mark;
     }
     if(step.capability==='observe'&&target==='valley.reeds')return inspectReeds(s);
     return prefix+(step.capability==='observe'?(getSceneInspection(s,target)||entity.inspection||entity.description):entity.description);
@@ -1381,7 +1387,7 @@ function executePhysicalPlan(previous,raw,plan,scope,options,rawIntent){
       const result=applyLegacyAction(s,command,{originalInput:raw,constraintInput:stepSource});
       s=result.state;outcome=result.outcome;
       succeeded=!result.freeform&&authoredStepSucceeded(before,s,step);
-    }else outcome=genericStep(s,step,proposal.target!==step.target&&proposal.target==='valley.bowl');
+    }else outcome=genericStep(s,step,proposal.target!==step.target&&proposal.target==='valley.bowl',options);
     if(!outcome){outcomes.push('That interaction has no established resolution yet. No effect has been invented for it.');break;}
     if(succeeded&&step.capability==='move'&&/\b(?:rush|run|dash|sprint|race|hurry|bolt|hasten|quickly|swiftly|haste)\b/i.test(stepSource)){
       outcome=outcome.replace(/^You descend the left-hand trail\./,'You rush down the left-hand trail.');
@@ -1639,7 +1645,7 @@ function phrasedTurn(s,raw,reading){
     return {capability,target};
   });
   const regional=steps.length===1&&['request camp.mara','bargain bridge.ogre','take valley.coins','search valley.reeds','show camp.mara','show bridge.ogre'].includes(operations[0]);
-  const r=regional?applyAction(s,command,{literal:true}):applyActionPlan(s,command,{mode:'attempt',steps},{visualOnly:reading.visualOnly});
+  const r=regional?applyAction(s,command,{literal:true}):applyActionPlan(s,command,{mode:'attempt',steps},{visualOnly:reading.visualOnly,cloth:reading.cloth});
   if(!r||r.freeform||r.recordedClarification||r.planRejected||!r.steps?.length||r.steps.length>steps.length)return null;
   if(r.steps.some((done,i)=>done.capability+' '+(done.resolvedTarget||done.target)!==operations[i]))return null;
   if(r.steps.length<steps.length&&r.steps.at(-1).succeeded)return null;

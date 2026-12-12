@@ -97,7 +97,7 @@ function presentItem(text,entities){
 }
 
 function gestures(s,text,entities,form){
-  const display=presentItem(text,entities);
+  const display=presentItem(text.replace(/[.,] (?:it(?:'s| is) still mine|i(?:'m| am) keeping it)(?:,? mind you)?$/,''),entities);
   if(display)return display;
   if(s.scene==='crossroads'){
     // A source-of-sound inquiry with an actual turn is a visual check.
@@ -112,7 +112,7 @@ function gestures(s,text,entities,form){
       return form('Listen for the noise','listen crossroads.noise');
   }
   if(s.scene==='chapel'&&/^(?:look up at|study|examine|follow) (?:the )?(?:chapel )?bell(?: upwards? with my eyes)?,? (?:looking|searching|checking) for (?:a |the )?(?:bell |pull )?rope$/.test(text))
-    return form('Examine the bell','observe chapel.bell');
+    return form('Peek at the bell','peek chapel.bell');
   if(s.scene==='forest'&&entities.some(e=>e.visible&&e.id==='forest.branch')){
     if(/^(?:the|that|this) (?:straight |fallen |sturdy )?(?:branch|stick|piece of wood) (?:looks|seems) (?:useful|handy)[.,] (?:i'll|i will|i) (?:take it|pick it up|bring it along|carry it)$/.test(text))
       return form('Take the branch','take forest.branch');
@@ -120,6 +120,16 @@ function gestures(s,text,entities,form){
       return form('Take the branch','take forest.branch');
   }
   if(s.scene==='valley'&&s.flags.reedsInspected&&!s.flags.bowlTaken){
+    // With an anaphor, both the container and its contents must have
+    // appeared together in the immediately preceding local observation.
+    const prior=s.memory.events.at(-1);
+    const pair=prior?.turn===s.turn&&prior.scene===s.scene&&
+      ['valley.bowl','valley.coins'].every(id=>prior.referenceTrail?.includes(id));
+    if(pair&&remaining(s.flags)&&/^(?:lift|take|pick|pull|scoop) it(?: up| out)?,? (?:coins and all|with (?:the )?coins still (?:inside|in it))(?:[.,] (?:i'll|i will|i) (?:keep|leave) them (?:there|in there|inside|in it)(?: for now)?)?$/.test(text))
+      return form('Take the bowl','take valley.bowl');
+    const inside=/^(?:take|pick up|lift|grab) (?:the |that )?(?:cracked |clay )?bowl,? (?:keeping|leaving) (?:the )?(?:other |remaining )?(one|two|three|[123])(?: coins?| crowns?)?(?: right where they are)? (?:inside|in) (?:it|the bowl)$/.exec(text);
+    if(inside&&remaining(s.flags)===(({one:1,two:2,three:3})[inside[1]]||Number(inside[1])))
+      return form('Take the bowl','take valley.bowl');
     const rest=/^(?:now for|take|pocket|pick up) (?:the )?(?:other|remaining|last) (one|two|three|[123])(?: coins?| crowns?)?,? (?:but |and )?leave (?:the )?(?:dish|bowl|container) (?:behind|there|alone|in place)$/.exec(text);
     if(rest&&remaining(s.flags)>0&&remaining(s.flags)<3)return form('Take '+rest[1]+' coins','take valley.coins');
     const carry=/^(?:lift|take|pick up|retrieve|carry) (?:the |that )?(?:whole )?(?:thing|bowl|dish)(?: (?:out of|from) (?:the )?(?:reeds|shallows|water))?,? (?:coins and all|with (?:everything|the coins|its contents)(?: still)? (?:in it|inside))$/.test(text);
@@ -127,10 +137,15 @@ function gestures(s,text,entities,form){
       return form('Take the bowl','take valley.bowl');
   }
   if(s.flags.bowlTaken){
+    if(s.flags.focusId==='inventory.clay_bowl'&&/^(?:(?:what's|what is) (?:under|beneath) (?:the )?(?:grime|mud|dirt)\? (?:i )?)?(?:wipe|rub|brush|clean) (?:the |its )?(?:rim|lip|edge) (?:clean|off)(?: for (?:a )?(?:better|closer|good) look)?$/.test(text))
+      return form('Inspect the bowl','observe inventory.clay_bowl');
+    const empty=/^(?:take|fish|lift|scoop|pull) (?:all )?(one|two|three|[123]) (?:old )?(?:coins|crowns) (?:out of|from) (?:the |my )?(?:clay )?bowl (?:and|then) (?:put|slip|tuck|drop) them (?:in|into) my (?:purse|pocket|pack)$/.exec(text);
+    if(empty&&remaining(s.flags)===(({one:1,two:2,three:3})[empty[1]]||Number(empty[1])))
+      return form('Take '+empty[1]+' coins','take valley.coins');
     const named=/(?:bowl|dish)/.test(text);
     if((named||s.flags.focusId==='inventory.clay_bowl')&&
       /^(?:clean|rub|wipe|buff|brush) (?:the )?(?:mud|dirt|muck|grime) (?:off|from) (?:its |the |the bowl's )?(?:lip|edge|rim|bowl)(?: with my (?:sleeve|thumb|hand))?(?: (?:so i can|to) (?:see|make out|examine|study) (?:the |that )?(?:little )?(?:pattern|scene|drawing|marks|design|picture))?$/.test(text))
-      return form('Inspect the bowl','observe inventory.clay_bowl');
+      return {...form('Inspect the bowl','observe inventory.clay_bowl'),cloth:text.includes('with my sleeve')};
   }
   if(s.scene==='chapel'&&/^(?:have|take|get) (?:a )?(?:good |closer |proper )?look (?:in|inside|into) (?:the )?(?:silver )?reliquary,? (?:keeping my hands to myself|without touching (?:it|anything))$/.test(text))
     return form('Inspect the reliquary','observe chapel.reliquary');
@@ -158,6 +173,8 @@ function gestures(s,text,entities,form){
   if(s.scene==='bridge'){
     if(/^(?:count out|count up) (?:the |my )?(?:three|3) (?:coins|crowns) for (?:gorren|the ogre) and (?:hand|pass|give) them (?:over|to him)(?:[.,] (?:i'll|i will|i) (?:wait|stay) here)?$/.test(text))
       return form('Pay the ogre three crowns','pay bridge.ogre');
+    if(/^(?:(?:here you (?:go|are)|there you go),? (?:gorren|ogre)[.,!] (?:i )?)?pay (?:him|gorren|the ogre) (?:the )?(?:whole |full |entire )?(?:three|3) (?:coins|crowns)$/.test(text))
+      return form('Pay the ogre three crowns','pay bridge.ogre');
     const brake='(?:the |that )?(?:bad |damaged |worn |broken )?(?:brake|hoist|brake assembly)';
     if(new RegExp('^(?:(?:check|see) how (?:sound|safe|stable) '+brake+' is|give '+brake+' (?:another|a second|a closer) (?:look|inspection)|have a closer look at '+brake+' without (?:moving|touching) (?:any of )?the machinery)$').test(text))
       return form('Inspect the brake','observe bridge.hoist');
@@ -167,7 +184,7 @@ function gestures(s,text,entities,form){
     if(new RegExp('^(?:(?:put my supplies to use and|use my supplies to) )?(?:fix|repair|mend) '+brake+'$').test(text))
       return form('Repair the retaining peg','repair bridge.peg');
   }
-  if(s.scene==='fortress'&&/^(?:take (?:a |another )?look at|check out|inspect|examine) (?:the )?hatch,? (?:and |but )?leave it (?:shut|closed|alone)$/.test(text)&&!s.flags.vaultOpen)
+  if(s.scene==='fortress'&&/^(?:take (?:a |another )?look at|check(?: out)?|inspect|examine) (?:the )?hatch,? (?:and |but )?leave it (?:shut|closed|alone)$/.test(text)&&!s.flags.vaultOpen)
     return form('Inspect the hatch','observe fortress.hatch');
   if(s.scene==='vault'){
     // Bind "it" to an expressly named power in the same immediate
@@ -194,6 +211,13 @@ export function phrasing(s,raw,entities){
   if(s.scene==='forest'){
     const defer=/^(?:i'll |i will )?(?:leave|save) (?:that |the )?(?:climb|tower|uphill path) for later[.,] ((?:i )?(?:follow|head|go|walk) .+)$/i.exec(raw);
     if(defer)trip=defer[1];
+  }
+  // Posture and travel are separate acts. Require an explicit named
+  // destination, keeping the first step only inside a validated two-step turn.
+  const rising=/^(?:stand(?: up)?|rise|(?:get|come) back (?:up )?(?:on|to) my feet)(?:,? (?:and then|and|then) |[.] (?:then )?)(?:i )?(.+)$/.exec(text);
+  if(rising){
+    const exit=localRoute(s,rising[1],entities);
+    if(exit)return form('Stand up and '+exit.command,'stand self','move '+exit.target);
   }
   const travel=attention(s,raw.toLowerCase().replace(/’/g,"'").replace(/[.!]+$/,''),entities)||localRoute(s,trip,entities);
   if(travel&&(trip===raw||travel.target==='route.camp')&&travel.command.toLowerCase()!==raw.toLowerCase().replace(/[.!]$/,''))return form(travel.command,'move '+travel.target);
@@ -245,10 +269,11 @@ export function phrasing(s,raw,entities){
     if(count)return form('Take '+(count[1]||'one')+' crown'+(count[1]?'s':''),'take valley.coins');
   }
   if(s.scene==='chapel'&&/^(?:look (?:up )?at|inspect|study|examine) (?:the )?(?:chapel )?bell[.,]? (?:and |then )?(?:can i see|is there|do i see) (?:a |any )?(?:bell )?rope(?: (?:hanging )?from it)?\??$/.test(text))
-    return form('Examine the bell','observe chapel.bell');
+    return form('Peek at the bell','peek chapel.bell');
   if(s.scene==='sluice'&&/^(?:study|read|inspect|decipher|look at|examine) (?:the )?(?:carved )?(?:marks?|signs?|carvings?|arrows?|inscriptions?)(?: (?:on|in) (?:the )?(?:wall|stone|masonry|stonework))?$/.test(text))
     return form('Read the marks','read sluice.marks');
   if(s.scene==='fortress'){
+    if(/^(?:go|walk|step|move) (?:up |over )?to (?:the )?(?:ruined )?throne and (?:read|study|decipher) (?:what's written|the writing|the letters|the inscription) on (?:it|its arm)$/.test(text))return form('Read the throne','read fortress.throne');
     const unlock=text.replace(/,? (?:but|and) (?:pause|stay|stop|wait) (?:at the top|upstairs|here)$/,'');
     if(/^(?:fit|put) (?:the |my )?(?:silver )?(?:moon )?charm (?:to|in|into) (?:the )?hatch and (?:open|unlock) it$/.test(unlock))
       return form('Open the hatch with the charm','open fortress.hatch');

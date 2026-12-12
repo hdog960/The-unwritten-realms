@@ -117,7 +117,7 @@ export function resolveFieldObservation(s,raw,entities){
   const pair=/^(.+?)(?:,? (?:and(?: then)?|while|then|to) |[,.;] )(.+)$/.exec(text);
   const first=pair?pair[1]:text;
   const hiding=/^(?:hide(?: myself)?|conceal myself|take cover|duck into cover|duck|crouch)(?: quickly| quietly)?(?: (?:behind|under|in|among) (?:the |a )?(.+))?$/.exec(first);
-  const low=/^(?:hunker down|crouch(?: down)?|duck down|lower myself into a crouch)$/.test(first);
+  const low=/^(?:hunker down|crouch(?: down)?|duck down|squat down|(?:sink|drop|lower myself) into a crouch)$/.test(first);
   const hide=hiding&&!low&&first!=='duck';
   const stay=pair&&/^(?:stay|remain|keep) (?:hidden|in cover)$/.test(first);
   if(hide){
@@ -130,6 +130,7 @@ export function resolveFieldObservation(s,raw,entities){
   }else if(stay&&!covered)return null;
   if(hide||low||stay)text=pair?command(pair[2]):'';
   if(hide||covered)text=text.replace(/ (?:from (?:my )?cover|while (?:staying|remaining) hidden|without leaving (?:my )?cover)$/,'');
+  if(noise&&(low||hide||stay)&&/^(?:can (?:i|you|we)|do (?:i|you|we)) (?:still )?hear (?:that |the )?(?:chapel )?bell(?: from here)?\??$/.test(text))text='listen for the bell';
   const hearing=hearingTarget(text,scene,flags,hide||low||stay||restricted);
   if(restricted&&!hearing)return null;
   const target=hearing||(noise?'crossroads.noise':scene+'.environment');

@@ -16,7 +16,7 @@ const descriptions={
   'bridge.hoist':['rig|apparatus|winch|lifting mechanism|tackle','old|wooden','above the landing|over the east landing'],
   'bridge.slab':['block|load|weight','heavy|stone','above the landing|over the east landing'],
   'bridge.ravine':['gorge|chasm|drop','steep','below the bridge|below me'],
-  'forest.tracks':['boot prints|bootprints|footprints|trail of footprints|trail of boot prints|prints','strange|uphill','on the slope|leading uphill'],
+  'forest.tracks':['boot prints|boot marks|bootprints|footprints|trail of footprints|trail of boot prints|prints','strange|uphill','on the slope|leading uphill'],
   'forest.branch':['bough|stick|limb|piece of wood','fallen|straight|ash|sturdy','on the ground|on the trail'],
   'forest.smoke':['plume|wisp|plume of smoke|wisp of smoke','faint|thin','below me|downhill'],
   'chapel.reliquary':['case|box|chest|relic box','open|silver','under the altar|beneath the altar|under the rubble'],

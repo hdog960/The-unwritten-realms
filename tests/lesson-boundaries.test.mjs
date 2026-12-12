@@ -87,3 +87,45 @@ test('a direction without a successful operation does not open a route',()=>{
   assert.equal(open.flags.sluiceOpen,true);
   assert.match(open.history.at(-1).text,/up/);
 });
+
+test('looking for a bell rope and looking at an unfamiliar lock cannot grant unwitnessed information',()=>{
+  const chapel=play(newGame(),'Go left','Enter the chapel');
+  const seen=play(chapel,'I look up at the bell, checking for a pull rope.');
+  assert.equal(seen.flags.bellHeard,chapel.flags.bellHeard);
+  assert.doesNotMatch(seen.history.at(-1).text,/lost gate wakes/);
+  const keep=play(newGame(),'Go right','Pay the ogre','Cross the bridge');
+  const lock=play(keep,'I check the hatch and leave it closed.');
+  assert.match(lock.history.at(-1).text,/crescent/);
+  assert.doesNotMatch(lock.history.at(-1).text,/charm/);
+  assert.ok(!lock.flags.vaultOpen);
+});
+test('an observed container can travel across scenes while its contents still have a separate owner and balance',()=>{
+  const travel=play(newGame(),'I make for the misty valley.','I squat down and have a really good look between the reeds.',
+    'I pick it up, coins and all.','I get back on my feet and walk to the road.','Take the right fork as far as the bridge.');
+  assert.equal(travel.scene,'bridge');
+  assert.equal(travel.flags.posture,'standing');
+  const shown=play(travel,'I hold my bowl up for Gorren to see. I am keeping it.');
+  assert.equal(shown.flags.gorrenSawBowl,true);
+  assert.equal(shown.gold,12);
+  assert.ok(shown.inventory.includes('Cracked clay bowl'));
+  const full=play(shown,'I fish all three coins out of my bowl and slip them into my purse.');
+  assert.equal(full.gold,15);
+  const paid=play(full,'Here you are, Gorren. I pay him the full three crowns.');
+  assert.equal(paid.gold,12);
+  assert.equal(paid.flags.ogre,'paid');
+  assert.equal(paid.scene,'bridge');
+  const after=play(paid,'Walk across to the keep.');
+  assert.equal(after.scene,'fortress');
+  assert.equal(after.gold,12);
+});
+test('a sleeve stays a sleeve and a personal map shows only an endorsement that was earned',()=>{
+  const carrying=play(newGame(),'Go left','Inspect the reeds','Take the bowl');
+  const examined=play(carrying,'I clean the grime from the rim with my sleeve.');
+  assert.match(examined.history.at(-1).text,/sleeve/);
+  assert.doesNotMatch(examined.history.at(-1).text,/thumb/);
+  const map=play(newGame(),'Enter forest','Go to camp','Talk to Mara','Read my map');
+  assert.doesNotMatch(map.history.at(-1).text,/hooked stroke/);
+  const signed=play(map,"I promise Mara to light the signal.",'Go to the woods','Go to tower','Light the lantern','Return to the forest','Go to camp','Show Mara my map','Read my map');
+  assert.equal(signed.flags.maraVouched,true);
+  assert.match(signed.history.at(-1).text,/hooked stroke/);
+});
