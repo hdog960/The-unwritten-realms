@@ -2,6 +2,7 @@
 // transfer requires both sides of the transaction in the same world event.
 // Neither a reported quantity nor a change in the purse alone is evidence.
 import {MAX_REQUEST} from './campaign.js';
+import {reservesFunds} from './action-contracts.js';
 import {remaining} from './region-rules.js';
 import {recentMeaning} from './meaning-memory.js';
 import {getSceneAffordances,getSceneEntity} from './world-affordances.js';
@@ -569,6 +570,101 @@ export function permittedWithdrawal(s,raw){
     else if(act!==text)credit=directAllocation(s,act);
   }
   return Number.isInteger(credit)&&credit>0&&credit<=left&&s.gold+credit<=9999?credit:null;
+}
+
+// A suggested pickup supplies no quantity. Bind the share left at the
+// source and the share moved to the player independently, then reconcile
+// the two against the accessible pool before comparing the proposed ID.
+const keepSite=new RegExp(' (?:in|inside|within) (?:there|it|'+vessel+')$| (?:inside|within|in place|put|untouched)$');
+const takeSite=new RegExp(' (?:from|out of|from inside) (?:it|there|'+vessel+')$');
+const bankSite=/ (?:there|here|behind|at the waterline|(?:by|beside|among) the (?:reeds|rushes))$/;
+const stillAt=/ (?:(?:can|will|should|must) (?:stay|remain|sit)|(?:stay|remain|sit)(s?))$/;
+const shareDestination=new RegExp(' '+destination+'$');
+const shareMove=/^(?:move|put|slip|slide|tip|pour|transfer|drop|tuck|sweep|scoop|place|pop) /;
+const shareCollect=/^(?:pocket|take|pick up|collect|grab|stash|stow|withdraw|retrieve) /;
+function splitRole(s,clause){
+  const part=clause.replace(/^(?:please )?(?:(?:i|we)(?:'ll| will)? |let me |let's )?(?:just |only |carefully )?/,'');
+  const toPurse=shareDestination.test(part);
+  const moved=part.replace(shareDestination,'');
+  const verb=shareCollect.exec(moved)||toPurse&&shareMove.exec(moved);
+  if(verb)return {take:true,amount:moved.slice(verb[0].length).replace(takeSite,''),singular:null};
+  if(toPurse){
+    const motion=part===clause&&/ (go|goes)$/.exec(moved);
+    return motion?{take:true,amount:moved.slice(0,motion.index).replace(takeSite,''),singular:motion[1]==='goes'}:null;
+  }
+  const held=part.replace(keepsake,'');
+  if(s.flags.bowlTaken&&bankSite.test(held)&&!keepSite.test(held))return null;
+  const onSite=held.replace(keepSite.test(held)?keepSite:bankSite,'');
+  const stay=part===clause&&stillAt.exec(onSite);
+  if(stay){
+    const amount=onSite.slice(0,stay.index).replace(keepsake,'');
+    return {take:false,amount,singular:stay[1]===undefined?null:!!stay[1]};
+  }
+  if(/^(?:leave|keep) /.test(onSite)&&held!==onSite)
+    return {take:false,amount:onSite.replace(/^(?:leave|keep) /,'').replace(keepsake,''),singular:null};
+  return null;
+}
+function shareNumber(amount,left){
+  const share=partitive.exec(amount);
+  if(share){
+    const pool=cardinal[share[2]]??Number(share[2]);
+    const count=cardinal[share[1]]??Number(share[1]);
+    return pool===left&&count<pool?count:null;
+  }
+  if(!counted.test(amount))return null;
+  const count=allocationCount(amount,left);
+  return count<=left?count:null;
+}
+function bindShare(role,left){
+  const {amount,take}=role;
+  if(/^(?:the (?:rest|remainder)(?: of (?:them|the (?:coins|crowns)))?|what(?:'s| is) left)$/.test(amount))
+    return {...role,remaining:true};
+  if(/^the (?:others|remaining (?:ones|coins|crowns))$/.test(amount))
+    return role.singular?null:{...role,remaining:true,singular:false};
+  if(amount==='the remaining')return null;
+  const other=/^the (?:other|remaining|last|final)(?: |$)/.test(amount);
+  const except=take&&/^all (?:but|except) (?:the )?(.+)$/.exec(amount);
+  const quantity=other?amount.replace(/^the (?:other|remaining|last|final) ?/,'').replace(/^(?:coin|crown)?$/,'one'):except?except[1]:amount;
+  const count=shareNumber(quantity,left);
+  return count?{...role,count:except?left-count:count,remaining:other}:null;
+}
+function dividedPickup(s,text,left){
+  const parts=text.replace(/[.!]+$/,'').split(/(?:[.!;,]+ (?:and |but |then )?| (?:and|then) |(?<!all) but )/);
+  if(parts.length>2)return null;
+  let take,keep;
+  for(const part of parts){
+    const role=splitRole(s,part),share=role&&bindShare(role,left);
+    if(!share||(share.take?take:keep))return null;
+    if(share.take)take=share;
+    else keep=share;
+  }
+  if(!take||!keep&&take.remaining&&(!s.flags.crownsTaken||take.count&&take.count!==left))return null;
+  const count=take.count??(keep?left-keep.count:left);
+  if(!Number.isInteger(count)||count<=0||count>left||take.singular!==null&&take.singular!==(count===1))return null;
+  const reserve=left-count;
+  if(keep&&(!reserve||keep.count&&keep.count!==reserve||keep.singular!==null&&keep.singular!==(reserve===1)))return null;
+  return count;
+}
+export function learnedWithdrawal(s,raw,id){
+  if(!['pocket_1','pocket_2','pocket_3'].includes(id)||typeof raw!=='string'||!raw||raw.length>MAX_REQUEST||
+     /[?"“”\x60]/.test(raw)||s?.flags?.ending||reservesFunds(raw))return null;
+  const left=availableCoins(s);
+  if(!left||s.memory.nextId!==s.memory.events.length+1||s.flags.crownsTaken&&!priorTransfers(s))return null;
+  const text=raw.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
+  const held=s.flags.bowlTaken;
+  const source=getSceneEntity(s,held?'inventory.clay_bowl':'valley.bowl');
+  if(!source?.visible||(held?source.owner!=='self':!source.capabilities.includes('take'))||
+     otherOwner.test(text)||!held&&personalVessel.test(text))return null;
+  // A later source cannot change what an earlier "in there" referred to.
+  const named=namedVessel.exec(text);
+  const pointer=/\b(?:in|inside|within|from|out of) (?:there|it)\b/.exec(text);
+  if(!named||pointer&&pointer.index<named.index){
+    const ref=recentMeaning(s).reference;
+    if(ref!=='valley.coins'&&(!['valley.bowl','inventory.clay_bowl'].includes(ref)||
+       !/\b(?:coins?|crowns?|inside|within|(?:in|from|out of) (?:there|it))\b/.test(text)))return null;
+  }
+  const count=dividedPickup(s,text,left);
+  return count&&s.gold+count<=9999&&id==='pocket_'+count?id:null;
 }
 
 // Keep an earlier withdrawal, the vessel and the coins it still contains

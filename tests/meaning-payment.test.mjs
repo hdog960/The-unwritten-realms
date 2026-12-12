@@ -665,6 +665,55 @@ function checkPassage(s,raw,expected=null){
     assert.equal(learnedPassage(s,raw,id),id===expected?expected:null,String(raw)+' / '+id);
 }
 
+test('a proposed debit checks the whole balance independently of the three-crown toll',()=>{
+  const paid=applyAction(bridge,'Pay the ogre three crowns').state;
+  const richer=returnFromValley('take one crown','take the bowl');
+  const before=structuredClone(bridge);
+  for(const [raw,id] of [
+    ['Give the big guy his three out of my twelve. I’ll make the crossing in my own good time.','pay_here'],
+    ['Hand the guard his three from my twelve. I’ll do the crossing later.','pay_here'],
+    ['Please give Gorren 3 of our 12 coins. We will do the crossing at our leisure.','pay_here'],
+    ['We pay the usual fee out of our balance of twelve crowns. We’ll head over the bridge when we’re ready.','pay_here'],
+    ['I pass the three crowns to him from my 12. I’ll go over later.','pay_here'],
+    ['Pay the toll out of my twelve and stay here.','pay_here'],
+    ['Give him his three out of my twelve and cross to the keep.','pay_cross'],
+    ['Give him his three out of my 12. I will make the crossing now.','pay_cross']
+  ]){
+    checkPassage(bridge,raw,id);
+    checkPassage(paid,raw);
+    checkPassage(richer,raw);
+    checkPassage(newGame(),raw);
+  }
+  assert.equal(richer.gold,13);
+  checkPassage(richer,'Give the guard his three out of my thirteen. I’ll get across in my own time.','pay_here');
+  checkPassage(richer,'Give the guard his three out of my fifteen. I’ll get across in my own time.');
+  checkPassage({...bridge,gold:fee-1},'Pay the toll from my two crowns.');
+  checkPassage({...bridge,gold:fee},'Give the guard his three from my 3 coins.','pay_here');
+  checkPassage(bridge,'Three it is, Gorren. I hand it over. I’ll do the crossing in my own time.','pay_here');
+  assert.deepEqual(bridge,before);
+});
+
+test('a named balance or a decision to travel later cannot authorize a different debit',()=>{
+  for(const raw of [
+    'Give the guard his two out of my twelve.', 'Give Gorren four crowns from my 12 coins.',
+    'Give him his three out of my eleven.', 'Give him his three out of my 12.5 crowns.',
+    'Give him his three out of my 012.', 'Give him his three out of my twelve apples.',
+    'Give him three out of my twelve.', 'Give him his three out of her twelve.',
+    'Give him your three out of my 12.', 'Give the hunter his three out of my 12.',
+    'Give him his three out of my twelve from the bowl.', 'Give him his three out of my 12 crowns plus one more.',
+    'He will give him three of my twelve coins.', 'I might pay the toll from my twelve.',
+    'I’ll pay the fee from my 12 later.', 'Do not give him his three from my twelve.',
+    '“Give the guard his three from my twelve.”', 'Give him his three out of my twelve?',
+    'Give the guard his three from my twelve if I can cross later.',
+    'Give him his three out of my twelve. He’ll do the crossing in his own time.',
+    'Give him his three out of my twelve. I’ll do it in my own time.',
+    'Give him his three out of my twelve. I’ll cross to the camp at my leisure.',
+    'Give him his three out of my twelve. I’ll cross when he agrees.',
+    'Give him his three out of my twelve. I’ll cross in my own time. Inspect the bridge.',
+    'Give him his three out of my twelve and cross now or later.'
+  ])checkPassage(bridge,raw);
+});
+
 test('a proposed toll needs an exact agreement, a delivery and the correct travel decision',()=>{
   const paid=applyAction(bridge,'Pay the ogre three crowns').state;
   const before=structuredClone(bridge);

@@ -182,3 +182,65 @@ test('named arrival must match the route and the carried instrument before eithe
   }
   assert.equal(resolveMeaning(newGame(),t,ids),null);
 });
+
+function selected(s,raw,id){
+  const task=meaningTask(s,raw);
+  assert.ok(task,raw);
+  const {request,choices}=JSON.parse(task.messages[1].content);
+  assert.equal(request,raw);
+  assert.deepEqual(Object.keys(choices),[id]);
+  const acts=task.decode({text:JSON.stringify({acts:[id]}),finishReason:'stop'});
+  assert.equal(task.decode({text:'{"acts":["unsure"]}',finishReason:'stop'}),null);
+  const r=resolveMeaning(s,raw,acts);
+  assert.ok(r,raw);
+  assert.deepEqual(loadGame(JSON.stringify(r.state)),r.state);
+  return r;
+}
+
+test('the first match is a hypothesis, even when a lower-ranked action changes money',()=>{
+  const t="Give the big fellow his three out of my twelve. I'll do the crossing in my own good time.";
+  assert.equal(rankedIntents('bridge',t)[1].id,'pay_here');
+  const r=selected(bridge,t,'pay_here');
+  assert.equal(r.state.gold,9);
+  assert.equal(r.state.scene,'bridge');
+  assert.equal(resolveMeaning(bridge,t,['pay_cross']),null);
+  assert.equal(resolveMeaning(r.state,t,['pay_here']),null);
+  assert.equal(resolveMeaning(bridge,t.replace('twelve','nine'),['pay_here']),null);
+});
+
+test('physical searches survive competing sensory hypotheses, with no automatic collection',()=>{
+  const t="Enough poking about underwater. I'm combing through the rushes now, nice and slow, to see if anything's caught in them.";
+  const s=applyAction(valley,'sound the water with my branch').state;
+  assert.equal(rankedIntents('valley',t)[2].id,'part_reeds');
+  const r=selected(s,t,'part_reeds');
+  assert.equal(r.state.flags.reedsInspected,true);
+  assert.equal(r.state.gold,s.gold);
+  assert.deepEqual(r.state.inventory,s.inventory);
+  assert.equal(resolveMeaning(s,t,['glance_reeds']),null);
+});
+
+test('a travel expense in the past can explain a present reading request',()=>{
+  const s=at('go to the bridge','pay the ogre three crowns','cross to the keep');
+  const t='Three coins to get in here, this had better be worth reading. Go over every word on that throne.';
+  const r=selected(s,t,'read_throne');
+  assert.match(r.outcome,/third moon/i);
+  assert.equal(r.state.gold,s.gold);
+  assert.equal(r.state.scene,'fortress');
+  for(const u of ['Maybe later. Go over every word on that throne.',"Don't go over every word on that throne.",
+    'Go over every word on that map.', 'Go over every word on that throne or read the map.']){
+    assert.equal(planForTurn(s,u).options.some(o=>o.validatedRequest&&o.id==='read_throne'),false,u);
+  }
+});
+
+test('calling for a reply by light requires an active signal request from the tower',()=>{
+  const s=applyAction(tower,'read the chart').state;
+  const t="Enough studying. Give whoever's on watch over at the keep a flash from up here, see if they notice.";
+  const r=selected(s,t,'light_lantern');
+  assert.equal(r.state.flags.towerSignal,true);
+  assert.match(r.outcome,/answers/i);
+  assert.equal(resolveMeaning(bridge,t,['light_lantern']),null);
+  for(const u of [t.replace('Give','Do not give'),t.replace('Give','Could I give')+'?',t.replace('from up here','with my mirror'),t.replace('see if they notice','then hide')]){
+    assert.equal(planForTurn(s,u).options.some(o=>o.validatedRequest&&o.id==='light_lantern'),false,u);
+  }
+  assert.equal(planForTurn(r.state,t).options.some(o=>o.validatedRequest),false);
+});

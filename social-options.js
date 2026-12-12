@@ -517,28 +517,56 @@ function requestedConversation(text){
   const question=text.replace(localAddress,'');
   return meeting.test(text)||beginChat.test(text)||inviteTalk.test(question)||askForSketch.test(question);
 }
+// Distinguish a guess about the host's knowledge from a tentative order.
+// A first introduction and a question about local geography can share
+// one listener. Other topics, recipients and travel goals cannot.
+const locality='(?:here|these parts|this place|these lands|(?:the|this) (?:area|region|valley|neighbou?rhood|country))';
+const wayAround='(?:her|the|my|our) way (?:a?round|about)(?: '+locality+')?';
+const geography='(?:'+locality+'|'+wayAround+'|the lay of the land|(?:the |some )?(?:local |nearby |surrounding )?'+
+  '(?:landmarks|roads|paths|trails|sights|geography|surroundings|directions)(?: (?:in|a?round) '+locality+')?|(?:some )?local (?:guidance|advice|knowledge))';
+const guideGuess=new RegExp('^(?:(?:maybe|perhaps) '+listener+' (?:knows|can explain)|'+listener+' (?:may|might|could) (?:know|explain)) '+geography+'$');
+const introduceSelf=new RegExp('^'+requestLead+'introduce (?:myself|ourselves|us)$');
+const askGeography=new RegExp('^'+requestLead+'(?:ask '+host+' (?:(?:for|about) '+geography+'|'+localSights.source+')'+
+  '|(?:ask '+host+' to |(?:can|could|would|will) you (?:please )?)(?:tell (?:me|us) about|explain|describe|point out|show (?:me|us)) '+geography+')$');
+function geographyRequest(clauses,request){
+  const opening=clauses.at(-1);
+  const addressed=opening&&(meeting.test(opening)||beginChat.test(opening));
+  const introduced=addressed||opening&&introduceSelf.test(opening);
+  if(introduced)clauses.pop();
+  if(clauses.length>1||clauses.length&&!newcomer.test(clauses[0])&&!orientationMotive.test(clauses[0])&&!guideGuess.test(clauses[0]))return false;
+  const question=request.replace(localAddress,'');
+  const directed=addressed||question!==request?question.replace(/^ask (?=(?:about|for) )/,'ask her '):question;
+  return askGeography.test(directed)||!introduced&&requestedConversation(request);
+}
+// A time limit on a present request does not order the trip. Leave
+// named destinations and independent departures in the turn.
+const parting='before (?:(?:i|we) (?:depart|leave|go|set off|set out|head out|move on|hit the road)|we part(?: ways)?|leaving|setting (?:off|out)|heading out|moving on)';
+const beforeRequest=new RegExp('^'+parting+',? ');
+const afterRequest=new RegExp(',? '+parting+'$');
+const supplySource=new RegExp(' (?:from|off(?: of)?) (?:you|'+supplyHost+'|'+host+')(?: here)?(?=$| for )');
 export function learnedRequest(s,raw,id){
   if(s?.scene!=='camp'||!['meet_mara','request_rope','rope_limit'].includes(id)||
      typeof raw!=='string'||!raw||raw.length>800)return null;
   let text=speechMarks(normalized(raw));
   if(/["\x60]/.test(text))return null; // Quotation and attribution belong to localExchange.
   if(s.flags.campMet)text=text.replace(familiarHost,'the hunter');
-  const clauses=text.replace(/[?!.]+$/,'').split(/[.!;]+ +|,? (?:and |so )(?=(?:i |we )?ask )/);
+  const clauses=text.replace(/[?!.]+$/,'').split(/[.!;]+ +|,? (?:and |and then |then |so )(?=(?:i |we )?(?:politely )?ask )/);
   let request=clauses.pop().replace(/,? please$/,'');
+  request=request.replace(beforeRequest,'').replace(afterRequest,'');
   if(clauses.length&&salutation.test(clauses[0])){
     if(id!=='meet_mara'&&!s.flags.campMet)return null; // Preserve a possible introduction plus request.
     clauses.shift();
   }
-  if(clauses.length>1)return null;
   if(id==='meet_mara'){
-    if(s.flags.campMet||!requestedConversation(request))return null;
-    if(clauses.length&&!newcomer.test(clauses[0])&&!orientationMotive.test(clauses[0]))return null;
+    if(s.flags.campMet||!geographyRequest(clauses,request))return null;
   }else{
+    if(clauses.length>1)return null;
     if(clauses.length){
       const reason=clauses[0].replace(confide,'');
       if(!plannedTrip.test(reason)&&!motive.test(reason)&&!(reason!==clauses[0]&&futureTrip.test(reason)))return null;
       request=request.replace(purposeReference,'');
     }
+    request=request.replace(supplySource,' from the hunter');
     // A second coil presupposes an earlier handover. Never turn a
     // request for a duplicate into the player's first grant.
     if(extraCoil.test(request)&&!/\ba spare\b/.test(request)){

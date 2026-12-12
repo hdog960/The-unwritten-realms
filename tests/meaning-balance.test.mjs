@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyAction,newGame,loadGame} from '../game.js';
-import {additionalCoins,directAllocation,discoveryTransfer,unboundBalance,unboundRemainder,permittedWithdrawal,containerOrder} from '../meaning-balance.js';
+import {additionalCoins,directAllocation,discoveryTransfer,unboundBalance,unboundRemainder,permittedWithdrawal,containerOrder,learnedWithdrawal} from '../meaning-balance.js';
 import {resolveMeaning} from '../meaning-runtime.js';
 import {mayInterpret,meaningTask} from '../meaning-task.js';
 
@@ -1107,4 +1107,83 @@ test('an extra count in a rejected remainder cannot be redirected to a whole pic
     assert.equal(permittedWithdrawal(s,text),null,text);
     for(const id of ['pocket_1','pocket_2','take_bowl'])assert.equal(resolveMeaning(s,text,[id]),null,text);
   }
+});
+
+test('a ranked withdrawal must agree with the source, the reserved share and the transfer',()=>{
+  const held=play(one,'Take the bowl');
+  const packed=play(seen,'Take the bowl');
+  const road=play(held,'Go to the road');
+  for(const [s,text,count] of [
+    [held,'One for luck stays in there. Tip the other one into my purse.',1],
+    [held,'Tip the other one into my wallet. One stays inside for good luck.',1],
+    [held,'Leave a coin for luck in there. I take the other.',1],
+    [packed,'One of the three stays inside my dish. The others go into my pouch.',2],
+    [packed,'Two of the three go into my wallet and the other one stays in my dish.',2],
+    [packed,'One stays inside. Tip the other two into my purse.',2],
+    [packed,'Keep one in my dish for luck. Pour the rest into my wallet.',2],
+    [packed,'Transfer all but one of the three from my bowl to my wallet.',2],
+    [packed,'Two remain in the bowl. Pocket what’s left.',1],
+    [road,'One remains in our dish. Tip the other coin into our purse.',1],
+    [one,'One sits by the reeds. Take the other coin.',1],
+    [seen,'Take two of the three coins. Leave one inside the dish.',2],
+    [seen,'Transfer all but one from that bowl to my purse.',2],
+    [seen,'Take all except two from this bowl.',1],
+    [seen,'Pocket three coins from this bowl.',3],
+    [one,'Take all but one.',1],
+    [two,'Pocket the last one.',1]
+  ]){
+    const prior=structuredClone(s);
+    const id='pocket_'+count;
+    for(const guess of ['pocket_2','pocket_1','pocket_3','take_bowl','pocket_4','pocket_0','pocket_01',null,1,[id]])
+      assert.equal(learnedWithdrawal(s,text,guess),guess===id?id:null,text+' / '+guess);
+    assert.deepEqual(s,prior);
+  }
+});
+
+test('a prediction cannot supply a missing share, stale source, mixed owner or denied action',()=>{
+  const held=play(one,'Take the bowl');
+  const packed=play(seen,'Take the bowl');
+  const text='One for luck stays in there. Tip the other one into my purse.';
+  const broken=structuredClone(held);
+  broken.memory.events.find(e=>e.changes.some(c=>c.field==='gold')).changes.find(c=>c.field==='gold').after++;
+  const missing=structuredClone(held);
+  missing.memory.events.pop();
+  const stale=play(held,'Take one crown');
+  for(const s of [null,newGame(),play(newGame(),'Go to the valley'),seen,packed,two,stale,play(stale,'Take one crown'),
+    play(held,'Go to the road'),play(held,'Inspect the water'),play(one,'Go to the road'),broken,missing,
+    {...held,gold:9999},{...held,inventory:[]},{...held,memory:null},{...held,flags:{...held.flags,ending:'sealed'}}])
+    for(const id of ['pocket_1','pocket_2','pocket_3'])assert.equal(learnedWithdrawal(s,text,id),null);
+  for(const [s,raw] of [
+    [held,'Tip the other one into my purse.'],[held,'One for luck stays in there.'],
+    [held,'One stays inside. The other stays there too.'],[held,'One stays in there. I take move the other one.'],
+    [held,'Leave the rest in there. I take the others.'],[held,'One stays inside. Transfer the other one.'],
+    [held,'One stays in there. Take the other two.'],[held,'One stays in there. Pocket both coins.'],
+    [held,'One stays in there. Tip the others into my wallet.'],[held,'One stays in there. Take the remaining rings.'],
+    [held,'One stays inside. Leave the other in the dish. Tip the other one into my purse.'],
+    [held,'One stays in there. Tip the other one into my purse if it is safe.'],
+    [held,'One stays in there. I might tip the other one into my purse.'],
+    [held,'One stays in there. She tips the other one into my purse.'],
+    [held,'I heard one stays in there. Tip the other one into my purse.'],
+    [held,'One stays in there. Do not tip the other one into my purse.'],
+    [held,'One stays in there. Tip the other one into her purse.'],
+    [held,'One stays in her dish. Tip the other one into my purse.'],
+    [held,'One stays in my pocket. Tip the other one into my purse.'],
+    [held,'One stays at the waterline. Tip the other one into my purse.'],
+    [play(held,'Inspect the water'),'One stays in there. Take the other one from my bowl.'],
+    [held,'One stays in there. Take the other from the chest.'],
+    [held,'One stays in there. Take the other from my own wallet.'],
+    [held,'One stays in there. Take the other from his bowl.'],
+    [held,'One stays in there. Keep my hands off the other one.'],
+    [held,'Hands off my money. Tip all but one into my wallet.'],
+    [held,'My hands stay clear. Take one from the bowl.'],
+    [held,'Would I have enough if I took all but one from the dish?'],
+    [held,'“One stays inside. I take the other.”'],[held,'Take one.'],
+    [held,'One stays in there. Give the other one to Mara.'],
+    [held,'Take one of the three from my bowl.'],[held,'Take all except two from my dish.'],
+    [held,'Take all but one of the three from my dish.'],[held,'Take all but one or two from my dish.'],
+    [one,'Leave one in my dish. I collect the other.'],[seen,'Two of those two go into my wallet.'],
+    [packed,'Two stays in my bowl. The other goes into my wallet.'],
+    [packed,'One of the three stays in the dish. The others goes in my purse.'],
+    [packed,'Two of the three go into my wallet. The other two stay in the bowl.']
+  ])for(const id of ['pocket_1','pocket_2','pocket_3'])assert.equal(learnedWithdrawal(s,raw,id),null,raw);
 });

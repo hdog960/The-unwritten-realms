@@ -159,6 +159,25 @@ const utterance=new RegExp(speaker.source+'(?:say|speak|declare)');
 const speaking=new RegExp('^(?:(?:and )?then,? )?(?:(?:'+utterance.source+' )?to '+witness.source+
   '|to '+witness.source+',? '+utterance.source+'|'+speaker.source+'(?:tell|address) '+witness.source+')[,:—]+ *(?=["“\'‘])');
 const attributed=new RegExp('^(?:'+utterance.source+' to |'+speaker.source+'(?:tell|address|assure) )'+witness.source+'[.!]?$');
+// Distinguish a decision to stay here from a qualification of the
+// undertaking. Only a whole, separate aside may be left out of the speech.
+const depart=/(?:leave(?: camp)?|depart|set (?:off|out)|head (?:off|out)|move on|go anywhere)/;
+const departing=/(?:leaving(?: camp)?|departing|setting (?:off|out)|heading (?:off|out)|moving on|going anywhere)/;
+const firstPerson=/(?:i(?:'m| am)|we(?:'re| are))/;
+const staying=new RegExp('^(?:(?:'+firstPerson.source+" not|we aren't|not) "+departing.source+
+  "|(?:(?:i|we) (?:won't|will not)|(?:please )?(?:do not|don't)|let's not|no (?:need|rush) to) "+depart.source+
+  "|(?:"+firstPerson.source+" staying|(?:i|we)(?:'ll| will) stay) (?:here|put|at camp)|(?:the |our |my )?(?:departure|journey|trip) can wait)"+
+  '(?: (?:just yet|yet|right now|now|for now|for the moment))?[.!]*$');
+export function pledgeSpan(raw){
+  const held=part=>staying.test(part.toLowerCase().replace(/’/g,"'").replace(/\s+/g,' ').trim());
+  for(const boundary of raw.matchAll(/(?<=[.!’”'"])\s+|[;—]\s*/g)){
+    const start=boundary.index+boundary[0].length;
+    const first=raw.slice(0,boundary.index).trimEnd(),last=raw.slice(start);
+    if(held(first))return {text:last,start};
+    if(held(last))return {text:first,start:0};
+  }
+  return {text:raw,start:0};
+}
 // A possessive oath or an emphatic appeal can decorate a commitment.
 // It supplies neither a verifiable act nor a listener. Keep requiring
 // the pledge itself in the words that follow.
@@ -252,7 +271,9 @@ export function signalAssurance(raw){
   if(typeof raw!=='string'||raw.length>MAX_REQUEST)return false;
   const parts=declarationParts(raw.trim().toLowerCase().replace(/\s+/g,' '));
   if(!parts)return false;
-  const text=playerAssurance(parts.content,parts.quoted);
+  // In a single quotation the aside is part of the spoken evidence.
+  // Narrow only the objective, leaving the original quotation intact.
+  const text=playerAssurance(parts.quoted?pledgeSpan(parts.content).text:parts.content,parts.quoted);
   const duty=responsibleFor.exec(text);
   if(duty)return /\b(?:light|signal|beacon)\b/.test(duty[1])&&signalLamp(duty[1]);
   if(!parts.explicit&&!vow.test(text)&&!assent.test(text)&&!ending.test(text)&&!accountable.test(text))return false;

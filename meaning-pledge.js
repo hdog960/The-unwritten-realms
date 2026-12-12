@@ -1,7 +1,8 @@
 // A pledge records the player's exact words. Reuse the objective parser for
 // settlement after reload, and keep any supply request separate.
-import {MAX_REQUEST,objective,pledged,relationship,signalAssurance,cordGift} from './campaign.js';
+import {MAX_REQUEST,objective,pledged,relationship,signalAssurance,pledgeSpan,cordGift} from './campaign.js';
 import {gift,stock,socialOptions,supplyOrder} from './social-options.js';
+import {inventoryDefinition} from './inventory-catalog.js';
 import {BIBLE} from './world-bible.js';
 
 const normalize=raw=>raw.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
@@ -12,15 +13,16 @@ export function localPledge(s,raw){
   if(!raw||raw.length>MAX_REQUEST||s.scene!=='camp'||s.flags.towerSignal||pledged(s,'signal')||/\x60/.test(raw))return null;
   // A directly spoken quotation and any explicit pledge tag form one
   // source. Never turn a clause inside it into a separate supply order.
-  const complete=signalAssurance(raw);
-  const match=complete||/^\s*['‘"“]/.test(raw)?null:compound.exec(raw);
-  const text=match?match[1]:raw;
-  const prefix=match?normalize(raw.slice(0,match.index)):'';
+  const span=pledgeSpan(raw);
+  const complete=signalAssurance(span.text);
+  const match=complete||/^\s*['‘"“]/.test(span.text)?null:compound.exec(span.text);
+  const text=match?match[1]:span.text;
+  const prefix=match?normalize(span.text.slice(0,match.index)):'';
   if(match&&(!prefix||/["“”]/.test(prefix)||!/\b(?:rope|coil|cord|hemp|line)\b/.test(prefix)||!gift.test(prefix)||stock.test(prefix)||unsafePrefix.test(prefix)))return null;
   if(!complete&&!handover.test(normalize(text))&&!(match&&signalAssurance(text)))return null;
   if(objective({text,audience:['mara']})!=='signal')return null;
-  const start=raw.length-text.length;
-  const speech={text,source:prefix?'s1':'s0',start,end:raw.length,kind:'promise',audience:['mara'],scene:'camp'};
+  const end=span.start+span.text.length;
+  const speech={text,source:prefix?'s1':'s0',start:end-text.length,end,kind:'promise',audience:['mara'],scene:'camp'};
   return {id:'pledge_signal',kind:'promise',speech,prefix,label:'Promise Mara to light the tower signal later',
     ops:[],audience:['mara'],answer:'Mara looks up at the tower. “Then I’ll be watching.” You gave your word to light its signal.'};
 }
@@ -74,7 +76,7 @@ const gorren=/\b(?:gorren|ogre|him|he|guard|tollkeeper|bridge keeper)\b/;
 // Merely naming possessions in the list does not ask for new supplies.
 const work=/\b(?:job|task|assignment|errand|duty|responsibility|mission|chore|work to do|something to do)\b/;
 const position=/\b(?:(?:that|the|this) )?(first|second|third|last|final|latter|former)(?: (?:bit|part|one|item|thing|point))?\b/;
-const latest=/\b(?:latest|last|most recent|newest|just (?:made|accepted|took on|agreed|signed up|promised))\b/;
+const latest=/\b(?:latest|last|most recent|newest|just (?:made|accept(?:ed)?|took on|take on|agree(?:d)?|sign(?:ed)? up|promise(?:d)?|volunteer(?:ed)?))\b/;
 const speculation=/\b(?:maybe|perhaps|hypothetical\w*|might|could i|should i|would i|would we|could we|should we|planning|possible|available|(?:new|another|next|potential|prospective) (?:job|task|errand|assignment|mission|duty|chore)|apply for|looking for|look for|sign me up|hire|wages?|earn|reward|salary|hypothetically)\b/;
 const extraAct=/(?:^|[;.,?!] |\b(?:and|also|plus|while) )(?:(?:please|now|just|i|we|i'll|we'll|let's) )*(?:get|ask|show|hand|give|lend|pass|take|walk|head|set off|leave|go|light|inspect|study|look|bring|pay|settle|finish|complete|pick|accept|request|send|read|check|verify|confirm|make sure|borrow|tell (?!me\b))\b/;
 const otherSubject=/\b(?:map|rope|branch|pouch|gear|supply|supplies|inventory|coil|cord|pack|drawing|sketch|water|altar|charm|throne|vault|sluice|chapel|bellrace|reeds?|bowl|deer|bootprints?|tracks?|hoist|brake|ravine)\b/;
@@ -172,8 +174,31 @@ const giftObject=new RegExp('('+supply.source+'|this|that|it)');
 const donated=new RegExp('^(?:(?:she|'+donor.source+') (?:'+handed.source+'|loaned (?:me|us))|(?:the|her|your) (?:loan|gift) of) '+giftObject.source+'$');
 const acquired=new RegExp('^(?:'+obtained.source+'|borrowing|receiving|(?:i was|we were) given) '+giftObject.source+'(?: from (?:her|'+donor.source+'))?$');
 const loan=/^(?:this|that|the|your|her) (?:gift|loan)$/;
-const myDuty=new RegExp('^(?:(?:what|which) (?:was|is)|remind (?:me|us) (?:of|about)) (?:my|our) (?:word|'+work.source+'|'+obligation.source+')|\\b'+
+const myDuty=new RegExp('^(?:(?:what|which) (?:was|is)|remind (?:me|us) (?:of|about)) (?:my|our) (?:(?:last|latest|most recent|newest) )?(?:word|'+work.source+'|'+obligation.source+')|\\b'+
   actor.source+'(?:'+obligation.source+'|(?:accept(?:ed)?|took on|take on|undertook|made|gave)\\b)');
+// A list of things in the pack can precede a lapse of memory. Treat it
+// as context only if every entry is a noun and the question independently
+// identifies the player's duty. No item is confirmed or acted on here.
+const listedItem=new RegExp('^'+holding.source+'$');
+const missing=/(?:something(?: else)?|one (?:more )?thing)/;
+const lapse=new RegExp("^(?:(?:but|and) )?(?:(?:there(?:'s| is) )?"+missing.source+
+  " (?:that )?(?:(?:i'm|i am|we're|we are) (?:forgetting|missing)|(?:i|we)(?:'ve| have) forgotten|(?:has )?slipped (?:my|our) mind)"+
+  "|(?:i'm|i am|we're|we are) (?:drawing a blank|(?:forgetting|missing) "+missing.source+")|(?:i|we)(?:'ve| have) forgotten "+missing.source+
+  "|(?:my|our) mind(?:'s| has) gone blank)[.!;…—]+ *");
+function dutyFocus(s,text){
+  const stop=/[.!;…—]+ */.exec(text);
+  if(!stop)return {text};
+  const list=text.slice(0,stop.index).split(/, *(?:(?:and|plus) )?| (?:and|plus) /);
+  if(list.length<2||list.length>8)return {text};
+  if(!list.every(item=>listedItem.test(item)||s.inventory.some(name=>{
+    const entry=inventoryDefinition(name);
+    return entry&&(item===name.toLowerCase()||entry.aliases.includes(item));
+  })))return {text};
+  const question=text.slice(stop.index+stop[0].length).replace(lapse,'').replace(/^(?:now|so|anyway),? /,'');
+  if(!/^(?:what|which|remind|did|have|tell me|recall)\b/.test(question)||/[.?!;] /.test(question)||
+     !myDuty.test(question)&&!remembered.test(question))return null;
+  return {text:question,focusedDuty:true};
+}
 function datedDuty(s,text){
   const thanks=gratitude.exec(text);
   const question=thanks?text.slice(thanks[0].length):text;
@@ -243,7 +268,9 @@ function includeGift(s,option,related){
 export function recallPledge(s,raw){
   if(!raw||raw.length>MAX_REQUEST||!s.memory.commitments.length)return null;
   const request=normalize(raw),related=giftQuestion(request);
-  const dated=datedDuty(s,related?related.main:request);
+  const main=dutyFocus(s,related?related.main:request);
+  if(!main)return null;
+  const dated=datedDuty(s,main.text);
   if(!dated)return null;
   const text=resolveGiver(s,dutyText(dated.text));
   if(!text||!recall.test(text)||!quest(text)||unrelated.test(text)||otherSpeaker.test(text)||speculation.test(text)||extraAct.test(text))return null;
@@ -251,7 +278,7 @@ export function recallPledge(s,raw){
   const subject=recallSubject(text);
   if(!subject)return null;
   const focus=subject.text;
-  const indirect=exchange.test(focus)||reflexiveDuty.test(focus)||!!related;
+  const indirect=exchange.test(focus)||reflexiveDuty.test(focus)||!!related||main.focusedDuty;
   if(indirect&&(!inquiry.test(text)||/\b(?:(?:their|his|her|your) (?:end|side|part|share|half)|both|every|whose|how much|how many|instead|price|cost|reward|new deal)\b/.test(focus)||otherSubject.test(focus)))return null;
   if(work.test(focus)){
     if(!/\b(?:what|which|remind|recall|remember|forgot|forget|memory|recap|refresh|my|our|accepted|agreed|signed up|took on|still|already|did i|have i)\b/.test(text))return null;
@@ -281,5 +308,5 @@ export function recallPledge(s,raw){
   const matches=socialOptions(history,[]).filter(o=>o.id.startsWith('recall_')&&
     (!signal||o.id==='recall_signal')&&(!toll||o.id==='recall_toll')&&(!subject.ordered||o.id==='recall_'+goal));
   if(matches.length!==1)return null;
-  return includeGift(s,{...matches[0],dated:!!dated.notes,anchor:task.test(focus)?task:work},related);
+  return includeGift(s,{...matches[0],dated:!!dated.notes,focusedDuty:!!main.focusedDuty,anchor:task.test(focus)?task:work},related);
 }

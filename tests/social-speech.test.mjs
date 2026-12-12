@@ -69,6 +69,54 @@ function checkRequest(s,text,expected=null){
   }
   assert.deepEqual(s,before);
 }
+test('uncertainty about local knowledge can precede a deliberate first conversation',()=>{
+  for(const text of [
+    'Perhaps the hunter knows this area. We’ll introduce ourselves and ask her about the nearby paths.',
+    'Mara may know the local roads. I greet the cook and ask for directions.',
+    'The woman might know her way around the valley. Could you point out the local landmarks?',
+    'We introduce ourselves to the woman by the fire, then ask her to describe the lay of the land.',
+    'Maybe she knows her way round here. I introduce myself and ask the cook about these parts.',
+    'Mara, will you tell me about these parts?'
+  ]){
+    checkRequest(camp,text,'meet_mara');
+    for(const s of [met,equipped,bridge])checkRequest(s,text);
+  }
+  for(const text of [
+    'Perhaps the hunter knows the area.', 'Maybe I introduce myself and ask her for directions.',
+    'Mara might know the roads. I could ask her about the local landmarks.',
+    'The hunter may know the area. I introduced myself and asked her for directions.',
+    'I heard she knows the area. I introduce myself and ask her about the roads.',
+    'I greet the cook and ask the guard for directions.', 'I introduce myself to Gorren and ask her about the roads.',
+    'I introduce myself and ask her about the local landmarks and the toll.',
+    'Maybe she knows the area. I show her my branch and ask her for directions.',
+    'I ask the hunter to point out the roads. Then I leave.', 'I ask her for directions but no map.'
+  ])checkRequest(camp,text);
+});
+
+test('a time clause can qualify a present request for a loan without authorizing a departure',()=>{
+  for(const text of [
+    'Before we set off, could we borrow a coil of hemp from the woman we just met?',
+    'May I get some rope off the hunter before we part ways?',
+    'Before leaving, could I get a coil of rope from our recent acquaintance here for the climb?',
+    'Before I go, can I get some cord off of you?',
+    'Could you please lend us a length of rope for our journey before we head out?'
+  ]){
+    checkRequest(met,text,'request_rope');
+    checkRequest(equipped,text,'rope_limit');
+    checkRequest(bridge,text);
+  }
+  checkRequest(camp,'Before I go, could I get a rope from my new acquaintance?');
+  for(const text of [
+    'Before I leave, I wonder if she could lend me a rope.',
+    'Before I go, does she have any rope?', 'Before I go, can I get some rope off the guard?',
+    'Before we part, could you hand our guide the rope?', 'If I leave, could I get rope from her?',
+    'I leave camp and ask her for rope.', 'I ask her for rope and leave.',
+    'Before we go, can you lend me some rope? We leave now.',
+    'Before I pay, could I get a length of rope?', 'Before we go, I promise to help and ask her for rope.',
+    'Before I head out, can I get some rope and a map from Mara?'
+  ])for(const s of [camp,met,equipped])checkRequest(s,text);
+});
+
 test('a ranked request accounts for the listener and the purpose without authorizing travel',()=>{
   for(const text of [
     'We explain to our acquaintance that we’ve got a rough journey ahead of us. Would the hunter lend us a coil for that?',
@@ -91,19 +139,25 @@ test('a ranked request accounts for the listener and the purpose without authori
   checkRequest(met,second);
 });
 
-test('a present handover question can follow an explanation without recording testimony',()=>{
-  const text='I tell the woman I just met that I face a tricky descent. Could she equip me with some rope for it?';
-  assert.ok(mayInterpret(met,text,applyAction(met,text)));
-  const menu=JSON.parse(meaningTask(met,text).messages[1].content);
-  assert.deepEqual(Object.keys(menu.choices),['request_rope']);
-  const r=resolveMeaning(met,text,['request_rope']);
-  assert.equal(r.resolvedAction,'request camp.mara');
-  assert.deepEqual(r.state.inventory,[...met.inventory,'Hemp rope']);
-  assert.equal(r.state.gold,met.gold);
-  assert.equal(r.state.scene,met.scene);
-  assert.deepEqual(r.state.memory.commitments,met.memory.commitments);
-  assert.deepEqual(r.state.memory.testimony,met.memory.testimony);
-  assert.deepEqual(loadGame(JSON.stringify(r.state)),r.state);
+test('a present request does not record testimony, make promises or start the journey',()=>{
+  const arrived=play(newGame(),'Go to Thornwood','Take the branch','Go to camp');
+  for(const [s,text,id,item] of [
+    [arrived,'Perhaps the hunter knows this area. We’ll introduce ourselves and ask her about the nearby paths.','meet_mara','Charcoal star map'],
+    [met,'I tell the woman I just met that I face a tricky descent. Could she equip me with some rope for it?','request_rope','Hemp rope'],
+    [met,'Before leaving, could I get a coil of rope from our recent acquaintance here for the climb?','request_rope','Hemp rope']
+  ]){
+    assert.ok(mayInterpret(s,text,applyAction(s,text)),text);
+    const menu=JSON.parse(meaningTask(s,text).messages[1].content);
+    assert.deepEqual(Object.keys(menu.choices),[id],text);
+    const r=resolveMeaning(s,text,[id]);
+    assert.equal(r?.resolvedAction,id==='meet_mara'?'talk camp.mara':'request camp.mara',text);
+    assert.deepEqual(r.state.inventory,[...s.inventory,item]);
+    assert.equal(r.state.gold,s.gold);
+    assert.equal(r.state.scene,s.scene);
+    assert.deepEqual(r.state.memory.commitments,s.memory.commitments);
+    assert.deepEqual(r.state.memory.testimony,s.memory.testimony);
+    assert.deepEqual(loadGame(JSON.stringify(r.state)),r.state);
+  }
 });
 
 test('a proposed meeting needs a first encounter and a deliberate conversation',()=>{

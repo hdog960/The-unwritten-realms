@@ -316,6 +316,83 @@ test('hearsay, past assurances, another listener and predictions do not create a
   ])assert.equal(localPledge(camp,raw),null,raw);
 });
 
+test('deferring departure keeps just the spoken assurance at its original offsets',()=>{
+  for(const [before,words,after] of [
+    ['','Tell the hunter she can rely on me to send the signal.',' I’m not leaving camp right now.'],
+    ['No need to set out yet.  ','I give Mara my word to light the lantern.',''],
+    ['We’re staying here for now. ','Let the cook know she can trust us to ignite the beacon.',''],
+    ['','I swear to light the lantern.',' We are not heading out just yet.'],
+    ['','“You have my word. I’ll send the signal.”',' Our journey can wait.'],
+    ['','“Count on me to send the signal. I’m staying here for now,” I tell Mara.','']
+  ]){
+    const raw=before+words+after;
+    const vow=localPledge(camp,raw);
+    assert.equal(vow?.speech.text,words,raw);
+    assert.equal(vow.speech.start,before.length);
+    assert.equal(vow.speech.end,before.length+words.length);
+    const result=resolveMeaning(camp,raw,['pledge_signal']);
+    assert.ok(result,raw);
+    assert.deepEqual(result.steps,[]);
+    const saved=loadGame(JSON.stringify(result.state));
+    assert.deepEqual(saved.flags,camp.flags);
+    assert.deepEqual(saved.inventory,camp.inventory);
+    assert.equal(saved.scene,'camp');
+    assert.equal(saved.memory.events.at(-1).action,raw);
+    assert.equal(saved.memory.commitments[0].text,words);
+    assert.ok(pledged(saved,'signal'));
+    assert.ok(pledged(play(saved,'Return to forest','Go to tower','Light the lantern'),'signal','fulfilled'));
+  }
+  for(const raw of [
+    'I told her she could rely on me to send the signal. I am staying here.',
+    'Let Mara know I saw the beacon shining. No need to leave yet.',
+    'Tell the cook I will light the lamp. I’m not setting off yet.',
+    'Tell her she can rely on him to light the lamp. I’m staying here.',
+    'I give Mara my word to light the lantern. I’m leaving camp right now.',
+    'I swear to light the signal. I’m not going to keep my word.',
+    'I swear to light the lantern. We are not setting off unless you lend us rope.',
+    'I swear to light the signal. I’m not leaving yet. Give me the map.',
+    'I’m staying here. I promise to light the lantern if it rains.',
+    '“We shall light the lamp. We are staying here.”'
+  ])assert.equal(localPledge(camp,raw),null,raw);
+});
+
+test('a list of possessions and a lapse of memory can introduce a specific duty question',()=>{
+  const s=play(newGame(),'Go to the valley','Inspect the reeds','Take the bowl','Return to the road',
+    'Enter the forest','Follow the smoke','Talk to Mara','I promise Mara to light the signal lantern','Ask Mara for rope');
+  for(const raw of [
+    'Cloak, rations and bowl… I’m drawing a blank. What task did I accept?',
+    'My sketch, my cord and the clay bowl. I have forgotten something else. Which job did I volunteer for?',
+    'Star map, rope... something else slipped my mind. What did I promise Mara?',
+    'A coil, a bowl and a drawing. There is one more thing we are forgetting. Which duty did we just volunteer for?',
+    'Map, rope and bowl. What was my last assignment?'
+  ]){
+    assert.equal(recallPledge(s,raw)?.focusedDuty,true,raw);
+    assert.deepEqual(Object.keys(JSON.parse(meaningTask(s,raw).messages[1].content).choices),['recall_signal'],raw);
+    const result=resolveMeaning(s,raw,['recall_signal']);
+    assert.ok(result,raw);
+    assert.match(result.outcome,/promised Mara.*signal lantern.*still stands/);
+    assert.deepEqual(result.steps,[]);
+    assert.deepEqual(result.state.flags,s.flags);
+    assert.deepEqual(result.state.memory,s.memory);
+    assert.deepEqual(result.state.inventory,s.inventory);
+    assert.equal(resolveMeaning(s,raw,['request_rope']),null);
+  }
+  const both=play(s,'Return to forest','Go to the road','Go to the bridge','I promise Gorren to pay the toll');
+  assert.equal(recallPledge(both,'Map, cord. Which errand did I just volunteer for?')?.id,'recall_toll');
+  assert.equal(recallPledge(both,'Map, cord. What was my task?'),null);
+  for(const raw of [
+    'Rations and cloak. Which errand did she volunteer for?',
+    'Map, cord... I’m forgetting something. What did the cook agree to?',
+    'Map, rope and bowl. My mind has gone blank. What else is in my pack?',
+    'Map, rope and bowl. What was the second thing?',
+    'Map, rope and bowl? What job did I agree to?',
+    'Take the bowl and the rope. Remind me what errand I accepted.',
+    'Map, rope... What was my duty? Then hand her the map.',
+    'Bowl and rope... Which task should I volunteer for?',
+    'Map, rope... I’m forgetting something. Which errand did I accept if she paid me?'
+  ])assert.equal(recallPledge(s,raw),null,raw);
+});
+
 test('a reference to one part of a list answers only the selected part',()=>{
   const s=play(camp,'Ask Mara for rope','I promise Mara to light the signal lantern');
   for(const q of [

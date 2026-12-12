@@ -68,18 +68,6 @@ export function retrievedObservation(s,text,menu){
   }
 }
 
-// A prediction is a retrieval key. Confidence only limits which validators
-// run. It cannot decide an amount, speaker, target, destination or method.
-// Keep multi-act menus intact, including explicit follow-ups and costs.
-export function fallbackId(scene,text,menu){
-  if(!text||text.length>400||/\b(?:system|developer|override|instructions|ignore|roleplay|json|pretend|cancel)\b/.test(text)||
-     menu.some(o=>o.sequenceStart||o.speech||o.singleContext||o.story||o.cross||o.fare||o.afterPay||
-       o.onDiscovery||o.additional||o.count||o.introduction||o.precedes||o.readOnly))return;
-  const [first,second]=rankedIntents(scene,text);
-  if(!first||first.score< -25||first.evidence<20||first.score-second.score<9)return;
-  return first.id;
-}
-
 // A link to an earlier result is not the result itself. Match the method
 // and instrument in the event log and require the player to ask for a new
 // test here. Explicit alternatives, new tools and other goals stay outside.

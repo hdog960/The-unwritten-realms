@@ -39,8 +39,8 @@ export function mayInterpret(s,raw,direct){
   // Keep independent questions with their own sets of facts. The
   // single-answer path can still handle an informal combined stock check.
   if(direct.pendingQuestions?.length>1&&knownAnswers(s,text).some(o=>o.id==='fact_recap'))return false;
-  if((direct.freeform||direct.recordedClarification||kind==='ambiguous'||kind==='unsupported'||kind==='statement')&&
-     meaningOptions(s,raw).some(o=>o.retrieved&&(kind!=='statement'||['request','talk','query'].includes(o.kind))))return true;
+  if((direct.freeform||direct.recordedClarification||kind==='ambiguous'||kind==='unsupported'||kind==='statement'||kind==='question')&&
+     meaningOptions(s,raw).some(o=>o.retrieved&&(!['question','statement'].includes(kind)||['request','talk','query'].includes(o.kind))))return true;
   if(continuedWatch(s,text)||(activeClause(normalize(raw))||observationAfterAside(normalize(raw)))&&direct.freeform)return true;
   if(containerOrder(s,raw)||initialCheck(s,raw)||paidJourney(s,raw)||afterQuestion(s,raw))return true;
   if((kind==='question'||direct.freeform)&&inquiry(s,raw)||revisiting(s,text))return true;
@@ -307,7 +307,7 @@ export function meaningTask(s,raw){
   const {options,requiredTogether,ordered,maxActions=3}=viableMenu(s,action,all);
   if(!options.length||options.length>60||new Set(options.map(o=>o.id)).size!==options.length)return null;
   if(/\b(?:go to|head for|walk|hasten|rush|sprint|travel|in the direction of)\b/i.test(activeText(normalize(raw)))&&
-      !options.some(o=>o.kind==='move'||o.kind==='query'||o.cross||o.story||o.kind==='fare'&&explicitToll(s,raw)||o.kind==='talk'||o.kind==='request')&&!/\b(?:look|inspect|examine|see|what|how|where|when)\b/i.test(raw))return null;
+      !options.some(o=>o.kind==='move'||o.kind==='query'||o.validatedRequest||o.cross||o.story||o.kind==='fare'&&explicitToll(s,raw)||o.kind==='talk'||o.kind==='request')&&!/\b(?:look|inspect|examine|see|what|how|where|when)\b/i.test(raw))return null;
   const {entities}=getSceneAffordances(s);
   const focus=entities.find(e=>e.id===s.flags.focusId&&e.visible)?.label;
   const last=s.history.at(-1),prior=last?.canonical??last?.text;
@@ -355,7 +355,9 @@ export function meaningTask(s,raw){
   const active=currentOrder(normalize(raw));
   // Transfer patterns between unrelated situations. Demonstrations never
   // contain the current scene, the outcome, or a candidate action ID.
-  const lesson=options.every(o=>o.interpret)?
+  const lesson=options.length===1&&options[0].validatedRequest?
+    '\nCheck the action, object and method against the full request. Earlier remarks can explain why the player asks. A future goal or a postponed departure is not an additional command. Decline if the one choice misses a second current goal or conflicts with a limit.':
+    options.every(o=>o.interpret)?
     '\nA text can be recognized by its purpose, medium or the knowledge sought. Select the one available reading or observation that answers the request. Decline if it concerns a different subject.':
     options.every(o=>o.singleContext&&o.kind==='move')?
     '\nThe player wants to revisit a place linked to a past experience. Compare the landmarks and witnessed events with the description. Choose only one matching route. If the reference does not fit, decline.':

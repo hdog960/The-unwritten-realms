@@ -146,6 +146,10 @@ function verifiedProceeds(s,found=price){
 // A purse remark can frame a subsequent payment. Check exact balances
 // against live money and comparative claims against recorded gains.
 const balances='zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen'.split(' ');
+function matchesBalance(s,quantity){
+  const total=/^\d/.test(quantity)?Number(quantity):balances.indexOf(quantity);
+  return total===s.gold;
+}
 const balanceLead=/^(.+?)[.;!,] (?:so )?(.+)$/;
 const holding=/^(?:(?:i|we)(?:(?:'ve| have) (?:now )?got| (?:now )?(?:have|got|carry|hold))|(?:my|our) (?:purse|pouch|pocket) (?:now )?(?:holds|contains|has)) (.+?)(?: in (?:my|our) (?:purse|pouch|pocket))?(?: now)?$/;
 const increased=/^(?:(?:a little|a bit(?: of)?|a few|some|slightly) )?(?:more|extra) (?:money|cash|coins|crowns|gold)$/;
@@ -156,10 +160,7 @@ function balanceOrder(s,text){
   const sum=holding.exec(parts[1])?.[1];
   if(!sum)return null;
   const exact=/^([a-z]+|\d{1,4}) (?:coins?|crowns?)$/.exec(sum);
-  if(exact){
-    const amount=/^\d/.test(exact[1])?Number(exact[1]):balances.indexOf(exact[1]);
-    return amount===s.gold?parts[2]:null;
-  }
+  if(exact)return matchesBalance(s,exact[1])?parts[2]:null;
   if(sufficient.test(sum))return s.gold>=price?parts[2]:null;
   const gain=s.flags.crownsTaken;
   return increased.test(sum)&&gain>=(sum.startsWith('a few ')?2:1)&&verifiedProceeds(s,gain)?parts[2]:null;
@@ -398,23 +399,48 @@ const agreement=new RegExp('^(?:('+addressee+')[,!] )?'+numeral+'(?: ('+coins+')
   '(?:, ('+addressee+'))?[.!;] (.+)$');
 const tenderDelivery=new RegExp('^(?:(i|we) )?(?:now |just )?(?:hand|pass|give|toss|slide) (?:it|them) (?:over|('+receiver+'))'+purse+'$');
 const hangBack=new RegExp('^hang back (?:right )?'+local+'(?: for now|'+duration+')$');
-function agreedPayment(text){
-  const terms=agreement.exec(text);
-  if(!terms)return null;
-  const [,prefix,unit,fee,suffix,instructions]=terms;
-  if(prefix&&suffix)return null;
+function agreedDelivery(terms,action){
+  const [,prefix,unit,fee,suffix]=terms;
+  if(prefix&&suffix)return false;
   const addressed=prefix||suffix;
-  if(!addressed&&!unit&&!fee)return null;
-  const clauses=instructions.split(/(?:[,;.!] (?:and then |and |but |then )?| (?:and then|and|then|but) )/);
-  if(clauses.length>2||clauses.some(part=>!part))return null;
-  const [action,next]=clauses;
+  if(!addressed&&!unit&&!fee)return false;
   // A bare imperative addressed to Gorren could ask him to surrender
   // something. Bind the payer or require a transfer to the collector.
   const delivery=tenderDelivery.exec(action);
-  if(!delivery)return null;
+  if(!delivery)return false;
   const [,payer,recipient]=delivery;
-  if(!recipient&&(!payer||!addressed&&!fee))return null;
-  if(!next||remain.test(next)||hangBack.test(next.replace(lead,'')))return 'pay_here';
+  return !!recipient||!!payer&&!!(addressed||fee);
+}
+
+// The number after "out of my" describes the whole balance. Validate
+// it before checking the separate debit with the normal transfer rules.
+// Two bare numbers need a currency unit or an identified quoted sum.
+const balanceSource=new RegExp(' (?:out of|from|of)'+personalSource+
+  '(?:balance of )?([a-z]+|[1-9]\\d{0,3})(?: (coins|crowns))?(?= |$)');
+const debitObject=new RegExp(' '+due+'(?= |$)');
+const bareDebit=new RegExp(' '+numeral+'(?= |$)');
+function balanceDebit(s,action){
+  const balance=balanceSource.exec(action);
+  if(!balance||!matchesBalance(s,balance[1])||/\byour\b/.test(action))return false;
+  const transfer=action.replace(balanceSource,' from my purse').replace(/^(?:please )?(?:(?:i|we) )?(?:now |just )?/,'');
+  if(!debitObject.test(transfer)&&!(balance[2]&&bareDebit.test(transfer)))return false;
+  return directTransfer(transfer)||payment.test(transfer);
+}
+
+// The delay applies only to a separate journey by the player. The
+// payment itself must be an unconditional present transfer.
+const deferredTrip=new RegExp("^(?:i|we)(?:'ll| will) (?:"+journey+"|do the crossing|get "+course+")"+
+  '(?: (?:to|into) '+destination+')? (?:later|another time|in (?:my|our) own (?:good |sweet )?time|at (?:my|our) leisure|'+
+  "when (?:i'm|i am|we're|we are) ready)$");
+function proposedPayment(s,text){
+  const terms=agreement.exec(text);
+  const instructions=terms?.at(-1)??text;
+  const clauses=instructions.split(/(?:[,;.!] (?:and then |and |but |then )?| (?:and then|and|then|but) )/);
+  if(clauses.length>2||clauses.some(part=>!part))return null;
+  const [action,next]=clauses;
+  const authorized=terms?agreedDelivery(terms,action):balanceDebit(s,action);
+  if(!authorized)return null;
+  if(!next||remain.test(next)||hangBack.test(next.replace(lead,''))||later.test(next)||deferredTrip.test(next))return 'pay_here';
   return crossingRoute(next)?'pay_cross':null;
 }
 export function learnedPassage(s,raw,id){
@@ -425,7 +451,7 @@ export function learnedPassage(s,raw,id){
     return route&&s.flags?.ogrePosition==='clear'&&paidJourney(s,route)?id:null;
   }
   if((id!=='pay_here'&&id!=='pay_cross')||!activeToll(s)||s.gold<price)return null;
-  return agreedPayment(text)===id?id:null;
+  return proposedPayment(s,text)===id?id:null;
 }
 
 // A spoken question can ask about the monetary alternative, or dispute

@@ -22,6 +22,11 @@ const costs=new Set(['take','talk','request','light','show','touch','probe','ski
 export const perceptual=new Set(['listen','smell','peek','look','read','search','wait']);
 
 export function covered(s,text,choices,catalog){
+  // A single-goal validator has already checked the bounded source
+  // including any deferments. Generic word-level tests can mistake a
+  // postponed journey for a second command. The learned ID alone never
+  // sets this flag. It is revalidated in the live menu before the action.
+  if(catalog.length===1&&catalog[0]?.validatedRequest)return choices.length===1&&choices[0]===catalog[0];
   if(catalog[0]?.precedes)return choices.length===2&&choices[0]===catalog[0]&&choices[1].clause!==choices[0].clause;
   if(catalog[0]?.singleContext)return choices.length===1&&choices[0].singleContext;
   if(catalog[0]?.introduction)return choices.length===1&&choices[0]===catalog[0];
