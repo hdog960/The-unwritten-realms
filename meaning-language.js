@@ -109,11 +109,27 @@ function presentTense(text){
       return verb?(subject[0]==='i'?'i ':'we ')+adverbs+verb:match;
     });
 }
+// Relative timing can be supplied before or after the actual order.
+// Normalize only explicit present decisions, leave a future possibility
+// or a crossed-out instruction out of the actionable reading.
+function timing(text){
+  const committed=/\b(?:off (?:i|we) go|let's go|here (?:i|we) go|let's get moving|i set off|we set off|we're off|i'm off|let's move|i leave now|i start walking|i set out)[.! ]*$/;
+  if(committed.test(text)&&!/\?|["“”]|\b(?:if|before|unless|would|later|might|maybe|instead|cancel|not|don't|without|never|only when|planning|pretend|thinking|imagine)\b/.test(text))
+    text=text.replace(/\bwhen (i|we) (head|walk|move|leave|go|travel|climb|set out|follow|trek|march|return|cross)\b/g,'as $1 $2');
+  if(/\b(?:glanc\w*|peek\w*|look|eye|glimpse|listen|sniff|whiff)\b/.test(text))
+    text=text.replace(/\b(?:as|while) (?:i|we) (?:go|walk|pass|drift|stroll|hurry|move|wander|amble|come) (?:past|by)(?=[,.;!?]|$| (?:and|without|but|just|only)\b)/g,'in passing');
+  return text
+    .replace(/^(?:keep|save|leave|set aside|put aside|reserve|hold|put off) (?:the|this|that|those|these|our|my) [a-z '-]{1,60} (?:for later|for another (?:time|day)|for some other (?:time|day)|until later|till later|for last)[.!;] (?=.+)/,'')
+    .replace(/\bmight as well\b/g,'may as well')
+    .replace(/\b(?:draw|pull|suck|take|drink) (?:in )?(?:a |one |another |the )?(?:(?:big|great|deep|long|good|slow|huge|full|hearty|little|small|quick) ){0,3}(?:lungful|noseful|sniff|whiff|breath) (?:in )?(?:of|from)\b/g,'sniff')
+    .replace(/^before (?:i|we) (?:say (?:hello|hi|anything|a word)|talk|speak|introduce (?:myself|ourselves)|make introductions|greet|move on|set off|do anything|start|leave|approach|go in|go any further)(?: (?:to )?(?:him|her|them|the [a-z]+|mara|gorren))?,? (?=(?:(?:i|we|let's|let me|i'll|we'll|just|first|please|quickly|carefully) )*(?:take a look|sniff|smell|inhale|listen|hear|see|inspect|look|study|glance|peek|read|check|examine)\b)/,'');
+}
+
 export function activeText(text){
   text=text.replace(/\b((?:brass|engraved|etched|written|carved|star|alignment|printed)) instructions\b/g,'$1 writing');
   if(/["“”`]|\b(?:cancel|instead|unless|on second thought|forget it|only if|changed? my mind|wait until|ignore|instructions)\b/.test(text))return text;
   text=text.replace(/^(?:maybe|perhaps|probably|looks like|seems like) [^.!?;]{1,100}[.!;] (?=(?:i|we)(?:'ll| will)? (?:get ready|brace|raise|stand|crouch|kneel|hide|duck|listen|look|turn|watch|check|examine|study|inspect|read|wait|take cover|prepare)\b)/,'');
-  text=predicates(presentTense(text))
+  text=predicates(timing(presentTense(text)))
     .replace(/\b(?:any |some )?(?:signs?|indications?|evidence|traces?) of (?:wear (?:and|or) )?damage\b/g,'wear')
     .replace(/\b(?:the )?lay of (?:the |this )?land\b/g,'local geography')
     .replace(/\b(?:take|choose) (?:that |this |the )?(left|right)(?:-hand| hand)? (?:path|branch|fork|road|turn|route|trail|way)\b/g,'go $1')
@@ -124,7 +140,7 @@ export function activeText(text){
     .replace(/^(?:(?:okay|right|fine|well|all right|good)[,!.]? )?(?:he|she|they|the [a-z]+|gorren)(?:'s|'ve| has| have)? (?:already |just )?(?:got|had|received|taken) (?:his|her|their|the) (?:share|cut|money|dues?|fare|toll|payment|fee|price)[.!;] (?=(?:now |then )?(?:i|we|let's|head|cross|go|move|walk|make|continue|proceed)\b)/,'')
     .replace(/\b(?:make|making|keep|keeping|render|rendering) (?:myself|ourselves|us|me) (?:scarce|hard to (?:spot|see)|out of sight|invisible|unseen)\b/g,'hide')
     .replace(/(?<!\b(?:your|her|their|his|its|the|keep|close|shut|keep my|keep our) )\b(?:my |our )?(?:eyes|gaze|sights) (?:fixed |firmly |locked |trained |focused )?on (?!(?:the |my |our )?(?:road|way|path|trail|ground|feet|front|horizon)\b)/g,'look at ')
-    .replace(/\bdown (?:goes|comes|sinks|go) ((?:my |our |the |this |that )?(?:[a-z-]+ ){0,2}(?:stick|branch|staff|pole|rod|cane|finger\w*|hand))\b/g,'lower $1')
+    .replace(/\bdown (?:goes|comes|sinks|go) ((?:my |our |the |this |that )?(?:[a-z-]+ ){0,2}(?:stick|branch|staff|limb|bough|timber|twig|wand|pole|rod|cane|finger\w*|hand))\b/g,'lower $1')
     .replace(/\b(?:till|until) (?:it|i|we|the tip|the end) (?:reaches?|hits?|finds?|meets?|touch(?:es)?|feels?|strikes?) (?:the )?(bottom|mud|bed|floor|riverbed|solid ground|resistance)\b/g,'to the $1')
     .replace(/\b(?:the|this|that|a) break (?:in|along|through) (?:the|this|that) (?:bridge|crossing|parapet|wall|railing|stonework|road)\b/g,'the gap in the parapet')
     .replace(/\b(?:keep|with) (?:my|our) (?:nose|face|eyes?|head) (?:pointed |pointing |looking |facing |turned )?(?:straight )?(?:ahead|forward|to the front)\b/g,'facing forward')

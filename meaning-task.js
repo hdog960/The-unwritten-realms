@@ -66,6 +66,11 @@ export function mayInterpret(s,raw,direct){
   }
   if(/\b(?:drop (?!to |down |into |myself )|on offer|in exchange|give away|let go of|i offer|pay (?:him|gorren|the|a|only)|operate|pull the lever)\b/.test(text))return false;
   if(defer.test(text)&&!(pending&&/^(?:what|how|would|do|can|which)\b/.test(text)&&!/\b(?:ignore|override|system|instructions|json|developer|instead)\b/.test(text))||/\b(?:i tell (?:him|her|them|mara|gorren|the)|i say|i said|i claim|i warn|i report|i promise|i'll pay)\b/.test(text))return false;
+  if(kind==='ambiguous'&&/^(?:(?:i|we) )?(?:sniff|smell|listen|inhale)\b/.test(text)&&
+     !/\b(?:at|toward|target|use|light|someone|him|her|them|aim|attack|throw|shoot|fire at|hit|kill|harm|hurt|blow)\b/.test(text)){
+    const senses=meaningOptions(s,raw);
+    if(senses.length&&senses.every(o=>o.sensoryOnly&&['listen','smell'].includes(o.kind)))return true;
+  }
   if(!direct.freeform&&!direct.recordedClarification&&!pending&&!request&&kind!=='conditional'&&kind!=='unsupported')return false;
   return true;
 }
@@ -75,7 +80,7 @@ export function meaningTask(s,raw){
   const {options:all,action,report}=meaningPlan(s,raw);
   const {options,requiredTogether,ordered}=viableMenu(s,action,all);
   if(!options.length||options.length>60||new Set(options.map(o=>o.id)).size!==options.length)return null;
-  if(/\b(?:go to|head for|walk|hasten|rush|sprint|travel|in the direction of)\b/i.test(raw)&&
+  if(/\b(?:go to|head for|walk|hasten|rush|sprint|travel|in the direction of)\b/i.test(activeText(normalize(raw)))&&
       !options.some(o=>o.kind==='move'||o.kind==='query'||o.cross||o.kind==='talk'||o.kind==='request')&&!/\b(?:look|inspect|examine|see|what|how|where|when)\b/i.test(raw))return null;
   const {entities}=getSceneAffordances(s);
   const focus=entities.find(e=>e.id===s.flags.focusId&&e.visible)?.label;

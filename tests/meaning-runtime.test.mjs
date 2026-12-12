@@ -904,3 +904,38 @@ test('an explicitly declined deal is separate from a fresh inspection',()=>{
   assert.equal(r.state.flags.ogre,s.flags.ogre);
   assert.equal(r.state.scene,'bridge');
 });
+
+test('a time clause only carries the object along once departure is committed',()=>{
+  const raw="The branch looks sturdy. I'll bring it with me when I walk up after those tracks. Let's go!";
+  const r=pretend(wood,raw,'take_branch','go_tower');
+  assert.ok(r.state.inventory.includes('Sturdy branch'));
+  assert.equal(r.state.scene,'tower');
+  assert.ok(!r.state.flags.towerSignal);
+  assert.equal(resolveMeaning(wood,raw,['go_tower']),null);
+  assert.equal(resolveMeaning(wood,"If I go later, I'll take the branch when I head uphill.",['take_branch','go_tower']),null);
+  assert.equal(resolveMeaning(wood,"I'll bring the branch when I head uphill.",['take_branch','go_tower']),null);
+});
+
+test('casual motion and future introductions do not displace a sensory request',()=>{
+  const glance='A quick peek at the reeds as we walk by, nothing more.';
+  const r=pretend(valley,glance,'glance_reeds');
+  assert.ok(!r.state.flags.reedsInspected);
+  assert.equal(resolveMeaning(valley,glance,['go_chapel']),null);
+  const s=arrive('Go to the forest','Go to camp');
+  const smell='Before we speak to her, we take a long breath of whatever is on the fire.';
+  const a=pretend(s,smell,'smell_camp');
+  assert.match(a.outcome,/onion/i);
+  assert.ok(!a.state.flags.hunterMap);
+  const b=pretend(s,"I take a whiff of what's bubbling away and introduce myself to the cook.",'smell_camp','meet_mara');
+  assert.ok(b.state.flags.hunterMap);
+  assert.match(b.outcome,/onion/i);
+});
+
+test('saving a rejected route for another day does not forbid pursuing a different one',()=>{
+  const s=arrive('Go to the forest','Inspect the bootprints');
+  const raw="Save that uphill route for another day. I'll follow my nose down the slope.";
+  const r=pretend(s,raw,'go_camp');
+  assert.equal(r.state.scene,'camp');
+  assert.equal(resolveMeaning(s,raw,['go_tower']),null);
+  assert.ok(!r.state.flags.hunterMap);
+});

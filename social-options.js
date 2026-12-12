@@ -148,8 +148,11 @@ export const displayIntent=words(toward,invite,directed,observerFirst,
   /hold\b[^.!?;]*\b(?:up|out|towards?|for)|let\b[^.!?;]*\b(?:see|look|peek|read|check|view|examine|inspect)/,
   /(?:put|bring|place|dangle|wave|raise)\b[^.!?;]*\b(?:in front of (?:her|him|them|mara|gorren)|(?:in|into|within) (?:her|his|their) (?:sight|view))/);
 
-// Showing a carried item already preserves custody. Strip only an explicit
-// retention clause at the end, leaving any separate acts for the caller.
+// Showing a carried item already preserves custody. Strip only explicit
+// retention clauses, leaving any separate acts for the caller.
+const ownership=/(?:(?:it(?:'s| is) |this (?:is |stays )?|it (?:remains|stays) )?(?:still )?(?:mine|ours)|(?:i|we)(?:'m|'re| am| are) (?:still )?keeping it|(?:i|we)(?:'ll| will)? keep it|nothing changes hands|no handover|just (?:for show|a look|a peek))(?:,? (?:though|of course|mind you))?(?:,? (?:contents included|(?:and )?all its contents|(?:with )?(?:the |its )?(?:contents|coins|crowns|everything) (?:intact|inside|included|and all)|and everything in it))?/;
+const beforeDisplay=new RegExp('^'+ownership.source+'[.,;!:]+ +');
+const afterDisplay=new RegExp('[.,;! —-]+?'+ownership.source+'$');
 const witnessProximity=new RegExp('\\b'+closeUp+'\\b','gi');
 const grip=/,? (?:while |still )?(?:keeping|maintaining|retaining) (?:a |my |our )?(?:tight |firm |steady |secure )?(?:grip|hold)(?: on it)?[.! ]*$/i;
 const custody=/\b(?:then|afterwards?|while|and|before) (?:i |we |i'll |we'll )?(?:(?:put|putting|tuck(?:ing)?|slip(?:ping)?|stow(?:ing)?|pack(?:ing)?|return(?:ing)?|slide|sliding|fold(?:ing)?) (?:it|that|them) (?:right |straight )?(?:back )?(?:away|(?:in|under|into|inside|to|at|against|on) (?:my|our) (?:arm|hand|side|belt|pack|bag|pouch|coat|cloak|pocket|satchel|chest|shoulder))|(?:keep(?:ing)?|hold(?:ing)?|retain(?:ing)?|hang(?:ing)?|grip(?:ping)?) (?:a (?:tight |firm )?grip on |hold (?:of|on to) |on to |onto )?(?:it|them)(?: (?:tight|firmly|close|myself|in (?:my|our) (?:hands?|grip|possession)|to myself))?)(?: again| as before)?[.! ]*$/i;
@@ -309,22 +312,29 @@ function presentationGrammar(actor,objective,subject,possessive,address){
   const owner="(?:"+actor.source+"'s|"+possessive+"|your)";
   // A vocative and an invitation may precede the gesture. Only accept
   // a complete call for attention, never an arbitrary preceding sentence.
-  const attention='(?:(?:take|have|get) '+glimpse.source+'(?: at)?|look(?: at)?|check out|feast your eyes on|get a load of|behold)';
+  const attention='(?:(?:take|have|get) '+glimpse.source+'(?: at)?|look(?: at)?|check out|check (?:this|that|it|these|those) out|feast your eyes on|get a load of|behold)';
   const cue='(?: (?:here|this|that|it|these|those)(?: one| thing| find| beauty| treasure| here)?)?';
   const call='(?:'+address+'|'+actor.source+')';
-  const addressed=new RegExp('^(?:hey |hey, )?'+call+'[,:!]+ +');
+  const vocative='(?:hey |hey, )?'+call+'[,:!]+ +';
+  const addressed=new RegExp('^'+vocative);
   const preface=new RegExp(addressed.source+'(?:(?:please )?'+attention+cue+'[.!:;,]+ +)?(?=(?:i|we)\\b)');
+  // Direct speech can call attention to a find. Parse only the invitation,
+  // require the actual gesture outside it and verify any claimed origin.
+  const discovery="(?:look(?: at)?|see|guess|check out|behold) what (?:turned up|showed up|surfaced|(?:i|we)(?:'ve| have)? (?:found|brought back|dug up|fished out|picked up|pulled out|discovered|got))";
+  const location='(?: (?:at|by|from|out of|in|among|amongst|between|near|under) (?:(?:the|that|those|these|some) )?([a-z ]{1,30}))?';
+  const invitation=new RegExp('^(?:'+vocative+')?(?:please )?(?:'+attention+cue+'|'+discovery+location+')(?:, '+call+')?[.!?,]*$');
   const look='(?:'+glimpse.source+' (?:at|of))';
   const see='(?:see|read|inspect|view|study|examine|admire|look at|check out|(?:take|get|have) '+look+')';
   const offer='(?:show '+listener+' |give '+listener+' '+look+' |let '+listener+' '+see+' |(?:invite|allow) '+listener+' to '+see+' )';
   const hold='(?:(?:hold|lift|raise|turn|tilt|angle|display|show|unfold|spread|unroll)(?: up| out)?|(?:bring|pull|draw|take|fish) out) ';
   const direction='(?:(?:to|towards?|facing|in front of) '+listener+'|'+owner+' way|in '+owner+' direction)';
-  const purpose=' (?:'+direction+'(?: for '+glimpse.source+')?|for '+owner+' (?:inspection|appraisal)|for '+listener+' to '+see+'(?: it)?|(?:so|where) '+observer+' (?:can|may) '+see+'(?: it)?)';
+  const followThrough='(?:,? (?:and |then |and then )(?:i |we )?let '+listener+' (?:'+see+' it|(?:take|have|get) '+glimpse.source+'|(?:peek|peer|look|glance) (?:inside|in|into it)))?';
+  const purpose=' (?:'+direction+'(?: for '+glimpse.source+')?'+followThrough+'|for '+owner+' (?:inspection|appraisal)|for '+listener+' to '+see+'(?: it)?|(?:so|where) '+observer+' (?:can|may) '+see+'(?: it)?)';
   const retrieve='(?:(?:fish|pull|draw|take|bring|dig|haul|get) out|unpack|produce|retrieve|hold up|lift|raise|unfold) ';
   const join='(?:,? (?:and |and then |then |to )|[.;] (?:then )?)(?:i |we )?';
   const item='([a-z ]{1,100}?)';
   const action=new RegExp('^(?:'+offer+item+'|'+hold+item+'(?: up| out)?'+purpose+'|'+retrieve+item+join+offer+'(?:it|that|this))$');
-  return {addressed,preface,action};
+  return {addressed,preface,invitation,action};
 }
 const presentations={
   camp:presentationGrammar(woman,'her','she','her','hunter|cook|miss|lady'),
@@ -342,8 +352,22 @@ const objectNames={
 };
 export function displayToWitness(s,raw){
   if(!['camp','bridge'].includes(s.scene)||!raw||raw.length>800||!displayIntent.test(raw))return null;
-  const {preface,action}=presentations[s.scene];
-  const text=normalized(raw).replace(preface,'').replace(grip,'').replace(custody,'').replace(/[.,! ]+$/,'')
+  const {preface,invitation,action}=presentations[s.scene];
+  let order=normalized(raw).replace(/[“”]/g,'"').replace(beforeDisplay,'');
+  const speech=/^(["'])([^"]{1,160}?)\1[,.!:]* +(.+)$/.exec(order);
+  let discovery;
+  if(speech){
+    const call=invitation.exec(speech[2]);
+    if(!call)return null;
+    if(call[1]){
+      discovery=findAt(s,call[1]);
+      if(!discovery||discovery.place.exec(call[1])?.[0]!==call[1])return null;
+    }
+    order=speech[3].replace(beforeDisplay,'');
+    if(!/^(?:i|we)\b/.test(order))return null;
+  }
+  const text=order.replace(preface,'').replace(/[.,! ]+$/,'').replace(afterDisplay,'')
+    .replace(grip,'').replace(custody,'').replace(/[.,! ]+$/,'')
     .replace(/[,.;! —-]+(?:(?:only|just) a (?:look|peek|glimpse)(?:,? (?:mind|please))?|nothing changes hands|no handover|without (?:giving it away|letting go|handing it over))$/,'')
     .replace(/^(?:(?:i|we)(?:'ll| will)? |let me |please )/,'');
   const match=action.exec(text);
@@ -356,8 +380,11 @@ export function displayToWitness(s,raw){
   const source=origin&&findAt(s,origin);
   if(origin&&(!source||source.place.exec(origin)?.[0]!==origin))return null;
   const generic=source&&/^(?:find|souvenir|thing|object|item)$/.test(name);
+  const container=/\b(?:contents|inside|coins|crowns|everything in it|(?:peek|peer|look|glance) (?:in|into it))\b/.test(order);
   const shown=socialOptions(s,getSceneAffordances(s).entities,raw).filter(o=>o.kind==='show'&&
+    (!container||o.id==='show_bowl')&&
     (!source||source.items.has(o.item.slice('inventory.'.length)))&&
+    (!discovery||discovery.items.has(o.item.slice('inventory.'.length)))&&
     (generic||objectNames[o.id.slice(5)]?.test(name))&&o.anchor.test(raw));
   return shown.length===1?[shown[0].id]:null;
 }

@@ -373,6 +373,11 @@ function permission(s,o,text,positive,hints){
 // Do not interpret quoted content as physical instructions.
 export function addressedDialogue(s,text){
   if(!['camp','bridge'].includes(s.scene))return null;
+  if(s.scene==='camp'&&!s.flags.hunterMap&&
+    /\b(?:introduce (?:myself|ourselves|us)|(?:make|get) (?:myself |ourselves )?(?:acquainted|introductions|to know)|strike up a conversation)\b/.test(text)&&
+    /\b(?:here|her|hunter|woman|mara|cook\w*|camp|fire|kettle|pot|lady|stranger|hostess|she)\b/.test(text)&&
+    !/["“”\x60]|\b(?:never|not|don't|won't|haven't|can't|could|should|would|might|if|maybe|unless|without|later|before|instead|want to|think|planning|off to|it seems|wish|about to|he said|ask|promise|tower|forest|hills?|downhill|leave|show|offer|give|rope|food|eat|taste|hungry|sniff|smell|listen|see|inspect|check|look|pay|sell|attack|pretend|ignore|instructions|order|throw|pull|touch|pick|take|grab|cut|swing|light|go to|head for|across the|return|read|stand|crouch|hide)\b|\?/.test(text))
+    return ['meet_mara'];
   const display=displayToWitness(s,text);
   if(display)return display;
   if(conversationOpener(s,text))return ['meet_mara'];
@@ -492,6 +497,9 @@ export function meaningOptions(s,raw){
      /\b(?:footprints?|prints?|tracks?|ground|marks?|dirt|soil|hooves?|hoof\w*|earth|mud|impressions?)\b/.test(positive)&&
      !/\b(?:turn|spin|twist|shoulder|behind|glance back|look back|also|first)\b/.test(positive))
     allowed=allowed.filter(o=>o.id==='find_tracks'||o.kind==='pose');
+  if(/\b(?:glanc\w*|peek\w*|glimpse|peep\w*|passing (?:look|glance|glimpse)|quick look)\b/.test(positive)&&allowed.some(o=>o.kind==='peek'&&o.anchor.test(positive))&&
+     !/\b(?:first|before|after|while|then|and|also|next|move|walk|go|head|follow|travel|take (?!a )|pick|search|listen|hear|sniff|smell|read|study|examine|inspect|dig|reach|touch|spread|part|push|leave|cross|pick up)\b/.test(positive))
+    allowed=allowed.filter(o=>o.kind==='peek'||o.kind==='pose');
   const by=limitedSense(text);
   if(by==='listen')allowed=allowed.filter(o=>o.kind==='listen'&&
       !(s.scene==='crossroads'&&o.id==='hear_bell'&&!/\b(?:bell|chimes?|toll|ring)\b/.test(positive)));
@@ -571,7 +579,7 @@ export function meaningOptions(s,raw){
       allowed=allowed.filter(o=>o.id==='hear_water'||o.id==='glance_reeds'||o.kind==='pose');
   }
   const usesTool=allowed.some(o=>['touch','skim','probe'].includes(o.kind));
-  if(usesTool&&followupOrder(text)&&/\b(?:water\w*|pool|river|current|flow|level|bottom|deep|depth|shallows|stream)\b/.test(text.split('?')[0])&&
+  if(usesTool&&followupOrder(text)&&/\b(?:water\w*|pool|river|current|flow|level|bottom|deep|depth|shallows|stream|flood\w*)\b/.test(text.split('?')[0])&&
      !/\b(?:and then|next|also|inspect|examine|look at|read|ask|take|pick up|listen|move|step into|enter|travel|grab)\b/.test(followupOrder(text)))
     allowed=allowed.filter(o=>['touch','probe','skim','pose'].includes(o.kind));
   if(usesTool&&deepTest.test(positive)&&allowed.some(o=>o.kind==='probe')&&
@@ -650,6 +658,7 @@ export function meaningOptions(s,raw){
 // The suffix is part of every candidate in this turn. It cannot be
 // omitted by the model, selected on its own, or answered from stale state.
 export function meaningPlan(s,raw){
+  if(/["“”]/.test(raw)&&displayToWitness(s,normalize(raw)))return {options:meaningOptions(s,raw),report:null,action:raw};
   const report=followupReport(raw);
   if(report&&knownAnswers(s,activeText(normalize(raw))).length)return {options:meaningOptions(s,raw),report:null,action:raw};
   if(report&&!followupReport(report.action)){

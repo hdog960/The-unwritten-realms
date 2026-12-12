@@ -312,6 +312,35 @@ test('a call for attention and a directed gesture show the carried object withou
     assert.ok(!socialOptions(met,getSceneAffordances(met).entities,text).some(o=>o.kind==='show'),text);
 });
 
+test('a spoken invitation can frame a display while the player keeps the find and its contents',()=>{
+  const met=play(newGame(),'Go to the valley','Inspect the reeds','Take the bowl','Go to the road',
+    'Go to Thornwood','Take the branch','Go to camp','Talk to Mara');
+  const crossing=play(met,'Return to the forest','Go to the road','Go to the bridge');
+  for(const [s,text,id] of [
+    [met,'“Take a peek, Mara!” I turn the clay dish her way and let her look inside. It stays mine, with the coins intact.','show_bowl'],
+    [met,"'See what I picked up in the forest!' I lift the staff toward the cook, then let her examine it.",'show_branch'],
+    [met,'I’m keeping it. "Hunter, have a look!" I hold up my drawing for her to examine.','show_map'],
+    [crossing,'“Guess what I found by the reeds!” I tilt my vessel toward the guard and let him peek in. Nothing changes hands.','show_bowl'],
+    [crossing,'“Check this out!” I show Gorren my staff.','show_branch']
+  ]){
+    assert.deepEqual(displayToWitness(s,text),[id],text);
+    const shown=execute(s,option(s,id));
+    assert.deepEqual(shown.inventory,s.inventory);
+    assert.equal(shown.flags.crownsTaken,s.flags.crownsTaken);
+    if(id==='show_bowl')assert.ok(shown.flags[s.scene==='camp'?'maraSawBowl':'gorrenSawBowl']);
+  }
+  for(const text of [
+    '“Take a peek, Gorren!” I tilt the bowl her way.',
+    '“Look what I found in Thornwood!” I show the cook my bowl.',
+    'I read “Take a look!” I show the cook my dish.', '“I show the cook my bowl.”',
+    '“Take the coins!” I show the cook my bowl.', '“Look!” I angle my bowl toward the cook and peer inside.',
+    '“Take a peek!” I turn my staff her way and let her look inside.',
+    '“Look!” I show the cook my bowl. I keep it and give her the crowns.',
+    '“Look!” I tilt my dish her way, then let her take it.',
+    '“Look!” I tilt my dish her way and let him inspect it.'
+  ])assert.equal(displayToWitness(met,text),null,text);
+});
+
 test('direct display requires a single supported possession and complete invitation to the present witness',()=>{
   const met=play(camp,'Talk to Mara','Ask Mara for rope');
   for(const text of [

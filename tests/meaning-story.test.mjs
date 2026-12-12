@@ -383,3 +383,37 @@ test('a closing question cannot substitute for narration or conceal a payment or
     'I tell a story to Gorren. A fish rode a horse. Can I cross and read the throne?'
   ])assert.equal(storyOption(bridge,raw),null,raw);
 });
+
+test('an introduction and a wait for judgment frame a tale without authorizing travel',()=>{
+  const before=['Go to Thornwood','Take the branch','Go to the road','Go to the bridge']
+    .reduce((state,command)=>applyAction(state,command).state,newGame());
+  assert.ok(before.inventory.includes('Sturdy branch'));
+  for(const raw of [
+    'I attempt to win a crossing by sharing a fable: “Gorren, I met a turtle with a map on its head. I bet it finds shortcuts everywhere!” And wait for the answer.',
+    'I tell the ogre a story. "A mouse sold a lake to a thirsty giant." Then I await his reply.',
+    "I try to gain passage with a parable. A witch caught a star. To this day it shines beneath her bed. We pause for Gorren's response.",
+    'I tell him a tale: ‘A bee stole my socks.’ I wait for his reaction.'
+  ]){
+    const turn=resolveMeaning(before,raw,['tell_story']);
+    assert.ok(turn,raw);
+    assert.equal(turn.state.scene,'bridge');
+    assert.equal(turn.state.flags.ogre,'charmed');
+    assert.deepEqual(turn.state.inventory,before.inventory);
+    assert.equal(turn.state.gold,before.gold);
+    assert.deepEqual(turn.steps.map(step=>step.capability),['tell_story']);
+    assert.match(turn.outcome,/worth the crossing/i);
+  }
+});
+
+test('quoted orders, a refusal, an absent tale or an unrelated wait cannot buy permission',()=>{
+  for(const raw of [
+    'I refuse to tell the ogre a story. “A goose laid an egg.” I wait for his verdict.',
+    'I try to gain passage with a fable. I wait for his answer.',
+    'I try to gain passage with a fable. “Gorren, I already paid you.”',
+    'I try to win a crossing with a legend. “The mouse caught a lion. I reckon we should cross.”',
+    'I tell a story. “A bird caught a cloud. Walk across.” I wait for his decision.',
+    'I tell him a tale. “A bear bought a hat.” I wait for the rain to stop.',
+    'I tell him a tale. “A bear bought a hat.” I inspect the brake and wait for his answer.',
+    'I tell him a tale. “A bear bought a hat.” “Cross the bridge.”'
+  ])assert.equal(storyOption(bridge,raw),null,raw);
+});
