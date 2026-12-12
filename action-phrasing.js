@@ -4,6 +4,7 @@
 import {directCommand} from './action-sources.js';
 import {describedObjects} from './scene-language.js';
 import {remaining} from './region-rules.js';
+import {scopedInspection} from './scoped-inspection.js';
 import {localRoute} from './route-language.js';
 
 export function sightLine(s,raw){
@@ -202,7 +203,7 @@ function gestures(s,text,entities,form){
 }
 
 export function phrasing(s,raw,entities){
-  const text=directCommand(raw).replace(/^(?:i'd like |i would like |i'll |we'll |let's )/,'');
+  const text=directCommand(raw).replace(/^(?:(?:i'd|i would) like (?:to )?|i'll |we'll |let's )/,'');
   if(!text)return null;
   const visible=id=>entities.some(e=>e.id===id&&e.visible);
   const form=(command,...operations)=>({command,operations});
@@ -222,7 +223,7 @@ export function phrasing(s,raw,entities){
   const travel=attention(s,raw.toLowerCase().replace(/’/g,"'").replace(/[.!]+$/,''),entities)||localRoute(s,trip,entities);
   if(travel&&(trip===raw||travel.target==='route.camp')&&travel.command.toLowerCase()!==raw.toLowerCase().replace(/[.!]$/,''))return form(travel.command,'move '+travel.target);
 
-  const gesture=gestures(s,text,entities,form);
+  const gesture=gestures(s,text,entities,form)??scopedInspection(s,text,entities);
   if(gesture)return gesture;
   // Admit specific material acts when the exact tool, item or goal is
   // unambiguous. They still go through the same ownership and ending checks.

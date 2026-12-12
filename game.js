@@ -475,6 +475,10 @@ function answerQuestion(s,t){
   if(/\b(pay|paid|payment|paying|toll|crowns?|coins?|bribe)\b/.test(t)){
    const paid=s.flags.ogre==='paid'||s.memory.events.some(event=>event.changes.some(change=>change.field==='flags.ogre'&&change.after==='paid'));
    if(paid)return 'You already paid the three-crown toll. That payment remains recorded; no further money is taken.';
+   // Price comparisons are hypothetical even when they describe a handover.
+   const offer=/^(?:if i (?:gave|offered|paid|give|offer|pay) (?:him|gorren|the ogre) (?:only |just )?(one|two|1|2|a single) (?:crowns?|coins?),? (?:would|will|could) (?:that|it) (?:get (?:me|us) (?:across|through|past)|be enough|cover (?:it|the toll)|do)|(?:would|will|could) (?:only |just )?(one|two|1|2|a single) (?:crowns?|coins?) (?:get (?:me|us) (?:across|through|past)|be enough|cover (?:it|the toll)|do))\??$/.exec(unquoted);
+   if(offer&&s.flags.ogre==='guarding')return (/^(?:two|2)$/.test(offer[1]||offer[2])?'Two crowns would leave you one short.':'One crown would leave you two short.')+
+     ' Gorren wants three crowns all at once, or a good story. All '+s.gold+' of your crowns are still in your purse.';
    const passage=s.flags.ogre==='waived'?'Gorren waived the toll and allows passage. ':s.flags.ogre==='charmed'?'Gorren accepted your story and allows passage. ':s.flags.ogre==='evaded'?'You slipped past Gorren without paying. ':'';
    const paymentPreview=s.flags.ogre==='guarding'?(s.gold>=3?
     'Paying the three-crown toll would leave you with '+(s.gold-3)+' crowns; you keep the rest. ':
@@ -1182,7 +1186,8 @@ function genericStep(s,step,justPickedUp=false,options={}){
   }
   if(step.capability==='stand'){
     s.flags.posture='standing';s.flags.coverId=null;
-    return 'You stand upright'+(cover?' and step out from '+cover.label.toLowerCase():'')+'.'+(options.departing?'':' '+context.description);
+    const rise=s.flags.combatReady?'You stand upright, guard still up':'You stand upright';
+    return rise+(cover?' and step out from '+cover.label.toLowerCase():'')+'.'+(options.departing?'':' '+context.description);
   }
   if(step.capability==='crouch'||step.capability==='lie_down'){
     s.flags.posture=step.capability==='crouch'?'crouched':'prone';

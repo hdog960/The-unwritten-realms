@@ -2,14 +2,14 @@
 
 Your Windows PC runs the language model. Your phone runs the same game and sends its selected world facts to that PC. There is no paid API or subscription. Model downloads use your internet connection; inference uses your PC's processing power and electricity. Keep the PC awake and on the same trusted private Wi-Fi as the phone.
 
-## MSI phone playtest shortcut for v0.11.1
+## MSI phone playtest shortcut for v0.11.2
 
 When upgrading from 0.9.8 or 0.9.9, first export your save in **Quest & journal**. Close the previous 8794 phone playtest window so the new launcher can reuse its port. Keep the same Safari address and browsing mode for your save. If the address changed, use **Restore save**. Leave the separate 8793 service alone.
 
 1. Use the existing MSI setup with Node.js 22+, Ollama 0.40.21 and the pinned local Qwen 3.5 9B model. Wait for any other inference or evaluation to finish. Extract the complete ZIP into its own permanent folder. Keep the previous game and its shortcut.
 2. Double-click **Play on MSI.cmd** in the top folder. It checks the local model, starts the standard Windows Ollama app if necessary and serves the game on port 8794. If Windows asks for network access, allow private networks only.
 3. On the same trusted Wi-Fi, open the printed address in Safari. Enter the current pairing code under **Narrator** and tap **Connect PC narrator**. Look for **PC narrator connected**. The older 8793 address and the browser preview have their own saves. Use **Quest & journal → Export save** there and **Restore save** here to copy one.
-4. For the next session, double-click **Unwritten Realms - Phone 0.11.1** on your Windows desktop. Keep the folder in place. If shortcut creation was blocked or the folder moved, use **Play on MSI.cmd** again. Close the playtest window to end its paired sessions. Ollama remains available.
+4. For the next session, double-click **Unwritten Realms - Phone 0.11.2** on your Windows desktop. Keep the folder in place. If shortcut creation was blocked or the folder moved, use **Play on MSI.cmd** again. Close the playtest window to end its paired sessions. Ollama remains available.
 
 The shortcut uses the game files in place. It never replaces the earlier installation, downloads a model, creates a background startup task or changes firewall rules. The private PC playtest still needs native evaluation. On a model mismatch, preserve the error and your existing installation.
 
@@ -31,7 +31,7 @@ You do not need to reinstall Node.js or Ollama, and the existing model download 
 2. In the old **The Unwritten Realms — PC host** window, press **Ctrl+C** to stop that copy.
 3. Extract the complete new development ZIP into a new folder. Keep its files together; do not launch the old shortcut.
 4. Open the new game folder, then its **pc-host** folder, and double-click **Start-PC.cmd** there. Leave Ollama running as before.
-5. Open or refresh the printed PC network address in Safari, and enter the new pairing code. The development footer identifies **v0.11.1**. This revision is awaiting native qualification. Keep the current private playtest in place.
+5. Open or refresh the printed PC network address in Safari, and enter the new pairing code. The development footer identifies **v0.11.2**. This revision is awaiting native qualification. Keep the current private playtest in place.
 
 Using the same PC address and port keeps the same browser save origin. If the network address changes, import your exported save at the new address. The public GitHub Pages shortcut is a separate game address and does not become the PC development build merely because the host is running.
 

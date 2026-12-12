@@ -319,6 +319,7 @@ export function getSceneInspection(state,target){
     case 'valley.bowl':return flags.reedsSearched?'The bowl is cracked and empty. The three crowns you already collected have not returned.':
       flags.reedsInspected?'Three old crowns lie in the cracked bowl at the waterline, within reach. Looking at them leaves them in place.':null;
     case 'valley.coins':return flags.reedsInspected&&!flags.reedsSearched?'There are three old crowns in the bowl. You can collect them; they are not yet part of your carried money.':null;
+    case 'bridge.ravine':return 'Through the gap in the parapet you can see the river breaking white against the rock far below. The deck continues across the ravine, but here there’s no wall between you and the drop.';
     case 'forest.smoke':return 'The smoke rises downhill from the hunter camp. Following the trail through the trees will take you toward its source.';
     case 'forest.pines':return 'One old pine offers a climbing route above the surrounding branches, with a view toward the nearby camp and watchtower.';
     case 'forest.branch':return flags.branchFound?null:'The fallen ash branch is straight and strong enough to gather. It remains on the ground until you pick it up.';
