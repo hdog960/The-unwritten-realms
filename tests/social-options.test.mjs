@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyAction,loadGame,newGame} from '../game.js';
 import {getSceneAffordances} from '../world-affordances.js';
-import {socialOptions,socialIntent,displayIntent,displayFocus,displayToWitness,wantsDirections,conversationOpener,repeatSupply,tollEstimate,request,gift,stock} from '../social-options.js';
+import {socialOptions,socialIntent,displayIntent,displayFocus,displayToWitness,wantsDirections,conversationOpener,supplyOrder,repeatSupply,tollEstimate,request,gift,stock} from '../social-options.js';
 
 const play=(s,...commands)=>commands.reduce((previous,command)=>loadGame(JSON.stringify(applyAction(previous,command).state)),s);
 const camp=play(newGame(),'Go to Thornwood','Go to camp');
@@ -469,4 +469,46 @@ test('repeat supply choices distinguish asking again from inspecting available s
   assert.match(retry.answer,/only coil/);
   assert.match(option(supplied,'map_status').label,/request another/i);
   assert.match(option(supplied,'ask_rope').label,/without requesting/i);
+});
+
+test('a greeting and prior interest are context for an addressed conversation',()=>{
+  for(const raw of [
+    'Good day, hunter! The stars make me curious. I start a conversation with her about the local landmarks.',
+    'Morning. Those trees have me wondering. I’ll have a word with the cook about finding my way around.',
+    'I begin a brief chat with Mara about the nearby roads.',
+    'I am lost. Ask the woman about the lay of the land.'
+  ])assert.equal(wantsDirections(raw),true,raw);
+  for(const raw of [
+    'They told me to talk to her about finding my way around.',
+    'Hi! First I leave camp. I start a conversation with her about directions.',
+    'I ask for a coil. I start a conversation with Mara about finding my way around.',
+    'The valley makes me curious. I ask the ogre for directions.',
+    'I greet the hunter. Never ask for directions.',
+    'I was wondering where the old road goes.'
+  ])assert.equal(wantsDirections(raw),false,raw);
+});
+
+test('a request to be equipped is local and cannot bypass camp supply limits',()=>{
+  const met=play(camp,'Talk to Mara'),outfitted=play(met,'Ask Mara for rope');
+  for(const raw of [
+    'Since I accepted the assignment, ask the cook to fit us out with a length of rope.',
+    'Now that we have signed up for the job, I’ll ask the hunter to supply me with some cord before we leave.',
+    'Hi Mara! Can you help us with a coil of hemp?',
+    'I’d like to borrow a rope from the cook.',
+    'Please equip me with some climbing line. We will stay put.'
+  ]){
+    assert.ok(supplyOrder(met,raw),raw);
+    assert.equal(supplyOrder(bridge,raw),false,raw);
+  }
+  const order='I ask Mara to set me up with some rope.';
+  for(const state of [camp,met,outfitted])assert.ok(supplyOrder(state,order));
+  assert.ok(option(camp,'rope_limit')&&option(met,'request_rope')&&option(outfitted,'rope_limit'));
+  for(const raw of [
+    'Does our guide have a rope?', 'I talk to Mara about rope.',
+    'I ask Mara to fit me out with a rope and a map.', 'Could you give him a rope?',
+    'She said “Give me that rope!”', 'I would ask the cook for a coil if I had the chance.',
+    'Ask the guard to lend me a coil.', 'I ask her to hand me a rope and head uphill.',
+    'I promise to light the beacon. Give me the rope.',
+    'Give me a rope. I leave the clearing.', 'Never ask Mara for a rope.'
+  ])assert.equal(supplyOrder(met,raw),false,raw);
 });

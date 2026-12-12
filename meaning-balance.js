@@ -96,6 +96,90 @@ const found=new RegExp("^(?:if|when) (?:there(?:'s| is| are)|(?:i|we) (?:see|fin
 const counted=/^(a single|a pair|a couple|a|one|two|three|four|five|six|seven|eight|nine|[1-9])(?: (of )?(?:(?:the |those |these |any )?(?:old |loose )?(coins?|crowns?)|(them|these|those|one)))?$/;
 const cardinal={'a single':1,'a pair':2,'a couple':2,a:1,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9};
 
+// In an allocation the amount for the player and the amount left behind
+// constrain each other. Neither the purse balance nor a count of possessions
+// describes how many coins to withdraw.
+const vesselName='(?:(?:little|small|old|cracked|clay|ceramic|earthenware) ){0,3}(?:bowl|vessel|dish|container|crock|cup|pot)';
+const vessel='(?:the|this|that|my|our) '+vesselName;
+const personalVessel=new RegExp('\\b(?:my|our) '+vesselName+'\\b');
+const namedVessel=new RegExp('\\b'+vessel+'\\b');
+const fromVessel=new RegExp(' (?:from|out of|inside|in|of) '+vessel+'$');
+const insideVessel=new RegExp(' in '+vessel+'$');
+const contents=new RegExp('^'+vessel+"(?:'s (?:contents|coins|crowns|money|change)| of (?:all )?(?:(?:the|its) )?(?:loose |old |remaining )?(?:coins|crowns|money|cash|change))?$");
+const toSelf=/ (?:(?:go(?:es)? )?(?:straight |right )?(?:for|to|into|in) (?:my|our|the) (?:coin |money )?(?:purse|pouch|wallet|pockets?)|for (?:me|myself|us|ourselves))$/;
+const nextVisitor=/ for (?:(?:someone|somebody|anyone) else|whoever (?:comes|passes) (?:by|next)|the next (?:lucky |passing |weary )?(?:travell?er|person|visitor|wanderer|passerby|soul|finder|adventurer))$/;
+const stays=new RegExp(' (?:(?:can |will )?(?:stay|remain|sit)s? )?(?:there|behind|in place|untouched|where (?:it is|they are)|in '+vessel+')$');
+const setAside=new RegExp('^(?:'+vessel+' (?:stays|remains) (?:put|there|here|in place|where it is)|(?:leave|leaving) '+vessel+' (?:behind|alone|untouched|there|here|where it is))$');
+const stillHeld=new RegExp('^(?:(?:keep|keeping|retain|retaining) (?:'+vessel+'|(?:my|our|both|the) (?:souvenirs|keepsakes|trinkets|belongings|possessions))|'+vessel+' (?:stays|remains) with (?:me|us))$');
+const accounting=/^(?:time for |a )?(?:quick |little |short |brief )?(?:bookkeeping|accounting|money management|inventory)(?: break| time| pause)?(?: here)?(?: (?:in|at|by) (?:the )?(?:camp|church|chapel|valley|bridge|water|road|tower|woods))?$/;
+const allCash=/^(?:all(?: of)?(?: them| that| it)?|everything|(?:the )?(?:rest|remainder|contents)|(?:what(?:'s| is) (?:inside|left))|(?:all |all of )?(?:the |that |these |those |its )?(?:remaining |loose |old )?(?:coins|crowns|cash|change|money|contents)|every (?:last )?(?:coin|crown))$/;
+function allocationCount(text,left){
+  if(allCash.test(text))return left;
+  if(/^both(?: of (?:them|those|these)|(?: remaining)? (?:coins|crowns))?$/.test(text))return left===2?2:null;
+  const exact=counted.exec(text.replace(/^all /,''));
+  if(!exact)return null;
+  const [,quantity,subset,noun,pronoun]=exact;
+  const n=cardinal[quantity]??Number(quantity);
+  if(text.startsWith('all ')&&n!==left||quantity==='a'&&!noun||pronoun&&!subset||noun&&noun.endsWith('s')!==!!(subset||n>1))return null;
+  return n;
+}
+
+function pocketAmount(part,left,split){
+  const destination=toSelf.exec(part)?.[0];
+  if(!destination&&!part.startsWith('pocket '))return null;
+  const transfer=part.replace(toSelf,'');
+  const pouring=/^(?:empty|pour|tip|dump|drain)(?: out)? /.test(transfer);
+  if(pouring&&!/^ (?:straight |right )?(?:into|in|to) /.test(destination))return null;
+  const target=transfer.replace(/^(?:(?:empty|pour|tip|dump|drain)(?: out)?|put|slip|slide|transfer|move|tuck|stash|drop|sweep|scoop|pocket|take|collect) /,'')
+    .replace(/^(?:just |only |exactly )/,'');
+  if(pouring&&contents.test(target))return left;
+  if(!split&&target===transfer&&/^ for (?:me|myself|us|ourselves)$/.test(destination))return null;
+  const amount=target.replace(fromVessel,'');
+  if(amount==='everything'&&amount===target)return null;
+  const n=allocationCount(amount,left);
+  return /^(?:empty|drain) /.test(transfer)&&n!==left?null:n;
+}
+
+export function directAllocation(s,raw){
+  if(typeof raw!=='string'||!raw||raw.length>MAX_REQUEST||/[?"“”\x60]/.test(raw))return null;
+  const f=s?.flags;
+  if(!f?.reedsInspected||!Number.isInteger(s.gold)||s.gold<0||!Number.isInteger(f.crownsTaken)||f.crownsTaken<0||
+     f.bowlTaken!==s.inventory.includes('Cracked clay bowl')||!f.bowlTaken&&s.scene!=='valley')return null;
+  const left=remaining(f),coins=getSceneEntity(s,'valley.coins');
+  if(left<1||!coins?.visible||!coins.capabilities.includes('take'))return null;
+  const text=raw.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
+  if(!f.bowlTaken&&personalVessel.test(text))return null;
+  const clauses=text.split(/\s*(?:[,.!;:—–]+|\band\b)\s*/).filter(Boolean);
+  if(accounting.test(clauses[0]))clauses.shift();
+  let creditPart=null,reserve=null,container=false;
+  for(const clause of clauses){
+    const part=clause.replace(/^(?:please |let me |let's |(?:i|we)(?:'ll| will)? )/,'').replace(/ (?:please|now)$/,'');
+    if((f.bowlTaken?stillHeld:setAside).test(part)){
+      if(container)return null;
+      container=true;
+      continue;
+    }
+    if(nextVisitor.test(part)||stays.test(part)||/^(?:leave|leaving) /.test(part)){
+      // A future passerby can find coins left on the bank. This is never
+      // a gift to another actor or a request to drop carried currency.
+      if(reserve!==null||f.bowlTaken&&!insideVessel.test(part))return null;
+      const kept=part.replace(nextVisitor,'').replace(stays,'').replace(/^(?:leave |leaving )?(?:the )?(?:other |last |final |remaining )?/,'');
+      reserve=/^(?:rest|remainder|others)$/.test(kept)?'rest':allocationCount(kept,left);
+      if(!reserve)return null;
+      continue;
+    }
+    if(creditPart!==null)return null;
+    creditPart=part;
+  }
+  if(!creditPart)return null;
+  const credit=pocketAmount(creditPart,left,reserve!==null);
+  if(!credit||credit>left||s.gold+credit>9999)return null;
+  if(reserve==='rest'&&credit===left||typeof reserve==='number'&&reserve+credit!==left)return null;
+  if(!namedVessel.test(text)&&!/\b(?:coins?|crowns?|money|cash|change)\b/.test(text)&&
+     !['valley.coins','valley.bowl','inventory.clay_bowl'].includes(recentMeaning(s).reference))return null;
+  return credit;
+}
+
 export function discoveryTransfer(s,raw){
   if(s?.scene!=='valley'||s.flags.bowlTaken||typeof raw!=='string'||raw.length>MAX_REQUEST||/[?"“”`]/.test(raw))return null;
   const text=raw.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim().replace(/[.!]+$/,'').replace(/^(?:first|please), /,'');

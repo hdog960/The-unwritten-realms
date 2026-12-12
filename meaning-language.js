@@ -26,7 +26,7 @@ export const directive=/\b(?:(?:i(?:'ll| will|'m| am)?|we(?:'ll| will|'re| are)?
 export function travelOrder(text){
   const phrase=currentOrder(text);
   if(uncertain.test(phrase)||/\b(?:which way|tell me|how to|directions|what happens|where would|where do|is it|thinking of|thinking about|consider|decide against|just looking|in my mind|my eyes|with my gaze|stay put|from here)\b/.test(phrase))return false;
-  return exploring(phrase)||landmarkChoice(phrase)||directive.test(phrase)||transport.test(phrase);
+  return choosingRoute(phrase)||exploring(phrase)||landmarkChoice(phrase)||directive.test(phrase)||transport.test(phrase);
 }
 export const standOrder=/\b(?:up (?:i|we) (?:get|go|rise|come|stand)|(?:get|climb|scramble|spring|push|haul|pull|heave|raise|bring|draw|lift) (?:myself |ourselves |us |me )?(?:back )?(?:up(?:right)?|to (?:my|our) feet)|back (?:up )?on (?:my|our) feet|unfold myself|straighten (?:my |our )?(?:knees|back|legs|spine)|unbend (?:my |our )?(?:knees|back|legs)|get back on (?:my|our) feet|full height|stop (?:crouching|kneeling)|out of (?:my|the) crouch|no more (?:crouching|squatting))\b/;
 export const watchOrder=/\b(?:wait\w*|watch\w*|stay(?:ing)? (?:still|put|quiet|hidden)|keep (?:still|watch|an eye|a lookout)|hang (?:back|around)|hold (?:still|position|my breath)|patient\w*|freeze|pause|stillness|motionless|stand by|bide|linger|sit tight|see (?:if|what|whether|who)|give .* (?:moment|minute|time)|let .* (?:appear|pass|come|show))\b/;
@@ -92,16 +92,20 @@ export function callForLight(s,text){
 // serves as context for a present observation. Do not strip conditions
 // from payment, travel, item movement or commitments.
 const apart=/(?:[.!;]\s+|,\s+(?=(?:but|and|then|i|we|just|only|no|never|not|without|leave|keep|let)\b)|\s+(?:and then|and|but|then)\s+)/;
-const later=/^(?:(?:the|that|those|these|my|this) )?[a-z' -]{1,55} (?:can wait|will have to wait|comes? later|is for later|are for later|isn't important|aren't important)[.!]?$/;
+const later=/^(?:(?:the|that|those|these|my|this) )?[a-z' -]{1,55} (?:can wait(?: (?:a (?:minute|moment|while|bit)|for now|until later))?|will have to wait|comes? later|is for later|are for later|isn't important|aren't important)[.!]?$/;
 const futurePart=/^(?:i'll|we'll|i will|we will|let's|i can|we can) (?:sort|count|decide|work out|think|deal with|worry about|figure out|come back to|consider|leave|spend|do|check|try) [^?!.]{1,80} (?:later|afterwards|another time|some other time|tomorrow|some other day)[.!]?$/;
 export function activeText(text){
   text=text.replace(/\b((?:brass|engraved|etched|written|carved|star|alignment|printed)) instructions\b/g,'$1 writing');
   if(/["“”`]|\b(?:cancel|instead|unless|on second thought|forget it|only if|changed? my mind|wait until|ignore|instructions)\b/.test(text))return text;
-  text=predicates(text).replace(/\b(?:swing|bear|veer|hang|bank|turn) (?:a )?(left|right)\b/g,'go $1');
+  text=predicates(text)
+    .replace(/\b(?:steal|sneak|snatch) (?:the |one |a )?(?:(?:quickest|briefest|quick|brief|fast|fleeting|short|tiny|momentary|furtive|cautious|sideways|passing|sidelong|surreptitious|discreet|little|hasty|backward|casual) )*(glance|peek|glimpse|look|peep)\b/g,'take a brief $1')
+    .replace(/\bstrike up (?:a |some )?(?:friendly |short |brief |casual |quick )?(?:conversation|chat|talk|discussion|word)\b/g,'start a conversation')
+    .replace(/\b(?:but |and )?let (?:me|us) (?:do the talking|handle (?:the )?(?:talking|conversation)) (?:once|when|if) (?:i|we) (?:get there|arrive|reach them)[.!]?$/,'')
+    .replace(/\b(?:swing|bear|veer|hang|bank|turn) (?:a )?(left|right)\b/g,'go $1');
   // The endpoint of a journey is not a condition on whether to set out.
   // Remove only an explicitly declined interaction after the arrival.
   if(/\b(?:head|walk|trek|follow|trace|track|climb|go|travel|move|run|advance|hike)\b/.test(text))
-    text=text.replace(/\buntil (?:i|we) (?:reach|arrive at|find|get to)\b/g,'to')
+    text=text.replace(/\b(?:until|till) (?:i|we) (?:reach|arrive at|find|get to)\b/g,'to')
       .replace(/,? (?:then |and |but )?stop short of (?:introducing (?:myself|ourselves)|(?:talking|speaking) to (?:them|her|him|anyone|the [a-z]+)|(?:entering|going) (?:in|inside))[.!]?$/,'');
   // A feeling explained in the first sentence doesn't cancel a fresh
   // imperative. Only discard an attitude, never a refused act.
@@ -239,4 +243,20 @@ export function studyingDesign(text){
     /\b(?:bowl|vessel|dish|pottery|ceramic|clay|crock|rim|find|treasure|container|cup|souvenir|its|it|thing)\b/.test(text)&&
     /\b(?:squint|examine|look|study|inspect|investigate|make out|turn|see|peer|check|scrub|clean|wipe|read|scrutin\w*)\b/.test(text)&&
     !/\b(?:chart|map|throne|plate|case|charm|not|avoid|never|don't|won't|glance|glimpse|peek|quick|leave|pay|take|grab|sell|give|pick up|travel|listen|probe|test|hand over|empty|pocket|transfer|move|let her|let him|towards?|then|also|show (?:it|her|him|mara|gorren))\b/.test(text);
+}
+
+// Separate an object of possession from the means of acquiring it. A
+// first-person decision about a keepsake can refer to a nearby object by
+// its appearance. Questions, conjecture and other destinations do not.
+export function wantsPossession(text){
+  if(travelOrder(text)||/\b(?:and|then|before|after|also|while|toward|towards|to the|crouch|hide|stand)\b/.test(text)||uncertain.test(text)||/["“”`]|\b(?:someone|anyone|you|he|she|they|his|their|your|hers?|say|tell|ask|told|want to know|offer|trade|lend|spare|for now|already|later|either|or|pay|give|two|one|coin\w*|crown\w*|money|balance|price|contents)\b/.test(text))return false;
+  return /\b(?:(?:i|we)(?:'ll| will|'m going to| am going to|'re going to| are going to) (?:just |gladly |happily )?(?:have|keep|take|claim|hang on to|hold on to|adopt|bring) (?:that|it|this|the [a-z-]+)|(?:that|this|it) (?:belongs|goes) (?:straight )?(?:to|into|in) (?:me|my|our)|(?:i'm|we're) (?:claiming|taking|keeping|bringing) (?:that|it|this))\b/.test(text)&&
+    /\b(?:keepsake|souvenir|trophy|collection|memento|luck|for myself|for me|for later|to remember|backpack|pocket|pack|satchel|pouch|bag|possessions?|my own|inventory|with me|with us|along)\b/.test(text)&&
+    !/\b(?:look|inspection|examine|listen|read|watch|time|break|minute|outside|alone|there(?!'s)|here(?!'s)|in place|as it is|hand over)\b/.test(text);
+}
+
+export function choosingRoute(text){
+  return !uncertain.test(text)&&
+    /\b(?:take|pick|choose|try|go along|go down|use|travel|walk|follow) (?:the |that |this |a |my )?(?:(?:other|middle|higher|lower|left|right|narrow|open|long|short|upper|lower|woodland|misty|steeper|quieter|steep|downhill|uphill|next|second|first|third) )*(?:trail|route|path|way|fork|road|track|passage|pass|lane|turn|exit|turning|stairs?|crossing|bridge|span|steps?)\b/.test(text)&&
+    !/\b(?:stay|stop|wait|from here|eyes?|gaze|just looking|only looking|visually|in my mind|thinking|consider|no need|later|used to|decide against|tell|ask|would|still deciding|think about)\b/.test(text);
 }

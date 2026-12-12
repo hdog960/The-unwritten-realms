@@ -22,7 +22,7 @@ const disturbance=/\b(?:crack|snap|noise|sound|racket|commotion|rustling|animal|
 const pack=/\b(?:carrying|carry|carried|packing|pack|bag|backpack|pouch|inventory|holding|belongings|possessions|gear|have (?:i|we) (?:still |already )?got|(?:do|did) (?:i|we) (?:actually |already |still )?(?:get|take|bring|pick up|receive|keep|have|hold)|with (?:me|us)|gave me|handed me|give me|hand me|mine)\b/;
 const acquired=/\b(?:received|gave|give|handed|hand|brought|took|picked up|added|new|latest|last|just)\b/;
 
-const map=/\b(?:map|drawing|sketch|charcoal|parchment|paper|diagram|(?:she|mara|hunter) (?:drew|sketched))\b/;
+const map=/\b(?:map|drawing|sketch|charcoal|parchment|paper|diagram|(?:she|mara|hunter) (?:marked?|mark|drew|sketched|drew up|mapped|charted|plotted|indicated))\b/;
 const landmarks=/\b(?:landmarks?|destinations?|places?|locations?|sites?|spots?|points?|names?|marked|depict\w*|show(?:s|n|ed)?|illustrat\w*|label\w*|drew|drawn|features?|what(?:'s| is| was) on)\b/;
 const header=/^(?:please[, ]+)?(?:(?:do|give me|make|run) )?(?:a |one )?(?:quick |little |brief |current )?(?:inventory|stock(?: ?tak(?:e|ing))?|tally|status|audit|summary|rundown|count)(?: check| report| update)?(?: for (?:me|us))?(?:,? please)?[.:!,]+ */;
 const carried=/\b(?:items?|gear|possessions?|stuff|supplies|packing|pack|backpack|belongings|inventory|clothes|cloak|rations?|provisions|branch|stick|rope|hemp|coil|cord|maps?|charcoal|jewel(?:le|e)?ry|jewels?|trinkets?|valuables?|charms?|amulet|pendant|relic|shard)\b/;

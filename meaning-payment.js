@@ -15,6 +15,11 @@ const source=' (?:from|out of) (?:my|our) (?:coin |money )?(?:purse|pouch|pocket
 const purse='(?:'+source+')?';
 const hand='(?:hand|give|send|pass|slide|toss|flip|pay)';
 const receiver='(?:to|over to|into the hands of) '+collector;
+const palm="(?:his|"+named+"'s) (?:open |outstretched |waiting )?(?:palm|hands?)";
+// Direction matters when counting. Counting coins already in someone's
+// hand is not a transfer. Counting them into that hand is.
+const deposit='(?:(?:put|drop|place|lay|set|press|slip|slide|deposit|tip|hand|pay) '+amount+purse+' (?:in|on|into|onto) '+
+  '|count(?: out)? '+amount+purse+' (?:into|onto) )'+palm;
 const payment=new RegExp('^(?:'+
   // Paying the toll names a unique recipient. Other transfers require
   // an identified collector as well as the complete currency or fee.
@@ -23,7 +28,7 @@ const payment=new RegExp('^(?:'+
   '|'+hand+' '+collector+' '+amount+purse+
   '|'+hand+' (?:over )?'+amount+purse+' '+receiver+
   '|'+hand+' (?:over )?'+amount+' '+receiver+purse+
-  '|(?:pay|put|drop|place|count) '+amount+purse+' into (?:his|gorren\'s|the ogre\'s) (?:palm|hands?)'+
+  '|'+deposit+
   ')(?: now| in (?:cash|coins|crowns)| for (?:passage|the crossing))?$');
 // Merely counting money does not spend it. Count out the named fare to
 // the collector, or count it for that collector and expressly proceed.
@@ -66,11 +71,31 @@ const funds='(?:'+amount+purse+'|(?:his |the |my |our )?'+numeral+source+')';
 const consent=new RegExp('^(?:'+subject+' can have '+funds+'|let '+collector+' have '+funds+'|'+
   '(?:my|our) '+numeral+' (?:crowns|coins) go to '+collector+')(?: now)?$');
 const agreed=new RegExp('^'+subject+' gets '+funds+'(?: now)?$');
-const remain=/^(?:but )?(?:(?:i|we)(?: will|'ll|'m|'re| am| are)? )?(?:stay(?:ing)?|remain(?:ing)?|linger(?:ing)?|hang(?:ing)? (?:around|about)|wait(?:ing)?) (?:right )?(?:here|put|(?:on|at) (?:this|the near|the west|my|our) (?:bank|side|end)|at the landing)(?: for now| for a (?:bit|moment|while)| a (?:bit|little|while)(?: longer)?| a moment longer)?(?: though)?$/;
+const local='(?:here|(?:on|at) (?:this|the near|the west|my|our) (?:bank|side|end)|at the landing)';
+const remain=new RegExp("^(?:(?:i|we)(?: will|'ll|'m|'re| am| are)? )?"+
+  '(?:stay(?:ing)?|remain(?:ing)?|linger(?:ing)?|hang(?:ing)? (?:around|about)|wait(?:ing)?) (?:right )?(?:put|'+local+')'+
+  '(?: for now| for a (?:bit|moment|while)| a (?:bit|little|while)(?: longer)?| a moment longer)?(?: though)?$');
 const lead=/^(?:please,? )?(?:(?:i|we)(?: will|'ll)? |let's )?(?:now |just |promptly |carefully )?/;
 const destination='(?:the )?(?:ashen keep|keep|fortress|castle|(?:far|other|opposite) (?:side|bank|end)|ruins)';
 const bridge='(?: (?:the |this |that )?(?:bridge|span|gap))?';
 const course='(?:across|over)'+bridge;
+// A reason for staying is safe only when it is nonspecific, local and
+// followed by a definite stay. A second instruction needs its own action.
+const unfinished=new RegExp("^(?:i|we)(?:(?:'ve| have) (?:still )?got | (?:still )?(?:have|got) )"+
+  '(?:something|a few things|one (?:more )?thing|(?:some )?(?:work|business)|unfinished business)'+
+  '(?: (?:left )?to (?:do|finish|check(?: out)?|see to|take care of))? (?:right )?'+local+',? so ');
+const trip='(?:(?:the )?crossing'+bridge+'|(?:going|walking|heading|stepping) '+course+')';
+const journey='(?:cross'+bridge+'|(?:go|walk|head|step) '+course+')';
+const delay=' (?:yet|just yet|for (?:now|later|a while|a bit|a moment)|until later|right now)';
+const later=new RegExp("^(?:(?:i|we)(?:'ll| will)? )?(?:"+
+  '(?:hold off(?: on)?|put off|delay|postpone|defer|skip|save) '+trip+'(?:'+delay+')?'+
+  "|(?:don't|do not|won't|will not) (?:"+journey+'|step (?:onto|on) the (?:bridge|span))'+delay+
+  "|(?:(?:i'm|i am|we're|we are) )?(?:not|no|without) "+trip+'(?:'+delay+')?'+
+  '|'+journey+' (?:later|another time))$');
+function staying(part){
+  const text=part.replace(/^(?:but |while )/,'').replace(unfinished,'');
+  return remain.test(text)||later.test(text);
+}
 const move='(?:walk|head|stride|step|make (?:my|our) way|go|hike|travel|move|continue|march|stroll|proceed|run|carry on|get (?:me|us)|take (?:me|us))';
 const onward=new RegExp('^(?:cross'+bridge+'|'+move+' (?:straight |right |on )?(?:'+course+'|past (?:him|gorren|the ogre)))(?: (?:to|into|towards?|for) '+destination+')?$');
 const toKeep=new RegExp('^'+move+' (?:straight |right )?(?:to|into|towards?|for) '+destination+'$');
@@ -106,11 +131,11 @@ export function explicitToll(s,raw){
   // hypothetical prices, extra operations and repeated payments fall out.
   const opening=text.replace(assent,'');
   const order=opening.replace(budget,'');
-  const clauses=order.split(/(?:[,;.!] (?:and then |and |then )?| (?:and then|and|then|but) )/);
+  const clauses=order.split(/(?:[,;.!] (?!so )(?:and then |and |then )?| (?:and then|and|then|but) | (?=without crossing\b))/);
   if(clauses.length>2||clauses.some(clause=>!clause))return null;
   const [first,second]=clauses;
   const cross=!!second&&crossing(second);
-  if(second&&!cross&&!remain.test(second))return null;
+  if(second&&!cross&&!staying(second))return null;
   const transfer=first.replace(lead,'');
   if(foundMoney.test(transfer))return verifiedProceeds(s)?{cross}:null;
   if(opening!==order)return null;

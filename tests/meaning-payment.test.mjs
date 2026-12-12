@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {newGame,applyAction,loadGame} from '../game.js';
 import {BIBLE} from '../world-bible.js';
 import {explicitToll,tollProjection} from '../meaning-payment.js';
+import {resolveMeaning} from '../meaning-runtime.js';
 
 const bridge=loadGame(applyAction(newGame(),'Go to the bridge').state);
 const fee=BIBLE.rules.toll;
@@ -24,6 +25,45 @@ test('an explicit full handover alone buys passage without moving',()=>{
     'I’ll settle the crossing toll in full!'
   ])assert.deepEqual(explicitToll(bridge,raw),{cross:false},raw);
   assert.deepEqual(bridge,before);
+});
+
+test('a completed deposit can buy passage now and explicitly defer using it',()=>{
+  for(const raw of [
+    'We count out three coins from our pocket onto the keeper’s outstretched palm. We still have work to do here, so postpone the crossing.',
+    'I press the required fee into his open hand. I’ve got unfinished business on the near side so I’ll wait here.',
+    'Please slip the fare into Gorren’s hands, but do not step onto the span just yet.',
+    'Pay the toll without crossing the bridge.',
+    'I lay the three crowns on the guard’s palm then hold off on going over.',
+    'I slide the entire fee into his palm. We’ll cross later.',
+    'I count the toll into his hand. I’m not walking across right now.'
+  ]){
+    assert.deepEqual(explicitToll(bridge,raw),{cross:false},raw);
+    const result=resolveMeaning(bridge,raw,['pay_here']);
+    assert.equal(result?.state.gold,bridge.gold-fee,raw);
+    assert.equal(result.state.scene,'bridge');
+    assert.equal(result.state.flags.ogre,'paid');
+    assert.deepEqual(result.steps.map(step=>step.capability),['pay']);
+    assert.equal(resolveMeaning(bridge,raw,['pay_cross']),null);
+  }
+  assert.deepEqual(explicitToll(bridge,'Drop the whole fee into his palm and go over the bridge.'),{cross:true});
+});
+
+test('a deferral cannot turn a count, a conditional, a discount or a second act into an authorized payment',()=>{
+  for(const raw of [
+    'Count out the coins in my hand. I will cross later.',
+    'Count three coins in the guard’s palm and stay put.',
+    'Count out the fare for him. We will postpone crossing.',
+    'I slip the discounted fee into his hand, but stay here.',
+    'Press two crowns into his palm, but hold off on crossing.',
+    'I already put three coins in his hand. I’m not crossing yet.',
+    'I would deposit the fee into his open palm. Delay crossing.',
+    'If the fare is lower, put three coins into his palm. Stay here.',
+    'Slide the fare into his hand and defer payment.',
+    'Pay the fee. I have something to do here so check the hoist.',
+    'Put the fare in his hand. I still have to inspect the bridge so stay here.',
+    'Give him the full fare. No crossing unless he gives me one crown back.',
+    'Put the fare into his hand? I’ll go across later.'
+  ])assert.equal(explicitToll(bridge,raw),null,raw);
 });
 
 test('a separately directed trip uses the new passage exactly once',()=>{

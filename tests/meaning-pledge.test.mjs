@@ -253,3 +253,25 @@ test('reports, predictions, changes of speaker and multiple turns cannot masquer
     "'You can rely on me to light the torch in the vault.'"
   ])assert.equal(localPledge(camp,raw),null,raw);
 });
+
+test('a future duty is context when the player asks about a different subject',()=>{
+  const before=structuredClone(assigned);
+  for(const raw of [
+    'I have an errand on hold. Which landmarks were on that paper?',
+    'I gave her my word earlier. Where did she point me?',
+    'The tower task comes later, but what did she draw?',
+    'I made a promise. How much money do I have?',
+    'What did she give me before I tackle that job?',
+    'What did she give me after I promised?',
+    'Which trail leads uphill? My promise is for later.',
+    'How do I find her camp? I still have a job there.',
+    'Remind me where we met. I have an obligation to her.'
+  ])assert.equal(recallPledge(assigned,raw),null,raw);
+  assert.deepEqual(assigned,before);
+  for(const raw of [
+    'I gave the hunter my word. What was it again?',
+    'I have an errand. Have I completed it?',
+    'What task did I agree to before I leave this camp?',
+    'The trip can wait. Remind me what I promised her.'
+  ])assert.equal(recallPledge(assigned,raw)?.id,'recall_signal',raw);
+});

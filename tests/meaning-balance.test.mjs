@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyAction,newGame,loadGame} from '../game.js';
-import {additionalCoins,discoveryTransfer} from '../meaning-balance.js';
+import {additionalCoins,directAllocation,discoveryTransfer} from '../meaning-balance.js';
 import {resolveMeaning} from '../meaning-runtime.js';
 
 const play=(s,...steps)=>steps.reduce((s,t)=>loadGame(JSON.stringify(applyAction(s,t).state)),s);
@@ -126,4 +126,68 @@ test('a requested subtotal is a constraint on a further withdrawal',()=>{
   assert.equal(additionalCoins(one,'Make it two in my wallet. Fish out one more, please.'),1);
   assert.equal(additionalCoins(one,'Make it three in my wallet. Fish out one more, please.'),null);
   assert.equal(additionalCoins(two,'Bring it to a pair in my pocket. Pocket another.'),null);
+});
+
+test('an allocation binds the purse separately from the amount left on site',()=>{
+  const before=structuredClone(seen);
+  for(const [text,count] of [
+    ['A pair into my wallet. The other one stays in the dish.',2],
+    ['One for the next visitor and two for me.',2],
+    ['Leave two behind, one for my pocket.',1],
+    ['One crown goes straight into my purse, the rest for whoever passes by.',1],
+    ['The bowl stays where it is. 2 for my coin pouch, 1 for someone else.',2],
+    ['I pocket one of them. The remaining two stay there.',1],
+    ['I transfer all three crowns to my wallet.',3],
+  ])assert.equal(directAllocation(seen,text),count,text);
+  assert.equal(directAllocation(one,'Leave one behind, one for the pouch.'),1);
+  assert.equal(directAllocation(one,'Both crowns in my pocket.'),2);
+  assert.deepEqual(seen,before);
+});
+
+test('emptying a vessel uses its current contents and leaves other assets intact',()=>{
+  const carried=play(seen,'Take the bowl','Go to the chapel','Take the silver moon charm');
+  const partly=play(one,'Take the bowl','Go to the road');
+  for(const [s,text,count] of [
+    [seen,'Tip the cracked clay bowl into my purse, leaving the dish there.',3],
+    [carried,'Quick inventory pause. Pour the contents of my vessel into my pocket. I retain both keepsakes.',3],
+    [partly,"I empty my bowl of all its change into my wallet. Keep the bowl.",2],
+    [partly,"I put one coin in my purse. The other one stays in my bowl.",1],
+    [away,"I dump my container's contents into my money pouch.",1],
+  ])assert.equal(directAllocation(s,text),count,text);
+  const raw='Bookkeeping time. I drain my crock of its old crowns into my wallet. My bowl stays with me.';
+  const before=structuredClone(carried);
+  const result=resolveMeaning(carried,raw,['pocket_3']);
+  assert.deepEqual(before,carried);
+  assert.deepEqual(result.state.inventory,carried.inventory);
+  assert.equal(result.state.gold,carried.gold+3);
+  assert.equal(result.state.flags.crownsTaken,3);
+  assert.equal(result.state.flags.bowlStudied,false);
+  assert.equal(result.steps.length,1);
+  for(const wrong of ['pocket_1','pocket_2','study_bowl'])assert.equal(resolveMeaning(carried,raw,[wrong]),null);
+  assert.equal(directAllocation(result.state,raw),null);
+});
+
+test('allocation rejects hidden or inaccessible sources, inconsistent shares and capped balances',()=>{
+  const text='Pour the bowl into my wallet.';
+  for(const s of [newGame(),play(newGame(),'Go to the valley'),play(seen,'Go to the road'),
+    play(two,'Take one crown'),{...seen,gold:9997},{...away,inventory:[]}])
+    assert.equal(directAllocation(s,text),null);
+  assert.equal(directAllocation(play(seen,'Inspect the water'),'Two for me, one for the next traveller.'),null);
+  assert.equal(directAllocation(seen,'I empty my dish into my purse.'),null);
+  assert.equal(directAllocation(one,'Three into my wallet.'),null);
+  assert.equal(directAllocation(away,'One in my pocket, the rest for the next traveller.'),null);
+  assert.equal(directAllocation(seen,'Both for my purse.'),null);
+  for(const raw of [
+    'Two for my purse, two for the next person.', 'One in the coin pouch. Leave one there.',
+    'All two coins in my pocket.', 'Two for me, two for me.', 'Three into my purse, leave the remainder.',
+    'One for my wallet, one for someone else, one stays in the bowl.',
+    'A few for my pocket.', 'One or two go into my purse.', 'Maybe one in my wallet.',
+    'The pair go into my purse if nobody sees me.', 'Would I put two in my purse?',
+    'A coin for each of us.', 'I put a crown into his purse.', 'One for me and two for Mara.',
+    'One in my wallet. I pay the guard two crowns.', 'The toll costs two. One for the purse.',
+    'Two for the crossing. One for me.', 'I quote “Two for my purse.”', "I won't pocket two coins.",
+    'Inspect the dish and pour the coins into my purse.', 'Empty the dish into my purse and grab it.',
+    'Take the container to my pouch.', 'Put the bowl in my pocket.', 'Tip my purse into the bowl.',
+    'Two from the chest into my purse.', 'One for the wallet, then run for the bridge.'
+  ])assert.equal(directAllocation(seen,raw),null,raw);
 });

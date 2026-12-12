@@ -4,14 +4,14 @@ import {localPledge,recallPledge} from './meaning-pledge.js';
 export {localPledge};
 import {perceptionMenu,observingArrival} from './meaning-perception.js';
 import {explicitToll,tollProjection} from './meaning-payment.js';
-import {additionalCoins,discoveryTransfer} from './meaning-balance.js';
-import {studyingDesign,exploring,fieldTest,limitedSense,watchFromCover,followupReport,activeText,pickupScope,manualTest,handInWater,takeCover,currentOrder,travelOrder,directive,transport,standOrder,watchOrder,deepTest,priceQuestion,cashAndCross,followupOrder,landmarkChoice,callForLight,rod} from './meaning-language.js';
+import {directAllocation,additionalCoins,discoveryTransfer} from './meaning-balance.js';
+import {wantsPossession,studyingDesign,exploring,fieldTest,limitedSense,watchFromCover,followupReport,activeText,pickupScope,manualTest,handInWater,takeCover,currentOrder,travelOrder,directive,transport,standOrder,watchOrder,deepTest,priceQuestion,cashAndCross,followupOrder,landmarkChoice,callForLight,rod} from './meaning-language.js';
 import {knownAnswers,memoryMenu} from './meaning-facts.js';
 import {storyOption} from './meaning-story.js';
 import {memoryHints} from './meaning-memory.js';
 import {senseOptions} from './sense-options.js';
 import {itemOptions} from './item-options.js';
-import {displayToWitness,conversationOpener,repeatSupply,tollEstimate,wantsDirections,socialOptions,displayFocus,socialIntent,displayIntent,gift,stock,request} from './social-options.js';
+import {supplyOrder,displayToWitness,conversationOpener,repeatSupply,tollEstimate,wantsDirections,socialOptions,displayFocus,socialIntent,displayIntent,gift,stock,request} from './social-options.js';
 import {getSceneAffordances} from './world-affordances.js';
 import {createSourceClauses,sourceClauseContent} from './action-sources.js';
 import {BIBLE,routeStatus} from './world-bible.js';
@@ -365,6 +365,7 @@ export function addressedDialogue(s,text){
   const display=displayToWitness(s,text);
   if(display)return display;
   if(conversationOpener(s,text))return ['meet_mara'];
+  if(supplyOrder(s,text))return ['request_rope','rope_limit'];
   const again=repeatSupply(s,text);
   if(again)return [again];
   if(s.scene==='bridge'&&(tollProjection(s,text)||tollEstimate(text)))return ['ask_toll'];
@@ -402,7 +403,7 @@ export function meaningOptions(s,raw){
     cross:payment.cross,label:'Pay the full current toll to Gorren now'+(payment.cross?', then cross to the keep':', stay on this side')}];
   const tale=storyOption(s,raw);
   if(tale)return [tale];
-  const more=additionalCoins(s,raw);
+  const more=directAllocation(s,raw)||additionalCoins(s,raw);
   if(more)return itemOptions(s,entities,raw).filter(o=>o.count===more).map(o=>({...o,additional:true}));
   const recollection=recallPledge(s,raw);
   if(recollection)return [recollection];
@@ -428,6 +429,13 @@ export function meaningOptions(s,raw){
     label:'Pay the full toll to Gorren now, then cross into the keep'}];
   const choices=[...localOptions(s,entities,text),...senseOptions(s,entities),...itemOptions(s,entities,raw,hints),...socialOptions(s,entities,raw)];
   let allowed=choices.filter(o=>(!conflict||o.kind!=='move')&&permission(s,o,text,positive,hints));
+  // Offer every visible, unowned object for a clear indirect pickup
+  // in this scene. Leave the subject to the interpreter. A currency
+  // transfer or a concealed object never enters this expanded menu.
+  if(wantsPossession(text)){
+    const candidates=choices.filter(o=>o.kind==='take'&&!o.count&&o.ops.length===1);
+    if(candidates.length&&candidates.some(o=>o.anchor.test(positive)))return candidates;
+  }
   // A named endpoint has priority over a demonstrative. The
   // demonstrative can refer to an item being carried on the journey.
   const named=allowed.filter(o=>o.kind==='move'&&roads[o.id.slice(3)][1].test(positive));
@@ -547,7 +555,11 @@ export function meaningOptions(s,raw){
     allowed=allowed.filter(o=>o.kind==='light'||o.kind==='pose');
   // Suppress general fallbacks when a more specific option already
   // expresses that intent. Leave alternatives open for multi-part turns.
-  if(allowed.some(o=>o.id==='age_tracks'))allowed=allowed.filter(o=>o.id!=='study_tracks');
+  if(allowed.some(o=>o.id==='age_tracks')){
+    const inspect=/\b(?:check|look|examine|study|inspect|scrutinize|see|determine|read|work out|figure out|find out|make out)\b/.test(positive)&&
+      /\b(?:prints?|tracks?|boots?|marks?|signs?|impressions?|shoe\w*)\b/.test(positive);
+    allowed=allowed.filter(o=>o.id!=='study_tracks'&&(!inspect||o.id!=='way_tower'));
+  }
   if(allowed.some(o=>o.kind==='move')&&!text.includes('?')&&
      !/\b(?:which way|wonder|find out|tell me|would|want to know|directions?)\b/.test(text))
     allowed=allowed.filter(o=>!o.id.startsWith('way_'));

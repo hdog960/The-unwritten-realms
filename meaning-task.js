@@ -1,7 +1,7 @@
 import {viableMenu} from './meaning-constraints.js';
 import {observingArrival} from './meaning-perception.js';
 import {explicitToll} from './meaning-payment.js';
-import {discoveryTransfer,additionalCoins} from './meaning-balance.js';
+import {directAllocation,discoveryTransfer,additionalCoins} from './meaning-balance.js';
 import {watchFromCover,manualTest,activeText,probeOrder,currentOrder,priceQuestion,followupOrder} from './meaning-language.js';
 import {recallPledge} from './meaning-pledge.js';
 import {knownAnswers,memoryMenu} from './meaning-facts.js';
@@ -28,7 +28,7 @@ export function mayInterpret(s,raw,direct){
   // Keep independent questions with their own sets of facts. The
   // single-answer path can still handle an informal combined stock check.
   if(direct.pendingQuestions?.length>1&&knownAnswers(s,text).some(o=>o.id==='fact_recap'))return false;
-  if(observingArrival(s,text)||watchFromCover(s,text)||additionalCoins(s,raw)||discoveryTransfer(s,raw)||explicitToll(s,raw))return true;
+  if(observingArrival(s,text)||watchFromCover(s,text)||directAllocation(s,raw)||additionalCoins(s,raw)||discoveryTransfer(s,raw)||explicitToll(s,raw))return true;
   if(priceQuestion(s,text)||recallPledge(s,raw)||localPledge(s,raw)||settleHere(s,raw)||knownAnswers(s,text).length)return true;
   if(storyOption(s,raw)||addressedDialogue(s,text))return true;
   if(kind==='question'&&!(direct.pendingQuestions?.length>1)&&memoryMenu(s,text).length)return true;

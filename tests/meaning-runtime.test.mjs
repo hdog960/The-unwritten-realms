@@ -758,3 +758,33 @@ test('linked actions remain eligible when neither one could fulfill the order by
   assert.equal(resolveMeaning(s,raw,['stand']),null);
   assert.equal(resolveMeaning(s,raw,['go_forest']),null);
 });
+
+test('a trace can supply directions while a pickup stays separate',()=>{
+  const raw='I bag the fallen branch, then see which way the tracks point.';
+  const r=pretend(wood,raw,'take_branch','age_tracks');
+  assert.equal(r.state.scene,'forest');
+  assert.ok(r.state.inventory.includes('Sturdy branch'));
+  assert.match(r.outcome,/Bootprints climb toward the watchtower/);
+  assert.equal(resolveMeaning(wood,raw,['take_branch','way_tower']),null);
+});
+
+test('a possessive decision can refer back to an object without swallowing travel',()=>{
+  const input="That silver thing looks lovely. I'll keep it as a memento.";
+  const held=pretend(shrine,input,'take_charm');
+  assert.ok(held.state.flags.chapelRelic);
+  assert.equal(resolveMeaning(shrine,"Should I keep the silver thing as a memento?",['take_charm']),null);
+  const trip=pretend(wood,"That branch looks good. I'll bring it along and head toward the smoke.",'take_branch','go_camp');
+  assert.equal(trip.state.scene,'camp');
+  assert.ok(trip.state.inventory.includes('Sturdy branch'));
+});
+
+test('movement along an explicit fork and the purpose of the walk remain linked',()=>{
+  const s=arrive('Hide','Look behind me');
+  const r=pretend(s,'Get upright and take this left path into the mist.','stand','go_valley');
+  assert.equal(r.state.scene,'valley');
+  assert.equal(r.state.flags.posture,'standing');
+  assert.ok(!r.state.flags.reedsInspected);
+  const walk=pretend(wood,'Follow that smoky smell till I reach the cook.','go_camp');
+  assert.equal(walk.state.scene,'camp');
+  assert.ok(!walk.state.flags.hunterMap);
+});

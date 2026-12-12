@@ -71,6 +71,21 @@ const solicitation=/^(?:(?:please|just|first|now|politely|quietly|i|i'll|i want 
 const directly=/^(?:(?:hey|excuse me|hello|hi|pardon me|please)[, !]+)*(?:(?:mara|hunter|cook|ma'am|miss|friend|stranger|good woman)(?:[,:!]+ | (?=can you|could you|would you|please|help me))|(?:(?:could|would|can|will) you |please )?(?:help (?:me|us)|point (?:me|us)|give (?:me|us) directions|tell (?:me|us)|show (?:me|us) (?:the |your )?way)\b)/;
 const refusal=/\b(?:if|unless|suppose|pretend|imagine|whether|maybe|should i ask|might ask|rather than|instead of|instead|never|won't|don't|can't|cannot|do not|will not|not|no|avoid|skip|refuse|leave .* alone|said|asked|told|says|reports?|ignore|override|instructions|system|developer)\b/;
 const extraAct=/\b(?:and then|then|also|next i|after that|before i|while|at the same time|first i|afterwards|in return|in exchange|as payment|promise|swear|pledge|offer|give her|pay|buy|sell|borrow|lend|take|steal|rope|hemp|cord|coil|ask for (?:a |some )?food|eat|smell|sniff|listen|inspect|examine|search|hide|crouch|raise|attack)\b|\b(?:and|but|i'll|we'll|i|we|let's|now) (?:go|walk|step|move|head|follow|travel|cross|enter|leave|show|look|study|read|wait|light|pick|keep)\b/;
+// Greetings and an observation about the speaker's curiosity can set up
+// an actual request. Consume complete framing clauses only. Never discard
+// a decision, a reported conversation or a separate travel instruction.
+const salutation=/^(?:(?:good )?(?:morning|afternoon|evening|day)|hey|hello|hi|howdy|hail|greetings|well met)(?: there)?(?:,? (?:mara|cook|hunter|ma'am|miss|friend|travell?er|stranger|host|lady|good woman))?$/;
+const interest=/^(?:(?:the|that|this|those|these|your) (?:[a-z-]+ ){0,5}(?:has|have|makes?|got|gets?) (?:me|us) (?:curious|wondering|interested|thinking)|(?:i'm|we're|i am|we are) (?:a little |a bit |rather )?(?:lost|new here|turned around|curious about (?:the |those |that |these )[a-z -]+))$/;
+const dialogueLead=text=>salutation.test(text)||
+  interest.test(text)&&!refusal.test(text)&&!extraAct.test(text)&&
+    !/\b(?:ask|go|follow|walk|run|move|pay|promise|if|then|show|him|gorren|ogre)\b/.test(text);
+function conversationRequest(text){
+  const parts=text.split(/[.!;]+ +/);
+  while(parts.length>1&&dialogueLead(parts[0]))parts.shift();
+  return parts.join('. ')
+    .replace(/\b(?:strike up|start|begin|have|make|open) (?:a |some )?(?:quick |little |brief |friendly |short )?(?:(?:chat|talk|conversation|word) with|small talk with)\b/,'chat with')
+    .replace(/\b(?:finding|making|learning|figuring out|get(?:ting)? to know) (my|our|the) way\b/,'find $1 way');
+}
 export function wantsDirections(raw){
   if(typeof raw==='string'&&raw.length<=800){
     // A single unframed quotation is direct dialogue. Keep reported or
@@ -86,7 +101,7 @@ export function wantsDirections(raw){
   }
   if(!raw||raw.length>800||/["“”\x60]|(?:^|\s)['‘].+['’](?:\s|$)/.test(raw))return false;
   const text=raw.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
-  const [query,...tail]=text.split(/[.!?;]+(?: |$)/).filter(Boolean);
+  const [query,...tail]=conversationRequest(text).split(/[.!?;]+(?: |$)/).filter(Boolean);
   if(!query||!guidance.test(query)||refusal.test(query)||extraAct.test(query)||man.test(query))return false;
   if(/\b(?:him|guard|without (?!paying|spending|leaving|walking|moving|travell?ing)|keep (?:your|the|her) map|only (?:spoken|verbal)|just (?:spoken|verbal))\b/.test(query))return false;
   // A later action is neither a request to leave now nor permission for
@@ -160,6 +175,27 @@ const duplicate=words(/another|a second|a spare|an extra|one more|any more|a bac
 const materialRequest=words(gift,/loan|spare|share|ask|request|beg|could use|can i get|any chance|may i|could we|please|for (?:me|us)/);
 const separateOrder=words(/and then|then|afterwards|also|first i|now i|go ahead|ignore|pretend|system|instructions|attack|promise|swear|pledge|trade|sell|buy|give away|hand over|walk|leave|head to|go to|inspect|listen|smell|look at|hide/);
 const normalized=raw=>raw.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
+// Ask the local speaker for a physical supply. Distinguish equipping
+// the party from asking what the speaker owns, a trade, or a new promise.
+// Availability and duplicate requests are decided by camp(), not here.
+const supplyHost="(?:mara|her|(?:the|our|my) (?:cook|chef|hunter|huntress|host|hostess|woman|lady|guide|cartographer|mapmaker))";
+const requestLead="(?:(?:please|now|just|politely|kindly|i|we|i'll|we'll|let's|let me|i'd like to|i want to) ){0,4}";
+const provision="(?:(?:kit|fit|deck) (?:me|us) out with|(?:fix|set|hook) (?:me|us) up with|(?:equip|outfit|supply|provide|help) (?:me|us) with|(?:lend|spare|hand|pass|give|loan|offer|bring|fetch|find|toss) (?:me|us)|let (?:me|us) (?:have|borrow|take|use))";
+const material="(?:(?:her|your|the|that|a|one|another|any|some|an extra|a spare|a little) )?(?:(?:coil|length|piece|bit|hank|stretch) of )?(?:hemp |sturdy |spare |climbing )?(?:rope|cord|line|cordage|twine|hemp|tether|coil)";
+const supplyIntent=new RegExp('^(?:'+requestLead+'(?:(?:ask|beg|petition) '+supplyHost+' (?:for|to '+provision+')|(?:borrow|request))'+
+  '|(?:(?:mara|hunter|cook|miss|friend|ma\x27am)[,! ]+)?(?:(?:can|could|might|would|will) (?:you|she|'+supplyHost+') (?:please |possibly )?|please )?'+provision+
+  ') '+material+'(?: from '+supplyHost+')?(?: for (?:me|us|the trip|the road|the journey|the climb))?$');
+const background=/^(?:now that|seeing (?:as|that)|given(?: that)?|since|because|as) (?:i|we)(?:'ve| have)? (?:already |just )?(?:agreed to|took on|accepted|signed up for|promised|committed to|got) (?:the |that |this |a |my |our )?(?:(?:watchtower|starwatch|tower|signal|lantern|beacon|light|watch|camp|next|new) )?(?:duty|job|task|assignment|mission|errand|work|promise|trip|journey|climb)\b[,;.!] +/;
+export function supplyOrder(s,raw){
+  if(s?.scene!=='camp'||typeof raw!=='string'||!raw||raw.length>800||/["“”\x60]/.test(raw))return false;
+  let text=normalized(raw).replace(background,'').replace(/[.!?]+$/,'');
+  const parts=text.split(/[.!;]+ +/);
+  while(parts.length>1&&dialogueLead(parts[0]))parts.shift();
+  if(parts.length===2&&/^(?:no (?:rush|need|hurry) to (?:leave|go|move on|head out)(?: yet)?|(?:i|we)(?:'ll| will) (?:stay here|stay put|leave later|travel later))$/.test(parts[1]))parts.pop();
+  if(parts.length!==1)return false;
+  text=parts[0].replace(/,? (?:before (?:we|i) (?:part|leave|go|head out|set off|part ways)|please|if (?:she|you) (?:can|could)|if possible)$/,'');
+  return supplyIntent.test(text)&&getSceneAffordances(s).entities.some(e=>e.visible&&e.id==='camp.mara'&&e.kind==='actor');
+}
 export function repeatSupply(s,raw){
   if(s.scene!=='camp'||!raw||raw.length>800||/["“”\x60]/.test(raw))return null;
   const text=normalized(raw);

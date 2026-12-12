@@ -46,6 +46,26 @@ const speculation=/\b(?:maybe|perhaps|hypothetical\w*|might|could i|should i|wou
 const extraAct=/(?:^|[;.,?!] |\b(?:and|also|plus|while) )(?:(?:please|now|just|i|we|i'll|we'll|let's) )*(?:get|ask|show|hand|give|lend|pass|take|walk|head|set off|leave|go|light|inspect|study|look|bring|pay|settle|finish|complete|pick|accept|request|send|read|check|borrow|tell (?!me\b))\b/;
 const otherSubject=/\b(?:map|rope|branch|pouch|gear|supply|supplies|inventory|coil|cord|pack|drawing|sketch|water|altar|charm|throne|vault|sluice|chapel|bellrace|reeds?|bowl|deer|bootprints?|tracks?|hoist|brake|ravine)\b/;
 const quest=part=>work.test(part)||task.test(part);
+// Match the subject of the actual question. A pledge in a preamble or
+// timing clause does not make a question about another topic a duty check.
+const inquiry=/\b(?:what|which|who|when|where|why|how|remind|recap|refresh|tell me|can you recall|do you remember|did (?:i|we|she|he)|have (?:i|we)|was i|were we|am i|are we)\b|\?/;
+const postponement=/\b(?:can wait|will (?:have to )?wait|for later|comes? later|on hold|put off|postpone|set aside|leave aside|forget about|never mind|aside for now|not (?:right )?now|another time|put .+ on (?:hold|ice))\b/;
+const backReference=/\b(?:(?:which|what) (?:one|was (?:it|that)|is (?:it|that)|exactly|again)|what's (?:it|that)|(?:kept|fulfilled|made good on|done|completed|finished|remember|forgot|recall) (?:it|that)|(?:remind (?:me|us)|refresh (?:my|our) memory) (?:of|about) (?:it|that|this))\b/;
+function asksAboutDuty(text){
+  const parts=text.split(/(?:[.!;:—]+\s*|(?<=\?)\s+|,\s+(?=(?:but |so |now )?(?:what|which|where|when|who|how|why|did|remind|tell me)\b))/).filter(Boolean);
+  let mentioned=false;
+  for(const part of parts){
+    const clause=part.replace(/\b(?:before|after|while|once) (?:i|we) (?:promised?|pledged?|agreed?|gave|do|carry out|fulfill?|keep|finish|tackle|complete|honou?r|get to|deal with)\b.*$/,'');
+    const duty=quest(clause);
+    if(duty&&postponement.test(clause))return false;
+    if(!duty&&inquiry.test(clause)&&!/^remind (?:me|us)$/.test(clause)){
+      if(!mentioned||(!backReference.test(clause)&&!position.test(clause)))return false;
+      if(otherSubject.test(clause))return false;
+    }
+    mentioned||=duty;
+  }
+  return mentioned;
+}
 function recallSubject(text){
   const ordinal=position.exec(text);
   if(!ordinal)return {text,ordered:latest.test(text)};
@@ -64,6 +84,7 @@ export function recallPledge(s,raw){
   if(!raw||raw.length>MAX_REQUEST||!s.memory.commitments.length)return null;
   const text=normalize(raw);
   if(!recall.test(text)||!quest(text)||unrelated.test(text)||otherSpeaker.test(text)||speculation.test(text)||extraAct.test(text))return null;
+  if(!asksAboutDuty(text))return null;
   const subject=recallSubject(text);
   if(!subject)return null;
   const focus=subject.text;
