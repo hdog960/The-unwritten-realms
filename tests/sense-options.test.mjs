@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyAction,loadGame,newGame} from '../game.js';
 import {getSceneAffordances} from '../world-affordances.js';
-import {senseOptions} from '../sense-options.js';
+import {observationDetail,senseOptions} from '../sense-options.js';
 
 const options=s=>senseOptions(s,getSceneAffordances(s).entities);
 const play=(s,...actions)=>actions.reduce((before,text)=>loadGame(JSON.stringify(applyAction(before,text).state)),s);
@@ -40,6 +40,11 @@ test('every sensory choice resolves against visible objects and preserves resour
       assert.deepEqual(r.steps.map(x=>x.capability+' '+(x.resolvedTarget||x.target)),row.ops,key);
       assert.equal(r.steps.length,1);
       assert.notEqual(r.steps[0].succeeded,false,key);
+      const saved=structuredClone(r.state);
+      const detail=observationDetail(s,r.state,row);
+      assert.equal(typeof detail,'string',key);
+      if(!['look','wait'].includes(row.kind))assert.equal(detail,'',key);
+      assert.deepEqual(r.state,saved,key);
       assert.deepEqual(loadGame(JSON.stringify(r.state)),r.state,key);
       for(const field of ['scene','hp','gold','inventory'])assert.deepEqual(r.state[field],s[field],key);
       for(const field of ['posture','coverId','combatReady','towerSignal','sluiceOpen','ogre','bridgeSlab','crownsTaken','ending'])
@@ -47,6 +52,50 @@ test('every sensory choice resolves against visible objects and preserves resour
     }
     assert.deepEqual(s,old);
   }
+});
+
+test('only the witnessed departure adds prints to a view of the road',()=>{
+  for(const id of ['look_back','wait_watch']){
+    const hidden=play(road,'Hide','Listen behind me');
+    const seen=run(hidden,id).state;
+    const choice=select(hidden,id);
+    assert.match(observationDetail(hidden,seen,choice),/split hoofprints/i);
+    assert.equal(observationDetail(hidden,hidden,choice),'');
+    assert.equal(observationDetail(hidden,seen,select(hidden,'hear_snap')),'');
+    assert.equal(observationDetail(seen,run(seen,id).state,choice),'');
+    assert.equal(observationDetail(seen,run(seen,'find_tracks').state,select(seen,'find_tracks')),'');
+  }
+});
+
+test('a close look identifies the stew only while a serving remains',()=>{
+  const empty=play(camp,'Talk to Mara','Eat the stew');
+  const pot=select(camp,'view_pot');
+  const inspected=run(camp,'view_pot').state;
+  const finished=run(empty,'view_pot').state;
+  assert.match(observationDetail(camp,inspected,pot),/thick.*fried onions/i);
+  assert.match(observationDetail(empty,finished,pot),/empty.*cooling/i);
+  assert.equal(observationDetail(camp,finished,pot),'');
+  assert.equal(observationDetail(camp,inspected,select(camp,'view_fire')),'');
+  assert.equal(observationDetail(camp,run(camp,'view_fire').state,pot),'');
+  assert.equal(observationDetail(road,inspected,pot),'');
+});
+
+test('surface details stop short of hidden contents, readings and soundings',()=>{
+  for(const [s,id,visible,hidden] of [
+    [valley,'view_water',/foam.*chapel/i,/bowl|crowns|gravel|depth/i],
+    [tower,'view_chart',/gears/i,/silver ring|moonlight|alignment/i],
+    [vault,'view_pool',/ripples/i,/bottom|depth|ledge|alignment/i]
+  ]){
+    const after=run(s,id).state;
+    const choice=select(s,id);
+    const detail=observationDetail(s,after,choice);
+    assert.match(detail,visible);
+    assert.doesNotMatch(detail,hidden);
+    assert.equal(observationDetail(s,after,{...choice,kind:'peek'}),'');
+  }
+  const sealed=play(vault,'Read the inscriptions','Seal the moon beacon');
+  assert.equal(sealed.flags.ending,'sealed');
+  assert.equal(observationDetail(sealed,run(sealed,'view_pool').state,select(sealed,'view_pool')),'');
 });
 
 test('unknown contents stay off the menu, and methods reveal different amounts',()=>{

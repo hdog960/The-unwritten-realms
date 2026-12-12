@@ -2,13 +2,20 @@
 // intents, while replies and executable commands stay on the game side.
 import {answerConversation} from './conversation.js';
 import {objective,pledged,relationship} from './campaign.js';
+import {BIBLE} from './world-bible.js';
 
 const rope=/\b(?:rope|cord(?:age)?|coil|line|hemp|twine|tether|length|lashings?)\b/i;
 const map=/\b(?:maps?|copy|chart|sketch|drawing|charcoal|parchment|directions|route|paper|draw|drawn|landmarks?)\b/i;
 const hunter=/\b(?:mara|hunt(?:er|ress)|woman|lady|stranger|her|she|you|chat|talk|speak|conversation|introduce|introductions|company|acquaintance|meet|hello|greet|hail|hi|name)\b/i;
 const tower=/\b(?:signal|starwatch|tower|watchtower|keep|fortress|reply|answer|light(?:s|ing)?|lantern|flame|fire|flare|beacon|watch(?:ing)?|gaze|wait(?:ing)?|hill|higher|uphill|flash|saw|see)\b/i;
 const ogre=/\b(?:gorren|ogre|tollkeeper|guard|keeper|giant|fellow|him|you|greet|hail|hello|talk|speak|chat|hey|hi)\b/i;
-const toll=/\b(?:toll|payments?|pay(?:ing)?|price|charge|cost|give|ask(?:ing)?|want(?:s)?|fee|coins?|gold|crowns?|money|purse|cash|damage|terms|dues?|debt|square|settled?|rate|past|owe(?:d)?|paid|pass(?:age)?|bridge|let|through|cross(?:ing)?|across|story|stories|tale|yarn|bargain|deal|free|instead|another way|other way|else|alternative|other means|any way|besides)\b/i;
+const toll=new RegExp('\\b(?:'+[
+  /toll|payments?|pay(?:ing)?|price|charges?|costs?|give|ask(?:ing)?|wants?|fees?|fare|damage|terms|rate/,
+  /coins?|gold|crowns?|money|purse|cash|balance|funds|afford|spend(?:able|ing)?|how much|have left|leave me with/,
+  /enough|suffice|accept|take less|partial|install?ments?|discount|dues?|debt|square|settled?|owed?|paid/,
+  /past|pass(?:age)?|bridge|let|through|cross(?:ing)?|across|story|stories|tale|yarn|bargain|deal|free|waive[ds]?/,
+  /instead|another way|other ways?|else|alternatives?|other means|any way|besides|other options|Mara['’]s mark/
+].map(re=>re.source).join('|')+')\\b','i');
 const display=[
   ['rope','hemp_rope',rope],
   ['branch','sturdy_branch',/\b(?:stick|branch|staff|wood|limb|pole)\b/i],
@@ -70,18 +77,38 @@ function camp(s,carried){
   return options;
 }
 
-function bridge(s){
-  const price=answerConversation(s,'Gorren, did I pay the toll?')?.outcome;
+const money=n=>n+' '+(n===1?'crown':'crowns');
+
+function tollAnswer(s,carried){
+  const status=answerConversation(s,'Gorren, did I pay the toll?')?.outcome;
+  if(!status)return null;
+  const balance=' You have '+money(s.gold)+' to spend.';
+  const f=s.flags;
+  if(f.ogre!=='guarding')return status+balance;
+
+  // Only the purse can cover the toll. A promise, offer or coin still
+  // in the bowl gives no credit toward it.
+  const left=s.gold-BIBLE.rules.toll;
+  const preview=left<0?' You’re '+money(-left)+' short.':
+    ' Paying in full would leave you with '+money(left)+'.';
+  let terms=' The full toll is due at once. One or two crowns won’t buy passage.';
+  if(f.maraVouched&&carried('charcoal_star_map'))terms+=' You could also show Gorren Mara’s mark on your map.';
+  if(f.ogreWarned&&f.bridgePeg==='repaired')terms+=' You could ask Gorren to waive the toll for your repair.';
+  return status+terms+balance+preview;
+}
+
+function bridge(s,carried){
+  const price=tollAnswer(s,carried);
   const options=[
     query('greet_gorren','Address or greet the keeper of the bridge',ogre,
       s.flags.ogre==='guarding'?'Gorren turns to face you. “THREE CROWNS OR A GOOD STORY.”':'Gorren looks over his shoulder. “I HEAR YOU.”')
   ];
-  if(price)options.push(query('ask_toll','Ask Gorren for fee, alternatives, payment or balance',toll,
-    s.flags.ogre==='guarding'?price+' The full toll is due at once.':price));
+  if(price)options.push(query('ask_toll','Ask Gorren about toll, alternatives, payment or balance',toll,price));
   if(s.flags.ogre==='guarding'){
-    options.push(query('ask_story','Ask if a story would buy passage or what kind',/\b(?:story|stories|tale|yarn|entertain|laugh|listen|instead|without paying)\b/i,
-      '“A GOOD STORY,” Gorren says. “MAKE ME FORGET I’M STANDING HERE AND YOU CAN KEEP YOUR THREE CROWNS.”'));
-    options.push(query('ask_duty','Ask why Gorren guards the bridge or charges a toll',toll,
+    options.push(query('ask_story','Ask if a story would buy passage or what kind',/\b(?:story|stories|tale|yarn|joke|riddle|song|entertain|laugh|listen)\b/i,
+      '“A GOOD STORY,” Gorren says. “MAKE ME FORGET I’M STANDING HERE AND '+
+        (s.gold>=BIBLE.rules.toll?'YOU CAN KEEP YOUR THREE CROWNS.”':'YOU CAN CROSS FOR FREE.”')));
+    options.push(query('ask_duty','Ask why Gorren guards the bridge or charges a toll',/\b(?:why|reason|duty|job|guard(?:s|ing)?)\b/i,
       '“I KEEP THIS CROSSING IN ORDER,” Gorren says. “THREE CROWNS FOR THE ROAD. OR A STORY FOR ME.”'));
   }
   return options;
@@ -94,7 +121,7 @@ export function socialOptions(s,entities){
   if(!entities.some(e=>e.visible&&e.kind==='actor'&&e.id===actor))return options;
   const carried=item=>entities.some(e=>e.visible&&e.owner==='self'&&e.id==='inventory.'+item&&s.inventory.includes(e.label));
   const name=atCamp?'Mara':'Gorren';
-  options.push(...(atCamp?camp(s,carried):bridge(s)));
+  options.push(...(atCamp?camp(s,carried):bridge(s,carried)));
   for(const [noun,item,anchor] of display){
     if(!carried(item))continue;
     // The marked copy at the bridge can settle a toll. Leave that special

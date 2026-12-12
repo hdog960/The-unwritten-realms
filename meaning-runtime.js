@@ -1,9 +1,11 @@
 // An interpreter can suggest IDs only. Resolve each against the live scene,
 // verify the authored operation and its effects, then rebuild one event using
 // the player's words. No model text or canonical paraphrase enters the save.
+import {observationDetail} from './sense-options.js';
+import {BIBLE} from './world-bible.js';
 import {applyAction,loadGame} from './game.js';
 import {recordWorldEvent,materialSnapshot} from './world-memory.js';
-import {meaningOptions,normalize,affirmations,glimpse,hearing,contingent} from './meaning-options.js';
+import {meaningOptions,normalize,affirmations,glimpse,hearing,contingent,inTransit} from './meaning-options.js';
 import {mayInterpret} from './meaning-task.js';
 import {remaining} from './region-rules.js';
 
@@ -36,7 +38,7 @@ function covered(s,text,choices){
   if(/\b(?:show|give|hand|throw|bring|offer|pass|toss) (?:it|the |my |him|her|them|these|those)/.test(positive)&&
      !has('show')&&!has('request')&&!has('take')&&!/\b(?:closer look|look at|once.over)\b/.test(positive))return false;
   if(has('move')&&/\b(?:and|then|next|while|also) (?:i |we )?(?:talk|call|take|pay|ask|greet|shout|tell|inspect|check|read|study|show|examine|search|pick|give|say|look|watch|listen|speak|use|enter|walk)\b/.test(text))return false;
-  if(has('move')&&!has('take')&&/\b(?:pick|grab|bring|carry|collect|lift|pocket|stow|retrieve|sling|snag)\b.*\b(?:then|and|before)\b/.test(text))return false;
+  if(has('move')&&!has('take')&&(/\b(?:pick|grab|bring|carry|collect|lift|pocket|stow|retrieve|sling|snag)\b.*\b(?:then|and|before)\b/.test(text)||inTransit.test(text)&&/\b(?:pick|grab|bring|carry|collect|lift|pocket|stow|retrieve|sling|snag)\b/.test(positive)))return false;
   if(has('move')&&choices.at(-1).kind!=='move')return false;
   const costly=choices.filter(x=>costs.has(x.kind));
   // A final move may follow a separately requested local inspection
@@ -44,11 +46,13 @@ function covered(s,text,choices){
   if(has('move')&&choices.slice(0,-1).some(x=>!['pose','take','look','peek','read','listen','smell'].includes(x.kind)))return false;
   if(costly.length>1){
     if(costly.length!==2||costly[0].kind!=='take'||costly[1].kind!=='move')return false;
-    const split=positive.search(motion);
+    const split=positive.search(inTransit.test(positive)?inTransit:motion);
     if(split<0||!/\b(?:take|bring|pick|grab|carry|pack|pocket|stow|sling|snag|collect|lift|retrieve)\b/.test(positive.slice(0,split)))return false;
   }
   if(has('pose')&&choices[0].kind!=='pose')return false;
-  if(choices.filter(x=>x.kind==='pose').length>1)return false;
+  const stances=choices.filter(x=>x.kind==='pose');
+  if(stances.length>1&&(stances.length!==2||stances.filter(x=>['ready','relax'].includes(x.id)).length!==1||
+      choices[1].kind!=='pose'))return false;
   if(choices.length>1&&has('listen')&&(has('look')||has('peek'))&&!vision.test(positive))return false;
   if(choices.length>1&&!/\b(?:and|then|while|also|plus|with|as i|to|for|so|once)\b|[.?!,;]\s/.test(text))return false;
   // Explicit posture, hearing and visible searches remain independent
@@ -69,6 +73,7 @@ function covered(s,text,choices){
      !choices.some(x=>x.kind==='query'||x.kind==='look'||x.ops.length===2))return false;
   if(choices.some(o=>o.kind==='show')&&choices.length>1&&
     !/\b(?:then|after|also|while)\b/.test(positive))return false;
+  if(!has('move')&&inTransit.test(positive)&&!questionLead.test(text))return false;
   if(!has('move')&&motion.test(positive.replace(/\b(?:step|walk|go|move) (?:right )?(?:over |up )?to (?:her|him|mara|gorren|the (?:woman|hunter|man|ogre))\b/g,''))&&!questionLead.test(text)&&
      !/\b(?:my eyes|with my gaze|listening|visually|follow (?:the )?(?:current|flow|line|water))\b/.test(positive))return false;
   if((has('look')||has('peek')||has('wait')||has('read'))&&limitSight.test(text))return false;
@@ -109,6 +114,8 @@ export function resolveMeaning(s,raw,acts){
   const catalog=meaningOptions(s,raw);
   const choices=acts.map(id=>catalog.find(c=>c.id===id));
   if(choices.some(c=>!c)||!covered(s,normalize(raw),choices))return null;
+  const fare=choices[0].fare;
+  if(fare&&choices.length!==1)return null;
   // Nothing below writes to the caller's state. A refusal or a target
   // invalidated by an earlier step discards the entire preview.
   let state=loadGame(s),source='PC semantic interpretation';
@@ -124,10 +131,25 @@ export function resolveMeaning(s,raw,acts){
     if(!turn?.state||!verify(state,turn.state,available,turn))return null;
     if(choices.length===1&&['sensory observation','regional rule','field observation','sight line'].includes(turn.event?.interpretationSource))
       source=turn.event.interpretationSource;
-    lines.push(turn.outcome);
+    const detail=observationDetail(state,turn.state,available);
+    lines.push(detail?turn.outcome+' '+detail:turn.outcome);
     steps.push(...turn.steps.map(z=>({...z,source:raw})));
     trail.push(...(turn.event?.referenceTrail??[]));
     state=turn.state;
+  }
+  if(fare){
+    const commands=['Pay the ogre three crowns',...(choices[0].wait?['Wait and watch']:[])];
+    for(const command of commands){
+      const payment=command===commands[0];
+      const r=applyAction(state,command),step=r.steps?.[0];
+      if(r.freeform||r.recordedClarification||r.steps?.length!==1||!step.succeeded||
+        r.state.scene!==s.scene||r.state.hp!==s.hp||r.state.flags.ogre!=='paid'||
+        r.state.gold!==s.gold-BIBLE.rules.toll||r.state.inventory.join()!==s.inventory.join()||
+        (payment?step.capability!=='pay'||step.target!=='bridge.ogre':step.capability!=='wait'))return null;
+      steps.push({...step,source:raw});
+      lines.push(r.outcome);
+      state=r.state;
+    }
   }
   const outcome=lines.join('\n\n');
   if(!outcome||outcome.length>4096)return null;
@@ -136,7 +158,7 @@ export function resolveMeaning(s,raw,acts){
   const targetIds=steps.flatMap(z=>[z.resolvedTarget||z.target,...(z.item?[z.item]:[])]);
   const intent={kind:steps.length?'region':'question',question:!steps.length,targetIds,normalized:normalize(raw)};
   if(choices[0].kind==='promise')Object.assign(intent,{kind:'promise',question:false,audience:choices[0].audience});
-  const resolvedAction=choices.flatMap(c=>{
+  const resolvedAction=fare?steps.map(z=>z.capability+' '+(z.resolvedTarget||z.target)).join('; '):choices.flatMap(c=>{
     const method={probe:'sound',skim:'dip',touch:'hand'}[c.kind];
     if(method)return [c.ops[0]+' ['+method+']'];
     return c.ops.length?c.ops:[(c.kind==='promise'?'pledge ':'ask ')+c.id];

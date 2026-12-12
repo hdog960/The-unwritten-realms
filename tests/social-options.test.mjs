@@ -78,6 +78,72 @@ test('read-only toll answers reflect settlements without treating a claim as pay
   assert.deepEqual(socialOptions(camp,[]),[]);
 });
 
+test('a toll quote distinguishes spendable crowns from a full payment or shortfall',()=>{
+  for(const [gold,preview] of [
+    [0,'3 crowns short'],[1,'2 crowns short'],[2,'1 crown short'],
+    [3,'would leave you with 0 crowns'],[4,'would leave you with 1 crown'],
+    [12,'would leave you with 9 crowns'],[15,'would leave you with 12 crowns']
+  ]){
+    const s={...bridge,gold},before=structuredClone(s);
+    const quote=option(s,'ask_toll');
+    assert.equal(quote.kind,'query');
+    assert.deepEqual(quote.ops,[]);
+    assert.equal(quote.command,undefined);
+    assert.ok(quote.answer.includes('You have '+gold+(gold===1?' crown':' crowns')+' to spend.'));
+    assert.ok(quote.answer.includes(preview+'.'),quote.answer);
+    if(gold<3){
+      assert.doesNotMatch(quote.answer,/would leave|-\d/);
+      assert.doesNotMatch(option(s,'ask_story').answer,/your three crowns/i);
+    }
+    assert.deepEqual(s,before);
+  }
+  const packed=play(newGame(),'Go to the valley','Inspect the reeds','Take the bowl','Return to the road','Go to the bridge');
+  assert.ok(packed.flags.bowlTaken&&packed.flags.crownsTaken===0);
+  assert.match(option(packed,'ask_toll').answer,/12 crowns to spend.*9 crowns/);
+  const richer=play(packed,'Take two coins from the bowl');
+  assert.match(option(richer,'ask_toll').answer,/14 crowns to spend.*11 crowns/);
+});
+
+test('partial offers and promises leave the full price and story alternative available',()=>{
+  const promised=play(bridge,'I promise Gorren to pay the toll');
+  const offered=play(promised,'I offer Gorren two crowns');
+  const quote=option(offered,'ask_toll');
+  for(const question of ['Can I afford it?','What are my alternatives?','Would two be enough?',
+    'Could we do installments?','Would you take less?','What would my balance be?','What would that leave me with?']){
+    assert.ok(quote.anchor.test(question),question);
+    assert.ok(!option(offered,'ask_duty').anchor.test(question),question);
+  }
+  assert.match(quote.answer,/not a coin yet.*three crowns or a good story.*full toll.*one or two crowns.*12 crowns.*9 crowns/i);
+  assert.equal(offered.flags.ogre,'guarding');
+  assert.match(option(offered,'recall_toll').answer,/still stands/);
+});
+
+test('earned alternatives are conditional and an open crossing never quotes another deduction',()=>{
+  const marked=play(camp,'Talk to Mara','I promise Mara to light the signal lantern','Return to the forest',
+    'Go to the tower','Light the signal lantern','Return to the forest','Go to camp','Show Mara my map',
+    'Return to the forest','Return to the road','Go to the bridge');
+  assert.match(option(marked,'ask_toll').answer,/Mara’s mark/);
+  assert.ok(option(marked,'ask_toll').anchor.test('Would Mara’s mark work?'));
+  const noMap=getSceneAffordances(marked).entities.filter(e=>e.id!=='inventory.charcoal_star_map');
+  assert.doesNotMatch(socialOptions(marked,noMap).find(o=>o.id==='ask_toll').answer,/Mara’s mark/);
+  const warned=play(newGame(),'Go to Thornwood','Collect a sturdy branch','Go to camp','Talk to Mara',
+    'Ask Mara for rope','Return to the forest','Return to the road','Go to the bridge','Warn Gorren about the slab');
+  assert.doesNotMatch(option(warned,'ask_toll').answer,/mark|repair/i);
+  const fixed=play(warned,'Examine the chain and hoist','Lower the slab with the hoist','Repair the peg');
+  assert.match(option(fixed,'ask_toll').answer,/ask Gorren to waive.*repair/);
+  for(const [s,status] of [
+    [play(bridge,'Pay the toll'),/already paid.*9 crowns to spend/i],
+    [play(bridge,'Tell the ogre a good story'),/story settled.*12 crowns to spend/i],
+    [play(marked,'Show Gorren my map'),/waived.*12 crowns to spend/i],
+    [play(fixed,'Ask Gorren to waive the toll'),/waived.*12 crowns to spend/i],
+    [play(bridge,'Throw a stone into the ravine','Sneak past the ogre'),/without paying.*12 crowns to spend/i]
+  ]){
+    const reply=option(s,'ask_toll').answer;
+    assert.match(reply,status);
+    assert.doesNotMatch(reply,/would leave|short|due at once|could ask|could also/i);
+  }
+});
+
 test('only grounded promises can be recalled, in camp or elsewhere',()=>{
   const met=play(camp,'Talk to Mara');
   const report=play(met,'I tell Mara that I lit the signal.');

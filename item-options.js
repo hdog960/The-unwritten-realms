@@ -5,7 +5,7 @@ import {remaining,crowns} from './region-rules.js';
 
 const bowl=/\b(?:bowl|dish|vessel|container|crock|cup|pottery|clay|crockery|ceramic|pot|thing)\b/i;
 const art=/\b(?:etch(?:ing|ings|ed)?|rim|lip|picture|drawing|image|design|engraving|markings?|pattern|carving|sketch|motif|illustration|grime|silt|decoration|figures?)\b/i;
-const coins=/\b(?:coins?|crowns?|money|cash|change|contents|treasure|currency|pieces?|purse|pocket)\b/i;
+const coins=/\b(?:coins?|crowns?|money|cash|change|contents|treasure|currency|pieces?|purse|pocket|pair|couple|both|those|them|these|others|rest)\b/i;
 const charm=/\b(?:charm|silver|trinket|talisman|relic|pendant|amulet|treasure|keepsake|necklace)\b/i;
 const branch=/\b(?:branch|ash|stick|wood|bough|limb|pole|rod|staff|twig|cane|timber)\b/i;
 const lantern=/\b(?:lantern|lamp|signal(?:ing|ling)?|flame|beacon|light|flash|fire)\b/i;
@@ -90,7 +90,8 @@ export function itemOptions(s,entities,raw,hints={}){
     const among=target==='valley.reeds';
     const noun=among?'reeds':'water';
     const site=among?'among reeds':'in water';
-    const touch=among?anchor(target,reeds,/\b(?:it|them|these|those|this|that)\b/i):anchor(target,surface);
+    const impliedSurface=/\b(?:dip|dipping|trail|wet|submerge|immerse|dangle)\b.*\b(?:finger\w*|hands?|palm)\b|\b(?:fingers?|fingertips?|hands?|palm)\b.*\b(?:wet|in|through|under|across)\b/i;
+    const touch=among?anchor(target,reeds,/\b(?:it|them|these|those|this|that)\b/i):anchor(target,either(surface,impliedSurface));
     const repeatHand=hints.method==='touch'&&(!among||namedSite==='reeds');
     if((relevant(touch)||repeatHand)&&(!namedSite||namedSite===noun))
       add('touch_'+noun,'feel water surface with fingers '+(among?'among reeds':'at edge'),'touch',

@@ -217,3 +217,51 @@ test('repeat uses the most recent method even when a newer touch kept the same t
   assert.ok(!repeated.state.flags.probeChapel);
   assert.equal(resolveMeaning(here,'I try the same thing here.',['sound_water']),null);
 });
+
+test('listening with a fixed gaze cannot identify a source, looking from cover can',()=>{
+  const listen='Eyes straight ahead. I strain my ears to work out what is moving behind us.';
+  const r=pretend(road,listen,'hear_snap');
+  assert.equal(r.state.flags.noiseInvestigated,false);
+  assert.equal(resolveMeaning(road,listen,['hear_snap','look_back']),null);
+  assert.equal(resolveMeaning(road,listen,['wait_watch']),null);
+  const hidden=arrive('Hide');
+  const found=pretend(hidden,'I stay tucked away and peer over my shoulder to see what snapped.','look_back');
+  assert.match(found.outcome,/split hoofprints/i);
+  assert.equal(found.state.flags.coverId,hidden.flags.coverId);
+});
+
+test('a plural subset never moves the container, an intact container never empties the coins',()=>{
+  const money='I stash a pair of them in my pack and leave the last one.';
+  const r=pretend(bowl,money,'pocket_2');
+  assert.equal(r.state.gold,bowl.gold+2);
+  assert.equal(resolveMeaning(bowl,money,['take_bowl']),null);
+  const lift='I bring the whole vessel along with the rest still inside.';
+  assert.equal(pretend(r.state,lift,'take_bowl').state.gold,r.state.gold);
+  assert.equal(resolveMeaning(r.state,lift,['pocket_1']),null);
+});
+
+test('a literal payment may follow a verified inspection, never a conditional or an inquiry',()=>{
+  const bridge=arrive('Go to the bridge');
+  const raw='Look over the damaged winch, then pay Gorren three crowns. Wait here.';
+  const r=pretend(bridge,raw,'view_brake');
+  assert.equal(r.state.gold,9);
+  assert.equal(r.state.flags.ogre,'paid');
+  assert.equal(r.state.scene,'bridge');
+  assert.deepEqual(r.steps.map(x=>x.capability),['observe','pay','wait']);
+  assert.equal(resolveMeaning(r.state,raw,['view_brake']),null);
+  for(const q of ['If it looks fine, check the brake and pay the toll.',
+    'Check the brake, then pay the toll only if I have enough.',
+    'Examine the brake, then pay him two crowns.','Inspect the hoist and ask about the toll.']){
+    const preview=resolveMeaning(bridge,q,['view_brake']);
+    assert.ok(!preview||preview.state.gold===12,q);
+  }
+});
+
+test('a direction of travel can be expressed with a pickup, even when the legacy preview stops early',()=>{
+  const raw='Pick up the fallen limb on our way up to the tower.';
+  const r=pretend(wood,raw,'take_branch','go_tower');
+  assert.equal(r.state.scene,'tower');
+  assert.ok(r.state.inventory.includes('Sturdy branch'));
+  assert.equal(resolveMeaning(wood,raw,['take_branch']),null);
+  assert.equal(resolveMeaning(wood,raw,['go_tower']),null);
+});

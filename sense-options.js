@@ -68,7 +68,7 @@ export function senseOptions(s,entities){
       add('view_hunter','look','mara','Inspect the hunter','observe hunter silently',/\b(?:mara|hunt\w*|woman|lady|she|her)\b/i);
       break;
     case 'bridge':
-      add('view_brake','look','hoist','Inspect the brake','inspect hoist or brake condition',/\b(?:brake\w*|hoist|mechanism|winch|machine\w*|crank|frame|purchase|tackle|rig\w*|apparatus|assembly|pulley\w*|levers?)\b/i);
+      add('view_brake','look','hoist','Inspect the brake','inspect hoist or brake condition',/\b(?:brake\w*|hoist|gear\w*|mechanism|winch|machine\w*|crank|frame|purchase|tackle|rig\w*|apparatus|assembly|pulley\w*|levers?)\b/i);
       add('view_chain','look','chain','Inspect the chain','inspect load-bearing chain',/\b(?:chain\w*|links?|rust\w*|iron|overhead|above)\b/i);
       add('view_slab','look','slab','Inspect the slab','inspect stone slab and its position',/\b(?:slab|block|stone|load|masonry|weight|overhead|above)\b/i);
       add('view_peg','look','peg','Inspect the peg','inspect retaining peg',/\b(?:pegs?|pin|retainer|retaining|wedge)\b/i);
@@ -122,4 +122,35 @@ export function senseOptions(s,entities){
     }
   }
   return choices;
+}
+
+// Add visible detail only after a local observation has resolved. Keep the
+// dedicated sensory outcomes intact so later questions can match them.
+export function observationDetail(before,after,choice){
+  if(before.scene!==after.scene)return '';
+  const prior=before.flags,now=after.flags;
+  if(before.scene==='crossroads'&&now.focusId==='crossroads.noise'&&
+     !prior.noiseInvestigated&&now.noiseInvestigated&&
+     (choice.id==='look_back'&&choice.kind==='look'||choice.id==='wait_watch'&&choice.kind==='wait'))
+    return 'The deer leaves split hoofprints in the wet road.';
+  if(choice.kind!=='look')return '';
+  switch(now.focusId){
+    case 'camp.pot':
+      if(before.scene==='camp'&&choice.id==='view_pot'&&prior.stewUsed===now.stewUsed)
+        return now.stewUsed?'The empty metal pot is cooling.':'The stew is thick and smells of fried onions.';
+      break;
+    case 'valley.water':
+      if(before.scene==='valley'&&choice.id==='view_water')
+        return 'Threads of foam drift across the shallows toward the chapel.';
+      break;
+    case 'tower.chart':
+      if(before.scene==='tower'&&choice.id==='view_chart')
+        return 'The chart’s gears turn toward the night sky.';
+      break;
+    case 'vault.pool':
+      if(before.scene==='vault'&&choice.id==='view_pool'&&!prior.ending&&!now.ending)
+        return 'A tremor sends ripples across the black pool.';
+      break;
+  }
+  return '';
 }

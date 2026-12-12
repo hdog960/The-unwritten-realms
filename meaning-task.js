@@ -1,5 +1,5 @@
 import {memoryHints} from './meaning-memory.js';
-import {meaningOptions,normalize,askedAboutPledge,speculative} from './meaning-options.js';
+import {meaningOptions,normalize,askedAboutPledge,speculative,inTransit,afterInspection} from './meaning-options.js';
 import {getSceneAffordances} from './world-affordances.js';
 import {selectLessons} from './dm-lessons.js';
 import {MAX_REQUEST} from './campaign.js';
@@ -18,7 +18,7 @@ export function mayInterpret(s,raw,direct){
   const text=normalize(raw),kind=direct.intent?.kind;
   if((direct.executedSteps||direct.steps?.length)&&!direct.freeform)return false;
   // Resolve hypothetical questions without recording claims.
-  if(/^(?:say (?:i|we) |let's say |suppos\w* |imagine )/.test(text)&&text.includes('?')&&speculative(text)&&!defer.test(text))return true;
+  if(/^(?:say (?:i|we) |let's say |suppose |supposing |imagine )/.test(text)&&text.includes('?')&&speculative(text)&&!defer.test(text))return true;
   if(kind==='question'&&!direct.pendingQuestions?.length&&
      /^(?:which (?:way|path|direction|route)|where (?:would|does|do|will|could|can)|how (?:could|would|do|can) i get)\b/.test(text)&&!defer.test(text))return true;
   if(['statement','promise','memory'].includes(kind)||/["“”`]|(?:^|\s)'\w.+?'(?:\s|$)/.test(text))return false;
@@ -27,7 +27,8 @@ export function mayInterpret(s,raw,direct){
   if(s.scene==='bridge'&&/\b(?:chain|links?|loop|peg|load|slab|masonry)\b/.test(text)&&!/(?:brake|down|ravine|gap|below|underneath)/.test(text))return false;
   if(/\b(?:where am i|in (?:what|which) (?:place|location)|my location|what have i|already learned|do i remember)\b/.test(text))return false;
   if(/\b(?:in the direction|towards?|follow|travel|hasten|rush|sprint|walk|go to|climb)\b.*[.?!] (?:how|where|in |what|which)/.test(text))return false;
-  const request=s.scene==='camp'&&indirect.test(text)||askedAboutPledge(text)&&s.memory.commitments.length;
+  if(afterInspection(s,raw))return true;
+  const request=inTransit.test(text)||s.scene==='camp'&&indirect.test(text)||askedAboutPledge(text)&&s.memory.commitments.length;
   const pending=direct.pendingQuestions?.length;
   if(pending>1||pending&&direct.completedClauses>1)return false;
   if(/\b(?:drop (?!to |down |into |myself )|on offer|in exchange|give away|let go of|i offer|pay (?:him|gorren|the|a|only)|operate|pull the lever)\b/.test(text))return false;
@@ -59,7 +60,9 @@ export function meaningTask(s,raw){
   if(!fits(guide))return null;
   const [example]=selectLessons(raw,{limit:1});
   const directions=options.every(o=>o.id.startsWith('way_'));
-  const tip=options.length===1?'\nChoose the listed action if it matches, even when expressed indirectly. Reject any contrary or incomplete option.':
+  const tip=options.some(o=>o.kind==='move')&&options.some(o=>o.kind==='take')?
+    '\nA pickup on the way to a destination requires both acts. Choose the pickup first and the move last.':
+    options.length===1?'\nChoose the listed action if it matches, even when expressed indirectly. Reject any contrary or incomplete option.':
     directions?'\nSelect the destination asked ABOUT. A hypothetical route is an information request, never travel. Exclude alternatives the speaker rejected.':
     memory.method?'\nFor a repeat, match the previous method at the new site. A new target is not a new method.':
     memory.received?'\nThe received item is the last addition to the pack. Distinguish displaying an object from handing it over.':
