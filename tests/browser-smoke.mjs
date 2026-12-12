@@ -281,6 +281,9 @@ try {
       const isComposition=Boolean(body.format?.properties?.detail_ids);
       const isQuestionSelection=Boolean(body.format?.properties?.answers);
       const isPlan=Boolean(actionAttemptSchema(body.format)?.properties?.mode);
+      if(body.format?.properties?.lead&&!isComposition){
+        return Response.json({model:'qwen3.5:9b',done:true,done_reason:'stop',message:{role:'assistant',content:'{"lead":"none"}'},prompt_eval_count:55,eval_count:7});
+      }
       if(isQuestionSelection){
         const packet=JSON.parse(body.messages.at(-1).content);
         const selected=await pcQuestionHandler(packet,body);

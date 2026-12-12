@@ -1,4 +1,4 @@
-import {opportunities,playableLead} from './pc-suggestions.js';
+import {opportunities,playableLead,suggestionTask} from './pc-suggestions.js';
 import {playerClarification} from './player-clarification.js';
 import {remaining} from './region-rules.js';
 import {renderRealmMap} from './realm-map.js';
@@ -412,9 +412,15 @@ async function takeAction(raw,options={}) {
       if(pcInfo){
         const witness=witnessTask(result);
         const composition=witness||buildNarrationComposition(result,sceneKnowledge(result.state),{version:2,opportunities:opportunities(result.state)});
-        const response=await trackGeneration(composition.messages,composition.options);
-        if(!isCurrent()){abandon();return;}
-        checked=witness?inspectWitness(response,witness):inspectNarrationCompositionResponse(response,composition.context);
+        const suggestion=witness?null:suggestionTask(result,composition.context);
+        if(suggestion?.skip){
+          checked={text:result.outcome,contribution:'none',skipped:true};
+        }else{
+          const task=suggestion||composition;
+          const response=await trackGeneration(task.messages,task.options);
+          if(!isCurrent()){abandon();return;}
+          checked=suggestion?suggestion.inspect(response):witness?inspectWitness(response,witness):inspectNarrationCompositionResponse(response,composition.context);
+        }
       }else{
         let response;
         let sourceMessages=promptFor(result,{profileId:'smol360'});
@@ -432,7 +438,10 @@ async function takeAction(raw,options={}) {
       }
       const readable=checked.text,rejectionReason=checked.reason;
       el("narrator-diagnostic").textContent = "";
-      if (readable) {
+      if(checked.skipped){
+        report(model?'Recorded result':'Game rules only');
+        setAIStatus('The complete result is saved. No extra narration requested.');
+      }else if (readable) {
         const narrated=structuredClone(state);
         const last = narrated.history[narrated.history.length - 1];
         if (last && last.role === "narrator") last.text = readable;

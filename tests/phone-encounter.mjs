@@ -20,6 +20,11 @@ const host=createPCHost({root,port:0,pinBaseline:true,fetchImpl:async(url,init={
     const text=++proseCalls===1?passage:passage+' A secret gate opens.';
     return Response.json({done:true,done_reason:'stop',model:found.name,message:{role:'assistant',content:JSON.stringify({passage:text})}});
   }
+  if(body.format.properties.lead&&!body.format.properties.detail_ids){
+    calls++;
+    const lead=JSON.parse(body.messages.at(-1).content).optional_leads[0];
+    return Response.json({done:true,done_reason:'stop',model:found.name,message:{role:'assistant',content:JSON.stringify({lead})}});
+  }
   assert.ok(body.format.properties.detail_ids);
   const packet=JSON.parse(body.messages.at(-1).content);
   const motif=packet.motifs[0];
