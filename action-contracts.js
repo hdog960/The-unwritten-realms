@@ -1,3 +1,4 @@
+import {sceneReading,landmarkReading} from './scene-language.js';
 import {getActionBinding,getSceneAffordances} from './world-affordances.js';
 import {directCommand,immediateTollHandover,commandHead,classifySourceForm,explicitExcludedTargets,explicitCoverTargets,sourceConstraints,createSourceClauses,validateSourceContext,validateSourcePlan,sourceDispositionOptions,families,outsideQuotes,namedObjectTargets,sourceActionSlots,objectOwnership,directedOperation} from './action-sources.js';
 import {canonicalReferenceHistory,resolveActionReference} from './action-references.js';
@@ -860,6 +861,10 @@ function positiveSlotTarget(context,slot,step,{afterTravel=false}={}){
   // not the original scene's public catalog. The neutral placeholder retains
   // the complete original method/target for ordered execution to resolve.
   if(afterTravel&&step.target==='here'&&['observe','listen','peek','read'].includes(step.capability))return null;
+  const head=directCommand(slot.text);
+  const route=landmarkReading(head,context.entities||[]);
+  if(route?.reason)return route.reason;
+  if(route)return step.capability==='move'&&step.target===route.target?null:'That would lead away from the route you described.';
   const directed=directedOperation(slot.text,context.entities||[]);
   if(directed){
     const local=directed.target==='here'&&step.target===context.scene+'.scene';
@@ -868,6 +873,9 @@ function positiveSlotTarget(context,slot,step,{afterTravel=false}={}){
       return 'That proposal changes the requested method or its destination. No different target has been substituted.';
     return null;
   }
+  const sense=sceneReading(head,context.entities||[]);
+  if(sense?.ambiguous)return 'Which do you mean — '+sense.candidates.map(e=>e.label.toLowerCase()).join(' or ')+'?';
+  if(sense)return sense.target===step.target&&sense.methods.includes(step.capability)?null:'That would change what you wanted to examine or how you approached it.';
   const phrase=slot.targetText;
   if(step.capability==='ready'&&!phrase&&step.target!=='self')return 'Body readiness does not name an item to ready.';
   if(!phrase)return null;

@@ -10,6 +10,8 @@ import {resolveActionReference} from './action-references.js';
 import {validateActionRequest,validatePlanActionCoverage,compileTurnConstraints,validateTurnConstraints,normalizeSourcePlacement,resolveConsumptionRequest} from './action-contracts.js';
 import {bindActionSources} from './request-scope.js';
 import {MAX_REQUEST,pledged,objective,regionalMemory} from './campaign.js';
+import {landmarkReading} from './scene-language.js';
+import {answerConversation} from './conversation.js';
 import {resolveFieldObservation} from './field-observation.js';
 import {BIBLE,carriedForm,knownExits,hasAlignment,routeStatus} from './world-bible.js';
 import {remaining,crowns,takeFromBowl,resolveRegionRequest,regionFrame,meetMara} from './region-rules.js';
@@ -1582,7 +1584,24 @@ export function applyAction(previous,input,options={}){
   const s=loadGame(previous);if(!s)throw new Error('Invalid game state');
   if(!options.originalInput){
     const before=materialSnapshot(s);
-    const observation=resolveFieldObservation(s,raw,getSceneAffordances(s).entities);
+    const reply=answerConversation(s,raw);
+    if(reply){
+      const {outcome,actor,topic}=reply;
+      const audience=[actor==='gorren'?'ogre':actor],resolvedAction='conversation '+actor+' '+topic;
+      const intent={kind:'question',question:true,normalized:normalizedInput(raw),audience,targetIds:audience};
+      // A question establishes conversational focus, never a claim by the
+      // traveler. Keep the exact exchange in memory even after display rollover.
+      const speech=[{source:'s0',start:0,end:raw.length,text:raw,kind:'question',audience,scene:s.scene}];
+      s.turn++;
+      const event=recordWorldEvent(s,before,intent,raw,outcome,{resolvedAction,speech,interpretationSource:'conversation'});
+      s.history.push({role:'player',text:raw},{role:'narrator',text:outcome,canonical:outcome});
+      s.history=s.history.slice(-60);
+      return {state:s,action:raw,resolvedAction,outcome,previousScene:s.scene,freeform:false,intent,event,steps:[],executedSteps:0};
+    }
+    const {entities}=getSceneAffordances(s);
+    const landmark=landmarkReading(directCommand(raw),entities);
+    if(landmark?.reason)return recordClarification(s,raw,landmark.reason,null);
+    const observation=resolveFieldObservation(s,raw,entities);
     if(observation){
       const {steps,outcome}=observation;
       s.turn++;
@@ -1617,7 +1636,8 @@ export function applyAction(previous,input,options={}){
         if(s.flags.maraVouched)log(s,'Mara marked your map. Show it to Gorren at the bridge.');
         if(s.flags.sawUndertow)log(s,'The current runs beneath the chapel floor. Steps lead down to the Bellrace.');
         if(s.flags.sluiceOpen)log(s,'You opened the water stair from the Bellrace into the keep.');
-        const event=recordWorldEvent(s,before,intent,raw,outcome,{resolvedAction,renounce,interpretationSource:'regional rule'});
+        const event=recordWorldEvent(s,before,intent,raw,outcome,{resolvedAction,renounce,interpretationSource:'regional rule',
+          ...(step.capability==='show'&&step.succeeded?{referenceTrail:[step.item,step.target]}:{})});
         s.history.push({role:'player',text:raw},{role:'narrator',text:outcome,canonical:outcome});s.history=s.history.slice(-60);
         return {state:s,action:raw,resolvedAction,outcome,previousScene:s.scene,freeform:false,intent,event,steps:[step],executedSteps:1};
       }

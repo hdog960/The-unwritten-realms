@@ -1,6 +1,7 @@
 // Small property-driven actions. The parser consumes the *entire* instruction.
 // Unmatched modifiers, extra clauses, quotes, plans and questions stay with
 // the ordinary source compiler. The client cannot submit one of these frames.
+import {currentFrame,resolveCurrent} from './current-investigation.js';
 import {BIBLE,regionalObject} from './world-bible.js';
 import {objective,pledged,relationship} from './campaign.js';
 
@@ -21,7 +22,7 @@ export function takeFromBowl(state,n){
   return true;
 }
 
-const actors={mara:'camp.mara','the hunter':'camp.mara',gorren:'bridge.ogre','the ogre':'bridge.ogre'};
+const actors={her:'camp.mara',him:'bridge.ogre',mara:'camp.mara','the hunter':'camp.mara',gorren:'bridge.ogre','the ogre':'bridge.ogre'};
 function named(entities,description,predicate){
   const noun=description.replace(/^(?:my|the|a|an)\s+/,'');
   const candidates=entities.filter(e=>e.visible&&predicate(e)&&e.aliases?.includes(noun));
@@ -50,7 +51,7 @@ export function regionFrame(text,entities){
     const unit=/(?:coin|crown)\b/.test(portionText)&&['remaining','last'].includes(portion[1])?'one':portion[1]??'one';
     return {capability:'take',target:'valley.coins',amount:quantities[unit]??(/^\d+$/.test(unit)?Number(unit):null)};
   }
-  const show=/^(?:show|present|display|hold up) (?:(mara|the hunter|gorren|the ogre) )?((?:the |my )?[a-z -]{1,36}?)(?: to (mara|the hunter|gorren|the ogre))?$/.exec(cmd);
+  const show=/^(?:show|present|display|hold up) (?:(mara|her|the hunter|gorren|him|the ogre) )?((?:the |my )?[a-z -]{1,36}?)(?: to (mara|her|the hunter|gorren|him|the ogre))?$/.exec(cmd);
   if(show&&!(show[1]&&show[3])){
     const item=named(entities,show[2],e=>e.owner==='self');
     const recipient=actors[show[1]||show[3]]||entities.find(e=>e.visible&&e.kind==='actor')?.id;
@@ -62,18 +63,8 @@ export function regionFrame(text,entities){
     return {capability:'bargain',target:'bridge.ogre'};
   const retract=/^(?:break|withdraw|renounce|take back) my (?:promise|pledge|word) to (mara|gorren|the hunter|the ogre)$/.exec(cmd);
   if(retract)return {capability:'renounce',target:actors[retract[1]]};
-  const probe=/^(?:carefully |gently |cautiously )?(?:probe|test|sound|feel|check) (?:the )?(?:depth of (?:the )?)?([a-z ]{1,25}?) (?:with|using) ((?:the |my |a )?[a-z -]{1,28})$/.exec(cmd);
-  const use=/^use ((?:the |my |a )?[a-z -]{1,28}) to (?:probe|test|sound|feel|check) (?:the )?(?:depth of (?:the )?)?([a-z ]{1,25})$/.exec(cmd);
-  if(probe||use){
-    const target=named(entities,probe?.[1]??use[2],e=>e.kind==='object');
-    const tool=probe?.[2]??use[1];
-    const item=named(entities,tool,e=>e.owner==='self')||
-      (/^(?:the |a |my )?(?:sturdy |ash )?(?:branch|stick)$/.test(tool)?'inventory.sturdy_branch':null);
-    if(target&&item)return {capability:'probe',target,item};
-  }
-  return null;
+  return currentFrame(text,entities);
 }
-const soundings=BIBLE.soundings;
 function permit(s,reason){
   if(s.flags.ogre!=='guarding')return 'Gorren nods toward the open span. “YOU CAN ALREADY PASS.”';
   s.flags.ogre='waived';s.flags.gorrenFavor=reason;s.flags.ogrePosition='clear';s.flags.ogreDistracted=false;
@@ -173,18 +164,7 @@ export function resolveRegionRequest(s,raw,entities){
     if(!takeFromBowl(s,n))return fail('You cannot carry that amount. The coins stay in the bowl.');
     return result('You pocket '+crowns(n)+'. '+(remaining(s.flags)?'The cracked bowl still holds '+crowns(remaining(s.flags))+'.':'The cracked bowl is empty now.'));
   }
-  if(capability==='probe'){
-    const obstacle=regionalObject(s,target),tool=regionalObject(s,item);
-    if(!tool)return fail('You have no such branch in your pack. Fallen wood lies along the forest trail.');
-    if(!obstacle?.affordances.includes('probe')||!soundings[target])return fail('There is no open water to sound there. You draw back without disturbing it.');
-    if(tool.material!=='ash'||tool.condition!=='straight')return fail('You need a straight length of wood to test the depth without stepping in. Your gear stays dry.');
-    const [flag,finding]=soundings[target];
-    if(s.flags[flag])return result('The same pull meets your branch. You learn nothing further from this spot.');
-    s.flags[flag]=true;s.flags.focusId=target;
-    const connection=s.flags.probeChapel&&(s.flags.probeValley||s.flags.probeReeds)&&!s.flags.sawUndertow;
-    if(connection)s.flags.sawUndertow=true;
-    return result(finding+(connection?' The two currents line up. Water from the valley runs beneath the chapel floor. Along its edge, worn steps lead down into a passage called the Bellrace.':''));
-  }
+  if(capability==='probe')return resolveCurrent(s,raw,frame);
   const listener=BIBLE.actors[target];
   if(!listener||!entities.some(e=>e.visible&&e.kind==='actor'&&e.id===target))return fail((listener?.name||'That listener')+' is not here to hear you.');
   const f=s.flags;

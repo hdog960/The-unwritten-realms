@@ -12,11 +12,11 @@ test("all app element IDs exist and retired controls are absent",()=>{
 test("offline shell and release version stay in sync",()=>{
  const sw=file("sw.js"),html=file("index.html"),app=file("app.js");
  const version=JSON.parse(file('package.json')).version,query=version.replaceAll('.','');
- assert.match(sw,/unwritten-realms-shell-v35/);
+ assert.match(sw,/unwritten-realms-shell-v36/);
  assert.ok(html.includes('Prototype v'+version));
  assert.ok(html.includes('app.js?v='+query));
  assert.ok(app.includes('ai-worker.js?v='+query));
- for(const name of ["index.html","app.js","game.js", "realm-map.js", "realm-map.css", "pc-suggestions.js", "player-clarification.js", "field-observation.js", "region-rules.js", "world-bible.js", "campaign.js", "narrative-weave.js","question-intents.js", "read-only-question-facts.js", "question-interpreter.js","narration.js","ai-safety.js","ai-worker.js","ai-attempt.js","mobile-llm.js","action-runtime.js","action-references.js", "action-plan.js", "action-interpreter.js", "world-affordances.js", "inventory-catalog.js", "world-memory.js","dm-context.js","dm-review.js", "dm-composition.js","save-store.js","ai-benchmark.js","ai-lab.html","ai-lab.js","ai-lab.css","icon.svg"])assert.ok(sw.includes(name),name);
+ for(const name of ["index.html","app.js","game.js", "realm-map.js", "realm-map.css", "pc-suggestions.js", "player-clarification.js", "conversation.js", "current-investigation.js", "focus-task.js", "scene-language.js", "field-observation.js", "region-rules.js", "world-bible.js", "campaign.js", "narrative-weave.js","question-intents.js", "read-only-question-facts.js", "question-interpreter.js","narration.js","ai-safety.js","ai-worker.js","ai-attempt.js","mobile-llm.js","action-runtime.js","action-references.js", "action-plan.js", "action-interpreter.js", "world-affordances.js", "inventory-catalog.js", "world-memory.js","dm-context.js","dm-review.js", "dm-composition.js","save-store.js","ai-benchmark.js","ai-lab.html","ai-lab.js","ai-lab.css","icon.svg"])assert.ok(sw.includes(name),name);
  assert.doesNotMatch(sw,/cpu-360/);
  assert.equal(existsSync(new URL("../dist/cpu-360.js",import.meta.url)),false);
 });

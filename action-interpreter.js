@@ -1,3 +1,4 @@
+import {focusTask} from './focus-task.js';
 // PC planning is one proposal plus at most one explicit structural/admission
 // repair. Nothing is committed here: the app owns the single save and Undo.
 import {actionContext,applyActionPlan} from './game.js';
@@ -7,7 +8,15 @@ export const MAX_PLANNER_ATTEMPTS=2;
 
 export async function interpretPCAction(state,action,{generate,onRepair}={}){
   if(typeof generate!=='function')throw new TypeError('A PC interpreter needs an explicit generation callback.');
-  const context=actionContext(state,action),responseFormat=actionPlanFormat(context);
+  const context=actionContext(state,action);
+  const focused=focusTask(context);
+  if(focused){
+    const response=await generate(focused.messages,focused.options);
+    const plan=focused.decode(response);
+    const planned=plan?applyActionPlan(state,action,plan,{interpretationSource:'PC focused interpretation'}):null;
+    return {plan,planned,attempts:[{phase:'focused',response,plan}],repairUsed:false};
+  }
+  const responseFormat=actionPlanFormat(context);
   const options={maxTokens:512,temperature:0,responseFormat};
   const attempts=[];
   let messages=buildActionPlanPrompt(action,context),firstResult=null;

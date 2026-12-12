@@ -1,6 +1,7 @@
+import {sceneReading} from './scene-language.js';
 // Resolve ordinary references from public identity and canonical attention,
 // never from generated prose, guessed gender, or unavailable world entities.
-import {commandHead,families,sourceConstraints,explicitExcludedTargets,objectOwnership,sourceActionSlots,TURN_SCOPE,directedOperation} from './action-sources.js';
+import {directCommand,commandHead,families,sourceConstraints,explicitExcludedTargets,objectOwnership,sourceActionSlots,TURN_SCOPE,directedOperation} from './action-sources.js';
 
 const normalize=value=>String(value).toLowerCase().replace(/[’‘]/g,"'");
 const escape=value=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -270,6 +271,11 @@ function readinessReference(context,raw){
 export function resolveActionReference(context,raw,{capability,namedTargets=false}={}){
   if(['ready','relax'].includes(capability))return readinessReference(context,raw);
   if(['stand','crouch','lie_down','rest'].includes(capability))return {status:'none'};
+  if(namedTargets&&['observe','read','peek','listen'].includes(capability)){
+    const sense=sceneReading(directCommand(raw),context.entities||[]);
+    if(sense?.ambiguous)return {status:'ambiguous',reason:'Which do you mean — '+sense.candidates.map(e=>e.label.toLowerCase()).join(' or ')+'?'};
+    if(sense?.methods.includes(capability))return {status:'resolved',target:sense.target,kind:'described',word:null};
+  }
   const directed=directedOperation(raw,context.entities||[]);
   if(directed&&directed.capability===capability)
     return {status:'resolved',kind:'directed',target:directed.target};
