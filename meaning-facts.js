@@ -104,13 +104,32 @@ function currentStance(s,text){
     answer:'You stay crouched '+position+'. From here you can’t tell whether anyone has spotted you.'};
 }
 
+// A condition that leaves a known container untouched asks for the current
+// balance. A proposed payment or transfer would need a different calculation.
+// Require both a complete accounting question and a separate restriction.
+const noTransfer=/^(?:(?:if (?:i|we) |(?:i|we)(?:'ll| will)? )?(?:leave|keep)|leaving|keeping|with) (.+?) (?:alone|untouched|undisturbed|intact|as is|where (?:it is|they are)|in (?:place|there)|inside|out of (?:it|the count)|left (?:alone|untouched)|staying put)$/;
+const omit=/^(?:if (?:i|we) (?:exclude|discount|leave out|(?:don't|do not) (?:count|include|touch|use))|excluding|discounting|leaving out|not counting|without (?:including|counting|touching|using)|apart from|aside from|other than|except for|ignoring) (.+)$/;
+function separateBalance(text){
+  if(!bowl.test(text)||/["“”`]|\b(?:after|before|then|next|instead|or|and|also|unless|once|toll|price|worth|charge|cost|pay|take|pick|empty|tip|pour|pocket the|transfer|sell|trade|move|spending on|give|put|grab|bring|buy|lend|swap|collect|steal|earn|another|his|her|their|your|mara|gorren|owe|yesterday)\b/.test(text))return false;
+  const boundary=/^(?:how|what|count|balance|total)\b/.test(text)?
+    /[,;.!?]+ +| (?=(?:if (?:i|we)|excluding|discounting|without|not counting|leaving out|aside from|apart from|except for|other than|ignoring)\b)/:
+    /[,;.!?]+ +| (?=(?:how (?:much|many)|what(?:'s| is| do| can))\b)/;
+  const parts=text.replace(/[.?!]+$/,'').split(boundary);
+  if(parts.length!==2)return false;
+  const [limit,query]=bowl.test(parts[0])?parts:[parts[1],parts[0]];
+  const subject=(noTransfer.exec(limit)||omit.exec(limit))?.[1];
+  if(!subject||!bowl.test(subject)||!/^[a-z' -]+$/.test(subject)||directive.test(subject))return false;
+  return /^(?:how much|how many|what(?:'s| is| do| can)|count up|total|balance)\b/.test(query)&&
+    /\b(?:money|cash|gold|change|coins?|crowns?|funds|spendable|purse|wallet|pockets?|balance|(?:can|could) (?:i|we) (?:actually |still )?spend|mine to spend)\b/.test(query)&&
+    !/\b(?:if|how much (?:must|should)|did|was|were|spent|go|walk|ask|tell|read|look|check|inspect|search|cross|open|show)\b/.test(query);
+}
+
+const availableFunds=/^(?:how (?:much (?:money |cash |gold )?|many (?:coins|crowns) )|what )(?:(?:can|could) (?:i|we) (?:actually |still |safely |really )?spend|(?:is|are) (?:mine|ours|available|left) to spend|(?:do (?:i|we) have|have (?:i|we) got) (?:available |left )?to spend)(?: (?:right now|now|at the moment|today))?$/;
+
 export function knownAnswers(s,text){
   if(!s?.flags||!text||text.length>MAX_REQUEST)return [];
   const normalized=text.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
-  if(s.flags.reedsInspected&&/\b(?:how much|how many|balance|total|count up|what do i have)\b/.test(normalized)&&
-     /\b(?:money|cash|change|coins?|crowns?|spendable|purse|wallet|pocket)\b/.test(normalized)&&bowl.test(normalized)&&
-     /\b(?:if (?:i|we) (?:don't|do not) (?:count|include)|excluding|discounting|leaving out|not counting|without including|without counting|apart from|aside from|other than|except for|ignoring)\b/.test(normalized)&&
-     !/["“”`]|\b(?:pay|move|take|pick|empty|pocket the|spend|after|transfer|sell|sort|scoop|give|put|then|next)\b/.test(normalized))
+  if(s.flags.reedsInspected&&separateBalance(normalized))
     return answerFor(s,'how many crowns are left in the bowl');
   const stance=currentStance(s,normalized);
   if(stance)return [stance];
@@ -186,9 +205,11 @@ function answerFor(s,q){
       'You haven’t studied the surface of the bowl yet.');
   if(f.reedsInspected&&bowl.test(q)&&/\b(?:many|left|remain\w*|inside|contents|hold\w*|coins?|crowns?|money)\b/.test(q)){
     const n=remaining(f);
-    return answer('bowl','Recall bowl contents and separate purse balance',bowl,
-      (f.bowlTaken?'You carry the bowl. ':'The bowl stayed in the reeds. ')+(n?'It holds '+crowns(n)+'. ':'It is empty. ')+balance);
+    return answer('bowl','Report my spendable money now, excluding the separate bowl contents. Count both without moving anything.',bowl,
+      (f.bowlTaken?'You carry the bowl. ':'The bowl stayed in the reeds. ')+(n?'It holds '+crowns(n)+'. ':'It is empty. ')+balance+
+      (n?' The bowl’s contents are separate.':''));
   }
+  if(availableFunds.test(q))return answer('purse','Report the money I can spend right now',availableFunds,balance);
   if(purse.test(q)&&/\b(?:how many|how much|my balance|have left|still have|still got)\b/.test(q)&&
      !/\b(?:afford|worth|earn|hers?|his|their|you|your|mara|gorren|ogre|hunter|they|he|she|spend|pay|price|cost|charge|bowl|reeds|toll|spare|lend)\b/.test(q))
     return answer('purse','Count spendable crowns',purse,balance);

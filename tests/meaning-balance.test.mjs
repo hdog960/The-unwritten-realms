@@ -144,6 +144,51 @@ test('an allocation binds the purse separately from the amount left on site',()=
   assert.deepEqual(seen,before);
 });
 
+test('an initial count check constrains the source and leaves the transfer amount to the order',()=>{
+  const packed=play(one,'Take the bowl');
+  const other=play(packed,'Go to the chapel','Take the silver moon charm');
+  for(const [s,text,count] of [
+    [seen,'Are there three old crowns in the dish? Please slip two into my pocket.',2],
+    [packed,'There should still be 2 inside, right? Gently pour one of them into my wallet.',1],
+    [packed,'Do I still have a pair of coins in there? Then I will pocket one.',1],
+    [packed,'How many coins are left in my bowl? Transfer 1 to my purse.',1],
+    [packed,'Two remain, correct? Tuck just one of these into my money pouch.',1],
+    [other,'Does my clay bowl still hold two crowns? Pocket one of those.',1],
+    [other,'My vessel has a pair of coins, right? Pour another one from there into my purse.',1],
+    [away,'One left in my bowl? Put a single coin in my pocket.',1]
+  ])assert.equal(directAllocation(s,text),count,text);
+
+  const before=structuredClone(packed);
+  const raw='Two of those left inside, yes? Tip exactly one into my wallet.';
+  const result=resolveMeaning(packed,raw,['pocket_1']);
+  assert.deepEqual(packed,before);
+  assert.equal(result.state.gold,packed.gold+1);
+  assert.equal(result.state.flags.crownsTaken,2);
+  assert.deepEqual(result.state.inventory,packed.inventory);
+  assert.equal(result.steps.length,1);
+  assert.equal(resolveMeaning(packed,raw,['pocket_2']),null);
+  assert.equal(directAllocation(result.state,raw),null);
+});
+
+test('questions cannot authorize a transfer without an independent, grounded order',()=>{
+  const packed=play(one,'Take the bowl');
+  const request='Two left in there? Put one into my pocket.';
+  for(const s of [play(newGame(),'Go to the valley'),seen,two,play(one,'Go to the road'),
+    play(packed,'Go to the chapel','Take the silver moon charm')])
+    assert.equal(directAllocation(s,request),null);
+  for(const raw of [
+    'Three left inside? Pocket one.', 'Two in my purse? Pocket one.',
+    'Two in her bowl? Slip one into my wallet.', 'Two apples left in there? Pocket one.',
+    'Are there two left in the bowl?', 'Are there two left? Can I take one?',
+    'Two remain? I could pocket one.', 'Two remain? Pocket one if so.',
+    'Two left in there? One for my pocket.', 'Two left? I won’t pocket one.',
+    'Two left? Put one in her pocket.', 'Two left? Put one into my wallet and pick up the charm.',
+    'Two left? Check the dish, then pocket one.', 'Two left? Pocket all of them.',
+    'Two left? Pour the dish into my wallet.', 'Two left? Pocket one, leaving two in the bowl.',
+    'How many is the toll? Put one crown in my purse.', 'Two left? “Pocket one.”'
+  ])assert.equal(directAllocation(packed,raw),null,raw);
+});
+
 test('an exact remainder determines a distribution across the player’s pockets',()=>{
   const kept=play(seen,'Take the bowl','Go to the road');
   for(const [s,raw] of [

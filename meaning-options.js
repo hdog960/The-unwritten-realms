@@ -433,6 +433,8 @@ export function meaningOptions(s,raw){
   if(tale)return [tale];
   const more=directAllocation(s,raw)||additionalCoins(s,raw);
   if(more)return itemOptions(s,entities,raw).filter(o=>o.count===more).map(o=>({...o,additional:true}));
+  const display=displayToWitness(s,normalize(raw));
+  if(display)return socialOptions(s,entities,raw).filter(o=>display.includes(o.id));
   const recollection=recallPledge(s,raw);
   const gifts=giftsAtCamp(s,text,recollection);
   if(gifts)return [gifts];
@@ -656,6 +658,10 @@ export function meaningOptions(s,raw){
   if(s.scene==='crossroads'&&allowed.some(o=>o.id==='wait_watch')&&/\b(?:watch|wait|linger|bide|keep (?:an eye|watch))\b[^.;!?]{0,100}\b(?:until|till|for|to see|to find out)\b/.test(positive)&&
     !/\b(?:turn|look|spin|glance|listen|search|before|step|walk|travel|go|follow|after that|pick up)\b/.test(positive))
     allowed=allowed.filter(o=>o.kind==='pose'||o.id==='wait_watch');
+  if(allowed.some(o=>o.kind==='look')&&/\b(?:look to see whether|inspect|examine|check)\b/.test(positive)&&
+    /\b(?:hands? off|without touch\w*|only with my eyes|no touch\w*)\b/.test(text)&&
+    !/\b(?:and|also|then|tell|ask|smell|hear|listen|read|another|other|next|take|pick up)\b/.test(positive))
+    allowed=allowed.filter(o=>o.kind==='look'&&o.anchor.test(positive)||o.kind==='pose');
   const displays=allowed.filter(o=>o.kind==='show');
   if(displays.length&&displayIntent.test(positive)){
     const named=displays.filter(o=>o.anchor.test(positive));

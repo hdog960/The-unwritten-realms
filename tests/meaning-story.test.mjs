@@ -536,3 +536,33 @@ test('an exchange grants no unrequested journey, second payment or extra activit
     offer+' Then I cross and read the message.',offer+' I pay him too.'
   ])assert.equal(storyOption(before,raw),null,raw);
 });
+
+test('the traveler may name a completed anecdote as the fare before setting off',()=>{
+  const before=applyAction(newGame(),'Go to the bridge').state;
+  for(const offer of [
+    'I recount to the ogre a fable: “An owl bought a candle. The wind blew it out.” That’s my payment.',
+    'I tell the guard how a sailor caught the moon, then traded it for supper. Here is our fee, sir.',
+    'I tell him about a goose who got lost and then became queen. There is the fare, Gorren.'
+  ])for(const [ending,cross] of [['',false],[' Onwards to the fortress!',true],[' I stay here.',false]]){
+    const raw=offer+ending;
+    const turn=resolveMeaning(before,raw,['tell_story']);
+    assert.ok(turn,raw);
+    assert.equal(turn.state.scene,cross?'fortress':'bridge');
+    assert.equal(turn.state.gold,before.gold);
+    assert.equal(turn.state.flags.ogre,'charmed');
+    assert.deepEqual(turn.steps.map(step=>step.capability),cross?['tell_story','move']:['tell_story']);
+  }
+});
+
+test('a closing fee declaration cannot cover missing narration, extra acts or uncertain travel',()=>{
+  const opening='I tell him about a crow who stole a ring';
+  for(const raw of [
+    'Here is my fee. Onwards to the other side!', 'I tell him about a crow. That is my fee.',
+    'I tell Mara about a crow who stole a ring. That is my payment.',
+    opening+', check where it landed. That is my fare.',
+    opening+', then offer him my coins. Here is the fee.',opening+'. I was allowed across. This is my fare.',
+    opening+'. This is my fare. Onwards to the fortress if the sun comes out.',
+    opening+'. That is my payment. Onwards to the village!',opening+'. That’s my payment. Onwards?',
+    opening+'. That is my payment. He heads for the fortress.'
+  ])assert.equal(storyOption(bridge,raw),null,raw);
+});

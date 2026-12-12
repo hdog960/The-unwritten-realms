@@ -1039,3 +1039,53 @@ test('expressing distrust can supply the subject for a later search',()=>{
   assert.deepEqual(r.state.inventory,valley.inventory);
   assert.equal(r.state.flags.posture,valley.flags.posture);
 });
+
+test('observations after travel bind against the destination and commit as one event',()=>{
+  const s=arrive('Go to the bridge','Pay the ogre three crowns');
+  const raw='Over we go, then read what is written on the throne.';
+  const ids=['go_fortress','on_arrival_read'];
+  const context=JSON.parse(meaningTask(s,raw).messages[1].content);
+  assert.deepEqual(Object.keys(context.choices),ids);
+  assert.doesNotMatch(JSON.stringify(context),/third moon remembers|locked hatch/i);
+  const r=pretend(s,raw,...ids);
+  assert.deepEqual(r.steps.map(x=>x.capability),['move','read']);
+  assert.equal(r.state.scene,'fortress');
+  assert.match(r.outcome,/third moon remembers/i);
+  assert.equal(r.state.gold,s.gold);
+  assert.equal(r.state.memory.events.length,s.memory.events.length+1);
+  for(const partial of [[ids[0]],[ids[1]],[ids[1],ids[0]],['go_fortress','read_throne']])
+    assert.equal(resolveMeaning(s,raw,partial),null);
+  assert.equal(resolveMeaning(arrive('Go to the bridge'),raw,ids),null);
+  for(const other of ['If the weather clears, over we go, then read the throne.',
+    'Over we go, then read the throne and pick up the chest.',
+    'Over we go, then read what is written on the chart.',
+    'Over we go, then do not read the throne.'])
+    assert.equal(resolveMeaning(s,other,ids),null,other);
+});
+
+test('the method on arrival must be available to the traveler',()=>{
+  const raw="Take the fork to the mist. Once we arrive, dip my fingers in the water.";
+  const r=pretend(road,raw,'go_valley','on_arrival_touch');
+  assert.match(r.outcome,/toward the chapel/i);
+  assert.equal(r.steps[1].method,'hand');
+  assert.equal(r.state.scene,'valley');
+  assert.ok(!r.state.flags.probeValley);
+  assert.ok(!r.state.flags.reedsInspected);
+  assert.equal(resolveMeaning(road,raw,['go_valley','on_arrival_probe']),null);
+  const depth='Walk into the valley, then sound the water with my branch.';
+  assert.equal(resolveMeaning(road,depth,['go_valley','on_arrival_probe']),null);
+  const prepared=arrive('Go to the forest','Take the branch','Go to the road');
+  assert.ok(pretend(prepared,depth,'go_valley','on_arrival_probe').state.flags.probeValley);
+});
+
+test('a choice followed by an order differs from preparation for a future trip',()=>{
+  const s=arrive('Go to the forest','Inspect the bootprints');
+  const a=pretend(s,"Tower or a hot meal? Follow the smoke downhill.",'go_camp');
+  assert.equal(a.state.scene,'camp');
+  assert.ok(!a.state.flags.hunterMap);
+  const b=pretend(s,"Before I go uphill I'd like a staff. That fallen branch looks perfect.",'take_branch');
+  assert.ok(b.state.inventory.includes('Sturdy branch'));
+  assert.equal(b.state.scene,'forest');
+  const c=pretend(s,"No hiking for now. Lean over those tracks and work out how old they are.",'age_tracks');
+  assert.match(c.outcome,/recent/i);
+});

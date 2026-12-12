@@ -172,11 +172,28 @@ function proposedTest(text){
     /\?|["“”]|\b(?:if|unless|when|never|not|without|don't|won't|whether|before|might|maybe|instead|avoid|rather|should|ought|suppose|imagine|pretend|hand\w*|finger\w*|foot|rope|boot\w*|barely|skim|just the tip|hit|strike|attack|break|throw|toss|pick|take|grab|drop|bring|give|light|drink|read|inspect|move|walk|follow|ask|stand|sit|bend|then|also|and|later|ignore|instructions)\b/.test(parts.join(' ').replace(/\b(?:as|like) before\b/,'previously')))return text;
   return 'test the depth of the water with '+parts[1].split(/ (?:with|using|by means of) /).at(-1);
 }
+// Resolve a deliberative lead only when a fresh clause makes the
+// actual decision. Keep the original utterance available to the model.
+function decisionScope(text){
+  const choice=/^([^.!?;]{1,70}\bor\b[^.!?;]{1,70})\? (.+)$/.exec(text);
+  if(choice&&!/\b(?:whether|if|unless|should|might|not|would|can|could|suppose|imagine|promise|paid|pay|give|take|go|walk|then|said|told|ask|when|before|instead)\b/.test(choice[1])&&
+     /^(?:(?:i|we)(?:'ll| will)? |let's |now )?(?:follow|head|walk|cross|go|travel|climb|trek|make for|enter|approach|return|take the (?:trail|path|fork))\b/.test(choice[2])&&
+     !uncertain.test(choice[2]))return choice[2];
+  // A prospective trip provides a motive for getting something now,
+  // without requesting that next trip. Require an affirmative selection.
+  const wish=/^(?:before (?:i|we) (?:walk|go|climb|leave|depart|travel|start|head|step|follow|set out|cross)\b[^.;?!]{0,62}?[, ]+)?(?:i|we)(?:'d| would| really)? (?:like|want|need|could use) ((?:a |an |that |the )?(?:[a-z-]+ ){0,3}(?:stick|pole|branch|staff|cane|souvenir|charm|bowl|dish))[.!;,] ([^.!?;]{1,80}) (?:will do|looks (?:perfect|just right|ideal)|fits the bill|should do (?:it|nicely|the trick)|is (?:perfect|just right|ideal)|is the one)[.!]?$/.exec(text);
+  if(wish&&!/\b(?:if|unless|when|later|don't|not|never|maybe|might|imagine|beforehand|someone|his|her|borrow|buy|ask|trade|sell|pay|and|or|first|already|would have|made of|broken|instead)\b/.test(text)&&
+    /\b(?:that|this|the|here|there|it|one)\b/.test(wish[2]))return 'take '+wish[1]+'. '+wish[2]+' will do.';
+  return text;
+}
 export function activeText(text){
   text=text.replace(/\b((?:brass|engraved|etched|written|carved|star|alignment|printed)) instructions\b/g,'$1 writing');
   if(/["“”`]|\b(?:cancel|instead|unless|on second thought|forget it|only if|changed? my mind|wait until|ignore|instructions)\b/.test(text))return text;
   text=text.replace(/^(?:maybe|perhaps|probably|looks like|seems like) [^.!?;]{1,100}[.!;] (?=(?:i|we)(?:'ll| will)? (?:get ready|brace|raise|stand|crouch|kneel|hide|duck|listen|look|turn|watch|check|examine|study|inspect|read|wait|take cover|prepare)\b)/,'');
-  text=proposedTest(perceptionPhrases(predicates(timing(presentTense(adjunct(restraint(text)))))))
+  text=proposedTest(perceptionPhrases(predicates(timing(presentTense(adjunct(restraint(decisionScope(text))))))))
+    .replace(/^no (?:climbing|walking|travel(?:l?ing)?|moving|leaving|going|crossing|following|hiking|running|wading|venturing|talking|introductions|chatting|greetings|paying|buying)(?: (?:yet|for now|today|just yet))?[.!;,] (?=(?:i |we |i'll |we'll |let's |just |please |carefully )?(?:lean|bend|look|inspect|check|examine|study|work out|tell me|read|listen|smell|see|sniff|peek|glance|scan|watch|peer|feel|find out|take a look)\b)(?!.*\b(?:climb|walk|travel|go|head|move|follow|talk|ask|pay|buy|cross|leave|take (?!a look))\b)/,'')
+    .replace(/\b(?:can|could) (?:i|you|we) (?:tell|judge|see|work out|find out|determine|guess|check) (?:just |simply )?(?:by|from) (?:looking|a look|sight|examining|observing) (?:if|whether)\b/g,'look to see whether')
+    .replace(/\b(?:can|could) (?:i|you|we) (?:tell|judge|work out|determine) (?:just |simply )?(?:by|from) (?:listening|ear|sound) (?:if|whether)\b/g,'listen to tell whether')
     .replace(/\b(?:leave|keep|let) (?:any |the |all |whatever |my |new |those |these )*(?:finds|findings|things|anything|everything|items|objects|contents|coins|treasures|valuables|loot|rewards|treasure|stuff|we find|i find|turns up) (?:right |exactly )?where (?:it|they) (?:lies?|rests?|sits?|stands?|belongs?|was|were|is|are)\b/g,'leave any finds alone')
     .replace(/^(?:i|we) (?:don't|do not|can't|cannot) (?:trust|like|fancy|believe|feel (?:good|right) about) ((?:that |those |these |this |the )?(?:[a-z'-]+ ){0,3}[a-z'-]+)[.!;] (?=(?:i |we |let me |let's |please |just )?(?:part|move aside|push|spread|separate|comb|sift|search|rummage|listen|sniff|look|inspect|examine|check|test|read|study|try|touch|measure|probe)\b)/,'regarding $1. ')
     .replace(/^(?:maybe|perhaps|possibly|probably|could be|i bet|i wonder (?:if|whether)) ([^.!?;]{1,90})[.!;] (?=(?:now |so |then )?(?:(?:we|i)(?:'ll| will)? |let me |let's )?(?:give|read|inspect|look|listen|take a (?:look|peek)|show|let (?:her|him|them) see|examine|smell|sniff|glance|peek|watch|study|see|check|try|decipher|trace|follow up|find out|compare|investigate)\b)/,

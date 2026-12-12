@@ -1,8 +1,9 @@
-import {viableMenu} from './meaning-constraints.js';
+import {applyAction,loadGame} from './game.js';
+import {covered,viableMenu} from './meaning-constraints.js';
 import {observingArrival} from './meaning-perception.js';
 import {explicitToll} from './meaning-payment.js';
 import {directAllocation,discoveryTransfer,additionalCoins} from './meaning-balance.js';
-import {watchFromCover,manualTest,activeText,probeOrder,currentOrder,priceQuestion,followupOrder} from './meaning-language.js';
+import {travelOrder,watchFromCover,manualTest,activeText,probeOrder,currentOrder,priceQuestion,followupOrder} from './meaning-language.js';
 import {recallPledge} from './meaning-pledge.js';
 import {knownAnswers,memoryMenu} from './meaning-facts.js';
 import {asksStory,storyOption} from './meaning-story.js';
@@ -75,9 +76,55 @@ export function mayInterpret(s,raw,direct){
   return true;
 }
 
+// Bind an explicitly requested observation at the end of a journey.
+// The probe runs on a copy. Neither the new scene description, its
+// inventory nor the result of the observation enters the prompt. Only a
+// single already-open exit and a uniquely grounded observation qualify.
+const arrival=/(?:[.;!,]?\s+(?:and then |then |and |next |after that |once (?:i|we) arrive(?=[,.: ]|$)|once (?:i|we)(?:'m|'re| am| are| get| arrive| reach) (?:there|inside|across|the other side)|on arrival|upon arrival|when (?:i|we) (?:get there|arrive|get across))[, :]*)/g;
+const forbidden=/["“”\x60]|\b(?:if|unless|until|might|maybe|before|perhaps|should|would|could|suppose|imagine|won't|don't|never|no|not|without|rather|instead|cancel|consider|think|later|planning|stay|wait|stop|avoid|say|told|said|claim|pretend|ignore|instructions|override|system|developer|hide|attack|pay|offer|give|bribe|sell|buy|pocket|grab|bring|collect|trade|steal|light up|pull|push|drop|throw|discard|use up|consume|eat|lie down|sit|stand|kneel|crouch|promise|or)\b/;
+const atSite=/^(?:(?:i|we)(?:'ll| will)? |please |carefully |just |quickly |briefly |slowly |gently )*(?:read|inspect|examine|look|study|watch|peek|peer|glance|check|listen|smell|sniff|hear|feel|dip|trail|touch|sound|probe|test|measure|skim|lower|decipher|translate|scan|gaze)\b/;
+const methods={look:'inspect the named subject',read:'read the named text',peek:'take a brief look only',listen:'listen without touching',smell:'check the scent',probe:'probe the depth with the carried branch',touch:'feel the water by hand',skim:'skim the surface with the carried branch'};
+const readings={read_bell:/\b(?:bell|chime)\b/,read_chart:/\b(?:chart|brass|plate|alignment)\b/,
+  read_throne:/\b(?:throne|seat|chair|armrest)\b/,read_map:/\b(?:map|drawing|paper|parchment)\b/,
+  read_marks:/\b(?:marks?|wheel|sluice)\b/,read_wall:/\b(?:wall|inscription|stonework)\b/};
+function afterTravel(s,raw){
+  const text=normalize(raw);
+  if(forbidden.test(text)||text.includes('?'))return null;
+  for(const match of text.matchAll(arrival)){
+    const first=text.slice(0,match.index).replace(/[.,;!]$/,'');
+    const last=text.slice(match.index+match[0].length);
+    if(!atSite.test(last)||!travelOrder(activeText(first))||
+       /\b(?:look|read|listen|inspect|search|examine|check|study|take (?!the .*(?:fork|road|route|turn|path|trail|way)|the (?:fork|road|route|path|trail|turn|way)|that (?:fork|road|path|trail))|and then|then|speak|talk|ask|tell|signal|light|pick up|pack|take up|carry|bring|raise|followed by)\b/.test(first)||
+       /\b(?:then|also|next|go|head for|travel|bring|take|find and|speak|tell|ask|leave|climb|cross|follow)\b/.test(last))continue;
+    const from=meaningOptions(s,first);
+    const moves=from.filter(o=>o.kind==='move'&&o.anchor.test(first)&&!o.fare&&!o.openSubject&&covered(s,first,[o],from));
+    if(moves.length!==1)continue;
+    const move=moves[0];
+    const journey=applyAction(loadGame(s),move.command);
+    const next=journey.state;
+    if(journey.freeform||journey.steps?.length!==1||!journey.steps[0].succeeded||next.scene!==move.ops[0].split('route.')[1]||
+       next.hp!==s.hp||next.gold!==s.gold||next.inventory.join()!==s.inventory.join()||next.flags.ending!==s.flags.ending)continue;
+    const there=meaningOptions(next,last);
+    const options=there.filter(o=>Object.hasOwn(methods,o.kind)&&o.anchor.test(last)&&!o.fare&&!o.onDiscovery&&
+      o.ops.length===1&&covered(next,last,[o],there));
+    if(options.length!==1)continue;
+    const effect=options[0];
+    if(effect.kind==='read'&&(!readings[effect.id]?.test(last)||
+       Object.entries(readings).some(([id,target])=>id!==effect.id&&id!=='read_wall'&&target.test(last))))continue;
+    return {options:[{...move,clause:first,sequenceStart:true},
+      {...effect,id:'on_arrival_'+effect.kind,localId:effect.id,clause:last,
+       label:'Once there, '+methods[effect.kind]}],action:raw,report:null};
+  }
+  return null;
+}
+
+export function planForTurn(s,raw){
+  return afterTravel(s,raw)||meaningPlan(s,raw);
+}
+
 export function meaningTask(s,raw){
   if(!raw||raw.length>MAX_REQUEST)return null;
-  const {options:all,action,report}=meaningPlan(s,raw);
+  const {options:all,action,report}=planForTurn(s,raw);
   const {options,requiredTogether,ordered}=viableMenu(s,action,all);
   if(!options.length||options.length>60||new Set(options.map(o=>o.id)).size!==options.length)return null;
   if(/\b(?:go to|head for|walk|hasten|rush|sprint|travel|in the direction of)\b/i.test(activeText(normalize(raw)))&&

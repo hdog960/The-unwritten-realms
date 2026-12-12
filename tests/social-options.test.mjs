@@ -502,6 +502,65 @@ test('route thoughts, wrong audiences, refusals and separate orders cannot impli
   ])assert.equal(wantsDirections(text),false,text);
 });
 
+test('a reference to a fresh handover requires a recorded gift and a visible possession',()=>{
+  const mapped=play(camp,'Talk to Mara'),equipped=play(mapped,'Ask Mara for rope');
+  const gesture='I present what you just handed me to the cook. You may look, but it stays with me.';
+  for(const [s,text,id] of [
+    [mapped,gesture,'show_map'],[equipped,gesture,'show_rope'],
+    [mapped,'I hold the thing that the hunter just passed to me up for her to inspect.','show_map'],
+    [equipped,'I show her what I just got from the cook.','show_rope'],
+    [equipped,'I extend the item she just lent us toward Mara. She can have a look, but we keep it.','show_rope']
+  ]){
+    assert.deepEqual(displayToWitness(s,text),[id],text);
+    const r=resolveMeaning(s,text,[id]);
+    assert.ok(r,text);
+    assert.deepEqual(r.state.inventory,s.inventory);
+    assert.equal(r.steps.length,1);
+    assert.equal(r.steps[0].item,option(s,id).item);
+    assert.equal(resolveMeaning(s,text,[id==='show_rope'?'show_map':'show_rope']),null);
+  }
+  const later=play(equipped,'Inspect my map');
+  const claimed=play(camp,'I tell Mara she just gave me a map.');
+  const missing=structuredClone(equipped);
+  missing.inventory=missing.inventory.filter(x=>x!=='Hemp rope');
+  const unproven=structuredClone(equipped);
+  unproven.memory.events.at(-1).changes=unproven.memory.events.at(-1).changes.filter(x=>x.field!=='flags.ropeGiven');
+  for(const state of [camp,later,claimed,missing,unproven]){
+    assert.equal(displayToWitness(state,gesture),null);
+    assert.ok(!socialOptions(state,getSceneAffordances(state).entities,gesture).some(o=>o.kind==='show'));
+  }
+  for(const text of ['What has the cook just given me?', 'I show her what Gorren just gave me.',
+    'I give her back what she just lent me.', 'I present what she just handed me to him.',
+    'I show her what you just gave me and take another.'])
+    assert.equal(displayToWitness(equipped,text),null,text);
+});
+
+test('a speech tag can introduce a simultaneous display, but only the gesture names the held item',()=>{
+  const s=play(newGame(),'Go to the valley','Inspect the reeds','Take the bowl','Return to the road',
+    'Go to Thornwood','Take the branch','Go to camp','Talk to Mara','Ask Mara for rope');
+  for(const [text,id] of [
+    ['“Look here!” I tell the cook, tilting the souvenir from the reeds her way. It remains with me.','show_bowl'],
+    ["‘Here’s our latest discovery,’ I announce, showing Mara my find from the pines.",'show_branch'],
+    ['"Take a peek," I say to Mara, lifting the item from the forest for her to examine.','show_branch']
+  ]){
+    assert.deepEqual(displayToWitness(s,text),[id],text);
+    const r=resolveMeaning(s,text,[id]);
+    assert.ok(r,text);
+    assert.deepEqual(r.state.inventory,s.inventory);
+    assert.equal(r.steps[0].item,option(s,id).item);
+    assert.equal(r.state.flags.crownsTaken,0);
+  }
+  for(const text of [
+    '“I give you the dish,” I say, showing Mara my find from the reeds.',
+    '“Look!” she says, holding the dish toward me.',
+    '“Look!” I read, showing the cook the bowl.',
+    '“Look!” I say to Gorren, lifting the souvenir from the reeds toward her.',
+    '“Look!” I say, showing Mara my find from camp.',
+    '“Look!” I say, showing Mara the item from the vault.',
+    '“Look!” I say, lifting the branch for her to admire and then trading it.'
+  ])assert.equal(displayToWitness(s,text),null,text);
+});
+
 test('earlier gifts retain their identity when the witness is named first',()=>{
   const first=play(camp,'Talk to Mara'),s=play(first,'Ask Mara for rope');
   const shown=(at,text)=>socialOptions(at,getSceneAffordances(at).entities,text).filter(o=>o.kind==='show');

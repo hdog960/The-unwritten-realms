@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyAction,loadGame,newGame} from '../game.js';
 import {resolveMeaning} from '../meaning-runtime.js';
+import {mayInterpret,meaningTask} from '../meaning-task.js';
 import {knownAnswers} from '../meaning-facts.js';
 
 const play=(s,...commands)=>commands.reduce((state,cmd)=>loadGame(JSON.stringify(applyAction(state,cmd).state)),s);
@@ -59,6 +60,64 @@ test('contents do not count as spending money and toll questions preserve the ag
   assert.match(answer(bridge,'Are we square with the ogre?','toll'),/unpaid.*12 spendable/);
   assert.match(answer(play(bridge,'Pay the toll'),'Did I already settle the fare?','toll'),/paid.*9 spendable/);
   assert.match(answer(play(bridge,'Tell Gorren a good story'),'Did he accept my bargain?','toll'),/story.*12 spendable/);
+});
+
+test('excluding a known container from spending money is a read-only balance check',()=>{
+  const s=start('Go to the valley','Inspect the reeds','Take one crown','Take the bowl',
+    'Go to the chapel','Take the silver moon charm');
+  for(const q of [
+    'If I leave the change in the dish alone, how much actual spending money have I got on me right now?',
+    'How much can we spend if we keep the bowl untouched?',
+    'Leaving those crowns in the vessel where they are, what is my purse balance?',
+    "How much loose change have I got on me if I don't count what's rattling around in that dish?",
+    'Without counting the contents of the bowl, how many crowns are in my wallet?',
+    'How much cash do we have? Keep the coins in the bowl as is.'
+  ]){
+    const words=answer(s,q,'bowl');
+    assert.match(words,/two old crowns.*13 spendable crowns.*separate/i);
+    assert.ok(mayInterpret(s,q,applyAction(s,q)),q);
+    const menu=JSON.parse(meaningTask(s,q).messages[1].content).choices;
+    assert.deepEqual(Object.keys(menu),['fact_bowl'],q);
+    assert.match(menu.fact_bowl,/spendable.*excluding.*bowl/i);
+    const turn=resolveMeaning(s,q,['fact_bowl']);
+    assert.equal(turn.outcome,words);
+    assert.deepEqual(turn.steps,[]);
+    assert.deepEqual(turn.state.flags,s.flags);
+    assert.deepEqual(turn.state.inventory,s.inventory);
+    assert.equal(turn.state.gold,s.gold);
+    assert.equal(resolveMeaning(s,q,['pocket_1']),null);
+  }
+});
+
+test('the balance uses live funds, and only describes a bowl already discovered',()=>{
+  const valley=start('Go to the valley');
+  const q='If I keep the bowl intact, how much could I spend?';
+  assert.deepEqual(knownAnswers(valley,q),[]);
+  const seen=play(valley,'Inspect the reeds');
+  assert.match(answer(seen,q,'bowl'),/stayed in the reeds.*three old crowns.*12 spendable/i);
+  const empty=play(seen,'Take three crowns','Take the bowl','Go to the road','Go to the bridge','Pay the ogre three crowns');
+  assert.match(answer(empty,q,'bowl'),/empty.*12 spendable/i);
+  for(const other of [
+    'If I take the coins from the bowl, how much spending money will I have?',
+    'If I keep the bowl untouched, how much could I spend? Then enter the chapel.',
+    'If I leave my dish alone, how much gold does Mara have?',
+    'If I leave the dish alone, how much is the toll?',
+    'If I leave the bowl where it is and take a coin, how much spending money will I have?'
+  ])assert.deepEqual(knownAnswers(seen,other),[],other);
+});
+
+test('a budget question without an item or transaction names the purse alone',()=>{
+  const s=start('Go to the valley','Inspect the reeds','Take two crowns','Take the bowl');
+  for(const q of ['How much can I spend right now?', 'How many crowns are mine to spend?',
+    'What have we got left to spend?', 'How much cash can I actually spend?']){
+    const turn=resolveMeaning(s,q,['fact_purse']);
+    assert.ok(turn,q);
+    assert.match(turn.outcome,/14 spendable crowns/);
+    assert.doesNotMatch(turn.outcome,/bowl|15/);
+    assert.deepEqual(turn.steps,[]);
+  }
+  assert.deepEqual(knownAnswers(s,'How much can I spend on the toll?'),[]);
+  assert.deepEqual(knownAnswers(s,'How much can I spend if I sell the bowl?'),[]);
 });
 
 test('only earned discoveries can be recalled, including routes after two soundings',()=>{

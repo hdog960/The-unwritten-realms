@@ -8,8 +8,8 @@ import {observationDetail} from './sense-options.js';
 import {BIBLE} from './world-bible.js';
 import {applyAction,loadGame} from './game.js';
 import {recordWorldEvent,materialSnapshot} from './world-memory.js';
-import {meaningPlan,meaningOptions,normalize,localPledge} from './meaning-options.js';
-import {mayInterpret} from './meaning-task.js';
+import {meaningOptions,normalize,localPledge} from './meaning-options.js';
+import {mayInterpret,planForTurn} from './meaning-task.js';
 import {remaining} from './region-rules.js';
 
 import {covered,perceptual} from './meaning-constraints.js';
@@ -50,7 +50,7 @@ export function resolveMeaning(s,raw,acts){
   if(!Array.isArray(acts)||!acts.length||acts.length>3||new Set(acts).size!==acts.length)return null;
   const direct=applyAction(s,raw);
   if(!mayInterpret(s,raw,direct))return null;
-  const {options:catalog,action,report}=meaningPlan(s,raw);
+  const {options:catalog,action,report}=planForTurn(s,raw);
   const choices=acts.map(id=>catalog.find(c=>c.id===id));
   if(choices.some(c=>!c)||!covered(s,normalize(action),choices,catalog))return null;
   const {fare,story,cross,wait}=choices[0];
@@ -60,7 +60,9 @@ export function resolveMeaning(s,raw,acts){
   let state=loadGame(s),source='PC semantic interpretation';
   const steps=[],trail=[],lines=[];
   for(const choice of choices){
-    const available=choice.speech?localPledge(state,action):meaningOptions(state,action).find(c=>c.id===choice.id);
+    const local=choice.speech?[]:meaningOptions(state,choice.clause||action);
+    const available=choice.speech?localPledge(state,action):local.find(c=>c.id===(choice.localId||choice.id));
+    if(choice.clause&&(!available||!covered(state,choice.clause,[available],local)))return null;
     if(!available||available.command!==choice.command||available.kind!==choice.kind)return null;
     if(available.kind==='fare'||available.story)continue;
     if(available.answer){

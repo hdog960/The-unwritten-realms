@@ -4,7 +4,7 @@ import {MAX_REQUEST} from './campaign.js';
 const guard=/(?:gorren|the (?:bridge |big )?(?:ogre|toll[ -]?(?:keeper|collector)|guard)|the bridge[ -]?keeper)/;
 const listener=new RegExp('(?:him|'+guard.source+')');
 const receiver='(?:he|'+guard.source+')';
-const telling=new RegExp("^(?:please )?(?:(?:i|we)(?:'ll)? )?(?:(?:tell|recount|relate|narrate|share|recite|spin)(?: ("+listener.source+"))?|(?:regale|entertain) ("+listener.source+") with) (.+)$");
+const telling=new RegExp("^(?:please )?(?:(?:i|we)(?:'ll)? )?(?:(?:tell|recount|relate|narrate|share|recite|spin)(?: (?:to )?("+listener.source+"))?|(?:regale|entertain) ("+listener.source+") with) (.+)$");
 const recipient=new RegExp(' (?:to|with|for) '+listener.source+'$');
 const named=/^(?:(?:a|an|the|my|this|that) )?(?:(?:short|good|best|funny|funniest|silly|ridiculous|old|little|tall|tallest|long|wild|wildest|amusing|brief|favorite|favourite|true|fairy|comic|clever|absurd|hilarious) ){0,2}(?:story|tale|fable|yarn|anecdote|legend|parable|saga)\b/;
 const topic=/^(?:about|of|how|where|in which|from) [a-z]/;
@@ -17,7 +17,8 @@ const past=/(?:[a-z]{3,}ed|ate|beat|broke|brought|built|caught|came|drew|drove|f
 const event=new RegExp(subject.source+past.source);
 // A personal anecdote is ordinarily just testimony. Require an explicit
 // offer of the story as fare before treating it as a way past the guard.
-const asFare=/(?:[,.;!] (?:(?:this|that|it)(?:'s| is| counts as)|take (?:that|this|it) as) (?:my |our |the )?(?:payment|toll|fare|fee)| (?:for (?:safe )?passage|instead of (?:paying|coins|crowns|money)|as (?:the |my |our )?(?:payment|toll|fare|fee)))$/;
+const fareDeclaration=/(?:[,.;!]|(?<=['"”])) (?:(?:this|that|it)(?:'s| is| counts as)|(?:here|there)(?:'s| is)|take (?:that|this|it) as) (?:my |our |the )?(?:payment|toll|fare|fee)(?:, (?:gorren|friend|sir|ogre|guard|tollkeeper))?$/;
+const asFare=/ (?:for (?:safe )?passage|instead of (?:paying|coins|crowns|money)|as (?:the |my |our )?(?:payment|toll|fare|fee))$/;
 const pastAction=new RegExp('^(?:once )?'+past.source);
 function personalEpisode(content){
   const first=/^(?:about |of )?(?:how |the time |when )(?:i|we) (.+)$/.exec(content);
@@ -79,7 +80,7 @@ function recountedPlot(speech,rest){
   const plotLine=account.replace(/^(?:about |of |how |where |in which |from |when |the time )/,'');
   // A coordinated predicate can continue a past event but cannot silently
   // absorb a new instruction after the narrative.
-  const parts=plotLine.split(/,? (?:and then|then|and|but|so) /);
+  const parts=plotLine.split(/,? (?:and then|then|and|but|so) |, /);
   if(!hasEvent(parts[0])||parts.slice(1).some(part=>!continued.test(part)&&
     !(/^(?:he|she|it|they|a|an|the|his|her|their)\b/.test(part)&&hasEvent(part))))return false;
   return spokenPlot([plotLine,...rest]);
@@ -178,6 +179,10 @@ function offeredNarrative(intro){
 const singleQuote=/‘|(?:^|\W)'|'(?:\W|$)/;
 const purpose=/ to (?:earn|buy|win|gain|secure|get) (?:(?:my|our) way (?:across|over|through|past)|(?:safe |free )?passage|a crossing)$/;
 function tellsStory(clause){
+  // A closing declaration frames the whole narrative, even when the
+  // traveler has just finished quoting it. It cannot supply the story.
+  const declared=fareDeclaration.test(clause);
+  if(declared)clause=clause.replace(fareDeclaration,'');
   // Only unwrap a whole story after an explicit introduction. The caller
   // has already separated any actual travel instruction outside the quote.
   if(singleQuote.test(clause)||/["“”]/.test(clause)){
@@ -200,11 +205,15 @@ function tellsStory(clause){
     if(offer)return spokenPlot(narration);
   }
   clause=clause.replace(address,'');
-  const offer=asFare.test(clause)||fareIntro.test(clause);
+  const offer=declared||asFare.test(clause)||fareIntro.test(clause);
   const [intro,...body]=clause.replace(fareIntro,'').replace(asFare,'').split(/[.!:;] /);
   if(body.length&&presentsTale(intro))return body.every(line=>plot(line));
   const match=telling.exec(intro);
   if(!match)return false;
+  // A third-person synopsis can include several actions in the past.
+  // Personal testimony still goes through the stricter checks below.
+  if(offer&&episode.test(match[3])&&!/\b(?:i|we|me|my|our|us)\b/.test(match[3]))
+    return body.every(line=>plot(line))&&recountedPlot(match,body);
   const tale=match[3].replace(recipient,''),title=named.exec(tale);
   if(body.length&&(!title||!body.every(line=>plot(line))))return false;
   const content=(title?tale.slice(title[0].length).trim():tale).replace(/, (?=who |when |how |where )/g,' ');
@@ -243,7 +252,7 @@ const depart=/(?:(?:(?:i|we)(?:'ll| will)? )?(?:go|walk|head|step|move|proceed|c
 const cross=/(?:(?:(?:i|we)(?:'ll| will)? )?cross|(?:i'm|we're|i am|we are) crossing)(?: (?:it|(?:the |this )?(?:bridge|span)))?/;
 const destination=/(?: (?:to|towards?|into) (?:the )?(?:ashen keep|keep|fortress|other side|far side))?/;
 const inverted='(?:off )?'+across.source+' (?:i|we) (?:go|walk|stride|step|head)';
-const onward=/(?:(?:i|we)(?:'ll| will)? )?(?:make for|head (?:to|for)|set (?:off|out) for|make (?:my|our) way to|(?:go|walk|proceed|continue|stride) to) (?:the )?(?:ashen keep|keep|fortress|other side|far side)/;
+const onward=/(?:onwards? (?:to|towards?)|(?:(?:i|we)(?:'ll| will)? )?(?:make for|head (?:to|for)|set (?:off|out) for|make (?:my|our) way to|(?:go|walk|proceed|continue|stride) to)) (?:the )?(?:ashen keep|keep|fortress|other side|far side)/;
 const usingTale=' (?:on the strength of|thanks to|by virtue of|using) '+taleRef.source;
 const actorUnclear=new RegExp('^'+onward.source+'$');
 const move='(?:(?:'+cross.source+'|'+depart.source+across.source+'|'+inverted+')'+destination.source+'|'+onward.source+')(?:'+usingTale+')?';

@@ -133,7 +133,30 @@ function allocationCount(text,left){
 }
 
 const eachPocket=/ (?:(?:go(?:es)? )?(?:for|to|in|into) each (?:pocket|of my (?:own )?(?:(two|three|[23]) )?pockets)|per pocket|(?:each|apiece) (?:for|in|into) my (?:own )?pockets)$/;
-function pocketAmount(s,part,left,reserve){
+const transferVerb=/^(?:(?:empty|pour|tip|dump|drain)(?: out)?|put|slip|slide|transfer|move|tuck|stash|drop|sweep|scoop|pocket|take|collect) /;
+const focusedFind=s=>['valley.coins','valley.bowl','inventory.clay_bowl'].includes(recentMeaning(s).reference);
+const poolSite=new RegExp(' (?:still )?(?:(?:in|inside|within) (?:it|there|'+vessel+')|inside|within)$');
+const poolHolder=new RegExp('^(?:does )?(?:it|'+vessel+') (?:still )?(?:holds?|contains?|have|has) ');
+// The player may check the size of the pool before giving an independent
+// order. A stated subtotal must match the observed contents exactly. Never
+// use the question's number as the quantity to move.
+function checksContents(s,question,left){
+  if(!namedVessel.test(question)&&!focusedFind(s))return false;
+  const check=question.trim().replace(/,? (?:yes|yeah|right|correct|is that right|is that correct|isn't there|aren't there)$/,'');
+  if(!poolSite.test(check)&&!poolHolder.test(check)&&!/\b(?:left|remain|remaining|remains)\b/.test(check))return false;
+  const quantity=check.replace(poolHolder,'')
+    .replace(/^(?:there (?:are|is)|there's|(?:there )?should (?:still )?be|(?:are|is) there|do (?:i|we) (?:still )?have) /,'')
+    .replace(/^(?:still|exactly|just) /,'')
+    .replace(poolSite,'').replace(/ (?:are |is )?(?:still )?(?:left|remaining|remain|remains)$/,'');
+  if(/^how many(?: (?:old |loose )?(?:coins|crowns))?(?: are(?: there)?)?$/.test(quantity))return true;
+  return counted.test(quantity)&&allocationCount(quantity,left)===left;
+}
+
+function pocketAmount(s,part,left,reserve,checked){
+  if(checked){
+    part=part.replace(/^(?:gently|carefully|just|only) /,'');
+    if(!transferVerb.test(part)||!part.startsWith('pocket ')&&!purse.test(part))return null;
+  }
   part=part.replace(assign,' ');
   const shares=eachPocket.exec(part);
   if(shares){
@@ -152,25 +175,25 @@ function pocketAmount(s,part,left,reserve){
   const transfer=part.replace(toSelf,'');
   const pouring=/^(?:empty|pour|tip|dump|drain)(?: out)? /.test(transfer);
   if(pouring&&!/^ (?:straight |right )?(?:into|in|to) /.test(destination))return null;
-  const target=transfer.replace(/^(?:(?:empty|pour|tip|dump|drain)(?: out)?|put|slip|slide|transfer|move|tuck|stash|drop|sweep|scoop|pocket|take|collect) /,'')
+  const target=transfer.replace(transferVerb,'')
     .replace(/^(?:just |only |exactly )/,'');
-  if(pouring&&contents.test(target))return left;
+  if(pouring&&contents.test(target))return checked?null:left;
   if(reserve===null&&target===transfer&&/^ for (?:me|myself|us|ourselves)$/.test(destination))return null;
-  // A description of something inside a container is a source qualifier,
-  // not a new perception. An indirect source needs current joint attention.
+  // A pronoun can refer to the vessel in the question or the last
+  // observed find. Describing the contents does not request an inspection.
   const location=nested.exec(target)?.[0];
-  if(location&&!namedVessel.test(location)&&
-    !['valley.coins','valley.bowl','inventory.clay_bowl'].includes(recentMeaning(s).reference))return null;
+  if(location&&!namedVessel.test(location)&&!checked&&!focusedFind(s))return null;
   const amount=target.replace(location?nested:fromVessel,'');
   if(amount==='everything'&&amount===target)return null;
   const relative=indefinite.exec(amount);
-  if(relative)return !pouring&&priorTransfers(s)?furtherCount(relative):null;
+  if(relative)return (!pouring||/^(?:pour|tip) /.test(transfer))&&priorTransfers(s)?furtherCount(relative):null;
+  if(checked&&!counted.test(amount))return null;
   const n=allocationCount(amount,left);
   return /^(?:empty|drain) /.test(transfer)&&n!==left?null:n;
 }
 
 export function directAllocation(s,raw){
-  if(typeof raw!=='string'||!raw||raw.length>MAX_REQUEST||/[?"“”\x60]/.test(raw))return null;
+  if(typeof raw!=='string'||!raw||raw.length>MAX_REQUEST||/["“”\x60]/.test(raw))return null;
   const f=s?.flags;
   if(!f?.reedsInspected||!Number.isInteger(s.gold)||s.gold<0||!Number.isInteger(f.crownsTaken)||f.crownsTaken<0||
      f.bowlTaken!==s.inventory.includes('Cracked clay bowl')||!f.bowlTaken&&s.scene!=='valley')return null;
@@ -178,7 +201,11 @@ export function directAllocation(s,raw){
   if(left<1||!coins?.visible||!coins.capabilities.includes('take'))return null;
   const text=raw.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
   if(!f.bowlTaken&&personalVessel.test(text))return null;
-  const clauses=text.split(/\s*(?:[,.!;:—–]+|\band\b)\s*/).filter(Boolean);
+  const [lead,tail,...extra]=text.split('?');
+  const checked=tail!==undefined;
+  if(checked&&(!tail.trim()||extra.length||!checksContents(s,lead,left)))return null;
+  const orderText=checked?tail.trim().replace(/^(?:then|now|so),? /,''):text;
+  const clauses=orderText.split(/\s*(?:[,.!;:—–]+|\band\b)\s*/).filter(Boolean);
   if(accounting.test(clauses[0]))clauses.shift();
   let creditPart=null,reserve=null,container=false;
   for(const clause of clauses){
@@ -204,11 +231,10 @@ export function directAllocation(s,raw){
     creditPart=part;
   }
   if(!creditPart)return null;
-  const credit=pocketAmount(s,creditPart,left,reserve);
+  const credit=pocketAmount(s,creditPart,left,reserve,checked);
   if(!credit||credit>left||s.gold+credit>9999)return null;
   if(reserve==='rest'&&credit===left||typeof reserve==='number'&&reserve+credit!==left)return null;
-  if(!namedVessel.test(text)&&!/\b(?:coins?|crowns?|money|cash|change)\b/.test(text)&&
-     !['valley.coins','valley.bowl','inventory.clay_bowl'].includes(recentMeaning(s).reference))return null;
+  if(!namedVessel.test(text)&&!/\b(?:coins?|crowns?|money|cash|change)\b/.test(text)&&!focusedFind(s))return null;
   return credit;
 }
 
