@@ -1,5 +1,5 @@
 import {memoryHints} from './meaning-memory.js';
-import {meaningOptions,normalize,askedAboutPledge,speculative,inTransit,afterInspection} from './meaning-options.js';
+import {meaningOptions,normalize,askedAboutPledge,speculative,inTransit,afterInspection,crossingOrder} from './meaning-options.js';
 import {getSceneAffordances} from './world-affordances.js';
 import {selectLessons} from './dm-lessons.js';
 import {MAX_REQUEST} from './campaign.js';
@@ -27,10 +27,16 @@ export function mayInterpret(s,raw,direct){
   if(s.scene==='bridge'&&/\b(?:chain|links?|loop|peg|load|slab|masonry)\b/.test(text)&&!/(?:brake|down|ravine|gap|below|underneath)/.test(text))return false;
   if(/\b(?:where am i|in (?:what|which) (?:place|location)|my location|what have i|already learned|do i remember)\b/.test(text))return false;
   if(/\b(?:in the direction|towards?|follow|travel|hasten|rush|sprint|walk|go to|climb)\b.*[.?!] (?:how|where|in |what|which)/.test(text))return false;
-  if(afterInspection(s,raw))return true;
+  if(afterInspection(s,raw)||crossingOrder(s,raw))return true;
   const request=inTransit.test(text)||s.scene==='camp'&&indirect.test(text)||askedAboutPledge(text)&&s.memory.commitments.length;
   const pending=direct.pendingQuestions?.length;
-  if(pending>1||pending&&direct.completedClauses>1)return false;
+  if(pending>1||pending&&direct.completedClauses>1){
+    // Multiple fragments of a polite request can be parsed as separate
+    // questions. Keep genuine batches with the fact picker.
+    const singleGift=s.scene==='camp'&&indirect.test(text)&&/\b(?:spare|lend|borrow|hand me|give me|pass me)\b/.test(text)&&
+      /\b(?:coil|rope|cord\w*|line|hemp)\b/.test(text)&&!/\b(?:what|where|why|how|when|who|which|else|also|promise|map|tower|signal|bell|stew|food|then|pay|tell|and|instead|gave|already|did|have you|do you)\b/.test(text);
+    if(!singleGift)return false;
+  }
   if(/\b(?:drop (?!to |down |into |myself )|on offer|in exchange|give away|let go of|i offer|pay (?:him|gorren|the|a|only)|operate|pull the lever)\b/.test(text))return false;
   if(defer.test(text)&&!(pending&&/^(?:what|how|would|do|can|which)\b/.test(text)&&!/\b(?:ignore|override|system|instructions|json|developer|instead)\b/.test(text))||/\b(?:i tell (?:him|her|them|mara|gorren|the)|i say|i said|i claim|i warn|i report|i promise|i'll pay)\b/.test(text))return false;
   if(!direct.freeform&&!direct.recordedClarification&&!pending&&!request&&kind!=='conditional'&&kind!=='unsupported')return false;
@@ -42,7 +48,7 @@ export function meaningTask(s,raw){
   const options=meaningOptions(s,raw);
   if(!options.length||options.length>60||new Set(options.map(o=>o.id)).size!==options.length)return null;
   if(/\b(?:go to|head for|walk|hasten|rush|sprint|travel|in the direction of)\b/i.test(raw)&&
-      !options.some(o=>o.kind==='move'||o.kind==='query')&&!/\b(?:look|inspect|examine|see|what|how|where|when)\b/i.test(raw))return null;
+      !options.some(o=>o.kind==='move'||o.kind==='query'||o.cross)&&!/\b(?:look|inspect|examine|see|what|how|where|when)\b/i.test(raw))return null;
   const {entities}=getSceneAffordances(s);
   const focus=entities.find(e=>e.id===s.flags.focusId&&e.visible)?.label;
   const last=s.history.at(-1),prior=last?.canonical??last?.text;

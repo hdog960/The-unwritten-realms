@@ -265,3 +265,35 @@ test('a direction of travel can be expressed with a pickup, even when the legacy
   assert.equal(resolveMeaning(wood,raw,['take_branch']),null);
   assert.equal(resolveMeaning(wood,raw,['go_tower']),null);
 });
+
+test('the observation preceding a toll is bound to its subject, method and complete source',()=>{
+  const bridge=arrive('Go to the bridge');
+  for(const [raw,wrong] of [['Look down into the winch, then pay the toll.','look_down'],
+    ['Inspect the rusty winch for faults, then pay the toll.','view_chain']]){
+    assert.equal(resolveMeaning(bridge,raw,[wrong]),null);
+    assert.deepEqual(meaningOptions(bridge,raw).map(o=>o.id),['view_brake']);
+  }
+  const excessive='Inspect the gear. Pay the toll.'+' Wait here.'.repeat(7);
+  assert.equal(resolveMeaning(bridge,excessive,['view_brake']),null);
+});
+
+test('only a whole, explicit toll and crossing instruction can do both',()=>{
+  const s=arrive('Go to the bridge');
+  const r=pretend(s,'Hand Gorren the fee and walk across to the fortress.','pay_cross');
+  assert.equal(r.state.gold,9);
+  assert.equal(r.state.scene,'fortress');
+  assert.equal(r.state.flags.ogre,'paid');
+  assert.deepEqual(r.steps.map(z=>z.capability),['pay','move']);
+  for(const raw of ['Offer him the toll and walk across.', 'Hand him two coins and walk across.',
+    'If he agrees, give him the toll and cross.', 'Did I pay the toll and cross?',
+    'I would give Gorren three coins and cross.', 'Hand him the fee and wait.',
+    'Hand him the fee and walk across only if I have enough.'])
+    assert.equal(resolveMeaning(s,raw,['pay_cross']),null,raw);
+});
+
+test('polite requests and immediate actions may span two sentences',()=>{
+  const gift=pretend(camp,'I could use a coil of hemp. Would you lend me some?','request_rope');
+  assert.ok(gift.state.inventory.includes('Hemp rope'));
+  const reply=pretend(high,'Get that signal lamp lit. I watch for a reply.','light_lantern');
+  assert.ok(reply.state.flags.towerSignal);
+});

@@ -11,7 +11,7 @@ import {remaining} from './region-rules.js';
 
 const explicitSense=/\b(?:listen\w*|hear\w*|ears?|audible)\b/;
 const vision=/\b(?:see|watch|sight|eyes?|peek|peer|glance|look|check|spot|identify|turn|spin|view|scan|find|make out|examine|inspect|read|study|trace|gaze)\b/;
-const motion=/\b(?:walk|follow|travel|head (?:to|for|toward|down|up|back)|hike|set off|go (?:to|toward|back|up|down)|set out|make my way|approach|enter|return to|cross the)\b/;
+const motion=/\b(?:walk|follow|travel|head (?:to|for|towards?|down(?:hill)?|up(?:hill)?|back|into|out|over|off)|hike|set off|go (?:to|toward|back|up|down)|set out|make my way|approach|enter|return to|cross the)\b/;
 const actualTake=/\b(?:pick (?:it |them )?up|pocket|collect|grab|stow|retrieve|take (?:the|one|two|three|all|those|these|it|them|just|only|both))\b/;
 const questionLead=/^(?:what|which|where|how|why|if|is|are|could|would|should|did|do|does|has|have|can|will|may)\b/;
 const smell=/\b(?:smell\w*|sniff\w*|scent\w*|aroma|whiff|nose|inhale|nostrils?)\b/;
@@ -32,6 +32,7 @@ function covered(s,text,choices){
   const has=kind=>choices.some(x=>x.kind===kind);
   const physical=choices.filter(x=>x.kind!=='query');
   if(!physical.length)return choices.every(x=>x.answer);
+  if(choices.length===1&&choices[0].cross)return true;
   const renewed=/(?:[.!,;] | but )(?:(?:i|we) )?(?:just |only )?(?:look|listen|peek|watch|hear|study|observe|inspect|examine|glance|sniff|smell|check|read)\b/.test(text);
   const immediatePose=physical.every(c=>c.kind==='pose'&&c.anchor.test(positive.split(/\bif\b/)[0]))&&!/^if\b/.test(text);
   if(!positive||scopeDeny.test(text)&&!(renewed&&physical.every(c=>perceptual.has(c.kind)))||contingent(text)&&!immediatePose&&!(has('request')&&/\bask\b.*\bif\b/.test(text)))return false;
@@ -123,6 +124,7 @@ export function resolveMeaning(s,raw,acts){
   for(const choice of choices){
     const available=meaningOptions(state,raw).find(c=>c.id===choice.id);
     if(!available||available.command!==choice.command||available.kind!==choice.kind)return null;
+    if(available.cross)continue;
     if(available.answer){
       lines.push(available.answer);
       continue;
@@ -138,14 +140,14 @@ export function resolveMeaning(s,raw,acts){
     state=turn.state;
   }
   if(fare){
-    const commands=['Pay the ogre three crowns',...(choices[0].wait?['Wait and watch']:[])];
+    const commands=['Pay the ogre three crowns',...(choices[0].cross?['Go to the keep']:choices[0].wait?['Wait and watch']:[])];
     for(const command of commands){
-      const payment=command===commands[0];
+      const payment=command===commands[0],cross=!payment&&choices[0].cross;
       const r=applyAction(state,command),step=r.steps?.[0];
       if(r.freeform||r.recordedClarification||r.steps?.length!==1||!step.succeeded||
-        r.state.scene!==s.scene||r.state.hp!==s.hp||r.state.flags.ogre!=='paid'||
+        r.state.scene!==(cross?'fortress':s.scene)||r.state.hp!==s.hp||r.state.flags.ogre!=='paid'||
         r.state.gold!==s.gold-BIBLE.rules.toll||r.state.inventory.join()!==s.inventory.join()||
-        (payment?step.capability!=='pay'||step.target!=='bridge.ogre':step.capability!=='wait'))return null;
+        (payment?step.capability!=='pay'||step.target!=='bridge.ogre':cross?step.capability!=='move'||step.target!=='route.fortress':step.capability!=='wait'))return null;
       steps.push({...step,source:raw});
       lines.push(r.outcome);
       state=r.state;
