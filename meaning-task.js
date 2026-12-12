@@ -5,7 +5,7 @@ import {directAllocation,discoveryTransfer,additionalCoins} from './meaning-bala
 import {watchFromCover,manualTest,activeText,probeOrder,currentOrder,priceQuestion,followupOrder} from './meaning-language.js';
 import {recallPledge} from './meaning-pledge.js';
 import {knownAnswers,memoryMenu} from './meaning-facts.js';
-import {storyOption} from './meaning-story.js';
+import {asksStory,storyOption} from './meaning-story.js';
 import {transactionContext,memoryHints} from './meaning-memory.js';
 import {meaningPlan,meaningOptions,normalize,addressedDialogue,askedAboutPledge,speculative,inTransit,afterInspection,crossingOrder,settleHere,localPledge} from './meaning-options.js';
 import {getSceneAffordances} from './world-affordances.js';
@@ -30,7 +30,7 @@ export function mayInterpret(s,raw,direct){
   if(direct.pendingQuestions?.length>1&&knownAnswers(s,text).some(o=>o.id==='fact_recap'))return false;
   if(observingArrival(s,text)||watchFromCover(s,text)||directAllocation(s,raw)||additionalCoins(s,raw)||discoveryTransfer(s,raw)||explicitToll(s,raw))return true;
   if(priceQuestion(s,text)||recallPledge(s,raw)||localPledge(s,raw)||settleHere(s,raw)||knownAnswers(s,text).length)return true;
-  if(storyOption(s,raw)||addressedDialogue(s,text))return true;
+  if(asksStory(s,raw)||storyOption(s,raw)||addressedDialogue(s,text))return true;
   if(kind==='question'&&!(direct.pendingQuestions?.length>1)&&memoryMenu(s,text).length)return true;
   if(askedAboutPledge(text)&&s.memory.commitments.length&&
     /\b(?:what|did i|have i|am i|remind|recall|remember)\b/.test(text)&&!/\b(?:and then|and now|renounce|withdraw|take back|break my|then i)\b/.test(text)&&
@@ -73,7 +73,7 @@ export function mayInterpret(s,raw,direct){
 export function meaningTask(s,raw){
   if(!raw||raw.length>MAX_REQUEST)return null;
   const {options:all,action,report}=meaningPlan(s,raw);
-  const {options,requiredTogether}=viableMenu(s,action,all);
+  const {options,requiredTogether,ordered}=viableMenu(s,action,all);
   if(!options.length||options.length>60||new Set(options.map(o=>o.id)).size!==options.length)return null;
   if(/\b(?:go to|head for|walk|hasten|rush|sprint|travel|in the direction of)\b/i.test(raw)&&
       !options.some(o=>o.kind==='move'||o.kind==='query'||o.cross||o.kind==='talk'||o.kind==='request')&&!/\b(?:look|inspect|examine|see|what|how|where|when)\b/i.test(raw))return null;
@@ -118,7 +118,9 @@ export function meaningTask(s,raw){
     '\n"Where does the staircase go?" asks for a direction. "Up the stairs we go!" actually travels. A remark about a previous route need not name the new destination.':
     options.some(o=>o.id==='meet_mara')?
     '\nA greeting introducing yourself to a stranger starts a conversation. The subject of a friendly remark is not a separate investigation.':'';
-  const tip=requiredTogether?
+  const tip=ordered?
+    '\nThe game supports these ordered sequences for this request: '+JSON.stringify(ordered)+'. Choose one complete sequence that meets every goal in order, or choose ["unsure"]. Never stop after the first part of a two-part action.':
+    requiredTogether?
     '\nThese actions are needed together. Select them in the requested order or decline.':
     report?
     '\nAn explicit end-of-turn check uses the updated pack and purse. Choose the action leading to that check.':

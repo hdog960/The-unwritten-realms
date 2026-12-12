@@ -7,7 +7,7 @@ import {explicitToll,tollProjection} from './meaning-payment.js';
 import {directAllocation,additionalCoins,discoveryTransfer} from './meaning-balance.js';
 import {wantsPossession,studyingDesign,exploring,fieldTest,limitedSense,watchFromCover,followupReport,activeText,pickupScope,manualTest,handInWater,takeCover,currentOrder,travelOrder,directive,transport,standOrder,watchOrder,deepTest,priceQuestion,cashAndCross,followupOrder,landmarkChoice,callForLight,rod} from './meaning-language.js';
 import {knownAnswers,memoryMenu} from './meaning-facts.js';
-import {storyOption} from './meaning-story.js';
+import {asksStory,storyOption} from './meaning-story.js';
 import {giftsAtCamp,memoryHints} from './meaning-memory.js';
 import {senseOptions} from './sense-options.js';
 import {itemOptions} from './item-options.js';
@@ -278,8 +278,14 @@ function permission(s,o,text,positive,hints){
   }
   if(hypothetical&&(o.kind!=='pose'||!o.anchor.test(positive.split(/\bif\b/)[0])))return false;
   const next=followupOrder(text);
-  const independent=next&&o.anchor.test(next)&&
-    (method&&/\b(?:dip|skim|sweep|stroke|drag|probe|reach|test|press|plunge|push|lower|feel|sound|use|measure|sink|feed|gauge|run|put|drop)\b/.test(next)||
+  // A pronoun in the method clause may use the subject of a
+  // preceding question. Both the tool and the visible site must match.
+  const refersToSite=next&&method&&/\b(?:it|there|that|this|them|these|those)\b/.test(next)&&
+    o.anchor.test(text.split('?')[0])&&/\b(?:current|water|pool|stream|shallows|flow|reeds|lake|river|flood)\b/.test(text.split('?')[0])&&
+    !/\b(?:bowl|pot|container|dish|charm|case|box|cloak|rope|boots?|feet|toes?|mud|altar|pack|purse|soil|floor)\b/.test(next)&&
+    (manualTest(text)||rod.test(next));
+  const independent=next&&(o.anchor.test(next)||refersToSite)&&
+    (method&&/\b(?:dip|skim|trail|immerse|dangle|submerge|dunk|brush|touch|sweep|stroke|drag|probe|reach|test|press|plunge|push|lower|feel|sound|use|measure|sink|feed|gauge|run|put|drop)\b/.test(next)||
      o.kind==='move'&&travelOrder(next)||o.kind==='take'&&takeVerb.test(next)||
      o.kind==='search'&&/\b(?:search|part|move|spread|comb)\b/.test(next)||
      o.kind==='light'&&/\b(?:light|ignite|flash|shine|burn|kindle)\b/.test(next));
@@ -404,6 +410,7 @@ export function meaningOptions(s,raw){
   const payment=explicitToll(s,raw);
   if(payment)return [{id:payment.cross?'pay_cross':'pay_here',kind:'fare',fare:true,ops:[],
     cross:payment.cross,label:'Pay the full current toll to Gorren now'+(payment.cross?', then cross to the keep':', stay on this side')}];
+  if(asksStory(s,raw))return socialOptions(s,entities,raw).filter(o=>o.id==='ask_story');
   const tale=storyOption(s,raw);
   if(tale)return [tale];
   const more=directAllocation(s,raw)||additionalCoins(s,raw);
@@ -551,6 +558,9 @@ export function meaningOptions(s,raw){
       allowed=allowed.filter(o=>o.id==='hear_water'||o.id==='glance_reeds'||o.kind==='pose');
   }
   const usesTool=allowed.some(o=>['touch','skim','probe'].includes(o.kind));
+  if(usesTool&&followupOrder(text)&&/\b(?:water\w*|pool|river|current|flow|level|bottom|deep|depth|shallows|stream)\b/.test(text.split('?')[0])&&
+     !/\b(?:and then|next|also|inspect|examine|look at|read|ask|take|pick up|listen|move|step into|enter|travel|grab)\b/.test(followupOrder(text)))
+    allowed=allowed.filter(o=>['touch','probe','skim','pose'].includes(o.kind));
   if(usesTool&&deepTest.test(positive)&&allowed.some(o=>o.kind==='probe')&&
      !/\b(?:first|next|also|inspect|examine|look at|study|compare|read|ask|take|pick up|listen|move|step into)\b/.test(positive))
     allowed=allowed.filter(o=>['probe','pose'].includes(o.kind));

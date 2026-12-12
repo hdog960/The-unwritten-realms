@@ -5,8 +5,8 @@ export const MAX_REQUEST=800;
 // undertaking. Parse the entire sentence. A plan, report, conditional
 // or incomplete pledge must never become a settleable commitment.
 const future=/^(?:i|we) (?:will|shall) /;
-const vow=/^(?:i |we )?(?:hereby )?(?:pledge|promise|vow|swear)(?: (?:to )?(?:you|mara|the hunter|her))?(?: that)?[,.! :]+/;
-const assurance=/(?:you (?:can (?:count on|trust|rely on) (?:me|us)|have (?:got )?(?:my|our) word)|(?:count on|trust|rely on) (?:me|us)|(?:i |we )?give (?:her|you|mara|the hunter) (?:my|our) word|(?:on )?(?:my|our) (?:word|honou?r)(?: on it)?|that is (?:my |our |a )?(?:promise|pledge|vow))/;
+const vow=/^(?:i |we )?(?:hereby )?(?:pledge|promise|vow|swear)(?: (?:to )?(?:you|mara|the hunter|the cook|her))?(?: that)?[,.! :]+/;
+const assurance=/(?:you (?:can (?:count on|trust|rely on) (?:me|us)|have (?:got )?(?:my|our) word)|(?:count on|trust|rely on) (?:me|us)|(?:i |we )?give (?:her|you|mara|the hunter|the cook) (?:my|our) word|(?:on )?(?:my|our) (?:word|honou?r)(?: on it)?|that is (?:my |our |a )?(?:promise|pledge|vow))/;
 const assent=new RegExp('^'+assurance.source+'(?:, (?:mara|hunter|the hunter))?(?: that)?[,.! :]+');
 const ending=new RegExp('[,!. ]+(?:(?:i |we )?(?:promise|swear|vow)(?: it| to you)?|'+assurance.source+')$');
 // A generic "light" needs a signal or station to disambiguate it. A
@@ -14,15 +14,21 @@ const ending=new RegExp('[,!. ]+(?:(?:i |we )?(?:promise|swear|vow)(?: it| to yo
 // "get ... at ... lit"). Getting a lamp alone is not lighting it.
 const station=/(?:the )?(?:tower|starwatch(?: tower)?)/;
 const stationGoal=new RegExp('^'+station.source+'$');
-const location=new RegExp(' (?:up )?(?:at|on|in|above) '+station.source+'$');
-const lamp=/^(?:(?:the|that|this) )?(?:(?:starwatch|tower|signal) )*(?:lantern|lamp|signal|beacon|light)$/;
+// A beacon or signal can be located by its outlook above the woods.
+// A generic light on a hill alone does not identify the tower.
+const outlook=/(?:the )?(?:hill(?:top)?|ridge|summit|lookout|high ground)/;
+const location=new RegExp(' (?:up )?(?:at|on|in|above|atop) (?:'+station.source+'|'+outlook.source+')$');
+const lamp=/^(?:(?:the|that|this) )?(?:(?:hilltop|ridge|summit|lookout) (?=beacon|signal))?(?:(?:starwatch|tower|signal) )*(?:lantern|lamp|signal|beacon|light)$/;
 function signalLamp(words){
-  return lamp.test(words.replace(location,''))&&(!/\blight\b/.test(words)||/\b(?:starwatch|tower|signal)\b/.test(words));
+  const object=words.replace(location,'');
+  if(!lamp.test(object))return false;
+  if(/\b(?:starwatch|tower|signal|beacon)\b/.test(words))return true;
+  return words===object&&!/\blight\b/.test(object);
 }
 function lighting(words){
   const command=/^(light|ignite|kindle|fire up|set|get) (.+)$/.exec(words);
   if(!command)return false;
-  const target=command[2].replace(/ (?:burning|lit|alight|going|shining|blazing|glowing|ablaze)(?=$| (?:up )?(?:at|in|on|above) )/,'');
+  const target=command[2].replace(/ (?:burning|lit|alight|going|shining|blazing|glowing|ablaze)(?=$| (?:up )?(?:at|in|on|above|atop) )/,'');
   if(/^(?:get|set)$/.test(command[1])&&target===command[2])return false;
   return signalLamp(target);
 }
@@ -49,6 +55,11 @@ function signalResult(words,expected){
 // Past testimony and an unadorned prediction are not promises.
 const witness=/(?:mara|her|the hunter|the cook)/;
 const address=new RegExp('^(?:(?:i|we) )?(?:(?:tell|assure|say to) '+witness.source+'|let '+witness.source+' know)(?: that)?[,: ]+');
+// The player may announce a speech act with the same first-person
+// future used for other immediate commands. Require an explicit listener
+// and a self-contained pledge. This does not apply to words in quotes.
+const delivery=new RegExp('^(i|we) (?:will|shall) (?=(?:(?:give '+witness.source+' (?:my|our) word|give (?:my|our) word to '+witness.source+')|(?:promise|swear|pledge) (?:to )?'+witness.source+'|(?:tell|assure|say to) '+witness.source+'|let '+witness.source+' know)\\b)');
+const recipientFirst=new RegExp('^((?:(?:i|we) )?give) (my|our) word to ('+witness.source+')\\b');
 const deadline=/ (?:before (?:i'm|i am|we're|we are) (?:done|through|finished)|by the time (?:i|we) finish|for (?:you|her)|later|afterwards)$/;
 // A direct quotation can be followed by the speaker explicitly declaring
 // it a promise. Keep the tag in the saved evidence. An attribution, another
@@ -57,6 +68,11 @@ const marked=/^(?:(?:i|we) (?:mean|intend|offer|give|make) (?:it|this|that|these
 // Emphasis confirms a pledge already expressed in the speech, but does
 // not give a prediction or a plan the force of a promise.
 const emphasis=/^(?:(?:i|we) (?:really |truly )?mean (?:it|that|every word(?: of it)?)|i(?:'m| am) (?:quite |dead )?serious|we(?:'re| are) serious)[.!]?$/;
+// Gratitude can explain the decision. Only a complete acknowledgement
+// may be detached, never a claim about what someone said or did next.
+const benefactor=/(?:she|mara|the cook|the hunter|you)/;
+const kindness=/(?:(?:did|done) (?:me|us) a (?:good turn|(?:real |big |great )?favou?r)|helped (?:me|us)(?: out)?|been (?:very |so |really )?(?:kind|generous|helpful)(?: to (?:me|us))?)/;
+const gratitude=new RegExp('^(?:'+benefactor.source+"(?:'s|'ve| has| have)? "+kindness.source+'|(?:i|we) owe (?:you|her|mara|the hunter) (?:one|a favou?r)|in (?:return|thanks)(?: for (?:her|your) (?:help|kindness))?)[.,!;:—]+ *(?:(?:and )?so |and )?');
 const greeting=/^(?:(?:thanks|thank you)(?: (?:mara|for (?:that|this|everything|your help|the (?:map|rope))))?|you(?:'ve| have) been (?:so |very )?(?:helpful|kind|generous)|i appreciate (?:it|your help))[.,!]+ +/;
 function declarationParts(text){
   const quote={"'":"'","‘":"’",'"':'"','“':'”'}[text[0]];
@@ -70,22 +86,24 @@ function declarationParts(text){
     if(/["“”‘]|(?:^|[^a-z])['’]|['’](?:[^a-z]|$)/.test(content))return null;
     const explicit=marked.test(tail);
     if(tail&&!explicit&&!emphasis.test(tail))return null;
-    return {content,explicit};
+    return {content,explicit,quoted:true};
   }
   // Equivalent unquoted first-person speech followed by the same tag.
   const tag=/[.,!;]+ ([^.,!;]+[.!]?)$/.exec(text.replace(/’/g,"'"));
   if(tag&&(marked.test(tag[1])||emphasis.test(tag[1])))return {content:text.slice(0,tag.index),explicit:marked.test(tag[1])};
   return {content:text,explicit:false};
 }
-function playerAssurance(raw){
+function playerAssurance(raw,quoted){
   let words=raw.toLowerCase().replace(/[’‘]/g,"'").trim().replace(/\s+/g,' ')
-    .replace(greeting,'')
+    .replace(greeting,'').replace(gratitude,'')
     .replace(/\b(starwatch|tower)'s (?=(?:beacon|light|lamp|lantern|signal)\b)/g,'$1 ')
     .replace(/\b(i|we|tower|starwatch|lantern|beacon|signal|light|lamp)'ll\b/g,'$1 will')
     .replace(/\byou've\b/g,'you have').replace(/\bthat's\b/g,'that is')
     .replace(/\b(my|our) (?:solemn |sworn |sacred |personal )?word(?: of honou?r)?\b/g,'$1 word')
     .replace(/^(?:mara|the hunter|hunter|the cook)[,.! :]+/,'')
     .replace(/[.!]+$/,'');
+  if(!quoted)words=words.replace(delivery,'$1 ');
+  words=words.replace(recipientFirst,'$1 $3 $2 word');
   if(address.test(words)){
     words=words.replace(address,'')
       .replace(/^(?:she|mara|the hunter) (?:has(?: got)?|holds) /,'you have ')
@@ -98,12 +116,13 @@ export function signalAssurance(raw){
   if(typeof raw!=='string'||raw.length>MAX_REQUEST)return false;
   const parts=declarationParts(raw.trim().toLowerCase().replace(/\s+/g,' '));
   if(!parts)return false;
-  const text=playerAssurance(parts.content);
+  const text=playerAssurance(parts.content,parts.quoted);
   if(!parts.explicit&&!vow.test(text)&&!assent.test(text)&&!ending.test(text))return false;
   const declaration=text.replace(vow,'').replace(assent,'').replace(ending,'')
     .replace(deadline,'');
   if(signalResult(declaration,false))return true;
-  if(!future.test(declaration)&&!(vow.test(text)&&/^to /.test(declaration)))return false;
+  const undertaking=vow.test(text)||assent.test(text)&&/\b(?:my|our) word\b/.test(text);
+  if(!future.test(declaration)&&!(undertaking&&/^to /.test(declaration)))return false;
   const act=declaration.replace(future,'').replace(/^to /,'');
   if(lighting(act)||/^(?:send|give|raise|flash) (?:the |a )?(?:tower |starwatch )?signal(?: (?:at|from|on) (?:the )?(?:tower|starwatch))?$/.test(act))return true;
   if(/^make (?:the )?(?:starwatch(?: tower)?|tower) (?:shine|glow|light up)$/.test(act))return true;

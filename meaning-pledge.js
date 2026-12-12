@@ -11,11 +11,12 @@ export function localPledge(s,raw){
   if(!raw||raw.length>MAX_REQUEST||s.scene!=='camp'||s.flags.towerSignal||pledged(s,'signal')||/\x60/.test(raw))return null;
   // A directly spoken quotation and any explicit pledge tag form one
   // source. Never turn a clause inside it into a separate supply order.
-  const match=/^\s*['‘"“]/.test(raw)?null:compound.exec(raw);
+  const complete=signalAssurance(raw);
+  const match=complete||/^\s*['‘"“]/.test(raw)?null:compound.exec(raw);
   const text=match?match[1]:raw;
   const prefix=match?normalize(raw.slice(0,match.index)):'';
   if(match&&(!prefix||/["“”]/.test(prefix)||!/\b(?:rope|coil|cord|hemp|line)\b/.test(prefix)||!gift.test(prefix)||stock.test(prefix)||unsafePrefix.test(prefix)))return null;
-  if(!handover.test(normalize(text))&&!signalAssurance(text))return null;
+  if(!complete&&!handover.test(normalize(text))&&!(match&&signalAssurance(text)))return null;
   if(objective({text,audience:['mara']})!=='signal')return null;
   const start=raw.length-text.length;
   const speech={text,source:prefix?'s1':'s0',start,end:raw.length,kind:'promise',audience:['mara'],scene:'camp'};

@@ -1,11 +1,47 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {storyOption} from '../meaning-story.js';
+import {storyOption,asksStory} from '../meaning-story.js';
 import {applyAction,newGame,loadGame} from '../game.js';
 import {resolveMeaning} from '../meaning-runtime.js';
 import {meaningTask} from '../meaning-task.js';
 
 const bridge={scene:'bridge',flags:{ogre:'guarding',bridgeApproach:'west'}};
+
+test('an inquiry about trading a story for passage does not itself deliver one',()=>{
+  const before=applyAction(newGame(),'Go to the bridge').state;
+  for(const raw of [
+    'I have the three crowns. Might a good fable cover the fee?',
+    'Gorren, would you take an anecdote in place of silver?',
+    'If I told you a tale, could we keep the coins?',
+    'Would an amusing yarn get us through?',
+    'I ask the ogre whether a story will buy passage.',
+    'See if he would settle for a joke instead.',
+    'What kind of story counts?', 'How about a yarn?', 'A tale instead? Just curious.'
+  ]){
+    assert.equal(asksStory(bridge,raw),true,raw);
+    assert.equal(storyOption(bridge,raw),null,raw);
+    const answer=resolveMeaning(before,raw,['ask_story']);
+    assert.ok(answer,raw);
+    assert.match(answer.outcome,/good story.*keep your three crowns/i);
+    assert.equal(answer.state.flags.ogre,'guarding');
+    assert.equal(answer.state.scene,'bridge');
+    assert.equal(answer.state.gold,before.gold);
+    assert.deepEqual(answer.state.memory,before.memory);
+    assert.equal(resolveMeaning(before,raw,['tell_story']),null);
+    assert.equal(resolveMeaning(before,raw,['pay_cross']),null);
+  }
+  for(const raw of [
+    null, 'Will three crowns do?', 'Tell the guard my story.', 'Did he accept my story?',
+    'I tell Gorren a fable. Would that buy passage?', 'If a tale works, we cross.',
+    'If I tell a story, go across.', 'Would he take a tale? Then I pay.',
+    'Pay him. What about a tale instead?', 'Will you tell me a story?', 'Do you know a story?',
+    'What does Mara think of this story?', 'Why would someone leave a story at the bridge?',
+    'How much money would a story save?', '"Would a tale count?"', 'I offered a story.',
+    'The story will cover the toll.', 'Could a yarn work, and I cross the bridge?'
+  ])assert.equal(asksStory(bridge,raw),false,raw);
+  for(const state of [null,newGame(),{...bridge,flags:{ogre:'paid'}},{...bridge,flags:{ogre:'charmed'}}])
+    assert.equal(asksStory(state,'Would a tale cover the toll?'),false);
+});
 
 test('a story buys permission independently of walking across',()=>{
   for(const raw of [

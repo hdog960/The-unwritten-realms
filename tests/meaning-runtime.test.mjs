@@ -823,3 +823,43 @@ test('an ambiguous share size and a sound never grant transfer permission',()=>{
   assert.ok(!r.state.flags.noiseInvestigated);
   assert.equal(r.steps[0].capability,'listen');
 });
+
+test('binding a question to the method in the next sentence preserves the instrument',()=>{
+  const hand='Which way is the stream going? Carefully trail my fingers through it, leaving the pole dry.';
+  const a=pretend(pole,hand,'touch_water');
+  assert.equal(a.steps[0].method,'hand');
+  assert.match(a.outcome,/chapel/i);
+  assert.equal(resolveMeaning(pole,hand,['view_current']),null);
+  const water=arrive('Enter forest','Take the branch','Go to the road','Go to the valley','Sound the water with my branch','Go to the chapel');
+  const depth='Are these waters connected? Down goes the pole till it reaches the riverbed.';
+  const b=pretend(water,depth,'sound_water');
+  assert.equal(b.steps[0].method,'sound');
+  assert.match(b.outcome,/Bellrace/);
+  for(const raw of ['Should I test the water? Maybe put the stick in it.', 'How deep is the stream? If it gets dark lower my stick.'])
+    assert.equal(resolveMeaning(water,raw,['sound_water']),null);
+});
+
+test('a required sequence is presented as a whole, retaining the motive and the ending',()=>{
+  const s=arrive('Crouch');
+  const raw='Straighten my legs, gaze fixed on the commotion behind me.';
+  const task=meaningTask(s,raw);
+  assert.ok(task.messages[0].content.includes('["stand","look_back"]'));
+  assert.equal(resolveMeaning(s,raw,['stand']),null);
+  assert.equal(resolveMeaning(s,raw,['look_back']),null);
+  const r=pretend(s,raw,'stand','look_back');
+  assert.equal(r.state.flags.posture,'standing');
+  assert.ok(r.state.flags.noiseInvestigated);
+  const concealed=pretend(road,'I make myself hard to spot under the boughs.','hide');
+  assert.ok(concealed.state.flags.coverId);
+  assert.ok(!concealed.state.flags.noiseInvestigated);
+});
+
+test('a completed transaction provides context for the next journey without replaying the payment',()=>{
+  const s=arrive('Go to the bridge','Pay the ogre three crowns');
+  const raw='Well, he has got his share. Make for the other bank.';
+  const r=pretend(s,raw,'go_fortress');
+  assert.equal(r.state.gold,s.gold);
+  assert.equal(r.state.scene,'fortress');
+  assert.equal(resolveMeaning(s,raw,['go_crossroads']),null);
+  assert.equal(resolveMeaning(s,'Suppose he got his share. Could I go over then?',['go_fortress']),null);
+});

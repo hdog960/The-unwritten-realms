@@ -162,6 +162,42 @@ test('an exact remainder determines a distribution across the player’s pockets
   assert.equal(resolveMeaning(seen,text,['pocket_1']),null);
 });
 
+test('a directed modal can move an exact share of the current container’s contents',()=>{
+  const carrying=play(one,'Take the bowl');
+  for(const text of [
+    'Another of those clinking inside it should move into my wallet. One stays in place.',
+    'A further coin can be tucked in my purse. The other one is staying inside.',
+    'One of them still rolling around in there will go into my pocket.',
+    'One more of these jingling in my dish can be slipped into my pouch.',
+    'The last crown’s staying put. One extra can go straight to my wallet.'
+  ])assert.equal(directAllocation(carrying,text),1,text);
+  const text='One of those sitting inside can go in my wallet. The other one remains where it is.';
+  const result=resolveMeaning(carrying,text,['pocket_1']);
+  assert.equal(result.state.gold,carrying.gold+1);
+  assert.equal(result.state.flags.crownsTaken,2);
+  assert.deepEqual(result.state.inventory,carrying.inventory);
+  assert.equal(result.steps.length,1);
+  assert.equal(resolveMeaning(carrying,text,['pocket_2']),null);
+});
+
+test('a nested reference cannot invent a past transfer, stale source or conditional permission',()=>{
+  const carrying=play(one,'Take the bowl');
+  const other=play(carrying,'Go to the chapel','Take the silver moon charm');
+  const text='Another of those inside can go into my wallet.';
+  assert.equal(directAllocation(seen,text),null);
+  assert.equal(directAllocation(other,text),null);
+  assert.equal(directAllocation(other,'Another coin from my bowl can go in my wallet.'),1);
+  for(const raw of [
+    'One crown inside her bag can go in my purse.', 'One more in there can go in his pocket.',
+    'One more could go into my wallet.', 'One more should not go in my wallet.',
+    'If the way is clear, another can go into my wallet.', 'Can one more go in my wallet?',
+    'Another coin can go in my purse. Leave both in my bowl.',
+    'One more can go in my pocket and open the door.', 'One more will go in my pocket. I pay the guard.',
+    'Another can go in my wallet. The last one is for the next visitor.',
+    'I listen to those jingling inside it. One more can go into my pocket.'
+  ])assert.equal(directAllocation(carrying,raw),null,raw);
+});
+
 test('equal shares never invent the number of pockets, move money to others or suppress another action',()=>{
   const raw='One per pocket. Leave a crown there.';
   for(const s of [one,two,play(seen,'Go to the road'),play(newGame(),'Go to the valley')])

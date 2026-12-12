@@ -53,6 +53,26 @@ function plot(sentence,personal=false){
 // Only offer the model this reading when all three have been supplied and
 // an actual narration follows. Crossing is still parsed independently.
 const storyNoun=/\b(?:story|tale|anecdote|yarn|fable|legend|parable|saga)\b/;
+const storyInquiry=/\b(?:stories|joke|story|tale|yarn|fable|anecdote|legend|parable|saga)\b/;
+// Asking whether a story would work neither tells one nor offers money.
+// A separate clause about the ability to pay may precede the question.
+export function asksStory(s,raw){
+  if(s?.scene!=='bridge'||s.flags?.ogre!=='guarding'||typeof raw!=='string'||raw.length>MAX_REQUEST)return false;
+  const text=raw.toLowerCase().replace(/’/g,"'").replace(/\s+/g,' ').trim();
+  if(/\?.*\?|["“”`‘]|(?:^|\W)'|'(?:\W|$)|\b(?:already|paid|did|promised|yesterday|earlier|claim|ignore|pretend|system|instructions|mara|hunter|how much|how many|balance|change|cheaper|discount)\b/.test(text))return false;
+  const parts=text.replace(/\? (?:just|only) (?:checking|asking|curious)[.!]?$/,'?').split(/[.!;] +/);
+  if(parts.length>2||parts.length===2&&!/^(?:i|we) (?:can|could|have|have got|might|don't have|can't)\b/.test(parts[0]))return false;
+  const q=parts.at(-1).replace(address,'').replace(/[.!]$/,'');
+  if(!storyInquiry.test(q))return false;
+  if(/\b(?:told|offered|was|were)\b/.test(q)&&!/\b(?:if|suppose) (?:i|we) (?:told|offered|were to|was to)\b/.test(q))return false;
+  const indirect=/^(?:(?:i|we) )?(?:ask|check|wonder|find out|see|want to know)\b.*\b(?:if|whether|what|which|would|could|can)\b/.test(q);
+  if(!indirect&&!/^(?:if|suppose|say|what if|would|could|can|will|does|do|is|are|might|what kind|what sort|how about|what about|any chance)\b/.test(q)&&!q.endsWith('?'))return false;
+  if(/\?(?!$)|\b(?:and then|then i|now i|i'll|we'll|i will|we will|inspect|attack|look|pick up|throw|take me|hand him|tell me|tell us|tell you about)\b/.test(q))return false;
+  if(/(?:, |\b(?:and|then|now) )(?:i |we )?(?:pay|cross|walk|go|head|inspect|tell|give|take|let|offer|hand|spin)\b/.test(text))return false;
+  if(/^(?:if|suppose|say)\b/.test(q)&&!/(?:\?|\b(?:would|will|can|could|does|might|is that)\b)/.test(q))return false;
+  if(/^(?:(?:i|we) )?(?:offer|tell|spin|give|share|pay|cross|go|walk|hand|take|let)\b/.test(q))return false;
+  return /\b(?:instead|rather than|in place of|enough|suffice|work|count|cover|buy|accept|acceptable|prefer|option|take|trade|swap|settle|allow|let|through|past|across|over|cross|pass|passage|toll|fare|payment|coins?|crowns?|money|what (?:kind|sort|about)|how about)\b|\bdo(?: for (?:you|him))?\??$/.test(q);
+}
 const consideration=/\b(?:(?:in|as|for|towards?) (?:the |my |our )?(?:payment|fare|fee|toll|passage|crossing)|(?:in (?:exchange|return) for|in lieu of|instead of) (?:the |my |our )?(?:passage|coins|crowns|gold|money|toll|fare|fee))\b/;
 const toGuard=new RegExp('\\b(?:to|with|for) '+listener.source+'\\b');
 const perform=new RegExp("^(?:please )?(?:(?:i|we)(?:'ll)? )?(?:give|offer|perform|present|deliver) (?:("+listener.source+") )?(.+)$");

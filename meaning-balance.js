@@ -35,6 +35,11 @@ const rest=/^(?:the (?:rest|remainder)(?: of (?:them|the (?:coins|crowns)))?|bot
 const leaveOne=/^(?:(?:someone|somebody|anyone) else|the next (?:travell?er|person|wanderer)) can have the (?:last|other|remaining|final) (?:one|coin|crown|piece)$|^(?:leave|leaving) (?:the )?(?:other |last |final |remaining )?(?:one|1|a (?:single )?(?:coin|crown))(?: (?:there|alone|behind|untouched|in (?:the |my )?(?:bowl|dish)|where it is))?$/;
 const deferred=/^(?:i|we)(?:'ll| will) (?:haggle|bargain|negotiate|decide|talk|count|deal with (?:him|that|it)) (?:later|another time|afterwards|tomorrow)$/;
 
+function furtherCount(relative){
+  const count=/\b(?:two|2)\b/.test(relative[1])?2:1;
+  return relative[2]&&relative[2].endsWith('s')!==(count>1)?null:count;
+}
+
 export function additionalCoins(s,raw){
   if(typeof raw!=='string'||!raw||raw.length>MAX_REQUEST||/[?"“”`]/.test(raw))return null;
   const taken=priorTransfers(s);
@@ -73,8 +78,8 @@ export function additionalCoins(s,raw){
     if((/^(?:second|2nd)$/.test(position)?taken!==1:left!==1)||/^(?:a third|a 3rd)$/.test(amount))return null;
     count=1;
   }else if(relative){
-    count=/\b(?:two|2)\b/.test(relative[1])?2:1;
-    if(relative[2]&&relative[2].endsWith('s')!==(count>1))return null;
+    count=furtherCount(relative);
+    if(!count)return null;
   }else if(rest.test(amount)){
     if(/\b(?:both|two|2|pair)\b/.test(amount)&&left!==2)return null;
     count=left;
@@ -104,11 +109,14 @@ const vessel='(?:the|this|that|my|our) '+vesselName;
 const personalVessel=new RegExp('\\b(?:my|our) '+vesselName+'\\b');
 const namedVessel=new RegExp('\\b'+vessel+'\\b');
 const fromVessel=new RegExp(' (?:from|out of|inside|in|of) '+vessel+'$');
-const insideVessel=new RegExp(' in '+vessel+'$');
+const insideVessel=new RegExp(' (?:in|inside|within) '+vessel+'$');
 const contents=new RegExp('^'+vessel+"(?:'s (?:contents|coins|crowns|money|change)| of (?:all )?(?:(?:the|its) )?(?:loose |old |remaining )?(?:coins|crowns|money|cash|change))?$");
 const toSelf=/ (?:(?:go(?:es)? )?(?:straight |right )?(?:for|to|into|in) (?:my|our|the) (?:coin |money )?(?:purse|pouch|wallet|pockets?)|for (?:me|myself|us|ourselves))$/;
+const assign=/ (?:can|will|shall|should) (?:go|move|be (?:put|tucked|slipped|dropped|moved|transferred)) (?=(?:straight |right )?(?:in|into|to) (?:my|our) )/;
+const nested=new RegExp(' (?:(?:still |currently )?(?:left|remaining|sitting|lying|resting|rolling|rattling|jingling|clinking|bouncing|knocking)(?: around| about)? )?(?:(?:inside|within|in|from|out of) (?:it|there|'+vessel+')|inside|within)$');
 const nextVisitor=/ for (?:(?:someone|somebody|anyone) else|whoever (?:comes|passes) (?:by|next)|the next (?:lucky |passing |weary )?(?:travell?er|person|visitor|wanderer|passerby|soul|finder|adventurer))$/;
-const stays=new RegExp(' (?:(?:can |will )?(?:stay|remain|sit)s? )?(?:there|behind|in place|untouched|where (?:it is|they are)|in '+vessel+')$');
+const unmoved=/ (?:(?:can |will )?(?:stay|remain)s?|staying|remaining) (?:put|in place|inside|in there|inside it|where (?:it is|they are))$/;
+const stays=new RegExp(' (?:(?:can |will )?(?:stays?|remains?|sits?|staying|remaining|sitting) )?(?:there|behind|in place|untouched|where (?:it is|they are)|(?:in|inside|within) '+vessel+')$');
 const setAside=new RegExp('^(?:'+vessel+' (?:stays|remains) (?:put|there|here|in place|where it is)|(?:leave|leaving) '+vessel+' (?:behind|alone|untouched|there|here|where it is))$');
 const stillHeld=new RegExp('^(?:(?:keep|keeping|retain|retaining) (?:'+vessel+'|(?:my|our|both|the) (?:souvenirs|keepsakes|trinkets|belongings|possessions))|'+vessel+' (?:stays|remains) with (?:me|us))$');
 const accounting=/^(?:time for |a )?(?:quick |little |short |brief )?(?:bookkeeping|accounting|money management|inventory)(?: break| time| pause)?(?: here)?(?: (?:in|at|by) (?:the )?(?:camp|church|chapel|valley|bridge|water|road|tower|woods))?$/;
@@ -125,7 +133,8 @@ function allocationCount(text,left){
 }
 
 const eachPocket=/ (?:(?:go(?:es)? )?(?:for|to|in|into) each (?:pocket|of my (?:own )?(?:(two|three|[23]) )?pockets)|per pocket|(?:each|apiece) (?:for|in|into) my (?:own )?pockets)$/;
-function pocketAmount(part,left,reserve){
+function pocketAmount(s,part,left,reserve){
+  part=part.replace(assign,' ');
   const shares=eachPocket.exec(part);
   if(shares){
     // There is no assumed pocket count. A precise remainder fixes the
@@ -147,8 +156,15 @@ function pocketAmount(part,left,reserve){
     .replace(/^(?:just |only |exactly )/,'');
   if(pouring&&contents.test(target))return left;
   if(reserve===null&&target===transfer&&/^ for (?:me|myself|us|ourselves)$/.test(destination))return null;
-  const amount=target.replace(fromVessel,'');
+  // A description of something inside a container is a source qualifier,
+  // not a new perception. An indirect source needs current joint attention.
+  const location=nested.exec(target)?.[0];
+  if(location&&!namedVessel.test(location)&&
+    !['valley.coins','valley.bowl','inventory.clay_bowl'].includes(recentMeaning(s).reference))return null;
+  const amount=target.replace(location?nested:fromVessel,'');
   if(amount==='everything'&&amount===target)return null;
+  const relative=indefinite.exec(amount);
+  if(relative)return !pouring&&priorTransfers(s)?furtherCount(relative):null;
   const n=allocationCount(amount,left);
   return /^(?:empty|drain) /.test(transfer)&&n!==left?null:n;
 }
@@ -173,11 +189,11 @@ export function directAllocation(s,raw){
       container=true;
       continue;
     }
-    if(nextVisitor.test(part)||stays.test(part)||/^(?:leave|leaving) /.test(part)){
+    if(nextVisitor.test(part)||stays.test(part)||unmoved.test(part)||/^(?:leave|leaving) /.test(part)){
       // A future passerby can find coins left on the bank. This is never
       // a gift to another actor or a request to drop carried currency.
-      if(reserve!==null||f.bowlTaken&&!insideVessel.test(part))return null;
-      const kept=part.replace(nextVisitor,'').replace(stays,'').replace(/(?:'s| is| are)$/,'')
+      if(reserve!==null||f.bowlTaken&&!insideVessel.test(part)&&!unmoved.test(part))return null;
+      const kept=part.replace(nextVisitor,'').replace(unmoved,'').replace(stays,'').replace(/(?:'s| is| are)$/,'')
         .replace(/^(?:leave |leaving )?(?:the )?/,'').replace(/^(?:other|last|final|remaining) (coin|crown)$/,'one $1')
         .replace(/^(?:other|last|final|remaining) /,'');
       reserve=/^(?:rest|remainder|others)$/.test(kept)?'rest':allocationCount(kept,left);
@@ -188,7 +204,7 @@ export function directAllocation(s,raw){
     creditPart=part;
   }
   if(!creditPart)return null;
-  const credit=pocketAmount(creditPart,left,reserve);
+  const credit=pocketAmount(s,creditPart,left,reserve);
   if(!credit||credit>left||s.gold+credit>9999)return null;
   if(reserve==='rest'&&credit===left||typeof reserve==='number'&&reserve+credit!==left)return null;
   if(!namedVessel.test(text)&&!/\b(?:coins?|crowns?|money|cash|change)\b/.test(text)&&

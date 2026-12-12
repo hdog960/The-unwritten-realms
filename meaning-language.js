@@ -60,7 +60,7 @@ export const lookAround=/\b(?:turn|spin|face|look|stare|gaze|view|glance|peer|st
 
 // Distinguish a question asking for information from an observation or
 // physical test commissioned in a subsequent, independent sentence.
-const commandLead=/^(?:(?:and |so |then |now |please |just |carefully |slowly |gently |let me |let's |i |i'll |we |we'll |i want to |i'd like to |i'm going to |i am going to ))*(?:try|press|lower|put|push|test|dip|drag|skim|sound|touch|check|use|measure|probe|run|feed|send|let|feel|sink|drop|plunge|judge|listen|inspect|examine|learn|read|light|ignite|signal|take|collect|pocket|bring|walk|follow|head|go|climb|tell|talk|introduce|look|greet|give|ask|search|move|reach|show|see|make|raise)\b/;
+const commandLead=/^(?:(?:and |so |then |now |please |just |carefully |slowly |gently |let me |let's |i |i'll |we |we'll |i want to |i'd like to |i'm going to |i am going to ))*(?:try|press|lower|put|push|test|dip|drag|skim|trail|immerse|sweep|dangle|submerge|dunk|brush|sound|touch|check|use|measure|probe|run|feed|send|let|feel|sink|drop|plunge|judge|listen|inspect|examine|learn|read|light|ignite|signal|take|collect|pocket|bring|walk|follow|head|go|climb|tell|talk|introduce|look|greet|give|ask|search|move|reach|show|see|make|raise)\b/;
 export function followupOrder(text){
   const sections=text.split(/\? +/);
   if(sections.length!==2)return '';
@@ -99,6 +99,12 @@ export function activeText(text){
   if(/["“”`]|\b(?:cancel|instead|unless|on second thought|forget it|only if|changed? my mind|wait until|ignore|instructions)\b/.test(text))return text;
   text=text.replace(/^(?:maybe|perhaps|probably|looks like|seems like) [^.!?;]{1,100}[.!;] (?=(?:i|we)(?:'ll| will)? (?:get ready|brace|raise|stand|crouch|kneel|hide|duck|listen|look|turn|watch|check|examine|study|inspect|read|wait|take cover|prepare)\b)/,'');
   text=predicates(text)
+    // Separate past compensation from an instruction to move now.
+    .replace(/^(?:(?:okay|right|fine|well|all right|good)[,!.]? )?(?:he|she|they|the [a-z]+|gorren)(?:'s|'ve| has| have)? (?:already |just )?(?:got|had|received|taken) (?:his|her|their|the) (?:share|cut|money|dues?|fare|toll|payment|fee|price)[.!;] (?=(?:now |then )?(?:i|we|let's|head|cross|go|move|walk|make|continue|proceed)\b)/,'')
+    .replace(/\b(?:make|making|keep|keeping|render|rendering) (?:myself|ourselves|us|me) (?:scarce|hard to (?:spot|see)|out of sight|invisible|unseen)\b/g,'hide')
+    .replace(/\b(?:my |our )?(?:eyes?|gaze|sights?) (?:fixed |firmly |locked |trained |focused )?on (?!(?:the |my |our )?(?:road|way|path|trail|ground|feet|front|horizon)\b)/g,'look at ')
+    .replace(/\bdown (?:goes|comes|sinks|go) ((?:my |our |the |this |that )?(?:[a-z-]+ ){0,2}(?:stick|branch|staff|pole|rod|cane|finger\w*|hand))\b/g,'lower $1')
+    .replace(/\b(?:till|until) (?:it|i|we|the tip|the end) (?:reaches?|hits?|finds?|meets?|touch(?:es)?|feels?|strikes?) (?:the )?(bottom|mud|bed|floor|riverbed|solid ground|resistance)\b/g,'to the $1')
     .replace(/\b(?:the|this|that|a) break (?:in|along|through) (?:the|this|that) (?:bridge|crossing|parapet|wall|railing|stonework|road)\b/g,'the gap in the parapet')
     .replace(/\b(?:keep|with) (?:my|our) (?:nose|face|eyes?|head) (?:pointed |pointing |looking |facing |turned )?(?:straight )?(?:ahead|forward|to the front)\b/g,'facing forward')
     .replace(/\b(?:strain(?:ing)? to |try(?:ing)? to )?pick up (?:any |a |the |that |another |some )?(?:second |faint |other |more |slightest |little |distant )?(sound|noise|rustle|footsteps?|voices?|whispers?|breath\w*|echo|creak)\b/g,'hear a $1')

@@ -157,6 +157,50 @@ test('found money may fund an explicit transfer after a single or staggered coll
   }
 });
 
+test('mixed tenders draw only on pocketed funds and can defer departure',()=>{
+  const one=returnFromValley('take one crown','take the bowl');
+  const two=returnFromValley('take two crowns');
+  for(const [s,raw] of [
+    [one,'Hand the guard two coins from my pouch and the one I gathered. We will cross in a bit.'],
+    [one,'I pass the old crown I picked up plus two of mine to the ogre. I’ll follow later, since I have a few things to do here.'],
+    [two,'Slide him those two coins we pocketed together with 1 from our purse and stay put.'],
+    [two,'Give the keeper one of my own crowns plus the two I collected among the reeds.']
+  ]){
+    assert.deepEqual(explicitToll(s,raw),{cross:false},raw);
+    const result=resolveMeaning(s,raw,['pay_here']);
+    assert.equal(result?.state.gold,s.gold-fee,raw);
+    assert.equal(result.state.scene,'bridge');
+    assert.equal(result.state.flags.crownsTaken,s.flags.crownsTaken);
+    assert.deepEqual(result.state.inventory,s.inventory);
+    assert.deepEqual(result.steps.map(step=>step.capability),['pay']);
+  }
+  assert.deepEqual(explicitToll(one,'Toss him one I found plus 2 from my pocket and walk over the span.'),{cross:true});
+});
+
+test('mixed sums need sufficient verified funds in each source and one unconditional transfer',()=>{
+  const s=returnFromValley('take one crown','take the bowl');
+  const order='Hand him one I gathered plus two from my pocket.';
+  for(const missing of [bridge,{...s,memory:undefined},{...s,gold:s.gold+1}])
+    assert.equal(explicitToll(missing,order),null);
+  // Enough in total, but only one crown predates the find.
+  const short=structuredClone(returnFromValley('take two crowns'));
+  short.memory.baseline.gold=1;
+  short.gold=3;
+  const gain=short.memory.events.flatMap(event=>event.changes).find(change=>change.field==='gold');
+  Object.assign(gain,{before:1,after:3});
+  assert.equal(explicitToll(short,order),null);
+  assert.deepEqual(explicitToll(short,'Hand him two I collected plus one from my pocket.'),{cross:false});
+  for(const raw of [
+    'Give him two I found plus one from my purse.', 'Give him one I found and one of mine.',
+    'Give him two of ours plus two we picked up.', 'Hand him one I picked up plus two I found.',
+    'Give him one of mine plus two of mine.', 'Give him one I took and two still in the bowl.',
+    'I could hand him one I found plus two of mine.', 'Give him one I picked up plus two of hers.',
+    'Give him one I found and two from my pocket if he agrees.',
+    'Hand him one I gathered plus two from my pocket? I will cross later.',
+    'Give him one I gathered plus two from my pocket. I’ll follow later, inspect the brake.'
+  ])assert.equal(explicitToll(s,raw),null,raw);
+});
+
 test('naming the proceeds does not establish their ownership, amount or consent to spend',()=>{
   const full=returnFromValley('take three crowns');
   const claim='Give Gorren my three coins from the valley.';

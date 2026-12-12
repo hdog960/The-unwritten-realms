@@ -37,8 +37,9 @@ const countOut=new RegExp('^count out '+amount+purse+' (to|for) '+collector+'$')
 // something they saw, or coins still sitting in the bowl, is insufficient.
 const acquired='(?:i|we) (?:just |already |previously )?(?:found|picked up|collected|gathered|pocketed|took|retrieved|fished out)';
 const origin='(?:from|out of|in|among|by|at) the (?:reeds|valley|(?:clay |cracked |cracked clay )?bowl|water|waterline)';
+const pickup='(?:that |which )?'+acquired+'(?: earlier)?(?: '+origin+')?';
 const proceeds='(?:the|those|my|our) (?:'+numeral+'(?: (?:old )?(?:coins|crowns))?|(?:old )?(?:coins|crowns)) '+
-  '(?:(?:that |which )?'+acquired+'(?: earlier)?(?: '+origin+')?|'+origin+')';
+  '(?:'+pickup+'|'+origin+')';
 const foundMoney=new RegExp('^(?:'+hand+' '+collector+' '+proceeds+'|'+
   hand+' (?:over )?'+proceeds+' '+receiver+'|(?:pay|cover|settle) '+fare+' (?:with|using) '+proceeds+
   ')(?: now| for (?:passage|the crossing|'+fare+'))?$');
@@ -46,7 +47,7 @@ const budget=new RegExp('^(?:(?:my|our|the|this|that) (?:find|haul|windfall|disc
   '(?:should|ought to|can|will|would) (?:cover|settle|match|pay for) (?:the|his|their|gorren\x27s) '+
   '(?:price|charge|fee|fare|toll|crossing)(?: exactly| nicely| in full| perfectly)?[.!] ');
 
-function verifiedProceeds(s){
+function verifiedProceeds(s,found=price){
   const {baseline,events}=s.memory??{};
   let balance=baseline?.gold,taken=baseline?.flags?.crownsTaken;
   if(!Number.isSafeInteger(balance)||taken!==0||!Array.isArray(events))return false;
@@ -61,7 +62,24 @@ function verifiedProceeds(s){
     balance=gain.after;
     taken=removal.after;
   }
-  return taken===price&&taken===s.flags.crownsTaken&&balance===s.gold;
+  return taken===s.flags.crownsTaken&&taken<=BIBLE.rules.reedCrowns&&balance===s.gold&&
+    taken>=found&&balance-taken>=price-found;
+}
+
+// Bind both sums to their own sources before splitting on "and". Coins
+// inside a carried bowl do not contribute to either spendable balance.
+const share='(?:(?:loose|old) )?(?:(?:one|1)(?: (?:old |loose )?(?:coin|crown))?|(?:two|2)(?: (?:old |loose )?(?:coins|crowns))?|coin|crown)';
+const collected='(?:(?:the|that|those|my|our) )?'+share+' '+pickup;
+const personal='(?:'+share+'(?:'+source+'| of (?:mine|ours|(?:my|our) own(?: (?:coins?|crowns?))?))|(?:my|our) (?:own )?(?:one|1|two|2) (?:coins?|crowns?))';
+const portion='(?:'+collected+'|'+personal+')';
+const splitMoney=new RegExp(' ('+portion+') (?:plus|and|along with|together with|\\+) ('+portion+')(?=[ ,;.!]|$)');
+const recovered=new RegExp('^'+collected+'$');
+function fullAmount(s,pair){
+  const [,first,second]=pair;
+  const firstFound=recovered.test(first);
+  if(firstFound===recovered.test(second))return false;
+  const quantity=part=>/\b(?:two|2)\b/.test(part)?2:1;
+  return quantity(first)+quantity(second)===price&&verifiedProceeds(s,quantity(firstFound?first:second));
 }
 // Accept a player's assent to the collector taking the fee. A bare account
 // of what the guard gets is a description, not an instruction to pay.
@@ -79,11 +97,13 @@ const lead=/^(?:please,? )?(?:(?:i|we)(?: will|'ll)? |let's )?(?:now |just |prom
 const destination='(?:the )?(?:ashen keep|keep|fortress|castle|(?:far|other|opposite) (?:side|bank|end)|ruins)';
 const bridge='(?: (?:the |this |that )?(?:bridge|span|gap))?';
 const course='(?:across|over)'+bridge;
-// A reason for staying is safe only when it is nonspecific, local and
-// followed by a definite stay. A second instruction needs its own action.
-const unfinished=new RegExp("^(?:i|we)(?:(?:'ve| have) (?:still )?got | (?:still )?(?:have|got) )"+
+// A reason for staying must be nonspecific, local and attached to a
+// definite stay. A second instruction needs its own action.
+const reason="(?:i|we)(?:(?:'ve| have) (?:still )?got | (?:still )?(?:have|got) )"+
   '(?:something|a few things|one (?:more )?thing|(?:some )?(?:work|business)|unfinished business)'+
-  '(?: (?:left )?to (?:do|finish|check(?: out)?|see to|take care of))? (?:right )?'+local+',? so ');
+  '(?: (?:left )?to (?:do|finish|check(?: out)?|see to|take care of))? (?:right )?'+local;
+const unfinished=new RegExp('^'+reason+',? so ');
+const trailingReason=new RegExp('^(?:because |since )?'+reason+'$');
 const trip='(?:(?:the )?crossing'+bridge+'|(?:going|walking|heading|stepping) '+course+')';
 const journey='(?:cross'+bridge+'|(?:go|walk|head|step) '+course+')';
 const delay=' (?:yet|just yet|for (?:now|later|a while|a bit|a moment)|until later|right now)';
@@ -91,7 +111,7 @@ const later=new RegExp("^(?:(?:i|we)(?:'ll| will)? )?(?:"+
   '(?:hold off(?: on)?|put off|delay|postpone|defer|skip|save) '+trip+'(?:'+delay+')?'+
   "|(?:don't|do not|won't|will not) (?:"+journey+'|step (?:onto|on) the (?:bridge|span))'+delay+
   "|(?:(?:i'm|i am|we're|we are) )?(?:not|no|without) "+trip+'(?:'+delay+')?'+
-  '|'+journey+' (?:later|another time))$');
+  '|(?:'+journey+'|be (?:along|over|across)|come (?:along|over|across)|follow) (?:later|another time|in (?:a (?:minute|bit|moment|while)|a few minutes)))$');
 function staying(part){
   const text=part.replace(/^(?:but |while )/,'').replace(unfinished,'');
   return remain.test(text)||later.test(text);
@@ -131,15 +151,21 @@ export function explicitToll(s,raw){
   // hypothetical prices, extra operations and repeated payments fall out.
   const opening=text.replace(assent,'');
   const order=opening.replace(budget,'');
-  const clauses=order.split(/(?:[,;.!] (?!so )(?:and then |and |then )?| (?:and then|and|then|but) | (?=without crossing\b))/);
+  const pair=splitMoney.exec(order);
+  if(pair&&(opening!==order||!fullAmount(s,pair)))return null;
+  // A verified pair only supplies the amount. The ordinary payment
+  // grammar must still authorize the verb, recipient and every clause.
+  const priced=pair?order.replace(splitMoney,' '+price+' coins'):order;
+  const clauses=priced.split(/(?:[,;.!] (?!so )(?:and then |and |then )?| (?:and then|and|then|but) | (?=without crossing\b))/);
+  if(clauses.length===3&&staying(clauses[1])&&trailingReason.test(clauses[2]))clauses.pop();
   if(clauses.length>2||clauses.some(clause=>!clause))return null;
   const [first,second]=clauses;
   const cross=!!second&&crossing(second);
   if(second&&!cross&&!staying(second))return null;
   const transfer=first.replace(lead,'');
-  if(foundMoney.test(transfer))return verifiedProceeds(s)?{cross}:null;
+  if(!pair&&foundMoney.test(transfer))return verifiedProceeds(s)?{cross}:null;
   if(opening!==order)return null;
-  if(consent.test(first)||order!==text&&agreed.test(first))return {cross};
+  if(!pair&&(consent.test(first)||order!==text&&agreed.test(first)))return {cross};
   const counted=countOut.exec(transfer);
   if(!payment.test(transfer)&&!(counted&&(cross||counted[1]==='to')))return null;
   return {cross};

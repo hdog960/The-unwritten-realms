@@ -33,9 +33,19 @@ export function covered(s,text,choices,catalog){
   const physical=choices.filter(x=>x.kind!=='query');
   if(physical.some(o=>o.openSubject)&&choices.length>1&&
      !((has('take')||has('pose'))&&has('move')||has('pose')&&has('take')))return false;
-  if(!physical.length)return choices.every(x=>x.answer);
+  if(!physical.length){
+    if(!choices.every(x=>x.answer))return false;
+    const ordered=positive.split(/(?:[.?!;] |, | and | then )/).length>1||/\b(?:and|then|next|also|first)\b/.test(text);
+    const wantsStep=standOrder.test(positive)&&catalog.some(o=>o.id==='stand')||
+      travelOrder(text)&&catalog.some(o=>o.kind==='move')||
+      actualTake.test(positive)&&catalog.some(o=>o.kind==='take')&&!questionLead.test(text);
+    return !ordered||!wantsStep;
+  }
   if(choices.length===1&&(choices[0].cross||choices[0].story||addressedDialogue(s,text)?.includes(choices[0].id)))return true;
   // Do not silently drop an independent command in a two-part request.
+  if(has('pose')&&catalog.some(o=>o.id==='look_back')&&!choices.some(o=>o.id==='look_back')&&
+     /\b(?:look|turn|spin|glance|stare|peek|peer|watch|find out|see|check|scan|identify)\b[^.!?;]{0,64}\b(?:behind|back there|over my shoulder|rear|snap|racket|noise|commotion|disturbance|crack|whatever|whoever)\b/.test(positive)&&
+     !limitSight.test(text))return false;
   if(standOrder.test(positive)&&catalog.some(o=>o.id==='stand')&&!choices.some(o=>o.id==='stand'))return false;
   if(transport.test(positive)&&catalog.some(o=>o.kind==='take')&&catalog.some(o=>o.kind==='move')&&
      (!has('take')||!has('move')))return false;
@@ -119,18 +129,25 @@ export function viableMenu(s,raw,catalog){
   const text=normalize(raw);
   const singles=catalog.filter(c=>covered(s,text,[c],catalog));
   const viable=new Set(singles);
+  // Keep short legal sequences together. A flat list cannot convey
+  // that walking must come last or that two observations are alternatives.
+  const plans=singles.map(c=>[c.id]);
+  const enumerate=catalog.length<=4;
   let minimum=singles.length?1:4;
   const combine=prefix=>{
     if(prefix.length>1&&covered(s,text,prefix,catalog)){
       for(const c of prefix)viable.add(c);
       minimum=Math.min(minimum,prefix.length);
+      if(enumerate)plans.push(prefix.map(c=>c.id));
     }
-    if(prefix.length===3||viable.size===catalog.length&&minimum===1)return;
+    if(prefix.length===3||!enumerate&&viable.size===catalog.length&&minimum===1)return;
     for(const c of catalog)if(!prefix.includes(c))combine([...prefix,c]);
   };
-  if(viable.size!==catalog.length)combine([]);
+  if(enumerate||viable.size!==catalog.length)combine([]);
   const options=catalog.filter(c=>viable.has(c));
   // If there is no supported combination, keep the original decline
   // path. Absence of a plan is never permission to change the world.
-  return {options:options.length?options:catalog,requiredTogether:options.length>1&&minimum===options.length};
+  const ordered=enumerate&&plans.length<=8&&plans.some(p=>p.length>1)&&
+    (minimum>1||options.length>singles.length)?plans:null;
+  return {options:options.length?options:catalog,ordered,requiredTogether:options.length>1&&minimum===options.length};
 }

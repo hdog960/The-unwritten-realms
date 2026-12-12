@@ -315,3 +315,43 @@ test('emphasis alone cannot make a pledge or identify an unrelated light',()=>{
     '“I promise to light the signal if you agree.” I’m serious.'
   ])assert.equal(localPledge(camp,raw),null,raw);
 });
+
+test('a player can announce a commitment to a beneficiary after acknowledging earlier help',()=>{
+  for(const raw of [
+    'The hunter helped us out, so we’ll give our word to her that the beacon on the ridge will shine.',
+    'We owe Mara one. I give her my word I shall ignite the hilltop beacon.',
+    'Mara has been kind to me. I’ll promise her to get the beacon on the hilltop burning.',
+    'In return for her help, I will tell her she can trust me to light the signal.',
+    'I owe the hunter a favour. I give her my word I’ll get the beacon lit on the summit.',
+    'I will give the cook my word to kindle the signal lamp.'
+  ]){
+    const promise=localPledge(camp,raw);
+    assert.equal(promise?.speech.text,raw,raw);
+    assert.equal(promise.prefix,'');
+    const result=resolveMeaning(camp,raw,['pledge_signal']);
+    assert.ok(result,raw);
+    const saved=loadGame(JSON.stringify(result.state));
+    assert.equal(saved.memory.commitments.at(-1).text,raw);
+    assert.deepEqual(saved.flags,camp.flags);
+    assert.deepEqual(saved.inventory,camp.inventory);
+    assert.ok(pledged(saved,'signal'));
+    assert.ok(pledged(play(saved,'Return to forest','Go to tower','Light the lantern'),'signal','fulfilled'));
+  }
+});
+
+test('an aside does not authorize reported, prospective or ambiguous pledges',()=>{
+  for(const raw of [
+    'She helped us. She says I promised to light the beacon.',
+    'I owe Mara one. I will get the signal burning.',
+    'The hunter helped us. I will give her my word later that I will light the beacon.',
+    'She has been kind to us. I might promise her to ignite the signal.',
+    'I owe the cook a favour. I will promise Gorren to light the beacon.',
+    'I will tell her I said I would light the lantern.',
+    'I will give her my word that I will get the light on the hill burning.',
+    'I will give her my word that I will get the beacon at the bridge going.',
+    'I will give her my word to carry the beacon up to the summit.',
+    'I’ll give her my word to light the signal if she agrees.',
+    '“I will promise her to light the beacon.”',
+    'She helped us. Go to the tower. I will give her my word to light the lantern.'
+  ])assert.equal(localPledge(camp,raw),null,raw);
+});
