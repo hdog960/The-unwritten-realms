@@ -1,0 +1,102 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {applyAction,loadGame,newGame} from '../game.js';
+import {getSceneAffordances} from '../world-affordances.js';
+import {senseOptions} from '../sense-options.js';
+
+const options=s=>senseOptions(s,getSceneAffordances(s).entities);
+const play=(s,...actions)=>actions.reduce((before,text)=>loadGame(JSON.stringify(applyAction(before,text).state)),s);
+const select=(s,id)=>options(s).find(row=>row.id===id);
+const run=(s,id)=>applyAction(s,select(s,id).command);
+const road=newGame();
+const forest=play(road,'Enter forest');
+const camp=play(forest,'Follow smoke');
+const tower=play(forest,'Go to tower');
+const bridge=play(road,'Approach bridge');
+const valley=play(road,'Follow the bell');
+const chapel=play(valley,'Enter chapel');
+const sluice=play(forest,'Collect a sturdy branch','Return to the road','Follow the bell',
+  'Probe the water with my branch and enter the chapel','Take the relic','Probe the water with my branch. Enter the Bellrace.');
+const keep=play(sluice,'Study the marks and turn the wheel clockwise','Climb to the keep');
+const vault=play(keep,'Descend to the vault');
+
+test('every sensory choice resolves against visible objects and preserves resources',()=>{
+  const states=[road,forest,camp,tower,bridge,valley,chapel,sluice,keep,vault];
+  assert.deepEqual(states.map(s=>s.scene),['crossroads','forest','camp','tower','bridge','valley','chapel','sluice','fortress','vault']);
+  for(const s of [...states,play(road,'Hide'),play(road,'Look behind me'),play(bridge,'Inspect the chain'),
+    play(camp,'Talk to Mara','Eat the stew'),play(tower,'Read the chart','Light the lantern'),
+    play(valley,'Inspect reeds','Take one crown'),play(valley,'Inspect reeds','Take the bowl'),
+    play(chapel,'Take the charm'),play(sluice,'Turn the wheel clockwise')]){
+    const old=structuredClone(s),rows=options(s);
+    assert.ok(rows.length>0&&rows.length<=13,s.scene);
+    assert.equal(new Set(rows.map(row=>row.id)).size,rows.length);
+    for(const row of rows){
+      const key=s.scene+' '+row.id;
+      assert.match(row.id,/^[a-z_]{1,24}$/);
+      assert.ok(row.label.length<=60,key);
+      assert.match(row.command,row.anchor,key);
+      const r=applyAction(s,row.command);
+      assert.ok(!r.recordedClarification&&!r.freeform&&!r.pendingQuestions?.length,key);
+      assert.deepEqual(r.steps.map(x=>x.capability+' '+(x.resolvedTarget||x.target)),row.ops,key);
+      assert.equal(r.steps.length,1);
+      assert.notEqual(r.steps[0].succeeded,false,key);
+      assert.deepEqual(loadGame(JSON.stringify(r.state)),r.state,key);
+      for(const field of ['scene','hp','gold','inventory'])assert.deepEqual(r.state[field],s[field],key);
+      for(const field of ['posture','coverId','combatReady','towerSignal','sluiceOpen','ogre','bridgeSlab','crownsTaken','ending'])
+        assert.equal(r.state.flags[field],s.flags[field],key);
+    }
+    assert.deepEqual(s,old);
+  }
+});
+
+test('unknown contents stay off the menu, and methods reveal different amounts',()=>{
+  assert.equal(select(valley,'view_bowl'),undefined);
+  assert.doesNotMatch(options(valley).map(x=>x.label).join(' '),/bowl|crowns|coins/);
+  for(const id of ['hear_reeds','glance_reeds','view_current']){
+    const r=run(valley,id);
+    assert.doesNotMatch(r.outcome,/bowl|crowns|coins/);
+    assert.equal(r.state.flags.reedsInspected,false);
+  }
+  const looked=run(valley,'study_reeds').state;
+  assert.ok(looked.flags.reedsInspected&&!looked.flags.reedsSearchPerformed);
+  assert.ok(run(valley,'part_reeds').state.flags.reedsSearchPerformed);
+  assert.match(run(looked,'view_bowl').outcome,/three old crowns/i);
+  assert.equal(select(play(looked,'Take the bowl'),'view_bowl'),undefined);
+  assert.equal(select(bridge,'view_peg'),undefined);
+  assert.ok(select(run(bridge,'view_brake').state,'view_peg'));
+});
+
+test('listening and waiting in cover have different visual consequences',()=>{
+  const hidden=play(road,'Hide');
+  assert.equal(select(hidden,'find_tracks'),undefined);
+  const listened=run(hidden,'hear_snap');
+  assert.doesNotMatch(listened.outcome,/deer/);
+  assert.equal(listened.state.flags.noiseInvestigated,false);
+  const watched=run(listened.state,'wait_watch');
+  assert.equal(watched.state.flags.coverId,'crossroads.cover');
+  assert.match(watched.outcome,/in cover.*deer.*bounds away/);
+  assert.match(run(watched.state,'find_tracks').outcome,/hoofprints/);
+  assert.match(run(watched.state,'look_back').outcome,/long gone/);
+});
+
+test('an explicit reading grants lore, viewing only the surface does not',()=>{
+  for(const [s,view,read,flag] of [[tower,'view_chart','read_chart','towerLore'],
+    [sluice,'view_marks','read_marks','sluiceStudied'],[vault,'view_wall','read_wall','alignmentLearned']]){
+    const viewed=run(s,view);
+    assert.ok(!viewed.state.flags[flag]);
+    const studied=run(viewed.state,read);
+    assert.ok(studied.state.flags[flag]);
+  }
+  assert.equal(run(vault,'view_rings').state.flags.alignmentLearned,false);
+});
+
+test('scent, age and hearing return local evidence without hidden discoveries',()=>{
+  assert.match(run(camp,'smell_camp').outcome,/onions/);
+  assert.match(run(play(camp,'Talk to Mara','Eat the stew'),'smell_camp').outcome,/empty pot/);
+  assert.match(run(forest,'age_tracks').outcome,/rain.*recent/);
+  const heard=run(chapel,'hear_water');
+  assert.match(heard.outcome,/hollow gulp/);
+  assert.ok(!heard.state.flags.probeChapel&&!heard.state.flags.sawUndertow);
+  assert.match(run(bridge,'look_down').outcome,/river.*ravine/);
+  assert.ok(!run(bridge,'look_down').state.flags.bridgeInspected);
+});

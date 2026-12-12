@@ -1,3 +1,5 @@
+import {mayInterpret,meaningTask} from './meaning-task.js';
+import {resolveMeaning} from './meaning-runtime.js';
 import {opportunities,playableLead,suggestionTask} from './pc-suggestions.js';
 import {playerClarification} from './player-clarification.js';
 import {remaining} from './region-rules.js';
@@ -43,7 +45,7 @@ let requestId = 0;
 let pcInfo=null,checkingHost=true,pageActive=true,discoveryEpoch=0,pcConnectionEpoch=0,turnEpoch=0;
 const pcClient=createPCClient();
 const aiAttemptStore=storage;
-const AI_BUILD="v0.11.2";
+const AI_BUILD="v0.12.0";
 let retryAllowed=true;
 let loadWatchdog = null;
 const LOAD_STALL_MS = 120000;
@@ -194,7 +196,7 @@ function startAI(){
   armLoadWatchdog();
   setAIStatus("Preparing your 360M narrator… First use downloads model files; later launches reuse the browser cache.");
   try{
-    worker=new Worker("./ai-worker.js?v=0112",{type:"module"});
+    worker=new Worker("./ai-worker.js?v=0120",{type:"module"});
     const activeWorker=worker;
     worker.onmessageerror=()=>{if(worker===activeWorker)disableAI("WORKER-02: Narrator message failed. Your adventure is saved.");};
     worker.onerror=event=>{if(worker===activeWorker)disableAI("WORKER-03: "+String(event?.message||"Narrator worker failed").slice(0,150));};
@@ -313,7 +315,33 @@ async function takeAction(raw,options={}) {
   // silently execute just one part. Authored suggestions and validated ordinary
   // perception/posture already have a complete deterministic interpretation.
   const needsPlan=needsActionInterpretation(result,{pcConnected:!!pcInfo,authoredSuggestion:prompts(state).includes(action)});
-  if(needsPlan&&ready&&!options.confirmedProposal){
+  // Prefer a single grounded interpretation of an unfamiliar request over
+  // storing a pending clarification before the PC has seen the words.
+  const meaning=hosted&&ready&&!options.confirmedProposal&&!options.plan&&
+    !prompts(state).includes(action)&&mayInterpret(state,action,result)&&meaningTask(state,action);
+  if(meaning){
+    setAIStatus('Reading your words in the current scene…');
+    try{
+      const response=await trackGeneration(meaning.messages,meaning.options);
+      if(!isCurrent()){abandon();return;}
+      const chosen=meaning.decode(response);
+      const preview=chosen&&resolveMeaning(state,action,chosen);
+      if(!preview){
+        report('No action taken');
+        el('story-message').textContent='I’m unsure what you want to do here. Which part should I focus on first?';
+        setAIStatus('Your message is still in the box. Nothing has changed.');
+        setBusy(false);return;
+      }
+      result=preview;
+      roles.push('Interpreted request');
+    }catch(error){
+      if(!isCurrent()){abandon();return;}
+      report('PC unavailable · No action taken');
+      el('story-message').textContent='The PC could not interpret this turn. Nothing changed. Your message is still in the box.';
+      setAIStatus('Interpretation unavailable: '+error.message,true);
+      setBusy(false);return;
+    }
+  }else if(needsPlan&&ready&&!options.confirmedProposal){
     setAIStatus("Reading your action in the current scene…");
     try{
       if(pcInfo){
@@ -392,9 +420,9 @@ async function takeAction(raw,options={}) {
   }
   if(!commitState(result.state,{undo:true})){setBusy(false);return;}
   expectedState=result.state;
-  const directReply=hosted&&(result.event?.interpretationSource==='conversation'||result.sensory?.repeat||result.sensory?.question||
+  const directReply=hosted&&(result.semanticChoices||result.event?.interpretationSource==='conversation'||result.sensory?.repeat||result.sensory?.question||
     result.intent?.kind==='question'&&!result.executedSteps&&!result.pendingQuestions?.length&&!result.recordedClarification);
-  report(directReply?'Recorded answer':ready&&!result.recordedClarification?(hosted?'Waiting for PC…':'Waiting for device…'):
+  report(directReply?(result.semanticChoices?'Game outcome':'Recorded answer'):ready&&!result.recordedClarification?(hosted?'Waiting for PC…':'Waiting for device…'):
     model?'Clarification only':hosted&&!ready?'Game rules only · PC disconnected':'Game rules only');
   // The complete saved result is visible while the narrator works. PC narration
   // selects licensed current details; generated text never becomes a world fact.
@@ -404,7 +432,7 @@ async function takeAction(raw,options={}) {
   el("narrator-diagnostic").textContent = "";
   el("action").value = "";updateRequestHint();
   if(result.recordedClarification)setAIStatus('Your clarification is saved. You can choose a different approach.');
-  if(directReply)setAIStatus('Answer saved. No extra narration requested.');
+  if(directReply)setAIStatus(result.semanticChoices?'Your PC interpreted the request. The game resolved and saved it.':'Answer saved. No extra narration requested.');
   if (ready&&!result.recordedClarification&&!directReply) {
     setAIStatus(pcInfo?"Your PC is narrating the consequences…":"Your device is narrating the consequences…");
     try {

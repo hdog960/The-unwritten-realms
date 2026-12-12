@@ -1,0 +1,103 @@
+// The model selects a currently available action, never a quantity, a
+// destination inventory, a tool, or an award of its own. All material changes
+// still go through the world's handlers when the chosen command is replayed.
+import {remaining,crowns} from './region-rules.js';
+
+const bowl=/\b(?:bowl|dish|vessel|container|crock|cup|pottery|clay|crockery|ceramic|pot|thing)\b/i;
+const art=/\b(?:etch(?:ing|ings|ed)?|rim|lip|picture|drawing|image|design|engraving|markings?|pattern|carving|sketch|motif|illustration|grime|silt|decoration|figures?)\b/i;
+const coins=/\b(?:coins?|crowns?|money|cash|change|contents|treasure|currency|pieces?|purse|pocket)\b/i;
+const charm=/\b(?:charm|silver|trinket|talisman|relic|pendant|amulet|treasure|keepsake|necklace)\b/i;
+const branch=/\b(?:branch|ash|stick|wood|bough|limb|pole|rod|staff|twig|cane|timber)\b/i;
+const lantern=/\b(?:lantern|lamp|signal(?:ing|ling)?|flame|beacon|light|flash|fire)\b/i;
+const map=/\b(?:map|copy|paper|parchment|sketch|landmarks?|places|locations|charcoal|drawing|unfold|unroll|directions)\b/i;
+const water=/\b(?:water|pool|pond|current|flow|stream|shallows|flood(?:water)?|depth|deep|bottom|riverbed|surface|ripples?|foam|altar|pews?|steps?)\b/i;
+const reeds=/\b(?:reeds?|rushes|stems?|stalks?|reed ?bed)\b/i;
+const study=/\b(?:examine|study|investigate|look|see|check|scrutinize|scrutinise|identify|peer|closer|read|wipe|clean|rub|inspect(?:ion)?|examination)\b/i;
+const pronoun=/\b(?:it|its|that|this)\b/i;
+const plural=/\b(?:those|these|them|rest|others|remaining|both)\b/i;
+const either=(a,b)=>new RegExp(a.source+'|'+b.source,'i');
+
+const personal=[
+  ['travel_cloak','cloak',/\b(?:cloak|cape|garment|clothing|cloth)\b/i],
+  ['dried_rations','rations',/\b(?:rations?|trail food|provisions|dry food|supplies|packed meal)\b/i],
+  ['sturdy_branch','branch',branch],
+  ['hemp_rope','rope',/\b(?:rope|line|coil|hemp|cord)\b/i],
+  ['silver_moon_charm','charm',charm],
+  ['dark_moon_shard','shard',/\b(?:shard|fragment|splinter|crystal)\b/i]
+];
+
+export function itemOptions(s,entities,raw){
+  const options=[];
+  const visible=new Map(entities.filter(e=>e.visible).map(e=>[e.id,e]));
+  const can=(key,method)=>visible.get(key)?.capabilities.includes(method);
+  const carried=id=>visible.get(id)?.owner==='self'&&s.inventory.includes(visible.get(id).label);
+  const last=s.memory.events.at(-1);
+  const local=last?.turn===s.turn&&last.scene===s.scene?last.referenceTrail:[];
+  const anchor=(id,re,pronouns=pronoun)=>s.flags.focusId===id||local?.includes(id)?either(re,pronouns):re;
+  const relevant=re=>!raw||re.test(raw);
+  function add(id,label,kind,command,ops,anchor,extra){
+    options.push({id,label,kind,command,ops,anchor,...extra});
+  }
+
+  function pickup(key,name,noun,inventory,allowsStudy){
+    if(!can(key,'take')||visible.get(key).owner||carried(inventory))return false;
+    const match=anchor(key,noun);
+    const label=name==='bowl'&&remaining(s.flags)?'lift bowl, leave coins inside':'pick up '+name;
+    add('take_'+name,label,'take','Take the '+name,['take '+key],match);
+    // The second step is validated against the identity after pickup.
+    if(allowsStudy&&relevant(match)&&relevant(study))
+      add('take_study_'+name,'pick up '+name+' then inspect it','take',
+        'Take the '+name+' and examine it',['take '+key,'observe '+inventory],match);
+    return true;
+  }
+
+  const floorBowl=s.flags.reedsInspected&&pickup('valley.bowl','bowl',bowl,'inventory.clay_bowl',true);
+  const packedBowl=carried('inventory.clay_bowl');
+  if(floorBowl||packedBowl){
+    const n=remaining(s.flags);
+    const id=packedBowl?'inventory.clay_bowl':'valley.bowl';
+    if(packedBowl)add('study_bowl','study carried bowl for surface details','look','Inspect my bowl',
+      ['observe '+id],anchor(id,either(bowl,art)));
+    const money=anchor('valley.coins',coins,plural);
+    options.push({id:'bowl_contents',kind:'query',label:'count coins in bowl vs purse',ops:[],
+      anchor:either(anchor(id,bowl),money),
+      answer:(n?'The bowl holds '+crowns(n)+'.':'The bowl is empty.')+
+        ' You have '+s.gold+' spendable '+(s.gold===1?'crown':'crowns')+' in your purse.'});
+    if(can('valley.coins','take')&&!visible.get('valley.coins').owner){
+      for(let count=1;count<=n&&s.gold+count<=9999;count++){
+        const noun=count===1?'coin':'coins';
+        const spare=n-count;
+        add('pocket_'+count,'pocket '+count+' '+noun+', leave '+spare+' in bowl','take',
+          'Take '+['','one','two','three'][count]+' '+noun,['take valley.coins'],money,{count});
+      }
+    }
+  }
+
+  pickup('forest.branch','branch',branch,'inventory.sturdy_branch',false);
+  pickup('chapel.charm','charm',charm,'inventory.silver_moon_charm',true);
+  if(can('tower.lantern','light')&&!s.flags.towerSignal)
+    add('light_lantern','ignite the signal lantern','light','Light the signal lantern',['light tower.lantern'],anchor('tower.lantern',lantern));
+  if(carried('inventory.charcoal_star_map')&&can('inventory.charcoal_star_map','read'))
+    add('read_map','read landmarks on carried map','read','Read my map',['read inventory.charcoal_star_map'],anchor('inventory.charcoal_star_map',map));
+
+  if(carried('inventory.sturdy_branch')){
+    for(const target of ['valley.water','valley.reeds','chapel.water','vault.pool']){
+      if(!visible.has(target))continue;
+      const among=target==='valley.reeds';
+      if(among&&!relevant(reeds))continue;
+      const noun=among?'reeds':'water';
+      const site=among?'among reeds':'in water';
+      const match=among?reeds:either(water,branch);
+      add('sound_'+noun,'use stick '+site+' to probe depth','probe','Sound the '+noun+' with my branch',['probe '+target],match);
+      add('skim_'+noun,'skim stick '+site+' at surface only','skim','Skim the '+noun+' with my branch',['probe '+target],match);
+    }
+  }
+  // Avoid offering every routine inventory inspection on every turn.
+  for(const [key,noun,re] of personal){
+    const id='inventory.'+key;
+    if(!carried(id)||!can(id,'observe'))continue;
+    const match=anchor(id,re);
+    if(relevant(match))add('inspect_'+noun,'inspect my '+noun,'look','Inspect my '+noun,['observe '+id],match);
+  }
+  return options;
+}

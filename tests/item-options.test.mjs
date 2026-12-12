@@ -1,0 +1,126 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {newGame,applyAction,loadGame} from '../game.js';
+import {getSceneAffordances} from '../world-affordances.js';
+import {itemOptions} from '../item-options.js';
+import {remaining} from '../region-rules.js';
+
+const play=(s,...commands)=>commands.reduce((state,text)=>loadGame(applyAction(state,text).state),s);
+const menu=(s,text)=>itemOptions(s,getSceneAffordances(s).entities,text);
+const find=(s,id,text)=>menu(s,text).find(o=>o.id===id);
+const valley=play(newGame(),'Go to the valley');
+const found=play(valley,'Inspect the reeds');
+const chapel=play(valley,'Enter the chapel');
+const forest=play(newGame(),'Go to Thornwood');
+const bank=play(forest,'Take the branch','Go to the road','Go to the valley');
+const tower=play(forest,'Go to the tower');
+const camp=play(forest,'Go to camp','Talk to Mara','Ask Mara for rope');
+const vault=play(bank,'Enter the chapel','Take the charm','Go to the valley','Go to the road',
+  'Go to the bridge','Pay the toll','Go to the keep','Unlock the hatch with the charm','Descend the stair');
+
+function execute(s,choice){
+  assert.ok(choice,'missing option');
+  const r=applyAction(s,choice.command);
+  assert.ok(!r.recordedClarification&&!r.freeform,choice.command);
+  assert.deepEqual(r.steps.map(step=>step.capability+' '+(step.resolvedTarget||step.target)),choice.ops);
+  assert.ok(r.steps.every(step=>step.succeeded));
+  assert.equal(r.state.scene,s.scene);
+  assert.equal(r.state.turn,s.turn+1);
+  assert.deepEqual(loadGame(JSON.stringify(r.state)),r.state);
+  return r;
+}
+
+test('catalog entries match executable actions and use bounded identifiers and labels',()=>{
+  assert.equal(vault.scene,'vault');
+  for(const state of [newGame(),forest,bank,tower,chapel,camp,found,play(found,'Take two crowns'),
+    play(found,'Take the coins'),play(found,'Take the bowl','Go to the road'),vault]){
+    const before=structuredClone(state);
+    const choices=menu(state);
+    assert.equal(new Set(choices.map(o=>o.id)).size,choices.length);
+    for(const choice of choices){
+      assert.match(choice.id,/^[a-z][a-z0-9_]{0,23}$/);
+      assert.ok(choice.label.length<=60);
+      assert.ok(choice.anchor instanceof RegExp&&choice.anchor.ignoreCase);
+      if(choice.kind==='query'){
+        assert.equal(choice.ops.length,0);
+        assert.ok(choice.answer&&!choice.command);
+      }else execute(state,choice);
+    }
+    assert.deepEqual(state,before);
+  }
+});
+
+test('availability and exact counts follow the visible container across locations',()=>{
+  for(const text of ['Bowl, coins, drawing, three crowns','I take it.']){
+    const list=menu(valley,text);
+    assert.doesNotMatch(JSON.stringify(list),/bowl|coin|crown|etching/);
+  }
+  const split=execute(found,find(found,'pocket_1')).state;
+  assert.equal(split.gold,found.gold+1);
+  assert.equal(find(split,'pocket_3'),undefined);
+  const raised=execute(split,find(split,'take_bowl')).state;
+  assert.equal(raised.flags.bowlStudied,false);
+  assert.equal(raised.gold,split.gold);
+  assert.equal(remaining(raised.flags),2);
+  const away=play(raised,'Go to the road');
+  assert.equal(find(away,'take_bowl'),undefined);
+  assert.match(find(away,'bowl_contents').answer,/two old crowns.*13 spendable/);
+  for(const entry of menu(away).filter(o=>o.count)){
+    const {state}=execute(away,entry);
+    assert.equal(state.gold,away.gold+entry.count);
+    assert.equal(remaining(state.flags),2-entry.count);
+    assert.deepEqual(state.inventory,away.inventory);
+  }
+  const empty=execute(away,find(away,'pocket_2')).state;
+  assert.equal(menu(empty).some(o=>o.count),false);
+  assert.match(find(empty,'bowl_contents').answer,/empty.*15 spendable/);
+});
+
+test('inspection after acquisition uses the carried identity and preserves all coins',()=>{
+  const carry='I lift the dish out with everything inside.';
+  assert.equal(find(found,'take_study_bowl',carry),undefined);
+  const text='I retrieve the vessel to examine the rim.';
+  const both=find(found,'take_study_bowl',text);
+  assert.match(text,both.anchor);
+  const inspected=execute(found,both);
+  assert.equal(inspected.state.gold,found.gold);
+  assert.equal(remaining(inspected.state.flags),3);
+  assert.equal(inspected.state.flags.bowlStudied,true);
+  assert.ok(!inspected.state.flags.probeReeds&&!inspected.state.flags.sawUndertow);
+  assert.match('Check the etching',find(inspected.state,'study_bowl').anchor);
+  const saved=execute(chapel,find(chapel,'take_study_charm','Grab the pendant and inspect it.')).state;
+  assert.ok(saved.inventory.includes('Silver moon charm'));
+  assert.equal(find(saved,'take_charm'),undefined);
+  assert.equal(find(saved,'take_study_charm'),undefined);
+});
+
+test('surface and depth have distinct evidence and never assume an unavailable tool',()=>{
+  for(const state of [valley,chapel])assert.equal(menu(state).some(o=>['probe','skim'].includes(o.kind)),false);
+  for(const [s,site,flag] of [[bank,'water','probeValley'],[bank,'reeds','probeReeds'],
+    [play(bank,'Enter the chapel'),'water','probeChapel'],[vault,'water','probeVault']]){
+    for(const approach of ['skim','sound']){
+      const {state,steps}=execute(s,find(s,approach+'_'+site));
+      assert.equal(steps[0].method,approach==='skim'?'dip':'sound');
+      assert.equal(steps[0].item,'inventory.sturdy_branch');
+      assert.equal(Boolean(state.flags[flag]),approach==='sound');
+      assert.deepEqual(state.inventory,s.inventory);
+    }
+  }
+});
+
+test('permissions depend on possession, local visibility and the state of the signal',()=>{
+  assert.equal(find(tower,'read_map'),undefined);
+  assert.equal(find(camp,'light_lantern'),undefined);
+  const chart=execute(camp,find(camp,'read_map'));
+  assert.match(chart.outcome,/Keep.*Chapel.*Tower/);
+  assert.deepEqual(chart.state.inventory,camp.inventory);
+  assert.equal(find(camp,'inspect_rope','Study the coil').kind,'look');
+  const lit=execute(tower,find(tower,'light_lantern')).state;
+  assert.equal(lit.flags.towerSignal,true);
+  assert.equal(lit.flags.towerLore,tower.flags.towerLore);
+  assert.equal(find(lit,'light_lantern'),undefined);
+  const entities=getSceneAffordances(forest).entities;
+  const unavailable=entities.map(e=>e.id==='forest.branch'?{...e,owner:'camp.mara'}:e);
+  assert.equal(itemOptions(forest,unavailable).some(o=>o.id==='take_branch'),false);
+  assert.equal(itemOptions(forest,[]).length,0);
+});
