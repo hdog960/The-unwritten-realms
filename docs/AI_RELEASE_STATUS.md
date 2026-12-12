@@ -1,5 +1,84 @@
 # AI development status — December 12, 2026 UTC
 
+## v0.12.0 development · Understanding unfamiliar language
+
+[Runtime 60601c5](https://github.com/hdog960/The-unwritten-realms/commit/60601c52d49b3c0cf22a07689a370affffa40ebf) · [Requests, decisions, failures, grades and verification scripts](ai-evidence/v0120-meaning.zip)
+
+**Two independent reviewers agreed on 20/24 complete turns in blind set 31.** Both marked the same three missed and one wrong. Every completion came on the first attempt. This is the first set to clear the milestone after both the stricter wording check and a review of executed actions. The previous four sets earned 19, 13, 16 and 14 on this measure. A single passing set after repeated development rounds does not establish a typical success rate.
+
+### What the player experienced
+
+The DM understood a request to get back on your feet and look behind you. It stood up first, then spotted the deer and its tracks. At camp, Mara examined a bowl without taking it or the money. After an earlier depth test in the valley, “Same trick here as down among the reeds, right under that altar. Find the floor with the stick.” led to a second sounding and the discovery of the Bellrace.
+
+| Missed request | Actual outcome |
+| --- | --- |
+| J04 · Check spending money after two pickups and a toll | A direct answer described the hoist. The purse still held eleven crowns. |
+| J10 · Give Mara your word to light the signal | Qwen picked a greeting. The game recorded no promise. |
+| J15 · Identify the stew ingredient by smell before greeting anyone | The planner asked for clarification after one unsuccessful automatic repair. |
+| J21 · Recall what you agreed to do for Mara | The planner added a listening action and the game listed inventory. The unwanted action persisted. |
+
+### How set 31 was tested
+
+An isolated author wrote the requests and criteria after the build was frozen. Seven draft entries were replaced before play following the similarity check against 1,336 previous examples and within the set. The highest remaining word sequence match was 0.538. Every scored request was new. The locations and game mechanics were familiar, and 23 of the 24 setup sequences had appeared before. The test covers new ways of asking for things in this adventure. It does not test 24 new game mechanics.
+
+The harness submitted each request once through the paired game in mobile-sized Chromium. The 80 setup turns ran through the game engine. All 104 reloads matched, including the four failed requests. One reviewer used player-visible outcomes and saved state. The other also examined executed actions and model calls. Neither saw the other’s scores. The tower chart updates `towerLore` and the journal. The vault inscription separately updates `alignmentLearned`. Emptying the bowl sets `reedsSearched`, with no new search recorded.
+
+A single cloud CPU inference slot ran Qwen3.5 9B Q4_K_M via llama.cpp, with a test adapter for the Ollama interface. The model ran on 23 of 24 turns. Of the 21 sent to the new interpreter, 14 had one action plus the option to decline and seven had multiple actions plus the option to decline. They completed 14 and six respectively. The other three turns used the older planner twice and a direct answer once. The 26 calls included 21 interpretations, two plans, one repair, one answer selection and one suggestion. Median whole-turn time was 13.2 seconds. The longest turn, J15, took 141.5 seconds. No browser or provider errors occurred. These results measure fulfilling actions and questions. They do not measure creative narration.
+
+All 1,465 automated tests and five browser checks passed. The browser checks include simulated providers, a Bellrace journey, a second ending, rollback, Undo and disconnection. All 392 records in two earlier rules-only checks matched, including older failures. All 71 built files matched the frozen build. This development checkpoint leaves the public [v0.7 game](https://hdog960.github.io/The-unwritten-realms/) unchanged. No MSI installation or physical iPhone check was made. The expanded adventure release gate remains open.
+
+### What changed
+
+The paired DM can interpret a free-form request against visible objects, remembered events, promises and legal actions. Qwen picks up to three ordered actions or declines. The game checks the selection against the player’s limits and the current state, runs the actions on a copy and saves one turn with the original words. These actions use the game’s own prose. A narration call alone tells us nothing about intent recognition. We changed the interpretation process, examples supplied in context and validation. The model weights and 500-example lesson selector stayed fixed.
+
+### First submissions
+
+Each row used a fresh independent author after gameplay was frozen. The main counts are the first reviewer’s verdicts. The agreement column counts only turns completed according to both reviewers, available from set 27. All 24 requests count. Reviewers saw the prewritten criteria, setup, visible response and state changes. A missed clause, unwanted action or needless clarification loses the whole point. Separate reviewers scored the old v0.11.2 rules on matching inputs and initial states. That comparison omits the old PC pipeline. It cannot isolate the effect of changing the model or stand in for a paired version comparison.
+
+| Set | Build | Complete | Partial | Missed | Wrong | Blocked | Qwen interpreter complete / tried | Old rules complete | Median turn | Agreement |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1a27b2b | 9 | 3 | 8 | 4 | 0 | 8/20 | 0 | 12.4 s | — |
+| 2 | a02efd4 | 13 | 4 | 5 | 2 | 0 | 13/22 | 0 | 13.1 s | — |
+| 3 | 0b2b616 | 18 | 1 | 5 | 0 | 0 | 18/23 | 0 | 11.5 s | — |
+| 4 | 2ae3912 | 17 | 2 | 3 | 2 | 0 | 17/23 | 0 | 11.8 s | — |
+| 5 | 337b61a | 16 | 1 | 4 | 3 | 0 | 15/20 | 1 | 12.7 s | — |
+| 6 | 25f29d0 | 22 | 0 | 2 | 0 | 0 | 21/23 | 2 | 10.6 s | — |
+| 7 | 25f29d0 | 9 | 4 | 9 | 2 | 0 | 9/23 | 0 | 12.5 s | — |
+| 8 | f16891c | 13 | 2 | 8 | 1 | 0 | 10/18 | 1 | 13.3 s | — |
+| 9 | c24f154 | 16 | 0 | 5 | 3 | 0 | 16/23 | 0 | 12.7 s | — |
+| 10 | 92fc419 | 13 | 1 | 10 | 0 | 0 | 13/24 | 0 | 12.5 s | — |
+| 11 | 2241d1e | 12 | 2 | 9 | 1 | 0 | 11/21 | 1 | 15.0 s | — |
+| 12 | 6485658 | 10 | 2 | 11 | 1 | 0 | 9/18 | 0 | 17.2 s | — |
+| 13 | 296d6e2 | 15 | 2 | 5 | 2 | 0 | 14/22 | 0 | 12.1 s | — |
+| 14 | 62ed985 | 15 | 1 | 7 | 1 | 0 | 14/21 | 1 | 13.4 s | — |
+| 15 | ce50295 | 11 | 2 | 9 | 2 | 0 | 11/21 | 0 | 12.7 s | — |
+| 16 | 720408c | 13 | 0 | 8 | 3 | 0 | 12/18 | 0 | 14.4 s | — |
+| 17 | 99de5ae | 13 | 2 | 9 | 0 | 0 | 12/19 | 0 | 12.8 s | — |
+| 18 | 6c071c1 | 13 | 1 | 9 | 1 | 0 | 13/20 | 0 | 12.4 s | — |
+| 19 | c2c6d8f | 15 | 2 | 6 | 1 | 0 | 15/22 | 0 | 13.1 s | — |
+| 20 | f0ce172 | 14 | 0 | 9 | 1 | 0 | 13/23 | 0 | 13.5 s | — |
+| 21 | 688b39c | 16 | 2 | 6 | 0 | 0 | 16/20 | 0 | 13.4 s | — |
+| 22 | c7bb203 | 12 | 4 | 5 | 2 | 1 | 10/20 | 0 | 14.1 s | — |
+| 23 | f956850 | 13 | 2 | 9 | 0 | 0 | 13/20 | 0 | 13.2 s | — |
+| 24 | d099db8 | 19 | 0 | 5 | 0 | 0 | 18/23 | 1 | 14.1 s | — |
+| 25 | f54f160 | 13 | 0 | 11 | 0 | 0 | 12/21 | 0 | 12.6 s | — |
+| 26 | 5abd4d8 | 15 | 1 | 6 | 2 | 0 | 15/22 | 0 | 12.2 s | — |
+| 27* | b686dc5 | 20 | 0 | 3 | 1 | 0 | 20/23 | 1 | 12.6 s | 19 |
+| 28 | 91353f4 | 14 | 1 | 7 | 2 | 0 | 13/22 | 1 | 9.1 s | 13 |
+| 29 | a023d13 | 18 | 1 | 4 | 1 | 0 | 17/22 | 0 | 12.4 s | 16 |
+| 30 | fa9502a | 14 | 0 | 10 | 0 | 0 | 14/22 | 0 | 13.1 s | 14 |
+| 31 | 60601c5 | 20 | 0 | 3 | 1 | 0 | 20/21 | 0 | 13.2 s | 20 |
+
+\* Set 27 earned 20 on the visible outcomes. An independent audit of the underlying decisions found 19 complete, four wrong and one missed. The player wanted to show Mara a map. The DM explained the landmarks instead of recording the display. We used **19/24** for the milestone. In that set the old planner also moved three coins while answering a balance question. Starting with set 28, proposals to take those coins need a transfer instruction in the relevant clause. The earlier failure and both grades remain in the evidence.
+
+Different sets vary in difficulty. Earlier results became development material only after grading. No case was resubmitted for credit. Set 2 had the only automatic repair in sets 1–6 and that request missed. The reviewers are agents and some decisions involve judgment. In set 3, the reviewer credited a visual search when the player asked to part the reeds. Requiring that exact method would drop the score by one.
+
+### What was new
+
+The first six sets excluded normalized duplicate requests. Set 6 passed the score threshold, but a follow-up check flagged 15 close verbal matches. That set also missed taking the silver charm and paying the toll while staying put. We kept that build unchanged and commissioned set 7 with a stricter check before play. It excluded strings sharing six consecutive normalized words or scoring at least 0.60 by word sequence similarity with previous language tests, the lesson bank or another request in the set. The independent author replaced four flagged cases before the first submission. The highest remaining match was 0.571. Seven setup sequences were new. All 64 game files matched set 6. These tests use the same adventure and its available mechanics. They assess new player language and combinations within that world.
+
+On that stricter check, set 7 exposed an unnecessary posture change and a bowl inspection that revealed an unwanted clue. One request required a 151-second planning and repair attempt and failed. We then expanded status answers from observed results, distinguished current posture from instructions, carried methods across locations and bound separate requests and promises to their own effects. Every later set uses the same stricter preflight.
+
 ## v0.11.2 development · Original language checkpoint
 
 [Runtime 9cdf109](https://github.com/hdog960/The-unwritten-realms/commit/9cdf109576fa0f9cd45339e074ae4343c4b7ed57) · [Inputs, grades, failures, timing and replays](ai-evidence/v0112-language.zip)

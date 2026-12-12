@@ -1,5 +1,11 @@
 # Unwritten Realms AI continuation — December 12, 2026 UTC
 
+## v0.12.0 · Unfamiliar language checkpoint
+
+Pause gameplay changes for discussion at runtime `60601c5`. Both reviewers agreed on 20/24 in set 31. Keep the [complete results](AI_RELEASE_STATUS.md) and all 31 sets as known material. The four outstanding cases concern spending money, making a promise, sensing an ingredient and recalling a commitment without adding another action. Start with J21’s unwanted action if work resumes. Reserve a fresh independent set for any new blind score. Retain the stricter similarity screen, separate execution audit and serial inference.
+
+The development branch is ahead of public v0.7. No private installation was made. Leave earlier MSI comparisons intact. The 60-turn and three-journey gate for the expanded adventure still needs a separate run on a single candidate.
+
 ## v0.11.2 · Player checkpoint
 
 Pause feature work for discussion. The [original 24 and separate transfer test](AI_RELEASE_STATUS.md) are now known material. Keep their grades, exact inputs, setup and failures. Do not pool their scores. If work resumes, evaluate semantic interpretation of previously unseen clauses separately from narration. Reserve new independent wording for any claim of generalization. Keep the existing MSI gates intact.

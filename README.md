@@ -6,6 +6,10 @@ A free text RPG, independent of Mythwrought.
 
 [Play the public browser edition](https://hdog960.github.io/The-unwritten-realms/) · [Set up the PC development build](pc-host/README.md)
 
+## v0.12.0 development · Understanding unfamiliar language
+
+The paired Dungeon Master can combine a change of posture with an observation, distinguish a passing glance from a search, and use earlier turns to interpret “same trick here.” Two independent reviewers agreed on **20 of 24** complete first attempts in a fresh blind test. See the [results, four failures and earlier sets](docs/AI_RELEASE_STATUS.md). This build remains on the development branch.
+
 ## v0.11.2 development · Reading the situation
 
 Kneel beside the bootprints and ask how fresh they are. Then follow them uphill. At the river, skim the water with a stick or sink it all the way down. The DM now checks how you act and which earlier clue you mean. The [original challenge and a new blind test](docs/AI_RELEASE_STATUS.md) show where unfamiliar phrasing still fails.
