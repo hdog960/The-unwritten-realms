@@ -754,7 +754,16 @@ export function containerOrder(s,raw){
 export function discoveryTransfer(s,raw){
   if(s?.scene!=='valley'||s.flags.bowlTaken||typeof raw!=='string'||raw.length>MAX_REQUEST||/[?"“”`]/.test(raw))return null;
   const text=raw.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim().replace(/[.!]+$/,'').replace(/^(?:first|please), /,'');
-  const clauses=text.split(/\s*(?:[.!;,]+|[—–]|\b(?:and|then)\b)\s*| (?=(?:if|when) )/).filter(Boolean);
+  // A second description of the same search needn't be a second
+  // action. Separate an unpunctuated discovery condition from its
+  // transfer only when the entire first part describes finding money.
+  const effort=/ and (?:go over|cover|check|search) (?:it|them|the (?:area|patch|spot|lot)) (?:inch by inch|carefully|thoroughly|from end to end)(?=[.!;,] | if )/;
+  const clauses=text.replace(effort,'').split(/\s*(?:[.!;,]+|[—–]|\b(?:and|then)\b)\s*| (?=(?:if|when) )/).filter(Boolean);
+  if(clauses.length===2){
+    const last=clauses[1];
+    const boundary=last.split(' ').map((w,i,a)=>a.slice(0,i).join(' ')).find(p=>found.test(p)&&order.test(last.slice(p.length+1)));
+    if(boundary)clauses.splice(1,1,boundary,last.slice(boundary.length+1));
+  }
   if(clauses.length<2||clauses.length>3)return null;
   const search=clauses.shift().replace(/^(?:first |please )?(?:(?:i|we)(?:'ll| will)? |let's )?/,'')
     .replace(/^(?:carefully|thoroughly|closely|gently) /,'').replace(/ (?:first|thoroughly|properly|closely|carefully|well)$/,'')

@@ -129,13 +129,13 @@ function currentStance(s,text){
   const parts=text.replace(/[.!?]+$/,'').split(/[.!;,]+ +| (?:and|to) (?=stay |keep |avoid )/);
   if(parts.length>2||parts.length===2&&!coverPurpose.test(parts[1]))return null;
   const head=parts[0].replace(/^(?:(?:i|we)(?:'ll| will| am going to| are going to|'m going to|'re going to)? |let's |please )/,'');
-  const stance=/^(?:am i still |are we still |stay |remain |keep |settle |get )?(?:crouch(?:ed)?|hunker(?:ed)?|kneel(?:ing)?|squat(?:ting)?|low|on one knee|hidden)(?: down| low)?(?: (?:back )?on (?:my|our) (?:heels|haunches|knees))?(?: (?:in|behind|beneath|under|among|underneath|by) (?:(?:the|that|these|those|this|my|our) )?([a-z ]+))?$/.exec(head);
+  const stance=/^(?:am i still |are we still |stay |remain |keep |settle |get )?(?:crouch(?:ed)?|hunker(?:ed)?|kneel(?:ing)?|squat(?:ting)?|low|on one knee|hidden)(?: down low| down| low)?(?: (?:back )?on (?:my|our) (?:heels|haunches|knees))?(?: (?:in|behind|beneath|under|among|underneath|by) (?:(?:the|that|these|those|this|my|our) )?([a-z ]+))?$/.exec(head);
   if(!stance)return null;
   const cover=getSceneAffordances(s).entities.find(e=>e.id===s.flags.coverId&&e.kind==='cover'&&e.visible);
   if(!cover)return null;
   const site=stance[1];
   const label=cover.label.toLowerCase();
-  if(site&&!cover.aliases.includes(site)&&!label.endsWith(' '+site))return null;
+  if(site&&!/^(?:it|this|that)(?: too)?$/.test(site)&&!cover.aliases.includes(site)&&!label.endsWith(' '+site))return null;
   const position=label.startsWith('cover ')?'under '+label:'in cover behind the '+label;
   return {id:'fact_posture',label:'Remain crouched in my current cover',kind:'query',ops:[],anchor:low,
     answer:'You stay crouched '+position+'. From here you can’t tell whether anyone has spotted you.'};

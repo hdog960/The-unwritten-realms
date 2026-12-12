@@ -394,6 +394,13 @@ const spareOffer=new RegExp("^(?:(?:i |we )?(?:politely )?ask(?: "+supplyHost+")
   "|(?:have you(?: got)?|do you have|got)) "+material+" (?:going spare|to spare|to (?:lend|loan)(?: (?:me|us))?|(?:you|she|they) (?:can|could) spare)(?: for (?:me|us))?$");
 const directLoan=new RegExp('\\b(?:ask '+supplyHost+' for|request|lend|loan|spare|borrow|give|pass|hand|have)\\b');
 const borrowOffer=new RegExp("^(?:(?:could|can|may|might) (?:i|we) (?:have|borrow|get)|(?:could|can|would|will) you (?:please )?(?:spare|lend|loan)) "+material+"(?: for (?:me|us))?$");
+// Colloquial requests to get something off someone require both the
+// player's permission question and a local source. Scrounging for an
+// item or asking where to find it would be a different action.
+const loanSource=new RegExp("^(?:(?:(?:i|we)(?:'ll| will)? )?(?:politely )?ask(?: "+supplyHost+
+  ")? (?:if|whether) (?:i|we) (?:can|could|may|might)|(?:can|could|may|might) (?:i|we)) "+
+  "(?:please |possibly )?(?:get|have|borrow|scrounge(?: up)?|cadge|bum) "+material+
+  " (?:off(?: of)?|from) (?:you|"+supplyHost+")$");
 export function introductoryGift(s,raw){
   if(s?.scene!=='camp'||s.flags.campMet||s.flags.hunterMap||s.flags.ropeGiven||
      s.inventory.includes('Charcoal star map')||s.inventory.includes('Hemp rope')||
@@ -402,10 +409,10 @@ export function introductoryGift(s,raw){
     .replace(/^(hello|hi|hey|howdy|hail|greetings|good (?:day|morning|afternoon|evening)), (?=mara|cook|hunter|miss|friend|stranger)/,'$1 ');
   if(!rope.test(text)||/\b(?:another|extra|second|again|replacement|more)\b/.test(text))return false;
   const split=/^(.*?)(?:,? (?:and then |then |and )|[.!;]+ (?:then )?|, )(.+)$/.exec(text);
-  if(!split||!meeting.test(split[1])&&!salutation.test(split[1]))return false;
+  if(!split||!meeting.test(split[1])&&!salutation.test(split[1])&&!beginChat.test(split[1]))return false;
   const ask=split[2].replace(/,? please$/,'').replace(/^((?:i |we )?(?:politely )?ask) for /,'$1 her for ')
     .replace(/\b(if|whether) they (can|could|would|might|will) /,'$1 she $2 ');
-  if(!spareOffer.test(ask)&&!borrowOffer.test(ask)&&!(supplyIntent.test(ask)&&directLoan.test(ask)))return false;
+  if(!spareOffer.test(ask)&&!borrowOffer.test(ask)&&!loanSource.test(ask)&&!(supplyIntent.test(ask)&&directLoan.test(ask)))return false;
   return relationship(s,'mara')!=='distrustful'&&hostPresent(s);
 }
 const background=/^(?:now that|seeing (?:as|that)|given(?: that)?|since|because|as) (?:i|we)(?:'ve| have)? (?:already |just )?(?:agreed to|took on|accepted|signed up for|promised|committed to|got) (?:the |that |this |a |my |our )?(?:(?:watchtower|starwatch|tower|signal|lantern|beacon|light|watch|camp|next|new) )?(?:duty|job|task|assignment|mission|errand|work|promise|trip|journey|climb)\b[,;.!] +/;
@@ -540,10 +547,21 @@ function geographyRequest(clauses,request){
 }
 // A time limit on a present request does not order the trip. Leave
 // named destinations and independent departures in the turn.
-const parting='before (?:(?:i|we) (?:depart|leave|go|set off|set out|head out|move on|hit the road)|we part(?: ways)?|leaving|setting (?:off|out)|heading out|moving on)';
+const parting='before (?:(?:i|we) (?:depart|leave|go|set off|set out|head (?:off|out)|move on|hit the road)|we part(?: ways)?|leaving|setting (?:off|out)|heading (?:off|out)|moving on)';
 const beforeRequest=new RegExp('^'+parting+',? ');
 const afterRequest=new RegExp(',? '+parting+'$');
 const supplySource=new RegExp(' (?:from|off(?: of)?) (?:you|'+supplyHost+'|'+host+')(?: here)?(?=$| for )');
+// Uncertainty about needing supplies may frame a definite request. Keep
+// any condition inside the motive, and check an allusion to an existing
+// obligation against the player's open promise to the host.
+const anticipatedNeed=new RegExp('^(?:(?:i|we) )?(?:(?:might|may|will) need|could use) (?:something|some (?:help|gear|equipment)|'+material+') (?:for|on) '+purpose+'$');
+const keepWord=/ (?:if (?:i'm|i am|we're|we are) (?:going )?to|(?:in order )?to) (?:keep|honou?r|fulfill?) (?:my|our) (?:word|promise|pledge|vow)$/;
+function supplyMotive(s,clause){
+  const reason=clause.replace(confide,'');
+  if(plannedTrip.test(reason)||motive.test(reason)||reason!==clause&&futureTrip.test(reason))return true;
+  const need=reason.replace(keepWord,'');
+  return anticipatedNeed.test(need)&&(need===reason||pledged(s,'signal'));
+}
 export function learnedRequest(s,raw,id){
   if(s?.scene!=='camp'||!['meet_mara','request_rope','rope_limit'].includes(id)||
      typeof raw!=='string'||!raw||raw.length>800)return null;
@@ -551,6 +569,7 @@ export function learnedRequest(s,raw,id){
   if(/["\x60]/.test(text))return null; // Quotation and attribution belong to localExchange.
   if(s.flags.campMet)text=text.replace(familiarHost,'the hunter');
   const clauses=text.replace(/[?!.]+$/,'').split(/[.!;]+ +|,? (?:and |and then |then |so )(?=(?:i |we )?(?:politely )?ask )/);
+  if(id!=='meet_mara'&&clauses.length===2&&supplyMotive(s,clauses[1]))clauses.reverse();
   let request=clauses.pop().replace(/,? please$/,'');
   request=request.replace(beforeRequest,'').replace(afterRequest,'');
   if(clauses.length&&salutation.test(clauses[0])){
@@ -560,12 +579,8 @@ export function learnedRequest(s,raw,id){
   if(id==='meet_mara'){
     if(s.flags.campMet||!geographyRequest(clauses,request))return null;
   }else{
-    if(clauses.length>1)return null;
-    if(clauses.length){
-      const reason=clauses[0].replace(confide,'');
-      if(!plannedTrip.test(reason)&&!motive.test(reason)&&!(reason!==clauses[0]&&futureTrip.test(reason)))return null;
-      request=request.replace(purposeReference,'');
-    }
+    if(clauses.length>1||clauses.length&&!supplyMotive(s,clauses[0]))return null;
+    if(clauses.length)request=request.replace(purposeReference,'');
     request=request.replace(supplySource,' from the hunter');
     // A second coil presupposes an earlier handover. Never turn a
     // request for a duplicate into the player's first grant.
@@ -635,6 +650,11 @@ const origins=[
   ['camp',words(/camp|campfire|campsite/)],
   ['vault',words(/vault|beacon room/)]
 ];
+// A place may qualify a find before the noun as well as after it.
+// Retain the full noun phrase for a separate check of its owner.
+const findName='(?:find|souvenir|thing|object|item|discovery|prize|treasure)';
+const genericFind=new RegExp('^'+findName+'$');
+const localFind=new RegExp('('+origins.map(([,place])=>place.source).join('|')+') ('+findName+')\\b','i');
 // "Just" refers to the immediately preceding handover. Accept only
 // the new possession and its matching gift flag, never a recollection.
 const handover='(?:she|you|'+woman.source+') (?:has |have )?(?:only )?just (?:gave|given|lent|handed|passed|supplied) (?:over )?(?:to )?(?:me|us)';
@@ -657,6 +677,8 @@ function recentGift(s){
 function displaySource(s,raw){
   if(!displayIntent.test(raw))return null;
   if(received.test(raw))return recentGift(s);
+  const described=localFind.exec(raw);
+  if(described)return findAt(s,described[1]);
   const ordinal=/\b(first|second|earlier|previous|latest|last) (?:gift|present|handout|(?:thing|item|one) (?:that )?(?:you|she|mara|the hunter) (?:gave|handed|passed|lent))\b/i.exec(raw);
   if(ordinal){
     const additions=[];
@@ -776,7 +798,7 @@ const identification=/^(?:(?:is )?(?:this|that) (?:one|it|the one)|(?:this|that)
 // A detail the player points out must fit the object being held up. Read
 // attributes from the carried gear, and count coins in the visible bowl,
 // never the purse or the original valley discovery.
-const cashDetail=/^(?:a )?(?:(last|final|lone|single|only|remaining) )?(?:(one|two|both|three|\d+) )?(?:remaining )?(?:old )?(coins?|crowns?|money|change|loose change|(?:bit|piece) of money)(?: still)?(?: left| remaining)?(?: inside(?: it| here| there)?| in (?:it|this|that|here|there))?$/;
+const cashDetail=/^(?:a )?(?:(last|final|lone|single|only|remaining) )?(?:(one|two|both|couple of|pair of|three|\d+) )?(?:remaining )?(?:old )?(coins?|crowns?|money|change|loose change|(?:bit|piece) of money)(?: still)?(?: left| remaining)?(?: inside(?: it| here| there)?| in (?:it|this|that|here|there))?$/;
 const visualTerms={'braided hemp':'hemp','charcoal marks':'marked paper','charcoal lines':'marked paper','straight ash wood':'straight ash','crack in the clay':'cracked clay'};
 function detailFits(s,entities,detail,item,container){
   const phrase=detail.replace(/^(?:the|this|that|these|those|its) /,'');
@@ -785,7 +807,7 @@ function detailFits(s,entities,detail,item,container){
     if(item!=='inventory.clay_bowl'||!s.flags.bowlTaken||!container||
        !entities.some(e=>e.visible&&e.id==='valley.coins'))return false;
     const count=remaining(s.flags);
-    const requested={one:1,two:2,both:2,three:3}[cash[2]]??Number(cash[2]);
+    const requested={one:1,two:2,both:2,'couple of':2,'pair of':2,three:3}[cash[2]]??Number(cash[2]);
     if(cash[2]&&requested!==count)return false;
     if(/^(?:coins|crowns)$/.test(cash[3]))return count>1&&!/^(?:lone|single)$/.test(cash[1]);
     if(/^(?:coin|crown)$/.test(cash[3])||/^(?:last|final|lone|only|single)$/.test(cash[1]))return count===1;
@@ -796,7 +818,7 @@ function detailFits(s,entities,detail,item,container){
   return attribute===material||condition!=='cold'&&attribute===condition+' '+material;
 }
 const exhibitDetail=/^(.+?) (?:with|containing|holding) (.+)$/;
-const unnamed=/^(?:it|this|that|one|find|thing|object|item|souvenir|prize|treasure|discovery)$/;
+const unnamed=new RegExp('^(?:it|this|that|one|'+findName+')$');
 function displayLead(order){
   const speech=/^(["'])([^"]{1,160}?)\1[,.!:]* +(.+)$/.exec(order);
   const lead=speech?speech.slice(2):/^([^.!?;]{1,160})[.!?;]+ ((?:i|we) .+)$/.exec(order)?.slice(1);
@@ -807,9 +829,10 @@ function displayLead(order){
 export function claimedDetail(raw){
   if(typeof raw!=='string'||!raw||raw.length>800||!displayIntent.test(raw))return false;
   const text=normalized(raw).replace(/[“”]/g,'"').replace(beforeDisplay,'');
+  if(localFind.test(text))return true;
   const {lead}=displayLead(text);
   if(lead&&displayIntent.test(lead[1])&&Object.values(presentations).some(p=>!p.invitation.test(lead[0])&&p.notice.test(lead[0])))return true;
-  return /\b(?:one|find|thing|item|object|souvenir|prize|treasure|discovery) (?:with|holding|containing)\b|\b(?:with|holding|containing) (?:(?:the|its|a|one|two|three|both|\d+|single|lone|last|only|remaining|old) ){0,4}(?:coins?|crowns?|money|change)\b/.test(text);
+  return /\b(?:one|find|thing|item|object|souvenir|prize|treasure|discovery) (?:with|holding|containing)\b|\b(?:with|holding|containing) (?:(?:the|its|a|one|two|three|both|couple of|pair of|\d+|single|lone|last|only|remaining|old) ){0,4}(?:coins?|crowns?|money|change)\b/.test(text);
 }
 export function displayToWitness(s,raw){
   if(!['camp','bridge'].includes(s.scene)||!raw||raw.length>800||!displayIntent.test(raw))return null;
@@ -859,7 +882,8 @@ export function displayToWitness(s,raw){
   const text=gesture.replace(rimGrip,'').replace(keptContents,'').replace(grip,'').replace(heldClose,'').replace(custody,'').replace(/[.,! ]+$/,'')
     .replace(/[,.;! —-]+(?:(?:only|just) (?:a (?:look|peek|glimpse)|looking)(?:,? (?:mind|please))?|nothing changes hands|no handover|without (?:giving it away|letting go|handing it over))$/,'')
     .replace(/(?: up close| at close range| close up| more closely| closely)$/,'')
-    .replace(/^(?:(?:i|we)(?:'ll| will)? |let me |please )/,'');
+    .replace(/, (?:the|that|this) one ((?:with|containing|holding) [a-z0-9 ]{1,80})(?:,|$)/,' $1')
+    .replace(/^(?:(?:i|we)(?:'ll| will)? |let's |let me |please )/,'');
   const match=direct.exec(text)||action.exec(text);
   if(!match||!discovery&&!detail&&/^show her (?!my |the |our |this |that |what )/.test(text))return null;
   const phrase=match.slice(1).find(Boolean).trim()
@@ -870,13 +894,16 @@ export function displayToWitness(s,raw){
   const namedGift=namedHandover.exec(phrase);
   const attached=exhibitDetail.exec(phrase);
   const details=[detail,attached?.[2]].filter(Boolean);
-  const [name,origin,...extra]=justReceived?[phrase]:namedGift?[namedGift[1]]:(attached?.[1]??phrase).split(/ (?:from|out of|in) (?:the )?/);
+  const object=attached?.[1]??phrase;
+  const described=localFind.exec(object);
+  const [name,origin,...extra]=justReceived?[phrase]:namedGift?[namedGift[1]]:described?.[0]===object?
+    [described[2],described[1]]:object.split(/ (?:from|out of|in) (?:the )?/);
   if(extra.length)return null;
   const source=justReceived||namedGift?recentGift(s):origin&&findAt(s,origin);
   if(origin&&(!source||source.place.exec(origin)?.[0]!==origin))return null;
   // A pronoun in the display may refer to a single recorded acquisition
   // identified in the invitation. A recent gift cannot displace that find.
-  const generic=justReceived||name==='it'&&!discovery?.journey&&discovery?.items.size===1||source&&/^(?:find|souvenir|thing|object|item)$/.test(name)||
+  const generic=justReceived||name==='it'&&!discovery?.journey&&discovery?.items.size===1||source&&genericFind.test(name)||
     details.length&&unnamed.test(name);
   const container=contents||rimGrip.test(gesture)||/\b(?:contents|inside|coins|crowns|everything in it|(?:peek|peer|look|glance) (?:in|into it))\b/.test(order)||
     details.length&&(/\b(?:containing|bowl|dish|vessel)\b/.test(order)||

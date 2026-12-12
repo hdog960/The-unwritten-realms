@@ -1,12 +1,12 @@
-// The learner nominates up to three hypotheses. Check *each* against its
+// The learner ranks each request and clause. Check each hypothesis against its
 // own evidence and state, without assuming that the first is the right
-// one. Where two candidates survive they are alternatives, never a plan.
+// one. If two candidates survive leave resolution to the existing planner.
 // These checks only bind single-goal turns. Multi-step plans keep their
 // own source spans, counts and intermediate-state validation.
 import {rankedIntents,repeatedSounding,learnedDeparture} from './meaning-retrieval.js';
 import {learnedPassage} from './meaning-payment.js';
 import {recentMeaning} from './meaning-memory.js';
-import {learnedRequest,socialOptions} from './social-options.js';
+import {learnedRequest,socialOptions,displayToWitness} from './social-options.js';
 import {learnedPickup} from './meaning-custody.js';
 import {learnedWithdrawal} from './meaning-balance.js';
 import {learnedMethod} from './meaning-method.js';
@@ -62,17 +62,85 @@ function sendLight(s,clause){
   return s.scene==='tower'&&!s.flags.towerSignal&&send.test(clause.replace(response,''));
 }
 
+// Look for an active goal in each sentence as well as in the whole
+// request. A topic can rank above the intended action (for instance,
+// an obligation mentioned as a reason for asking for a loan). Short
+// fragments never execute. Validators receive the complete original.
+export function intentFamilies(scene,text,terms=rankedIntents(scene,text)){
+  const ids=new Set(terms.map(t=>t.id));
+  const clauses=text.split(/[.!;]+ +|, +/);
+  if(clauses.length>1&&clauses.length<=4){
+    for(const clause of clauses){
+      if(clause.split(' ').length<3)continue;
+      const best=rankedIntents(scene,clause)[0];
+      if(best?.evidence>=12)ids.add(best.id);
+    }
+  }
+  // These are competing readings of one subject. Nominate siblings even
+  // when a tool or an object identified by its history was unnamed.
+  for(const [places,group] of alternatives){
+    if(places.includes(scene)&&group.some(id=>ids.has(id)))for(const id of group)ids.add(id);
+  }
+  return ids;
+}
+const alternatives=[
+  [['valley','chapel','vault'],['touch_water','sound_water','skim_water','view_water','hear_water']],
+  [['valley'],['part_reeds','study_reeds','glance_reeds','hear_reeds']],
+  [['bridge'],['ask_toll','pay_here','pay_cross','go_fortress']],
+  [['camp'],['request_rope','rope_limit','ask_rope']],
+  [['camp','bridge'],['show_bowl','show_map','show_branch','show_charm','show_rope']],
+  [['tower'],['view_lantern','light_lantern']],
+  [['forest'],['age_tracks','study_tracks','go_tower']],
+  [['forest'],['study_smoke','go_camp','smell_forest']]
+];
+
+const farSide='(?:the |that )?(?:keep|fortress|castle|citadel|ruins|battlements|far bank|far side|other side|(?:broken |old |damaged )?(?:bridge|span))';
+const people='(?:(?:the |those )?(?:guards|sentries|watchers|people|folk|folks)|whoever(?: is|\\x27s)? (?:there|on watch)|someone|anyone)';
+const audience=new RegExp("^(?:from (?:here|up here|this height|the tower) )?(?:i|we) (?:might|could|can|should be able to) (?:probably |just |maybe )?(?:get the attention of|alert|contact|hail|reach|signal|warn) ("+people+" (?:over |up |down )?(?:at|in|on|by|across|beyond|over|past) "+farSide+")$");
+const greeting=new RegExp("^(?:please |i |we |i'll |we'll |let's |now )*(?:flash|send|give|show|beam) (them|"+people+' (?:over |up |down )?(?:at|in|on|by|across|beyond|over|past) '+farSide+") (?:my |our |a |one )?(?:(?:friendly|quick|little|short|bright) )?(?:hello|greetings?|signal|light signal|flash|message|blink|wink) (?:with|using|via|by means of) (?:the |this |that )?(?:(?:tower|signal) )?(?:lamp|lantern|beacon|light)$");
+function directedGreeting(s,text){
+  if(s.scene!=='tower'||s.flags.towerSignal)return false;
+  const parts=text.replace(/[.!]+$/,'').split(/[.!;]+ +/);
+  const command=greeting.exec(parts.pop().replace(response,''));
+  if(!command)return false;
+  if(command[1]==='them')return parts.length===1&&audience.test(parts[0]);
+  return !parts.length;
+}
+
+// A change of preference can choose the other exit by its landmark.
+// Require a whole positive departure request and exactly one matching
+// open route. A scent or track with no travel goal stays an observation.
+const dismissal=/^(?:(?:nah|no thanks|nope|no|well|actually|okay|fine), )?(?:(?:whoever (?:made|left) (?:these|those|them|the (?:tracks|prints|footprints))|they|the (?:walker|traveler|hiker)) can (?:go|carry|move) on without (?:me|us)|(?:the |these |those )?(?:tracks|prints|footprints|bootprints|tower|climb) can wait|(?:i'm|we're) (?:done|finished) with (?:these|those|the) (?:prints|tracks|footprints))$/;
+const choice=/^(?:(?:i|we)(?:(?:'d| would) (?:much )?(?:sooner|rather)| (?:want|prefer) to|'ll| will)|let's|please) (?:go (?:and )?(?:find|locate|seek out)|find|locate|track down|seek out|follow|make for|head (?:over )?(?:for|to)|go (?:over )?to|walk (?:over )?to|go looking for) (.+)$/;
+const sourceOfSmoke=/^(?:(?:the |those )?(?:people|folks|ones|folk|campers|cooks?) (?:responsible for|behind|making|causing|producing) |whoever(?:'s| is)? (?:behind|making|causing|responsible for) |(?:the )?(?:source|origin) of )?(?:that |the |this )?(?:(?:smoky|smokey|wood|cooking|campfire) )?(?:smoke|woodsmoke|campfire|cookfire|smell|scent|aroma|fire)(?: (?:downhill|down (?:the |this |that )?(?:slope|hill|path|trail)))?$/;
+function preferredExit(s,text,id,exits){
+  if(s.scene!=='forest'||id!=='go_camp')return;
+  const parts=text.replace(/[.!]+$/,'').split(/[.;!]+ +/);
+  const goal=choice.exec(parts.pop())?.[1];
+  if(!goal||!sourceOfSmoke.test(goal)||!/(?:smok|fire|cook|downhill|down the slope)/.test(goal)||
+     parts.length>1||parts.length&&!dismissal.test(parts[0]))return;
+  const matches=exits().filter(o=>o.kind==='move'&&o.anchor.test(goal));
+  if(matches.length===1&&matches[0].id===id)return matches[0];
+}
+
 export function rankedOptions(s,raw,text,menu,exits){
-  if(!text||text.length>400||protectedTurn.test(text)||menu.some(fixed))return;
+  if(!text||text.length>400||protectedTurn.test(text)||menu.some(o=>fixed(o)&&o.kind!=='query'))return;
   const terms=rankedIntents(s.scene,text);
   if(!terms.length)return;
   const {entities}=getSceneAffordances(s);
   const items=itemOptions(s,entities,text);
   const senses=senseOptions(s,entities);
   const named=id=>items.find(o=>o.id===id)||senses.find(o=>o.id===id);
+  const preserve=menu.some(fixed);
+  const nominated=intentFamilies(s.scene,text,terms);
+  const displays=['camp','bridge'].includes(s.scene)&&[...nominated].some(id=>id.startsWith('show_'))?
+    displayToWitness(s,text):null;
   function candidate(id){
+    if(id.startsWith('show_')&&displays?.length===1&&displays[0]===id)
+      return socialOptions(s,entities,raw).find(o=>o.id===id);
     if(s.scene==='camp'&&['request_rope','rope_limit','meet_mara'].includes(id)&&learnedRequest(s,raw,id)===id)
       return socialOptions(s,entities,raw).find(o=>o.id===id);
+    if(preserve)return;
     if(s.scene==='bridge'&&learnedPassage(s,raw,id)===id){
       if(id==='go_fortress')return exits().find(o=>o.id===id);
       if(id==='pay_cross'||id==='pay_here')return {id,kind:'fare',ops:[],fare:true,cross:id==='pay_cross',
@@ -85,14 +153,15 @@ export function rankedOptions(s,raw,text,menu,exits){
       if(id==='sound_water')return repeatedSounding(s,text,recentMeaning(s),entities);
     }
     if(id.startsWith('read_'))return closeReading(core(text),id,[...senses,...items]);
-    if(id==='light_lantern'&&sendLight(s,core(text)))return named(id);
+    if(id==='light_lantern'&&(sendLight(s,core(text))||directedGreeting(s,text)))return named(id);
+    if(id.startsWith('go_'))return preferredExit(s,text,id,exits);
   }
-  const options=terms.map(({id})=>candidate(id)).filter(Boolean);
+  const options=[...nominated].map(candidate).filter(Boolean);
   // Two unrelated independent changes need a source-aware plan. Do not
   // give either of them a way to commit a prefix by itself.
   if(options.length===1)return [{...options[0],retrieved:true,validatedRequest:true}];
   const [first,second]=terms;
-  if(!options.length&&first.score>=-25&&first.evidence>=20&&first.score-second.score>=9&&
+  if(!preserve&&!options.length&&first.score>=-25&&first.evidence>=20&&first.score-second.score>=9&&
      first.id.startsWith('go_')&&!['go_fortress','go_vault'].includes(first.id)&&
      menu.every(c=>['look','peek','listen','read','query','wait','smell','probe'].includes(c.kind)||c.id.startsWith('greet_'))){
     const move=learnedDeparture(text,first.id,exits(true));

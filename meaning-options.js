@@ -1,3 +1,6 @@
+import {trailDestination} from './meaning-discourse.js';
+import {personalQuestion as personalMemoryQuestion} from './meaning-personal.js';
+import {passageTerms} from './meaning-terms.js';
 import {rankedOptions} from './meaning-ranked.js';
 import {contraryMethod,retrievedObservation} from './meaning-retrieval.js';
 // Candidate meanings come from the current world. Only their public names
@@ -514,6 +517,8 @@ export function socialInquiry(s,raw){
 }
 
 export function meaningOptions(s,raw){
+  const focused=personalMemoryQuestion(s,raw)||passageTerms(s,raw);
+  if(focused)return [{...focused,validatedRequest:true,contextBound:true}];
   const menu=literalOptions(s,raw),text=normalize(raw);
   // A subject heard or seen in motion does not transfer the movement
   // to the observer. Leave independently phrased later instructions intact.
@@ -543,6 +548,13 @@ function literalOptions(s,raw){
     if(choice)return localOptions(s,entities,'walk to').filter(o=>o.kind==='move'&&o.anchor.test(choice[1]));
     const direction=/^(?:(?:back |here |we're back |we are back |i'm back |i am back )?(?:at |on )?(?:the |this )?(?:fork|road|crossroads|junction)(?: again)?(?:,? (?:eh|huh|right))?[.?!]+ )?(?:(?:now|this time|next|today|right then)[, ]+)?(?:i |we |let's |i'll |we'll )?(?:bear|turn|veer|head|go|keep|hang|take a) (?:to the )?(left|right)(?:, (?:still )?(?:carrying|holding|lugging|wearing) (?:my|our) (?:gear|find|things|cloak|branch|stick|pack))?[.!]*$/.exec(text);
     if(direction)return localOptions(s,entities,'walk to').filter(o=>o.kind==='move'&&o.anchor.test(direction[1]));
+  }
+  if(s.scene==='forest'&&s.flags.focusId){
+    // Resolve an indirect destination through the clue that was actually
+    // examined. A topic elsewhere in the sentence is not a route.
+    const clue=entities.find(e=>e.id===s.flags.focusId&&e.visible&&e.routeTarget);
+    const route=clue&&trailDestination(clue.id,text);
+    if(route)return localOptions(s,entities,'walk to').filter(o=>o.ops[0]==='move '+clue.routeTarget);
   }
   if(priceInquiry(s,raw))return socialOptions(s,entities,raw).filter(o=>o.id==='ask_toll');
   const exchange=localExchange(s,raw);

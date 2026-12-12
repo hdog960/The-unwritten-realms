@@ -187,6 +187,9 @@ const assent=/^(?:all right|alright|fine(?: by (?:me|us))?|(?:that )?(?:works fo
 const consent=new RegExp('^(?:'+subject+' can have '+funds+'|let '+collector+' have '+funds+'|'+
   '(?:my|our) '+exactCoins+' go to '+collector+')(?: now)?$');
 const agreed=new RegExp('^'+subject+' gets '+funds+'(?: now)?$');
+function allowsCollection(action,accepted){
+  return consent.test(action)||accepted&&agreed.test(action);
+}
 // Addressed payment can be a direct allocation from the player's purse
 // or a present handover of the quoted amount. In both forms require the
 // collector as addressee, not just a statement that the player has money.
@@ -432,12 +435,25 @@ function balanceDebit(s,action){
 const deferredTrip=new RegExp("^(?:i|we)(?:'ll| will) (?:"+journey+"|do the crossing|get "+course+")"+
   '(?: (?:to|into) '+destination+')? (?:later|another time|in (?:my|our) own (?:good |sweet )?time|at (?:my|our) leisure|'+
   "when (?:i'm|i am|we're|we are) ready)$");
+// An explicit refusal to move limits a present allocation to the guard.
+// Only the second clause can qualify the delay. Never strip a time or
+// condition from the handover itself.
+const noMove=new RegExp("^(?:(?:i'm|i am|we're|we are) not (?:moving|going anywhere|leaving)"+
+  "|(?:i|we) (?:won't|will not) (?:move|go anywhere|leave|"+journey+'))(?:'+delay+')?$');
+function declinesTravel(next){
+  const stay=next.replace(/ though$/,'').replace(/ for the (?:moment|time being)$/,' for now');
+  return remain.test(stay)||later.test(stay)||noMove.test(stay);
+}
 function proposedPayment(s,text){
   const terms=agreement.exec(text);
-  const instructions=terms?.at(-1)??text;
-  const clauses=instructions.split(/(?:[,;.!] (?:and then |and |but |then )?| (?:and then|and|then|but) )/);
+  const instructions=terms?.at(-1)??text.replace(assent,'');
+  const accepted=!terms&&instructions!==text;
+  const clauses=instructions.replace(/, though$/,' though').split(/(?:[,;.!] (?:and then |and |but |then )?| (?:and then|and|then|but) )/);
   if(clauses.length>2||clauses.some(part=>!part))return null;
   const [action,next]=clauses;
+  if(!terms&&next&&!/\byour\b/.test(action)&&allowsCollection(monetaryFare(action),accepted)&&declinesTravel(next))
+    return 'pay_here';
+  if(accepted)return null;
   const authorized=terms?agreedDelivery(terms,action):balanceDebit(s,action);
   if(!authorized)return null;
   if(!next||remain.test(next)||hangBack.test(next.replace(lead,''))||later.test(next)||deferredTrip.test(next))return 'pay_here';
@@ -568,7 +584,7 @@ export function explicitToll(s,raw){
   const transfer=first.replace(lead,'');
   if(!limited&&!carry&&!pair&&foundMoney.test(transfer))return verifiedProceeds(s)?{cross}:null;
   if(forecast)return null;
-  if(!pair&&(consent.test(first)||opening!==text&&agreed.test(first)))return {cross};
+  if(!pair&&allowsCollection(first,opening!==text))return {cross};
   if(!pair&&currentPayout(request,cross))return {cross};
   // A present allocation from the player's own wallet followed by a
   // definite crossing is distinct from a bare account of what he gets.

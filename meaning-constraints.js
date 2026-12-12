@@ -21,6 +21,17 @@ const poseCues={
 const costs=new Set(['take','talk','request','light','show','touch','probe','skim','search','move']);
 export const perceptual=new Set(['listen','smell','peek','look','read','search','wait']);
 
+// The usefulness of a named item may be uncertain while the following
+// acquisition order is definite. Preserve every modal in the order itself.
+const appraisal=/^(?:that|this|the) ((?:(?:stout|solid|strong|old|long|sturdy|straight|fallen|silver|little|shiny|wooden|ash|moon) )*(?:branch|stick|limb|bough|charm|pendant|(?:bit|piece) of (?:fallen )?wood)) might (?:come in handy|be useful|prove useful|be handy|help|be worth keeping)(?: (?:on|in|for|during) (?:a |the |that |this )?(?:slope|climb|journey|trip|road|trail|descent|walk|long run))?[.;!] (?=(?:(?:i|we)(?:'ll| will)? |please )?(?:bring|take|pick|pack|grab|stow|carry|retrieve|pocket) (?:it|that|this)\b)/;
+function prospective(text,choices){
+  const match=appraisal.exec(text);
+  if(!match)return text;
+  const id=/\b(?:pendant|charm)$/.test(match[1])?'take_charm':'take_branch';
+  if(choices[0]?.id!==id||choices.slice(1).some(o=>o.kind!=='move'))return text;
+  return text.slice(match[0].length);
+}
+
 export function covered(s,text,choices,catalog){
   // A single-goal validator has already checked the bounded source
   // including any deferments. Generic word-level tests can mistake a
@@ -121,7 +132,7 @@ export function covered(s,text,choices,catalog){
      !/\b(?:take (?:the |a |one |another )?(?:time|moment|path|road|left|right|trail|fork|look|peek|glance|sniff|step|closer)|take (?:it|them) in|pocket (?:is|has)|keep .* pocket)\b/.test(positive)&&
      !has('take')&&!has('request')&&!has('move'))return false;
   if(choices.some(x=>['take','request','light','move','probe','skim','search','talk'].includes(x.kind))&&
-     /\b(?:unless|might|would i|would happen|just asking|later|not yet)\b/.test(text.replace(/^[^.;!?]*\bfirst, [a-z' -]+ later[.!;] /,''))&&
+     /\b(?:unless|might|would i|would happen|just asking|later|not yet)\b/.test(prospective(text,choices).replace(/^[^.;!?]*\bfirst, [a-z' -]+ later[.!;] /,''))&&
      !(has('request')&&/\bask\b.*\bif\b/.test(text)))return false;
   if(choices.some(x=>x.kind==='take')&&/\b(?:how many|count|look at|examine|inspect|study)\b/.test(positive)&&
      !choices.some(x=>x.kind==='query'||x.kind==='look'||x.ops.length===2))return false;

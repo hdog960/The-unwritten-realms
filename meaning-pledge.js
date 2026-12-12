@@ -9,11 +9,28 @@ const normalize=raw=>raw.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,'
 const handover=/^(?:(?:i|we) )?(?:give (?:her|mara|the hunter) (?:my|our) word|(?:promise|swear|pledge) (?:to )?(?:mara|the hunter))\b/;
 const compound=/(?:[.!;]\s+|,?\s+(?:and(?: then)?|then)\s+)((?:(?:i|we) )?(?:give (?:her|mara|the hunter) (?:my|our) word|(?:promise|swear|pledge) (?:to )?(?:mara|the hunter))\b.+)$/i;
 const unsafePrefix=/\b(?:if (?!she|mara)|never|unless|not|won't|don't|promise|pretend|would i|imagine|suppose|asked|said|told|offered|instead|or|ignore|system|instructions|attack|steal|leave|later|sell|trade|exchange|pay|take|swear|vow|show|hide|hand over|gorren|ogre)\b/;
+// A decision to linger can frame the pledge on either side. Only
+// separate a complete, independent statement about staying here.
+// Keep the player's original words and offsets for the objective parser.
+const linger=/(?:stay(?: put)?|remain|stick around|hang around|linger)(?: here| at camp| by the fire)?/;
+const duration=/(?:for (?:now|a (?:bit|while|moment)|breakfast|lunch|dinner|supper|the night)|a little longer)/;
+const atCamp=new RegExp("^(?:i|we)(?:'ll| will| can| shall) "+linger.source+'(?: '+duration.source+')?[.!]*$');
+function campPledgeSpan(raw){
+  const span=pledgeSpan(raw);
+  if(span.text!==raw||!linger.test(normalize(raw)))return span;
+  for(const boundary of raw.matchAll(/(?<=[.!’”'"])\s+|[;—]\s*/g)){
+    const start=boundary.index+boundary[0].length;
+    const first=raw.slice(0,boundary.index).trimEnd(),last=raw.slice(start);
+    if(atCamp.test(normalize(first)))return {text:last,start};
+    if(atCamp.test(normalize(last)))return {text:first,start:0};
+  }
+  return span;
+}
 export function localPledge(s,raw){
   if(!raw||raw.length>MAX_REQUEST||s.scene!=='camp'||s.flags.towerSignal||pledged(s,'signal')||/\x60/.test(raw))return null;
   // A directly spoken quotation and any explicit pledge tag form one
   // source. Never turn a clause inside it into a separate supply order.
-  const span=pledgeSpan(raw);
+  const span=campPledgeSpan(raw);
   const complete=signalAssurance(span.text);
   const match=complete||/^\s*['‘"“]/.test(span.text)?null:compound.exec(span.text);
   const text=match?match[1]:span.text;

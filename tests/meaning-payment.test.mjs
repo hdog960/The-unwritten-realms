@@ -665,6 +665,46 @@ function checkPassage(s,raw,expected=null){
     assert.equal(learnedPassage(s,raw,id),id===expected?expected:null,String(raw)+' / '+id);
 }
 
+test('a present allocation and a decision to stay authorize only the current fare',()=>{
+  const paid=applyAction(bridge,'Pay the ogre three crowns').state;
+  const before=structuredClone(bridge);
+  for(const raw of [
+    'All right, the keeper can have his fee from my pocket. I’m staying on this bank for the moment though.',
+    'Fine. Gorren gets the full toll out of our purse, but we remain here for the time being.',
+    'Let him have the asking price in crowns. I’m not going anywhere yet.',
+    'The guard can have his three coins from my wallet. I won’t cross the bridge.',
+    'Agreed, he gets what he quoted in cash. We are not moving for the moment.',
+    'Gorren can have the usual fee out of my pocket. I’m not crossing just yet, though.'
+  ]){
+    checkPassage(bridge,raw,'pay_here');
+    checkPassage({...bridge,gold:fee},raw,'pay_here');
+    checkPassage({...bridge,gold:fee-1},raw);
+    checkPassage(paid,raw);
+    checkPassage({...bridge,flags:{...bridge.flags,bridgeApproach:'east'}},raw);
+    checkPassage(newGame(),raw);
+  }
+  assert.deepEqual(bridge,before);
+});
+
+test('staying on this bank cannot supply missing consent or hide a second action',()=>{
+  const offer='The guard can have his fee from my pocket';
+  for(const start of [
+    'He gets his fee from my wallet', 'Maybe Gorren can have his fee from my purse',
+    'I think the guard can have his fee', 'He said Gorren can have the fee', '“'+offer+'”',
+    'I promise he can have the fee', 'He could have his fee', 'He can’t have the fare',
+    'Fine, he gets his fee tomorrow', 'Agreed, he gets his fee if he agrees',
+    'He can have his price', 'He can have two crowns', 'Fine, he gets four coins from my pocket',
+    'The guard can have his fee from her purse', 'He can have his three from the bowl',
+    'Fine, Mara gets the fee', 'The guard can have your fee from my wallet'
+  ])checkPassage(bridge,start+'. I’m staying here for the moment.');
+  for(const end of [
+    'I’m staying on the far side.', 'He’s staying here.', 'We might stay here.',
+    'I’m staying put for the moment?', 'I’m staying here until he pays me back.',
+    'I won’t cross if he objects.', 'I’m not moving yet. Inspect the bridge.',
+    'We stay put and then go across.', 'I won’t pay.', 'I’m staying here or going back.'
+  ])checkPassage(bridge,offer+'. '+end);
+});
+
 test('a proposed debit checks the whole balance independently of the three-crown toll',()=>{
   const paid=applyAction(bridge,'Pay the ogre three crowns').state;
   const richer=returnFromValley('take one crown','take the bowl');
