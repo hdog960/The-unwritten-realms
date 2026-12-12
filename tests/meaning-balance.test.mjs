@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {applyAction,newGame,loadGame} from '../game.js';
 import {additionalCoins,directAllocation,discoveryTransfer} from '../meaning-balance.js';
 import {resolveMeaning} from '../meaning-runtime.js';
+import {meaningTask} from '../meaning-task.js';
 
 const play=(s,...steps)=>steps.reduce((s,t)=>loadGame(JSON.stringify(applyAction(s,t).state)),s);
 const seen=play(newGame(),'Go to the valley','Inspect the reeds');
@@ -126,6 +127,48 @@ test('a requested subtotal is a constraint on a further withdrawal',()=>{
   assert.equal(additionalCoins(one,'Make it two in my wallet. Fish out one more, please.'),1);
   assert.equal(additionalCoins(one,'Make it three in my wallet. Fish out one more, please.'),null);
   assert.equal(additionalCoins(two,'Bring it to a pair in my pocket. Pocket another.'),null);
+});
+
+test('a target subtotal withdraws only the difference from this find and preserves the vessel',()=>{
+  const carried=play(one,'Take the bowl','Go to the chapel','Take the silver moon charm');
+  for(const [s,text,count] of [
+    [one,'Bring my tally from this dish up to 2. Leave the bowl behind.',1],
+    [one,'Make it a pair in my wallet from this stash.',1],
+    [one,'Pocket three crowns from that find all told.',2],
+    [two,'Raise the total from the clay bowl to three.',1],
+    [carried,'Make it two coins in total from my bowl in my pouch. Keep both keepsakes.',1]
+  ]){
+    const before=structuredClone(s);
+    assert.equal(directAllocation(s,text),count,text);
+    const task=meaningTask(s,text);
+    const options=JSON.parse(task.messages.at(-1).content).choices;
+    assert.deepEqual(Object.keys(options),['pocket_'+count],text);
+    const result=resolveMeaning(s,text,['pocket_'+count]);
+    assert.deepEqual(s,before);
+    assert.equal(result.state.gold,s.gold+count);
+    assert.equal(result.state.flags.crownsTaken,s.flags.crownsTaken+count);
+    assert.equal(result.state.flags.bowlTaken,s.flags.bowlTaken);
+    assert.deepEqual(result.state.inventory,s.inventory);
+    assert.equal(result.steps.length,1);
+    assert.equal(directAllocation(result.state,text),null);
+    assert.equal(resolveMeaning(s,text,['pocket_'+(3-count)]),null);
+  }
+});
+
+test('subtotal requests need a known source and a supported, unmet target',()=>{
+  const text='Make it two in my purse from this find.';
+  const broken=structuredClone(one);
+  broken.memory.events.at(-1).changes.find(c=>c.field==='gold').after++;
+  for(const s of [seen,two,broken,play(one,'Inspect the water'),play(one,'Go to the road'),{...one,gold:9999}])
+    assert.equal(directAllocation(s,text),null);
+  for(const raw of [
+    'Make it two from her purse in my wallet.', 'Make it two in my pocket from his stash.',
+    'Make it two from this haul in my pocket, leaving two behind.',
+    'Make it two from the bowl in my purse. Take two more coins.',
+    'Make it four from this lot in my wallet.', 'Bring my tally from this dish to one.',
+    'Can I bring my total from the bowl to three?', 'Maybe make it three in my pocket from the bowl.',
+    'Raise the total from this stash to two then grab the dish.'
+  ])assert.equal(directAllocation(one,raw),null,raw);
 });
 
 test('an allocation binds the purse separately from the amount left on site',()=>{

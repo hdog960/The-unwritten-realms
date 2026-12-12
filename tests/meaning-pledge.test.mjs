@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyAction,loadGame,newGame} from '../game.js';
 import {resolveMeaning} from '../meaning-runtime.js';
+import {meaningTask} from '../meaning-task.js';
 import {objective,pledged} from '../campaign.js';
 import {localPledge,recallPledge} from '../meaning-pledge.js';
 
@@ -557,4 +558,52 @@ test('ambiguous references, unverified gifts and unrelated questions do not rece
     'My errand can wait. Is the location shown on the drawing?',
     'I made a promise. Is the destination on my chart?'
   ])assert.equal(recallPledge(both,q),null,q);
+});
+
+test('a direct assurance may be framed by a present address and a personal appeal',()=>{
+  for(const raw of [
+    'I say to Mara, “On my honour as a ranger, I vow to kindle the beacon.”',
+    'To the hunter: “Dear Mara, hand on heart, I’ll light the lantern. I swear.”',
+    '“Hunter, on my word, I promise to light the tower lamp.”',
+    'A traveller’s honour, hunter. ‘I promise to light the beacon.’',
+    "Mara, 'I will light the signal. You have my word.'",
+    "‘Wayfarer’s honour, dear hunter. I vow to set the tower’s lamp alight.’",
+    "Dear Mara, you have my word: ‘I will send the signal.’",
+    'Mark my words, good hunter. I pledge to make Starwatch shine.'
+  ]){
+    const menu=meaningTask(camp,raw);
+    assert.ok(menu,raw);
+    assert.deepEqual(Object.keys(JSON.parse(menu.messages[1].content).choices),['pledge_signal'],raw);
+    const result=resolveMeaning(camp,raw,['pledge_signal']);
+    assert.ok(result,raw);
+    const saved=loadGame(JSON.stringify(result.state));
+    assert.equal(saved.memory.commitments.length,1);
+    assert.equal(saved.memory.commitments[0].text,raw);
+    const note=saved.memory.events.at(-1).speech[0];
+    assert.deepEqual(note.audience,['mara']);
+    assert.equal(raw.slice(note.start,note.end),raw);
+    assert.deepEqual(saved.inventory,camp.inventory);
+    assert.deepEqual(saved.flags,camp.flags);
+    assert.equal(saved.scene,camp.scene);
+    assert.ok(pledged(saved,'signal'));
+    assert.ok(pledged(play(saved,'Return to forest','Go to tower','Light the lantern'),'signal','fulfilled'));
+  }
+});
+
+test('decorations never confer an undertaking on a plan, quote attribution or report',()=>{
+  for(const raw of [
+    '“Wayfarer’s honour, dear hunter. I might set the lamp alight.”',
+    '“Hand on heart, Mara. I saw the signal flash.”',
+    'To Mara: “I will light the lantern.”',
+    'Mara: “I swear I will light the beacon.”',
+    'Mara: I swear I will light the beacon.',
+    'I said to the hunter, “I promise to light the lamp.”',
+    'She tells Mara, “Hand on heart, I swear to kindle the lantern.”',
+    'I say to Gorren, “Mara, I pledge to light the beacon.”',
+    'I speak to Mara: “Gorren, I swear to send the signal.”',
+    'I promise Mara, “I will send the signal.” She said that yesterday.',
+    'Dear hunter, “I promise to light the lantern.” Give me rope.',
+    'Mark my words, hunter. The tower will shine.',
+    'I say to the hunter, “I vow to light the lamp if the rain stops.”'
+  ])assert.equal(localPledge(camp,raw),null,raw);
 });

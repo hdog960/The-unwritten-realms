@@ -174,6 +174,9 @@ const parked=/\b(?:aside|under (?:\w+ )?arm|on (?:the )?(?:bank|shore)|behind my
 const transfer=/\b(?:in|into|for|to) (?:my|our|the) (?:(?:money |coin )?(?:pouch|purse|bag|pack|pockets?|satchel|wallet))\b/;
 const giveOrder=/\b(?:go(?:es)?|come(?:s)?|belong(?:s)?|straight|right|end(?:s)? up) (?:in|into|to|with)\b/;
 export function coinCount(s,text){
+  // Totals are calculated from the event ledger by directAllocation.
+  // An unresolved total must never become an additional withdrawal.
+  if(/\b(?:make (?:it|that)|bring (?:it|that|(?:my|our|the) (?:total|tally)) (?:up )?to|altogether|in total|in all|all told|overall|(?:my|the|our) (?:total|tally))\b/.test(text))return null;
   // Equal shares need a known total, quantity and remainder. A literal
   // number near "each" is a share size, not authorization for that total.
   if(/\b(?:each|per pocket|apiece)\b/.test(text))return null;
@@ -482,7 +485,9 @@ export function meaningOptions(s,raw){
   if(facts.length)return facts;
   const memories=memoryMenu(s,text);
   if(memories.length)return memories;
-  const bySense=perceptionMenu(text,senseOptions(s,entities));
+  // A single-sense menu cannot express a separate stance or journey.
+  const bySense=travelOrder(text)||poses.some(([, , ,cue])=>cue.test(positive))?[]:
+    perceptionMenu(text,senseOptions(s,entities));
   if(bySense.length)return bySense.map(o=>({...o,sensoryOnly:true}));
   const conflict=routeConflict(s,text,entities),hints=memoryHints(s,text);
   if(crossingOrder(s,raw))return [{id:'pay_cross',kind:'fare',fare:true,cross:true,ops:[],

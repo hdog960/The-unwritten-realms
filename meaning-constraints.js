@@ -85,7 +85,8 @@ export function covered(s,text,choices,catalog){
   if(has('move')&&choices.slice(0,-1).some(x=>!['pose','take','look','peek','read','listen','smell'].includes(x.kind)))return false;
   if(costly.length>1){
     if(costly.length!==2||costly[0].kind!=='take'||costly[1].kind!=='move')return false;
-    const split=positive.search(inTransit.test(positive)?inTransit:exploring(text)?/\b(?:let's|let us|off to|time to)\b/:motion);
+    const departure=/\b(?:off|away|onward) (?:we|i) (?:go|walk|march|run|head|ride|jog|stroll)\b/;
+    const split=positive.search(departure.test(positive)?departure:inTransit.test(positive)?inTransit:exploring(text)?/\b(?:let's|let us|off to|time to)\b/:motion);
     if(!transport.test(positive)&&(split<0||!/\b(?:take|bring|pick|grab|carry|pack|pocket|stow|sling|snag|collect|lift|retrieve)\b/.test(positive.slice(0,split))))return false;
   }
   if(has('pose')&&choices[0].kind!=='pose')return false;

@@ -667,6 +667,42 @@ test('a personal remark or a background sound can frame a first conversation',()
   ])assert.equal(conversationOpener(camp,text),false,text);
 });
 
+test('a task can identify a listener without turning the pot into an observation target',()=>{
+  const arrived=play(newGame(),'Go to Thornwood','Take the branch','Go to camp');
+  for(const text of [
+    'The broth smells inviting! With a friendly nod, I introduce myself to whoever is looking after the kettle and get talking.',
+    'I smile and introduce myself to the person who’s minding this soup with a polite bow.',
+    'I give her a small wave and start a chat with whoever tends the campfire.',
+    'Looks tempting. I introduce myself to the one in charge of supper and exchange pleasantries.',
+    'I begin a short conversation with whoever’s standing over that pot.'
+  ]){
+    assert.ok(conversationOpener(arrived,text),text);
+    const task=meaningTask(arrived,text);
+    assert.deepEqual(Object.keys(JSON.parse(task.messages[1].content).choices),['meet_mara'],text);
+    const result=resolveMeaning(arrived,text,['meet_mara']);
+    assert.ok(result,text);
+    assert.deepEqual(result.steps.map(step=>step.capability),['talk']);
+    assert.deepEqual(result.state.inventory,[...arrived.inventory,'Charcoal star map']);
+    assert.equal(result.state.scene,'camp');
+    assert.equal(result.state.flags.stewUsed,arrived.flags.stewUsed);
+    assert.deepEqual(result.state.memory.commitments,arrived.memory.commitments);
+    assert.equal(resolveMeaning(arrived,text,['view_pot','meet_mara']),null);
+    assert.equal(resolveMeaning(arrived,text,['smell_camp','meet_mara']),null);
+    assert.equal(conversationOpener(result.state,text),false);
+  }
+  for(const text of [
+    'I smell the soup, then introduce myself to whoever is at the pot.',
+    'I look in the pot and speak to whoever is cooking supper.',
+    'I offer my rope and start a conversation with the cook.',
+    'With a smile, I ask the cook for her stew.',
+    'That soup looks lovely. I introduce myself to whoever guards the bridge.',
+    'A friendly wave. I might introduce myself to whoever is stirring the pot.',
+    'I introduce myself to whoever tends the fire and promise to help.',
+    'I introduce myself to whoever is making dinner and get some stew.',
+    'I nod to whoever is preparing the meal.'
+  ])assert.equal(conversationOpener(arrived,text),false,text);
+});
+
 test('an introduction can precede or follow the first-person speech tag',()=>{
   const met=play(camp,'Talk to Mara');
   for(const words of [

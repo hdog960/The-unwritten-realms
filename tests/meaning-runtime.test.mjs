@@ -1157,3 +1157,43 @@ test('a walk mentioned as a reason to pick up an item leaves one actual journey'
   }
   assert.equal(resolveMeaning(s,'Walk to camp and then climb to the tower.',['go_tower']),null);
 });
+
+test('a sensory landmark can direct a journey while a second order still needs its own act',()=>{
+  const forest=arrive('go to Thornwood','inspect the bootprints');
+  for(const input of ["Those uphill tracks can wait. Head whichever way that smoky smell's coming from.",
+    'Proceed in the direction the smoke is drifting from.']){
+    const r=pretend(forest,input,'go_camp');
+    assert.equal(r.state.scene,'camp');
+    assert.equal(r.steps.length,1);
+    assert.equal(resolveMeaning(forest,input,['smell_forest']),null);
+  }
+  const r=pretend(road,'Scrap tracking. Rightward to the bridge instead, stopping short of any toll business.','go_bridge');
+  assert.equal(r.state.scene,'bridge');
+  assert.equal(r.state.gold,12);
+  assert.equal(resolveMeaning(road,'Could we go rightward to the bridge instead?',['go_bridge']),null);
+  const input='That hefty fallen limb looks worth lugging up to Starwatch. Grab it and off we go.';
+  assert.equal(pretend(wood,input,'take_branch','go_tower').state.scene,'tower');
+  assert.equal(resolveMeaning(wood,input,['go_tower']),null);
+});
+
+test('an order to get low survives a restriction to hearing',()=>{
+  const text='Get down low and strain my ears for a repeat of that crack. Eyes front.';
+  const r=pretend(road,text,'crouch','hear_snap');
+  assert.equal(r.state.flags.posture,'crouched');
+  assert.equal(r.state.flags.noiseInvestigated,false);
+  assert.equal(resolveMeaning(road,text,['hear_snap']),null);
+  assert.equal(resolveMeaning(road,text,['crouch','look_back']),null);
+});
+
+test('the object of give or hear can denote attention, signaling or reading',()=>{
+  const s=arrive('Go to the bridge','pay the ogre three crowns','cross to the keep');
+  const r=pretend(s,"Somebody left words on that fancy seat? Let's hear what they wrote.",'read_throne');
+  assert.match(r.outcome,/THIRD MOON REMEMBERS/);
+  const peek=pretend(valley,'Give the rushes a split second of my attention, just a glance in passing.','glance_reeds');
+  assert.equal(peek.state.flags.reedsInspected,false);
+  const star=arrive('go to Thornwood','go to the tower','read the chart');
+  const signal=pretend(star,"Right, I've got the hang of that. Let's give the keep a light they can see from here.",'light_lantern');
+  assert.ok(signal.state.flags.towerSignal);
+  assert.equal(resolveMeaning(star,"Let's not give the keep a light yet.",['light_lantern']),null);
+  assert.equal(resolveMeaning(star,"Would giving them my lantern count?",['light_lantern']),null);
+});

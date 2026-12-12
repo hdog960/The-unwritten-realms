@@ -157,7 +157,7 @@ export function meaningTask(s,raw){
   // Transfer patterns between unrelated situations. Demonstrations never
   // contain the current scene, the outcome, or a candidate action ID.
   const lesson=options.some(o=>o.kind==='probe')?
-    '\nA rod, cane, long piece of wood or walking stick can be the carried branch. Lowering one until the tip reaches the bed is a depth test. A repeat test at a new location is a new observation. Do not inspect the tool itself.':
+    '\nA rod, cane, long piece of wood or walking stick can be the carried branch. Lowering or poking one until the tip reaches the bed is a depth test. An instruction to keep other carried possessions dry is compatible with probing using only the named tool. A repeat test at a new location is a new observation. Do not inspect the tool itself.':
     memory.presentReading?
     '\nThe present reading is a hint about which words concern the immediate action. Check the original request for all limits and further actions. Never resolve a postponed question, transfer an object merely mentioned, or add an inspection of a hiding place.':
     options.some(o=>o.openSubject)?

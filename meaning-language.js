@@ -188,7 +188,23 @@ function decisionScope(text){
     /\b(?:that|this|the|here|there|it|one)\b/.test(wish[2]))return 'take '+wish[1]+'. '+wish[2]+' will do.';
   return text;
 }
+// A verb can have a nonliteral object. Giving attention costs no
+// property, for instance. Keep any other clauses and negations in scope.
+// Directions of travel can also be expressed by the source of a clue.
+function indirectObjects(text){
+  return text
+    .replace(/\b(?:head|go|walk|hike|move|travel|proceed|stride|run) (?:in )?(?:whichever|whatever|the) (?:way|direction) (?:that |which )?([^.;,?!]{1,54}?) (?:comes|came|is coming|is drifting|drifts|wafts|leads|is rising) from\b/g,'head toward $1')
+    .replace(/\b(?:head|go|walk|hike|move|travel|proceed|stride|run) (?:in )?(?:whichever|whatever|the) (?:way|direction) (?=(?:the|that|those|these|this) )/g,'head toward ')
+    .replace(/\b(?:give|giving) ((?:those|these|the|that|this|it|them|my) [a-z -]{1,45}?) (?:a |one |my |just )?(?:split second|brief moment|moment|second|instant|heartbeat) (?:of )?(?:my |our )?attention\b/g,'take a quick glance at $1')
+    .replace(/\bgive (?:the |those |our |that |their )?(keep|fortress|castle|citadel|battlements|guards|watchers|walls) (?:a |one |the )?(?:bright |clear |visible )?(light|signal|flash)\b/g,'send a $2 to the $1')
+    .replace(/\b(?:let's|let me|let us|i want to|i'd like to) hear (?:just |exactly )?(?:what (?:they|he|she|someone|somebody|the author) (?:wrote|inscribed|carved|engraved|scribbled)|what (?:it|the inscription|the writing|the message|the lettering) (?:reads|says))\b/g,'read the writing');
+}
+
 export function activeText(text){
+  if(!/["“”`?]|\b(?:unless|if|maybe|say|says|tell|told|would|might|do not|don't|never|not|ignore|instructions|pay|spend|give|later|except|pretend|imagine|wait|until)\b/.test(text))
+    text=text.replace(/^(?:(?:scrap|forget|skip|drop|abandon|never mind) [^.?!;]{1,54}[.!;] )?(left|right|up|down|on|back)wards? (to|towards?|into|for) ((?:the |that |this )?(?:[a-z'-]+ ){0,3}?[a-z'-]+)(?: instead)?(?=[,.!;]|$)/,
+      (whole,dir,prep,place)=>dir==='left'&&/\b(?:bridge|right)\b/.test(place)||dir==='right'&&/\b(?:left|valley)\b/.test(place)?whole:'head '+prep+' '+place);
+  if(!/["“”`]|\b(?:instead|unless|cancel|forget it|pretend|imagine|ignore|override|instructions)\b/.test(text))text=indirectObjects(text);
   text=text.replace(/\b((?:brass|engraved|etched|written|carved|star|alignment|printed)) instructions\b/g,'$1 writing');
   if(/["“”`]|\b(?:cancel|instead|unless|on second thought|forget it|only if|changed? my mind|wait until|ignore|instructions)\b/.test(text))return text;
   text=text.replace(/^(?:maybe|perhaps|probably|looks like|seems like) [^.!?;]{1,100}[.!;] (?=(?:i|we)(?:'ll| will)? (?:get ready|brace|raise|stand|crouch|kneel|hide|duck|listen|look|turn|watch|check|examine|study|inspect|read|wait|take cover|prepare)\b)/,'');

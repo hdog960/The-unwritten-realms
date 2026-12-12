@@ -104,7 +104,24 @@ const benefactor=/(?:she|mara|the cook|the hunter|you)/;
 const kindness=/(?:(?:did|done) (?:me|us) a (?:good turn|(?:real |big |great )?favou?r)|helped (?:me|us)(?: out)?|been (?:very |so |really )?(?:kind|generous|helpful)(?: to (?:me|us))?)/;
 const gratitude=new RegExp('^(?:'+benefactor.source+"(?:'s|'ve| has| have)? "+kindness.source+'|(?:i|we) owe (?:you|her|mara|the hunter) (?:one|a favou?r)|in (?:return|thanks)(?: for (?:her|your) (?:help|kindness))?)[.,!;:—]+ *(?:(?:and )?so |and )?');
 const greeting=/^(?:(?:thanks|thank you)(?: (?:mara|for (?:that|this|everything|your help|the (?:map|rope))))?|you(?:'ve| have) been (?:so |very )?(?:helpful|kind|generous)|i appreciate (?:it|your help))[.,!]+ +/;
+// A vocative or a present-tense speech instruction may introduce direct
+// words. A speaker attribution ("Mara:"), a past report and an embedded
+// quotation are different constructions and cannot bind the player.
+const vocative=/(?:(?:dear|good|kind) )?(?:mara|hunter|cook|the hunter|the cook)/;
+const addressed=new RegExp('^'+vocative.source+'[,!.—]+ *');
+const speaking=new RegExp('^(?:(?:(?:i|we) (?:say|speak|declare) )?to '+witness.source+'|(?:i|we) (?:tell|address) '+witness.source+')[,:—]+ *(?=["“\'‘])');
+// A possessive oath or an emphatic appeal can decorate a commitment.
+// It supplies neither a verifiable act nor a listener. Keep requiring
+// the pledge itself in the words that follow.
+const flourish=/(?:(?:on|by|upon) )?(?:(?!(?:mara|gorren|ogre|guard)\b)(?:(?:a|an|this) )?[a-z]+['’]s honou?r|(?:my|our) (?:honou?r|word) as (?:a|an) [a-z]+|hand on (?:my |our )?heart|from the bottom of (?:my|our) heart|mark (?:my|our) words)/;
+const opening=new RegExp('^'+flourish.source+'(?:, '+vocative.source+')?[,!:.;—]+ *');
+function directOpening(text){
+  return text.replace(addressed,'').replace(opening,'').replace(addressed,'');
+}
 function declarationParts(text){
+  const intro=directOpening(text.replace(speaking,''));
+  const speech=intro.replace(assent,'').replace(vow,'');
+  if(/^["“'‘]/.test(speech))text=speech;
   const quote={"'":"'","‘":"’",'"':'"','“':'”'}[text[0]];
   if(quote){
     // Apostrophes between letters remain inside the speech. Reject any
@@ -116,7 +133,7 @@ function declarationParts(text){
     if(/["“”‘]|(?:^|[^a-z])['’]|['’](?:[^a-z]|$)/.test(content))return null;
     const explicit=marked.test(tail)||formalTag.test(tail);
     if(tail&&!explicit&&!emphasis.test(tail))return null;
-    return {content,explicit,quoted:true};
+    return {content,explicit:explicit||speech!==intro,quoted:true};
   }
   // Equivalent unquoted first-person speech followed by the same tag.
   const tag=/[.,!;]+ ([^.,!;]+[.!]?)$/.exec(text.replace(/’/g,"'"));
@@ -133,8 +150,9 @@ function playerAssurance(raw,quoted){
     .replace(/\b(i|we|you|she|mara|hunter|cook|tower|starwatch|lantern|beacon|signal|light|lamp)'ll\b/g,'$1 will')
     .replace(/\byou've\b/g,'you have').replace(/\bthat's\b/g,'that is')
     .replace(/\b(my|our) (?:solemn |sworn |sacred |personal )?word(?: of honou?r)?\b/g,'$1 word')
-    .replace(/^(?:mara|the hunter|hunter|the cook)[,.! :]+/,'')
+    .replace(/^(?:mara|the hunter|hunter|the cook) (?=i |we |you )/,'')
     .replace(/[.!]+$/,'');
+  words=directOpening(words);
   if(!quoted)words=words.replace(delivery,'$1 ');
   words=words.replace(recipientFirst,'$1 $3 $2 word');
   if(address.test(words)){
@@ -162,14 +180,15 @@ export function signalAssurance(raw){
   if(!parts)return false;
   const text=playerAssurance(parts.content,parts.quoted);
   if(!parts.explicit&&!vow.test(text)&&!assent.test(text)&&!ending.test(text)&&!accountable.test(text))return false;
-  const declaration=text.replace(vow,'').replace(assent,'').replace(ending,'')
+  const core=text.replace(assent,'');
+  const declaration=core.replace(vow,'').replace(assent,'').replace(ending,'')
     .replace(deadline,'');
   if(signalResult(declaration,false))return true;
   if(accountable.test(declaration)){
     const duty=ensuring.exec(declaration.replace(/^(?:i|we) /,''));
     return !!duty&&signalResult(duty[1],true);
   }
-  const undertaking=vow.test(text)||assent.test(text)&&ownWord.test(text);
+  const undertaking=vow.test(core)||assent.test(text)&&ownWord.test(text);
   if(!future.test(declaration)&&!(undertaking&&/^to /.test(declaration)))return false;
   const act=declaration.replace(future,'').replace(/^to /,'').replace(personalStart,'').replace(personalEnd,'');
   if(lighting(act)||/^(?:send|give|raise|flash) (?:the |a )?(?:tower |starwatch )?signal(?: (?:at|from|on) (?:the )?(?:tower|starwatch))?$/.test(act))return true;

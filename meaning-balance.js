@@ -152,7 +152,34 @@ function checksContents(s,question,left){
   return counted.test(quantity)&&allocationCount(quantity,left)===left;
 }
 
+// A target for the proceeds of a find is distinct from both the amount
+// to withdraw now and the balance of the entire purse. Only subtract
+// witnessed transfers from this source, never other carried possessions.
+const subtotalSource=new RegExp(' (?:from|out of) (?:'+vessel+'|(?:the|this|that|my|our) (?:find|haul|lot|stash|pile|cache))\\b');
+const subtotalDestination=/ (?:in|for|into|to) (?:my|our) (?:money |coin )?(?:pouch|wallet|purse|pockets?)\b/;
+const subtotalMarker=/ (?:altogether|in total|in all|all told|overall)\b/;
+const subtotalOrder=/^(?:make (?:that|it|(?:my|our|the) (?:total|tally))|(?:bring|bump|raise|increase) (?:that|it|(?:my|our|the) (?:total|tally)) (?:up )?to) (?:a total of |exactly )?/;
+function targetWithdrawal(s,part){
+  const from=subtotalSource.exec(part)?.[0];
+  if(!from||!namedVessel.test(from)&&!focusedFind(s))return null;
+  const order=part.replace(subtotalSource,'').replace(subtotalDestination,'').replace(subtotalMarker,'');
+  const action=subtotalOrder.exec(order);
+  if(!action&&!(subtotalMarker.test(part)&&/^(?:pocket|collect|take) /.test(order)))return null;
+  if(action&&!subtotalDestination.test(part)&&!/\b(?:total|tally)\b/.test(order))return null;
+  const quantity=order.replace(action?subtotalOrder:/^(?:pocket|collect|take) /,'');
+  if(!counted.test(quantity))return null;
+  const taken=priorTransfers(s);
+  if(!taken)return null;
+  // A subsequent debit leaves the provenance of spendable coins unclear.
+  const first=s.memory.events.findIndex(e=>e.changes.some(c=>c.field==='flags.crownsTaken'));
+  if(s.memory.events.slice(first).some(e=>e.changes.some(c=>c.field==='gold'&&c.after<c.before)))return null;
+  const goal=allocationCount(quantity,remaining(s.flags));
+  return goal>taken?goal-taken:null;
+}
+
 function pocketAmount(s,part,left,reserve,checked){
+  if(!checked&&subtotalSource.test(part)&&(subtotalMarker.test(part)||/^(?:make|bring|bump|raise|increase) /.test(part)))
+    return targetWithdrawal(s,part);
   if(checked){
     part=part.replace(/^(?:gently|carefully|just|only) /,'');
     if(!transferVerb.test(part)||!part.startsWith('pocket ')&&!purse.test(part))return null;

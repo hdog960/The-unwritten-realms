@@ -30,24 +30,38 @@ const man=/(?:gorren|the (?:ogre|guard|keeper|big guy|giant|tollkeeper|toll coll
 // Only count speech addressed to the listener here. A quotation being
 // read or reported cannot deliver an introduction. Parse the words and
 // their attribution separately so either can come first.
-const host='(?:'+woman.source+'|her|the (?:stranger|host|person|one|camp cook))'+
-  '(?: (?:by|at|beside|near|over) (?:the |her )?(?:campfire|fire|pot|stew)| (?:who is |who\\x27s )?(?:cooking|stirring|preparing|tending|making|doing) (?:the |a |her )?(?:pot|soup|stew|fire|meal|dinner|supper|cooking|food))?';
+// Locating the cook by a task or a place identifies the listener. It
+// does not make the cooking vessel a second subject of the player's turn.
+const station='(?:(?:the|her|a|that|this) )?(?:campfire|fire|pot|kettle|soup|stew|broth|meal|dinner|supper|cooking|food)';
+const atStation='(?:by|at|beside|near|over|behind|next to|in charge of) '+station;
+const tending='(?:cooking|stirring|preparing|tending|making|doing|minding|watching|looking after|standing over) '+station;
+const host='(?:(?:'+woman.source+'|her|the (?:stranger|host|person|one|camp cook))'+
+  "(?: (?:who is |who's )?(?:"+atStation+'|'+tending+'))?'+
+  "|whoever(?:'s| is) (?:"+atStation+'|'+tending+')|whoever (?:cooks|stirs|tends|minds|watches|makes) '+station+')';
 const attribution=new RegExp('^(?:to '+host+'|(?:(?:i|we) )?(?:(?:say|call|speak|remark|announce|call out|introduce (?:myself|ourselves)) to |(?:tell|greet|address) )'+host+')$');
 const welcome=/^(?:hello|hey|hi|hail|howdy|greetings|salutations|(?:good )?(?:morning|day|evening|afternoon)|well met|nice to meet you|pleased to meet you|excuse me)(?: there| friend| stranger| mara| hunter| cook| miss| ma'am)?$/;
 const newcomer=/^(?:i'm|i am|we're|we are) (?:just |only |quite |a little |a bit )?(?:new(?: (?:here|around here|to (?:these parts|the area|this place|the valley|the region|these lands)))?|passing through|lost|a (?:travell?er|visitor|wanderer|newcomer|stranger|guest)|travell?ers|visitors|wanderers|newcomers|strangers|guests)(?: here| in these parts| around here| on the road| in town)?$/;
 const arrival=/^(?:(?:i|we)(?:'ve| have)? (?:only )?(?:just )?(?:arrived|got here|come to town)|(?:it's |this is )?(?:my|our) first (?:time|visit|day) (?:here|in these parts)|(?:my name is|name's|call me) [a-z][a-z'-]{1,23})$/;
-const pleasantry=/^(?:(?:it |that |this |that (?:stew|soup|meal) |your (?:stew|soup|cooking) )?(?:looks|smells) (?:really |quite |very )?(?:good|nice|great|delicious|lovely|amazing|wonderful|like (?:onions?|soup|stew|dinner|supper|home))|(?:mara|friend|miss|ma'am|stranger|there|hunter|cook|hello there))$/;
+const pleasantry=/^(?:(?:it |that |this |(?:the|that|this|your) (?:stew|soup|meal|cooking|broth) )?(?:looks|smells) (?:really |quite |very |pretty |rather )?(?:good|nice|great|delicious|lovely|amazing|wonderful|promising|inviting|tasty|tempting|fantastic|heavenly|like (?:onions?|soup|stew|dinner|supper|home))|(?:mara|friend|miss|ma'am|stranger|there|hunter|cook|hello there))$/;
 // Describing a smell or a sound in passing need not request a new
 // investigation. Require a complete, unquoted order to begin a conversation.
-const beginChat=new RegExp("^(?:(?:i|we)(?:'ll| will)? |let's |let me |please )?"+
-  "(?:(?:start|begin|open|strike up|have) (?:a |some )?(?:brief |short |casual |friendly )?(?:chat|talk|conversation|word|small talk) with|(?:chat|talk|speak) (?:to|with)|introduce (?:myself|ourselves) to) "+host+"$");
+const courtesy='(?:a |an )?(?:warm |friendly |small |polite |courteous |brief |quick )?(?:smile|nod|wave|bow)';
+const greetingGesture=new RegExp('^(?:with '+courtesy+'|(?:i |we )?(?:(?:smile|nod|wave|bow)(?: politely| warmly| in greeting)?|(?:give|offer) (?:her |mara )?'+courtesy+'))$');
+const chat='(?:a |some )?(?:brief |short |casual |friendly )?(?:chat|talk|conversation|word|small talk)';
+const continueChat='(?:get (?:chatting|talking|acquainted)|(?:start|begin) (?:chatting|talking)|(?:start|begin|strike up|have) '+chat+'|make small talk|exchange pleasantries|chat(?: for a (?:while|bit))?)';
+const beginChat=new RegExp("^(?:(?:i|we)(?:'ll| will)? |let's |let me |please )?(?:politely |warmly )?"+
+  '(?:(?:start|begin|open|strike up|have) '+chat+' with|(?:chat|talk|speak) (?:to|with)|introduce (?:myself|ourselves|us) to) '+
+  host+'(?: with '+courtesy+')?(?: and (?:then )?'+continueChat+')?$');
 const scenery=/(?:(?:the|her|that) (?:fire|campfire|wood|logs?|flames?|embers?) (?:crackles?|flickers?|pops?|burns?|glows?)|(?:the|her|that) (?:stew|pot|broth|soup|food|meal|supper|dinner) (?:bubbles|simmers|boils|cooks|steams)|she (?:cooks|stirs the pot|tends the fire))/;
 const incidental=new RegExp('(?:^|,? )(?:as|while) '+scenery.source+'(?:, |$)');
 const sceneRemark=new RegExp('^'+scenery.source+'$');
 function startingConversation(text){
   const parts=text.replace(/[.! ]+$/,'').replace(incidental,'').split(/[.!;,]+ */).filter(Boolean);
-  const last=parts.pop();
-  return !!last&&beginChat.test(last)&&parts.every(part=>welcome.test(part)||
+  let last=parts.pop();
+  if(!last)return false;
+  const join=last.indexOf(' and ');
+  if(join>0&&greetingGesture.test(last.slice(0,join)))last=last.slice(join+5).replace(/^then /,'');
+  return beginChat.test(last)&&parts.every(part=>welcome.test(part)||greetingGesture.test(part)||
     pleasantry.test(part.replace(/ (?:to me|to us)$/,''))||sceneRemark.test(part));
 }
 // Listening for a response is part of the greeting only if the entire
