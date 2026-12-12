@@ -110,8 +110,12 @@ export function createHostedProvider({modelId,completeCapped,budgetMicros,reques
   if(!remaining)throw fail(429,'BUDGET_EXHAUSTED','The hosted budget has been spent or reserved.');
   signal?.throwIfAborted();
   const {messages,maxTokens,temperature,format,seed}=input;
+  // The named reasoning candidates use a fixed effort. Do not claim the
+  // sampling controls requested of the local model on those transports.
+  const controls=['gpt-6.2-sol','gpt-6.3-astra'].includes(modelId)?
+    {reasoning_effort:'low'}:{temperature,...(seed!==undefined?{seed}:{})};
   const payload={model:modelId,messages:messages.map(({role,content})=>({role,content})),max_completion_tokens:maxTokens,
-   temperature,store:false,stream:false,...(seed!==undefined?{seed}:{}),
+   ...controls,store:false,stream:false,
    ...(format===undefined?{}:{response_format:format==='json'?{type:'json_object'}:
     {type:'json_schema',json_schema:{name:'realm_decision',strict:true,schema:format}}})};
   const started=performance.now(),ceiling=Math.min(remaining,requestCapMicros);
@@ -136,7 +140,7 @@ export function createHostedProvider({modelId,completeCapped,budgetMicros,reques
    remaining+=ceiling-costMicros;
    return {provider:'hosted',modelId,text:text.trim(),finishReason:choice.finish_reason,
     usage:{prompt_tokens:prompt,completion_tokens:completion,total_tokens:count(reply.usage?.total_tokens),costMicros,providerElapsedMs:performance.now()-started},
-    appliedGeneration:{maxTokens,temperature,...(seed!==undefined?{seed}:{})}};
+    appliedGeneration:{maxTokens,...controls}};
   }finally{busy=false;}
  }
  return Object.freeze({modelId,status,generate});

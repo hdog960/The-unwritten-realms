@@ -145,3 +145,15 @@ test('a hosted response must identify the exact model, return complete text only
   if(code==='INVALID_COST')assert.equal((await adapter.status()).ready,false);
  }
 });
+
+test('dormant reasoning profiles expose the actual effort and omit unverified sampling controls',async()=>{
+ for(const name of ['gpt-6.2-sol','gpt-6.3-astra']){
+  const adapter=createHostedProvider({...hostedOptions,modelId:name,completeCapped:async payload=>{
+   assert.equal(payload.model,name);
+   assert.equal(payload.reasoning_effort,'low');
+   assert.equal('temperature' in payload||'seed' in payload,false);
+   return {reply:{...fakeReply(),model:name},costMicros:1};
+  }});
+  assert.deepEqual((await adapter.generate({...input,seed:42})).appliedGeneration,{maxTokens:160,reasoning_effort:'low'});
+ }
+});
