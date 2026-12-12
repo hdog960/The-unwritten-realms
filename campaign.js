@@ -288,6 +288,11 @@ function signalClause(text,explicit){
   const undertaking=vow.test(core)||assent.test(text)&&ownWord.test(text);
   if(!future.test(declaration)&&!(undertaking&&/^to /.test(declaration)))return false;
   const act=declaration.replace(future,'').replace(/^to /,'').replace(personalStart,'').replace(personalEnd,'');
+  // An assurance about the result at a named station can put the
+  // speaker in charge. Merely promising to watch a light is different.
+  if(/\byou have (?:my|our) word\b/.test(text)&&/^see (?:that|the|this) /.test(act)&&
+    /\b(?:signal|beacon)\b/.test(act)&&/ (?:burning|lit|ablaze|blazing|alight) (?:up )?at (?:the )?(?:starwatch(?: tower)?|tower)$/.test(act)&&
+    observedSignal('you will '+act,false))return true;
   if(lighting(act)||/^(?:send|give|raise|flash) (?:the |a )?(?:tower |starwatch )?signal(?: (?:at|from|on) (?:the )?(?:tower|starwatch))?$/.test(act))return true;
   const ensure=ensuring.exec(act);
   return !!ensure&&signalResult(ensure[1],true);

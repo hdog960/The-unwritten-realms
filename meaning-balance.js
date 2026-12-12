@@ -7,7 +7,7 @@ import {remaining} from './region-rules.js';
 import {recentMeaning} from './meaning-memory.js';
 import {getSceneAffordances,getSceneEntity} from './world-affordances.js';
 
-function priorTransfers(s){
+export function priorTransfers(s){
   const f=s?.flags;
   if(!f?.reedsInspected||!Number.isInteger(f.crownsTaken)||f.crownsTaken<1||remaining(f)<1||
      f.bowlTaken!==s.inventory.includes('Cracked clay bowl')||(!f.bowlTaken&&s.scene!=='valley'))return null;

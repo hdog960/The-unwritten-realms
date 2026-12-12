@@ -3,13 +3,13 @@ import {carriedForm,regionalObject} from './world-bible.js';
 // Match the whole request. A question about an investigation can explain
 // an instruction, but cannot supply a missing tool, target or physical act.
 // Capitals below are internal noun classes introduced after lowercasing.
-const branch=/\b(?:(?:the |one )?(?:tip|end) of )?(?:(?:my|our|the|this|that|a|an|same|long|old|ash|sturdy|straight|fallen|wooden|walking|(?:bit|piece|length|chunk|lump) of) ){0,5}(?:stick|branch|staff|pole|bough|cane|wood|timber|(?:fallen|ash|wooden) limb|rod)\b/g;
+const branch=/\b(?:(?:the |one )?(?:(?:wide|fat|broad|thick|thin|narrow|pointed|blunt) )?(?:tip|end) of )?(?:(?:my|our|the|this|that|a|an|same|long|old|ash|sturdy|straight|fallen|wooden|walking|(?:bit|piece|length|chunk|lump) of) ){0,5}(?:stick|branch|staff|pole|bough|cane|wood|timber|(?:fallen|ash|wooden) limb|rod)\b/g;
 const forestTool=/\b(?:TOOL from|(?:(?:my|our) (?:find|discovery|souvenir|prize)|(?:what|(?:the|that|this) (?:thing|item|object|one)|TOOL) (?:that )?(?:i|we) (?:found|gathered|took|got|collected|picked up|brought)) (?:back )?(?:in|from|at)) (?:the )?(?:forest|woods|woodland|thornwood|trees|pines)\b/g;
 const stick=carriedForm('forest.branch');
 const reeds=/\b(?:(?:the|these|those|that|this|thick|tall|dense|wet|long) ){0,3}(?:reeds|reed ?bed|reed clumps|rushes|bulrushes|cattails|stalks|stems|marsh grass)\b/g;
 const water=/\b(?:(?:the|that|this|these|those|a|same|black|dark|chapel|valley) ){0,3}(?:waters?|current|flow|channel|stream|shallows|flood ?waters?|pool)\b/g;
 const bed=/\b(?:the |that |this )?(?:bottom|depths?|solid ground|floor|(?:stream|river) ?bed|bed)\b/g;
-const manner=/\b(?:nice and (?:easy|slow)|slowly|carefully|thoroughly|gently|cautiously|quietly|manually|right now|now|one by one)\b/g;
+const manner=/\b(?:nice and (?:easy|slow)|slowly|carefully|thoroughly|gently|cautiously|quietly|manually|right now|now|one by one|in (?:small |little )?(?:bunches|handfuls|groups|clumps))\b/g;
 const actor=/^(?:please |let's |let me |let us |(?:i|we)(?:'ll| will|'m|'re| am| are)? (?:want to |try to |going to )?)?/;
 const finished=/^(?:enough(?: of)?|no more|(?:i'm|we're|i am|we are) (?:done|finished)(?: with)?) (?:poking|prodding|probing|sounding|looking|listening|watching|testing|checking|searching)(?: (?:about|around|at|to|in|under|down|through|underwater|here|there|for now|WATER|BED|REEDS)){0,5}$/;
 
@@ -41,6 +41,7 @@ const packed=/^(?:with )?(?:the |that |my |our )?(.+?) (?:is )?(?:already |still
 const deferred=/^(?:the|those|that|these|this) (?:other |remaining |rest of the )?(?:old )?(?:coins|crowns|money|cash) (?:can|will|may) (?:wait|stay put|remain untouched|stay in (?:the |that )?bowl|stay where (?:it is|they are))(?: for now)?$/;
 function waterContext(s,part){
   if(/^(?:back )?(?:at|by|beside) WATER(?: now| again)?$/.test(part))return true;
+  if(/^(?:never mind|forget|disregard) (?:the|those|these) (?:coins|crowns|money|cash|bowl|dish)$/.test(part))return s.flags.reedsInspected;
   if(deferred.test(part))return !!regionalObject(s,'valley.coins');
   const noun=packed.exec(part)?.[1];
   if(!noun)return false;
@@ -69,12 +70,14 @@ function waterGoal(q){
 function reedGoal(q){
   const subject=/^(?:(?:is there |is |there is |there's )?(?:anything|something)|what|who)(?:'s| is| might be)? (.+)$/.exec(q);
   if(!subject)return false;
-  const rest=subject[1].replace(/^(?:stuck|caught|hidden|hiding|tangled|lodged|lying|lurking|snagged|trapped)(?: |$)/,'');
+  const rest=subject[1].replace(/^(?:tucked|stuck|caught|hidden|hiding|tangled|lodged|lying|lurking|snagged|trapped)(?: |$)/,'');
   return !rest||/^(?:lies )?(?:down )?(?:(?:in|among|between|under|inside|at) )?(?:there|here|inside|them|their roots|REEDS)$/.test(rest);
 }
 
 function reedSearch(order){
   const action=order
+    .replace(/^(?:(?:i|we)(?:'ll| will)? )?take (?:my|our) time (?=[a-z]+ing )/,'')
+    .replace(/ and (?:check|look|search)(?:ing)? (?:right )?(?:down )?(?:at|among|between) (?:their|the) (?:bases|roots|stems)$/,'')
     .replace(/ (?:without taking anything|taking nothing|leaving everything in place)$/,'')
     .replace(/^(?:with|using) (?:my |our )?(?:bare )?(?:hands?|fingers?) /,'')
     .replace(/ (?:by hand|with (?:my |our )?(?:bare )?(?:hands?|fingers?))$/,'')
@@ -89,6 +92,7 @@ function sounding(order){
   // A tool must actually modify the probe. An unrelated mention of
   // the branch, a different implement or a second site won't parse.
   const action=order.replace(actor,'')
+    .replace(/ WATER (?:right )?here /,' WATER ')
     .replace(/ (?:right )?where WATER (?:goes|vanishes|disappears|drains|sinks|runs|flows|gulps)(?: away| down)?(?= |$)/,'')
     .replace(/ (?:down )?(?:under|beneath|by|beside|around|near|between|at) (?:the |that |this )?(?:(?:collapsed|stone|flooded) )?(?:pews?|altar(?: stone)?|steps)(?= |$)/,'')
     .replace(/ (?:right |all the way )?down\b/,' down');
@@ -133,6 +137,7 @@ export function learnedMethod(s,raw,id){
       continue;
     }
     if(!acted&&previousObservation(phrase,search))continue;
+    if(search&&acted&&/^(?:leave|keep) (?:it|them|everything|anything|whatever (?:i|we) find) (?:alone|in place|untouched|where (?:it is|they are))$/.test(phrase))continue;
     const order=phrase.replace(manner,' ').replace(/\s+/g,' ').trim();
     if(acted)return null;
     if(!method(order)){

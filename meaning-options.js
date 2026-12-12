@@ -1,3 +1,6 @@
+import {pairedCheck} from './meaning-check.js';
+import {carriedBalance,explicitAccounting} from './meaning-cargo.js';
+import {voiceOption} from './meaning-voice.js';
 import {trailDestination} from './meaning-discourse.js';
 import {personalQuestion as personalMemoryQuestion} from './meaning-personal.js';
 import {passageTerms} from './meaning-terms.js';
@@ -516,7 +519,16 @@ export function socialInquiry(s,raw){
   return conversationChoices(s,raw,socialOptions(s,getSceneAffordances(s).entities,raw));
 }
 
+// Each of these single-goal readers validates scope, source and the
+// current state. The resolver repeats the check when preparing a commit.
+export function boundedIntent(s,raw){
+  return voiceOption(s,raw)||pairedCheck(s,raw)||carriedBalance(s,raw);
+}
+
 export function meaningOptions(s,raw){
+  const bound=boundedIntent(s,raw);
+  if(bound)return [{...bound,contextBound:true,validatedRequest:true}];
+  if(explicitAccounting(s,raw))return [];
   // A payment mentioned as an alternative duty is never a transfer.
   // If the whole question fails, do not offer a partial reminder.
   if(comparesDuties(normalize(raw))){

@@ -1,3 +1,4 @@
+import {recoverLocal} from './meaning-recall.js';
 import {strongestLocal,directGoal} from './meaning-evidence.js';
 // The learner ranks each request and clause. Check each hypothesis against its
 // own evidence and state, without assuming that the first is the right
@@ -114,7 +115,7 @@ const alternatives=[
   [['valley'],['part_reeds','study_reeds','glance_reeds','hear_reeds']],
   [['bridge'],['ask_toll','pay_here','pay_cross','go_fortress']],
   [['camp'],['request_rope','rope_limit','ask_rope']],
-  [['camp','bridge'],['show_bowl','show_map','show_branch','show_charm','show_rope']],
+  [['camp','bridge'],['show_bowl','show_map','show_branch','show_charm','show_rope','show_cloak']],
   [['tower'],['view_lantern','light_lantern']],
   [['forest'],['age_tracks','study_tracks','go_tower']],
   [['forest'],['study_smoke','go_camp','smell_forest']]
@@ -205,9 +206,10 @@ export function rankedOptions(s,raw,text,menu,exits){
   const nominated=intentFamilies(s.scene,text,terms);
   const displays=['camp','bridge'].includes(s.scene)&&[...nominated].some(id=>id.startsWith('show_'))?
     displayToWitness(s,text):null;
+  if(s.scene==='camp'&&/\b(?:cloak|cape|mantle)\b/.test(text))nominated.add('show_cloak');
   function candidate(id){
     if(id.startsWith('show_')&&evidenceDisplay(s,raw,id)===id)
-      return socialOptions(s,entities).find(o=>o.id===id);
+      return socialOptions(s,entities,id==='show_cloak'?'cloak':'').find(o=>o.id===id);
     if(id.startsWith('show_')&&displays?.length===1&&displays[0]===id)
       return socialOptions(s,entities,raw).find(o=>o.id===id);
     if(s.scene==='camp'&&['request_rope','rope_limit','meet_mara'].includes(id)&&learnedRequest(s,raw,id)===id)
@@ -243,5 +245,10 @@ export function rankedOptions(s,raw,text,menu,exits){
      menu.every(c=>['look','peek','listen','read','query','wait','smell','probe'].includes(c.kind)||c.id.startsWith('greet_'))){
     const move=learnedDeparture(text,first.id,exits(true));
     if(move)return [move];
+  }
+  if(!preserve&&!options.length){
+    const recovered=recoverLocal(s,text,menu,senses);
+    if(recovered&&!conflictingObject(text,recovered.id))
+      return [{...recovered,validatedRequest:true,groundedLocal:true,retrieved:true}];
   }
 }

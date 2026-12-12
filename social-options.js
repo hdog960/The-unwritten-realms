@@ -633,6 +633,7 @@ export function tollEstimate(raw){
     !/\b(?:and|but|now|lets?|move|cross|go|give|pay him|pay the)\b/.test(part));
 }
 const display=[
+  ['cloak','travel_cloak',/\b(?:cloak|cape|mantle|hem)\b/i],
   ['rope','hemp_rope',rope],
   ['branch','sturdy_branch',/\b(?:stick|branch|staff|wood|limb|pole|bough|rod|cane|twig|ash|timber|walking aid|hiking aid|wooden length)\b/i],
   ['bowl','clay_bowl',/\b(?:bowl|dish|vessel|cup|clay|pottery|rim|etching|picture|figures?|container|crock|ceramic|pot|engraving|earthenware|crockery|basin|saucer)\b/i],
@@ -1080,7 +1081,9 @@ function sceneOptions(s,entities,raw){
   const source=displaySource(s,raw);
   const named=source&&display.filter(([, ,anchor])=>anchor.test(raw));
   for(const [noun,item,anchor] of display){
-    if(!carried(item))continue;
+    // Starting gear is always available. Never make it the implicit
+    // referent of a find or a gift when no garment was requested.
+    if(!carried(item)||noun==='cloak'&&!anchor.test(raw))continue;
     if(source&&(!source.items.has(item)||(named.length?!anchor.test(raw):source.items.size!==1)))continue;
     // The marked copy at the bridge can settle a toll. Leave that special
     // transaction to the existing explicit showing path.

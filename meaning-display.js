@@ -36,6 +36,7 @@ function presentation(part){
 }
 
 const names={
+  show_cloak:/^(?:travel |travelling |worn )?(?:cloak|cape|mantle)$/,
   show_map:/^(?:(?:charcoal|star|folded|hand-drawn) ){0,3}(?:map|drawing|sketch|diagram|parchment|paper|illustration)$/,
   show_bowl:/^(?:(?:clay|cracked|chipped|earthenware|ceramic) ){0,3}(?:bowl|dish|vessel|crock|container|basin)$/,
   show_branch:/^(?:(?:fallen|ash|sturdy|straight|walking|wooden) ){0,3}(?:branch|stick|limb|bough|staff|pole)$/,
@@ -48,7 +49,8 @@ const acquired=/ (?:that |which )?(?:i|we)(?:'ve| have)? (?:found|retrieved|reco
 const origin=/ (?:from|out of|in|among|amongst|by|at|near) (?:(?:the|those|these|that|this) )?([a-z ]+)$/;
 function reference(s,object,options){
   const source=origin.exec(object);
-  const subject=source?object.slice(0,source.index).replace(acquired,''):object;
+  const subject=source?object.slice(0,source.index).replace(acquired,''):
+    object.replace(/^(?:the |a )?(?:edge|hem|fold|corner) of (?=(?:my|our) (?:travel )?(?:cloak|cape|mantle)$)/,'');
   const name=subject.replace(/^(?:my|our|the|this|that) /,'').replace(/^(?:own|little|small) /,'');
   if(source){
     const history=findAt(s,source[1]);
@@ -89,13 +91,21 @@ export function evidenceDisplay(s,raw,id){
   // Bind the addressee before splitting on punctuation or conjunctions.
   const invited=call.exec(text);
   const parts=(invited?.[2]??text).split(/(?:[.,;!—–]+ *(?:(?:and|but|while) )?| (?:and|but|while) )/);
+  // A future packing gesture explicitly names the present exhibit.
+  // No item comes from recency or the person who lent it.
+  const defer=!invited&&/^before (?:i|we) (?:roll|fold|wrap|put|tuck|pack|stow) (.+?) (?:back )?(?:up|away|in (?:my|our) pack)$/.exec(parts[0]);
+  if(defer)parts.shift();
+  if(!parts.length)return null;
   const primary=parts.shift();
   const display=invited?{viewer:invited[1],object:primary,addressed:true}:presentation(primary);
   if(!display)return null;
   const {entities}=getSceneAffordances(s);
-  const options=socialOptions(s,entities).filter(o=>o.kind==='show'&&o.ops[0]==='show camp.mara');
-  const item=reference(s,display.object,options);
+  const options=socialOptions(s,entities,id==='show_cloak'?'cloak':'').filter(o=>o.kind==='show'&&o.ops[0]==='show camp.mara');
+  if(defer&&(display.object!=='it'||/^(?:her|mara's) /.test(defer[1])&&
+       (id!=='show_map'||!s.flags.hunterMap)))return null;
+  const item=reference(s,defer?defer[1].replace(/^(?:her|mara's) /,''):display.object,options);
   if(item?.id!==id||id==='show_bowl'&&!s.flags.bowlTaken)return null;
   if(author.test(display.viewer)&&BIBLE.equipment[item.item]?.provenance!=='camp.mara')return null;
-  return parts.every(part=>custody(s,part,id,entities,display.addressed))?id:null;
+  return parts.every(part=>custody(s,part,id,entities,display.addressed)||
+    id==='show_cloak'&&/^(?:still |while )?wearing it$/.test(part))?id:null;
 }

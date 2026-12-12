@@ -21,7 +21,7 @@ import {knownAnswers,memoryMenu} from './meaning-facts.js';
 import {asksStory,storyOption} from './meaning-story.js';
 import {transactionContext,memoryHints} from './meaning-memory.js';
 import {witnessedContext} from './meaning-scene.js';
-import {socialInquiry,personalRecall,meaningPlan,meaningOptions,normalize,addressedDialogue,askedAboutPledge,speculative,inTransit,afterInspection,crossingOrder,settleHere,localPledge} from './meaning-options.js';
+import {boundedIntent,socialInquiry,personalRecall,meaningPlan,meaningOptions,normalize,addressedDialogue,askedAboutPledge,speculative,inTransit,afterInspection,crossingOrder,settleHere,localPledge} from './meaning-options.js';
 import {getSceneAffordances} from './world-affordances.js';
 import {selectLessons} from './dm-lessons.js';
 import {MAX_REQUEST} from './campaign.js';
@@ -43,7 +43,7 @@ export function mayInterpret(s,raw,direct){
   if(localExchange(s,raw)||priceInquiry(s,raw)||localSequence(s,raw))return true;
   if(direct.freeform&&(discoursePlan(s,raw)||splitHolding(s,raw)||orderedIntent(s,raw)||rolePair(s,raw)))return true;
   if((direct.executedSteps||direct.steps?.length)&&!direct.freeform)return false;
-  if(personalQuestion(s,raw)||passageTerms(s,raw))return true;
+  if(boundedIntent(s,raw)||personalQuestion(s,raw)||passageTerms(s,raw))return true;
   // Keep independent questions with their own sets of facts. The
   // single-answer path can still handle an informal combined stock check.
   if(direct.pendingQuestions?.length>1&&knownAnswers(s,text).some(o=>o.id==='fact_recap'))return false;
@@ -273,7 +273,7 @@ function afterQuestion(s,raw){
 }
 
 export function planForTurn(s,raw){
-  if(personalQuestion(s,raw)||passageTerms(s,raw))return {action:raw,report:null,options:meaningOptions(s,raw)};
+  if(boundedIntent(s,raw)||personalQuestion(s,raw)||passageTerms(s,raw))return {action:raw,report:null,options:meaningOptions(s,raw)};
   const pair=localSequence(s,raw);
   if(pair)return pair;
   const scopedPlan=discoursePlan(s,raw)||splitHolding(s,raw);

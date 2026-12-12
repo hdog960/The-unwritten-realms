@@ -1,3 +1,4 @@
+import {remaining} from './region-rules.js';
 // The terms of a crossing, a claim about payment, consent to a debit
 // and a performance are distinct speech acts. Consume the whole turn.
 import {MAX_REQUEST} from './campaign.js';
@@ -57,6 +58,24 @@ const refusal="(?:(?:i'm|i am|we're|we are) )?too (?:tired|weary|exhausted|busy)
 const declinesStory=new RegExp('^(?:(?:'+refusal+')'+performanceVerb+'|no (?:story|stories|tale|yarn|joke))(?: today| this time| for now)?$');
 const walletPayment=/\bpay up (?=(?:out of|from) (?:only )?(?:my|our) )/;
 const localPause=/\b(?:stay|wait|remain|pause|linger)\b/;
+// A protected source must still exist and remain separate. Removing
+// this restriction cannot by itself create a transfer or select a payee.
+function separateSource(s,text){
+  if(!s.flags.bowlTaken||!s.inventory?.includes('Cracked clay bowl'))return;
+  const clauses=text.replace(/[.!]$/,'').split(/[,;.!] (?:and |then |but )?| (?:and|then|but) /);
+  if(clauses.length!==3)return;
+  const omit=/^(?:leave|keep) (?:the |my |our )?(?:cash|change|coins|crowns|money)(?: (?:still |rattling |jingling )?(?:in|inside) (?:the|my|our) (?:dish|bowl|vessel)) (?:untouched|alone|where (?:it is|they are))$/;
+  const wait=/^(?:hold off on|defer|postpone|delay|put off) (?:the |our |my )?(?:crossing|trip|journey|crossing the bridge)(?: for now)?$/;
+  const debit=clauses.filter(p=>!omit.test(p)&&!wait.test(p));
+  const protectedFunds=clauses.find(p=>omit.test(p));
+  if(!protectedFunds||!remaining(s.flags)||remaining(s.flags)===1&&/\b(?:coins|crowns)\b/.test(protectedFunds)||
+    !clauses.some(p=>wait.test(p))||debit.length!==1||
+     !/\b(?:my|our) (?:purse|wallet|(?:loose|spendable) (?:coins|crowns|change|money|cash))\b/.test(debit[0]))return;
+  if(explicitToll(s,debit[0]+'. Stay here.')?.cross!==false)return;
+  return {id:'pay_here',kind:'fare',fare:true,cross:false,ops:[],
+    label:'Pay the entire toll out of loose funds. Keep the bowl intact and stay here.'};
+}
+
 function payAndStay(s,text){
   if(!localPause.test(text))return;
   const parts=text.replace(/[.!]$/,'').split(/[,;.!] (?:so |and |then |but )?| (?:and then|and|then|but) /);
@@ -81,7 +100,12 @@ const pockets=/^(?:(?:my|our) hands (?:stay|remain)|(?:i|we) (?:keep|leave) (?:m
 const reaction=/^(?:(?:i|we)(?:'ll| will)? )?(?:(?:keep|leave) (?:the|my|our) (?:purse|wallet|pouch) (?:shut|closed)(?: and )?)?(?:see (?:how (?:that goes|he reacts|he responds)|if he buys it|what he says))?[.!]?$/;
 const alleged=/^(?:(?:gorren|ogre|guard|mate|friend|sir), ){0,2}(?:i|we)(?:'ve| have)? (?:already |just )?(?:paid(?: you)?|gave you|handed (?:you|over)|passed you) (?:(?:those |the |your |my |our )?(?:three|3) (?:coins|crowns)|(?:your|the|my|our) (?:fee|fare|toll))(?: already| yesterday| earlier| before| last time| this morning)?[.!]?$/;
 const assurance=/^(?:(?:gorren|sir|friend), )?(?:the|your|my|our) (?:(?:three|3) (?:coins|crowns) are|(?:fee|fare|toll) is) (?:as good as |already )?(?:settled|paid|covered)[.!]?$/;
+const afterQuote=new RegExp('^(?:i|we) (?:tell|say to) '+listener+
+  ",? (?:though|although|even though|but) (?:of course )?(?:i|we) (?:haven't|have not|didn't|did not)[.!] "+
+  "(?:that's|that is|it's|it is) (?:just )?a bluff[.,;!] (?:i'm|we're|i am|we are) keeping (?:my|our) (?:purse|wallet|pouch) (?:closed|shut)[.!]?$");
 function disputed(text){
+  const quoted=/^(?:"([^"]+)"|“([^”]+)”) (.+)$/.exec(text);
+  if(quoted&&afterQuote.test(quoted[3]))return /^(?:(?:i|we)(?:'ve| have)? (?:already )?paid (?:you|him|gorren)(?: already| before| earlier)?)[.!]?$/.test(quoted[1]||quoted[2]);
   const declared=bluff.test(text);
   if(!declared&&!tell.test(text))return false;
   const quote=/^(?:"([^"“”]+)"|“([^"“”]+)”|['‘]((?:[^']|'(?=ve\b))+)')(.*)$/.exec(text.replace(declared?bluff:tell,''));
@@ -117,7 +141,7 @@ function transfer(s,text){
     label:'Pay the full current toll to Gorren now, then cross to the keep'};
 }
 
-const introduction=new RegExp("^(?:(?:i|we)(?:'ll| will)? )?(?:tell|share|recount|spin) (?:with |to )?"+listener+
+const introduction=new RegExp("^(?:(?:i|we)(?:'ll| will)? )?(?:tell|share|recount|spin|offer) (?:with |to )?"+listener+
   ' (?:this one|(?:this|a|my|our) (?:tale|story|joke|yarn|fable)) (?:as|for) (?:(?:my|our|the) )?(?:passage|fare|fee|toll|payment|crossing)[.:!] ');
 // Dialogue belongs to a character introduced in the preceding fiction.
 // Retain the attribution as a plot event. Never interpret the character's
@@ -136,23 +160,28 @@ function performance(s,text){
   const plot=[],cast=new Set();
   for(const sentence of lines){
     const line=sentence.replace(/[.!]$/,'');
-    if(!fiction.test(line))return;
+    const narration=line.replace(/^(?:come|at|by) (?:noon|daybreak|sunrise|nightfall|sundown|sunset|midnight) /,'');
+    if(!fiction.test(narration))return;
     const speech=dialogue.exec(line);
     if(speech){
       if(!cast.has(speech[2]))return;
       plot.push(speech[1]);
       continue;
     }
-    if(personal.test(line)||!/^[a-z -]+$/.test(line))return;
+    // Reported barter belongs to the characters. Reject personal
+    // transactions, dialogue and imperatives embedded in the tale.
+    const account=narration.replace(/^(a|an|the) ([a-z-]+) paid (a|an|the) ([a-z-]+) with (his|her|its) ([a-z-]+)$/,'$1 $2 gave $3 $4 $5 $6')
+      .replace(/, (?:so|and) (?=(?:the|a|an|he|she|it) )/g,' and ');
+    if(personal.test(account)||!/^[a-z -]+$/.test(account))return;
     for(const actor of line.matchAll(/\b(?:a|an|the) ([a-z-]+)\b/g))cast.add(actor[1]);
-    plot.push(line.replace(indirect,'').replace(/\b(his|her|their) pay$/,'$1 wages'));
+    plot.push(account.replace(indirect,'').replace(/\b(his|her|their) pay$/,'$1 wages'));
   }
   // Validate the episode by itself before appending any direction.
   const offer='tell gorren a story for passage. '+plot.join('. ');
   const tale=storyOption(s,offer);
   if(!tale||tale.cross)return;
   if(!ending)return tale;
-  const follow=ending.replace(/\bon to (?=(?:the )?(?:ashen keep|keep|fortress|other side|far side)$)/,'onward to ');
+  const follow=ending.replace(/^if (?:that|this|it) (?:buys|earns) (?:my|our) (?:way|passage), (?:i'm|we're|i am|we are) (?:off |going )?(?:across|over) to (?:the )?(?:keep|fortress|other side|far side)$/,'then cross to the keep').replace(/\bon to (?=(?:the )?(?:ashen keep|keep|fortress|other side|far side)$)/,'onward to ');
   if(!followup.test(follow))return;
   const decision=storyOption(s,offer+'. '+follow);
   if(decision?.cross||decision&&/^(?:stay|wait|remain|linger|don't cross|do not cross|i'm not crossing|we're not crossing)\b/.test(follow))
@@ -170,5 +199,5 @@ export function passageTerms(s,raw){
   }
   if(terms(text))
     return socialOptions(s,getSceneAffordances(s).entities,raw).find(o=>o.id==='ask_toll');
-  return spendingMoney(s,text)??payAndStay(s,text)??transfer(s,text)??performance(s,text);
+  return spendingMoney(s,text)??separateSource(s,text)??payAndStay(s,text)??transfer(s,text)??performance(s,text);
 }
