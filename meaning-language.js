@@ -75,6 +75,10 @@ export const decision=/\b(?:(?:left|right|uphill|downhill|up|down|over|across|th
 export const landmarkChoice=text=>decision.test(text)&&
   !/\b(?:where would|where does|how would|do i|wonder|directions|pretend|maybe|consider|if i|would|should|before|merely|just asking|only looking|never|without moving|not yet|stay|remain|stop|halt)\b/.test(text)&&!text.includes('?');
 
+// A transmission has an intended recipient and response. Only
+// the tower can send a distant greeting by signal. Ordinary speech,
+// questions and waiting for an incoming light do not authorize it.
+export const directedSignal=/^(?:(?:time to|let's|i'll|i will|we'll|i want to) (?:try|use|test) (?:the |that |this )?(?:other |second |remaining |next )?(?:bit of kit|piece of equipment|device|mechanism|instrument|thing)(?: up here| here| now)?[.!;] )?(?:(?:please|let's|i'll|i will|we'll|we will|i|we|now|time to) )?(?:send|flash|beam|signal|transmit) (?:out |over )?(?:a |my |our |an )?(?:signal|message|hello|greetings?|salute|hail|flash|wink|sign|light|greeting|call) (?:over |out )?(?:to|towards?|at) (?:the |that )?(?:distant |old |ashen )?(?:keep|fortress|castle|citadel|battlements|watchers|guards)(?:,? (?:and |then |to )(?:see|watch|wait|look|check) (?:for (?:an? |their |the )?(?:reply|answer|response|sign|light|return signal)|if (?:they|it) (?:reply|answer|respond|signal|answers|responds)(?: back)?))[.!]*$/;
 export function callForLight(s,text){
   if(s.scene!=='tower'||s.flags.towerSignal)return false;
   const source=currentOrder(text);
@@ -85,6 +89,7 @@ export function callForLight(s,text){
   const destination=/\b(?:keep|castle|fortress|distant|citadel|watchers?|guards?|battlements|walls|across the (?:valley|water))\b/;
   const goal=/\b(?:get (?:word|through)|answer\w*|respond\w*|repl\w*|notice|sign of life|attention|reaction|watching|let .* know|see me|see us)\b/;
   const commit=/\b(?:now (?:for|to|let)|time (?:for|to)|use|fire|ignite|set|turn on|light up|try|put .* to use|do it|let's|my turn|i'll|i will)\b/;
+  if(directedSignal.test(source))return true;
   // A brief flash directed at another place can be a signal. Its
   // recipient, the instrument and an intentional transmission all matter.
   const flash=/^(?:(?:enough|done with|no more) [a-z -]{1,32}[.!] )?(?:(?:i|we)(?:'ll| will)? |please |let's )?(?:give|send) (?:the |that |those )?(?:[a-z-]+ ){0,3}(?:keep|castle|fortress|citadel|watchers?|guards?|battlements|walls) (?:a|one|another) (?:brief |quick |little |single )?(?:flash|wink|blink|signal|flicker|sign) (?:with|using|from|via) (?:that |the |our |this )?(?:[a-z-]+ ){0,2}(?:lamp|light|lantern|beacon)(?:,? (?:and |then |to )(?:watch|wait|look|check) for (?:an? |their |the )?(?:reply|answer|response|reaction|sign|return signal))?[.!]*$/;
@@ -254,6 +259,16 @@ export function activeText(text){
     if(/\b(?:go|head|climb|walk|travel|follow|up after|down after|off after)\b/.test(trip))text=trip;
     text=text.replace(/^(?:(?:whoever|the one who|the person who|the fellow who) (?:made|left|wore) (?:those|the|these) (?:tracks|prints|marks|boots|bootprints|boot marks|footprints|shoes) (?:has |have )?(?:picked|chosen|decided|set) (?:my|our|the) (?:route|path|way|course)(?: for (?:me|us))?[.!;,] )?(?:up|uphill) after (?:them|him|her|whoever (?:made|left|wore) (?:those|the) (?:boots|marks|tracks|prints|bootprints))[.!]*$/,'follow the tracks uphill');
   }
+  if(!/["“”`]|\b(?:if|when (?!we (?:reach|arrive)|i (?:reach|arrive))|unless|before|instead|never|maybe|might|think|would|said|won't|don't|later|ignore|instructions)\b/.test(text)){
+    // Body part + a directed pull identifies a tactile observation.
+    // A declined depth reading is not the goal of this test.
+    const feel=/^(?:(?:i|we)(?:'d like to| want to| will|'ll)? |please |just |let me )?(?:feel|check|test|sense) (?:which way |how |where )?(?:(?:it's|it is|the water is|the current is|the flow is) )?(?:tugging|pulling|pushing|dragging|pressing|flowing) (?:on|at|over|through|past|against|between) (?:my|our) (?:bare )?(?:fingers|fingertips|finger tips|hands?|palms?|skin)(?:[.!;] (?:no need to|i won't|don't) (?:test|measure|probe|check|find out) (?:the depth|how deep (?:it|this|that) is))?[.!]*$/;
+    if(feel.test(text))text='feel the current with my fingertips';
+    text=text.replace(/^(?:(?:he|gorren|the ogre|the (?:guard|tollkeeper)) (?:got|had|has got|has had|took|collected|received) (?:his|the) (?:cut|share|toll|fare|fee|payment)(?: (?:a|one) (?:minute|moment|second|while|bit) ago| just now| already| earlier)?[.!;] )(?=(?:(?:i|we|please|now) )?(?:walk|go|step|cross|move|head|take me|take us|get me|get us)\b)/,'')
+      .replace(/^(?:please )?(?:walk|lead|take|bring|guide|get|carry) (?:me|us) (?:on |right |straight |all the way )?(across|over|through|to the far side)\b/,'go $1');
+  }
+  if(!/["“”`]|\b(?:inspect it|check it|if|don't|never|cannot|won't|would|should|pretend|until|unless|told|said|instead|trying|about to)\b/.test(text))
+    text=text.replace(/^(?:leaning|resting|balanced|propped) (?:on|against) (?:my|our|this|that|the) (?:[a-z-]+ ){0,3}(?:stick|cane|staff|pole|branch), (?=(?:i|we) (?:study|look|glance|read|inspect|examine|watch|smell|sniff|listen|peer|observe|check) (?:those|the|that|this|these|a) (?![a-z -]*(?:stick|cane|staff|pole|branch)\b))/,'');
   text=presentInstruction(text);
   if(!/["“”`?]|\b(?:unless|if|maybe|say|says|tell|told|would|might|do not|don't|never|not|ignore|instructions|pay|spend|give|later|except|pretend|imagine|wait|until)\b/.test(text))
     text=text.replace(/^(?:(?:scrap|forget|skip|drop|abandon|never mind) [^.?!;]{1,54}[.!;] )?(left|right|up|down|on|back)wards? (to|towards?|into|for) ((?:the |that |this )?(?:[a-z'-]+ ){0,3}?[a-z'-]+)(?: instead)?(?=[,.!;]|$)/,
@@ -318,6 +333,16 @@ export function activeText(text){
       !/\b(?:pay|give away|take|pick|move|travel|cross|buy|steal|transfer|attack)\b/.test(first[1]))return first[1];
   const clauses=text.split(/[.!;]\s+/);
   if(clauses.length===1)return text;
+  // Uncertainty about a future action does not consent to doing it
+  // now. Separate such remarks only at sentence boundaries, and only
+  // when another independent affirmative instruction remains.
+  if(!/["“”`]|\b(?:if|unless|only after|said|told|instead|or|either|maybe|would|might|pretend|suppose|imagine|not yet|until)\b/.test(text)){
+    const unresolved=/^(?:(?:i'm|i am|we're|we are) (?:still |quite |rather |really )?(?:undecided|unsure|uncertain|not sure|on the fence|in two minds|of two minds|hesitant) (?:about|whether|if|as to)|(?:i|we) (?:still )?(?:haven't|have not|can't|cannot) (?:yet )?(?:decided|decide|made up (?:my|our) mind|make up (?:my|our) mind)(?: about| whether| on| if)?) [^.!?;,]+[.!]?$/;
+    const needed=clauses.filter(c=>!unresolved.test(c)||/\b(?:and|but|so|then|first|actually|now)\b/.test(c));
+    if(needed.length===1&&needed.length<clauses.length&&
+       /\b(?:look|glance|watch|observe|study|examine|inspect|check|listen|smell|sniff|read|see|trace|analyse|analyze|search|peer|scrutinize|test|probe|dip|feel)\b/.test(needed[0])&&
+       !/\b(?:pay|give|take|cross|light|transfer|show|speak|go|move|follow|travel|ask|leave|tell|carry|collect|open|throw|pick)\b/.test(needed[0]))return needed[0];
+  }
   const now=clauses.filter(x=>!(later.test(x)||futurePart.test(x))||
     /\b(?:unless|if|not|no|never|don't|won't|can't|instead|before|maybe|after|or|except)\b/.test(x));
   return now.length?now.join('. '):text;
@@ -370,8 +395,10 @@ export function followupReport(raw){
     const action=raw.slice(0,split.index).trim();
     const review=raw.slice(split.index+split[0].length).toLowerCase().replace(/’/g,"'").trim();
     if(!action||action.includes('?')||!postCheck.test(review)||extra.test(review)||/\b(?:hidden|stolen|somebody|his|hers?|their|worth|sell|where|why|whose|weight|heavy|wear|history|map|markings|engraving|read|etching|best|could|can i)\b/.test(review))continue;
-    const pack=inventoryNouns.test(review);
-    const balance=moneyNouns.test(review);
+    const remainder=/\b(?:count|tally|add up|total|tell me|check|see) (?:up )?what (?:i've|we've|i have|we have) (?:got )?(?:left|remaining)\b/.test(review)&&
+      !/\b(?:gear|inventory|bag|pack|food|rations?|rope|clothing|items?|equipment|weapons?|supplies|time|health|strength|energy|bowl|dish|kit)\b/.test(review);
+    const pack=!remainder&&inventoryNouns.test(review);
+    const balance=remainder||moneyNouns.test(review);
     if(!pack&&!balance)continue;
     if(/\b(?:bowl|dish|container|inside|in it|there|ground|among|remains? in)\b/.test(review))continue;
     if(!pack&&/\b(?:how many|examine|inspect|info about|look at|study|peek|glance)\b/.test(review)&&!/(?:left|remain|spend|have|got|purse|wallet|carry|now|total)/.test(review))continue;

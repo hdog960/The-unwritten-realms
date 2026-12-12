@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyAction,newGame,loadGame} from '../game.js';
-import {additionalCoins,directAllocation,discoveryTransfer} from '../meaning-balance.js';
+import {additionalCoins,directAllocation,discoveryTransfer,unboundBalance} from '../meaning-balance.js';
 import {resolveMeaning} from '../meaning-runtime.js';
 import {mayInterpret,meaningTask} from '../meaning-task.js';
 
@@ -577,4 +577,75 @@ test('unresolved locations, deferred withdrawals and inconsistent final contents
   const request="Pour the rest of the cash into my wallet here. I'm keeping my empty bowl for later.";
   for(const state of [one,play(seen,'Take the bowl'),{...s,gold:9998}])
     assert.equal(directAllocation(state,request),null);
+});
+
+test('a sourced top-up reaches the requested purse total, including earlier debits',()=>{
+  const held=play(one,'Take the bowl');
+  const paid=play(held,'Go to the road','Go to the bridge','Pay the ogre three crowns');
+  for(const [s,text,total] of [
+    [held,"I'd like a round fourteen in my purse. Fish just enough out of that dish I'm lugging to get me there.",14],
+    [held,"We'd like an even 15 in our wallet. Scoop enough from the cracked clay bowl we're holding.",15],
+    [held,'I want to have fourteen coins in my purse, so take the difference from the bowl.',14],
+    [seen,'Pocket just enough from the bowl to bring my wallet up to 15 crowns.',15],
+    [seen,'Make it 13 in my pocket so pull out the difference from the dish.',13],
+    [paid,'Take enough out of my bowl to leave me with eleven coins in my pouch.',11],
+    [paid,'I need twelve in my purse. Collect only what I need from this vessel.',12]
+  ]){
+    const prior=structuredClone(s),count=total-s.gold;
+    assert.equal(directAllocation(s,text),count,text);
+    assert.ok(mayInterpret(s,text,applyAction(s,text)),text);
+    assert.deepEqual(Object.keys(JSON.parse(meaningTask(s,text).messages.at(-1).content).choices),['pocket_'+count]);
+    const r=resolveMeaning(s,text,['pocket_'+count]);
+    assert.deepEqual(s,prior);
+    assert.equal(r.steps.length,1);
+    assert.equal(r.state.turn,s.turn+1);
+    assert.equal(r.state.gold,total);
+    assert.equal(r.state.flags.crownsTaken,s.flags.crownsTaken+count);
+    assert.equal(r.state.flags.ogre,s.flags.ogre);
+    assert.equal(r.state.scene,s.scene);
+    assert.deepEqual(r.state.inventory,s.inventory);
+    assert.deepEqual(loadGame(JSON.stringify(r.state)),r.state);
+    assert.equal(directAllocation(r.state,text),null);
+    for(const n of [1,2,3])if(n!==count)assert.equal(resolveMeaning(s,text,['pocket_'+n]),null);
+  }
+});
+
+test('a top-up requires a single affordable goal, personal purse and explicit present withdrawal',()=>{
+  const held=play(one,'Take the bowl');
+  for(const raw of [
+    'I want 16 in my purse. Take the difference from my bowl.',
+    'I want 13 in my purse. Take the difference from my bowl.',
+    'I want 12 in my purse. Take the difference from my bowl.',
+    'I want 14.5 in my purse. Take the difference from my bowl.',
+    'I want 14 or 15 in my purse. Take the difference from my bowl.',
+    'I want about fourteen in my purse. Take the difference from my bowl.',
+    "I don't want 14 in my purse. Take enough out of the bowl.",
+    "I want 14 in my purse. Don't take enough out of the bowl.",
+    "I'd like fourteen crowns in my purse.",
+    'I want 14 in her purse. Take the difference from my bowl.',
+    'I want fourteen in my purse. Take the difference from her bowl.',
+    'I want 14 in my purse. Take enough.',
+    'Do I have 14 in my purse? Take the difference from my bowl.',
+    'I want 14 in my purse. Take the difference from my bowl if you can.',
+    'I want 14 in my purse. Take the difference from my bowl. Head to the chapel.',
+    'I want one or two in my purse. Take the difference from my bowl.',
+    'I want 14 in my purse. Maybe take the difference from my bowl.',
+    'I want 14 in my purse. Take enough from my bowl later.',
+    'I want 14 in my purse. Take the difference from my bowl. Leave two behind.'
+  ]){
+    for(const parser of [additionalCoins,directAllocation])assert.equal(parser(held,raw),null,raw);
+    for(const id of ['pocket_1','pocket_2'])assert.equal(resolveMeaning(held,raw,[id]),null,raw);
+  }
+  const text="I want 14 in my purse. Take just enough from the dish I'm carrying.";
+  for(const s of [seen,one,two,play(one,'Go to the road'),play(held,'Take two crowns'),{...held,inventory:[]}])
+    assert.equal(directAllocation(s,text),null);
+  assert.equal(directAllocation({...held,gold:9998},'I want 9999 in my purse. Take enough from my bowl.'),1);
+  assert.equal(directAllocation({...held,gold:9998},'I want 10000 in my purse. Take enough from my bowl.'),null);
+});
+
+test('a fallback count cannot reinterpret an unsupported goal as the entire pile',()=>{
+  for(const text of ['fourteen crowns in my purse','an even 15 in our wallet','pull out just enough','move the difference','top up my coin pouch'])
+    assert.equal(unboundBalance(text),true,text);
+  for(const text of ['one of the three crowns','two coins for me','one extra piece for our purse','take both coins'])
+    assert.equal(unboundBalance(text),false,text);
 });

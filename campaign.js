@@ -97,6 +97,16 @@ const deadline=/ (?:before (?:i'm|i am|we're|we are) (?:done|through|finished)|b
 // it a promise. Keep the tag in the saved evidence. An attribution, another
 // speaker, a second quote, or an unrelated follow-up is not such a tag.
 const marked=/^(?:(?:i|we) (?:mean|intend|offer|give|make) (?:it|this|that|these words|those words) as (?:a|my|our) (?:solemn )?(?:vow|promise|pledge)|(?:that(?:'s| is)|this is) (?:a|my|our) (?:solemn )?(?:vow|promise|pledge)|(?:i|we) (?:promise|pledge|swear)(?: it)?|(?:i|we) give (?:you|mara|her|the hunter) (?:my|our) word)[.!]?$/;
+// A player may describe what their words are doing as they speak.
+// Allow an incidental camp setting, never a second action or a future
+// condition. Keep the subject in the present and any listener local.
+const localListener=new RegExp('(?:you|'+witness.source+')');
+const vowMaking=/(?:(?:making|giving|swearing) (?:a|my|our) (?:solemn )?(?:promise|pledge|vow)|(?:taking|making|swearing) (?:an oath|a solemn oath|(?:my|our) (?:solemn )?oath))/;
+const pledgedWord=/(?:my|our) word(?: of honou?r)?/;
+const presentAct=new RegExp('(?:(?:'+vowMaking.source+'|giving '+pledgedWord.source+')(?: to '+localListener.source+')?|giving '+localListener.source+' '+pledgedWord.source+')');
+const setting=/(?:(?:over|at|during) (?:dinner|supper|lunch|breakfast|(?:our|the|a) meal)|over (?:a bowl of )?stew|(?:by|beside|around|at) the (?:campfire|fire|cookfire)|(?:here )?at camp)/;
+const presentTag=new RegExp("^(?:(?:i(?:'m| am)|we(?:'re| are)) )?(?:(?:just|only|simply) )?"+presentAct.source+'(?: '+setting.source+')?[.!]?$');
+const bindingTag=text=>marked.test(text)||formalTag.test(text)||presentTag.test(text);
 // Emphasis confirms a pledge already expressed in the speech, but does
 // not give a prediction or a plan the force of a promise.
 const emphasis=/^(?:(?:i|we) (?:really |truly )?mean (?:it|that|every word(?: of it)?)|i(?:'m| am) (?:quite |dead )?serious|we(?:'re| are) serious)[.!]?$/;
@@ -147,14 +157,14 @@ function declarationParts(text){
     const content=text.slice(1,close+1).trim();
     const tail=text.slice(close+2).replace(/^[.,!]?\s*/,'').replace(/’/g,"'");
     if(/["“”‘]|(?:^|[^a-z])['’]|['’](?:[^a-z]|$)/.test(content))return null;
-    const explicit=marked.test(tail)||formalTag.test(tail);
+    const explicit=bindingTag(tail);
     if(tail&&!explicit&&!emphasis.test(tail))return null;
     return {content,explicit:explicit||speech!==intro,quoted:true};
   }
   // Equivalent unquoted first-person speech followed by the same tag.
   const tag=/[.,!;]+ ([^.,!;]+[.!]?)$/.exec(text.replace(/’/g,"'"));
   if(tag){
-    const explicit=marked.test(tag[1])||formalTag.test(tag[1]);
+    const explicit=bindingTag(tag[1]);
     if(explicit||emphasis.test(tag[1]))return {content:text.slice(0,tag.index),explicit};
   }
   return {content:text,explicit:false};

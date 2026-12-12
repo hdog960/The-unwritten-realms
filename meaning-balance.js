@@ -166,6 +166,37 @@ function checksContents(s,question,left){
   return counted.test(quantity)&&allocationCount(quantity,left)===left;
 }
 
+// A desired purse balance includes money from every source. An explicit
+// order to make up the difference must name a reachable source as well.
+// No withdrawal is implied by the desire or by a balance inquiry alone.
+const balances='zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' ');
+const totalCash='(?:a round |an even |exactly |a total of )?([1-9][0-9]{0,3}|'+balances.join('|')+')(?: (?:spendable |loose )?(?:crowns|coins))?';
+const ownPurse='(?:my|our) (?:money |coin )?(?:purse|pouch|wallet|pockets?)';
+const inPurse=totalCash+' in '+ownPurse;
+const targetPurse='(?:bring|get|raise|bump|top up) '+ownPurse+'(?: balance)? (?:up |back )?to '+totalCash;
+const desiredPurse=new RegExp("^(?:(?:i|we)(?:'d like| would like| want| need| aim for)(?: to have| to end up with)?|make (?:it|that)) "+inPurse+'$');
+const heldSource="(?: (?:that |which )?(?:(?:i(?:'m| am)|we(?:'re| are)) (?:lugging|holding|carrying|hauling)(?: around)?|(?:i|we) (?:carry|have with (?:me|us))))?";
+const shortOrder="(?:so |then )?(?:please )?(?:(?:i|we)(?:'ll| will)? )?(?:take|pull|fish|scoop|dig|extract|transfer|withdraw|pocket|collect|pour|tip|move)(?: out)? "+
+  "(?:(?:just |only )?(?:enough(?: (?:coins|crowns))?|what (?:i|we) need)|the (?:difference|shortfall|balance)) "+
+  "(?:out of|from|from inside) "+vessel+'('+heldSource+')';
+const makeUp=new RegExp('^'+shortOrder+"(?: to (?:(?:get|bring|take) (?:me|us) there|make up the difference|reach (?:that|the) (?:target|total)|top (?:it|me|us) up))?$");
+const specifiedTotal=new RegExp('^'+shortOrder+' to (?:'+targetPurse+'|(?:leave (?:me|us)|end up) with '+inPurse+')$');
+// Only the goal parser may turn a difference into a count. In its
+// absence the fallback must never treat "crowns" as the whole pile.
+const beyondPile=new RegExp('\\b(?:'+balances.slice(4).join('|')+'|[4-9]|[0-9]{2,}) (?:spendable |loose |old )?(?:crowns?|coins?|in '+ownPurse+')\\b');
+export function unboundBalance(text){
+  return beyondPile.test(text)||/\b(?:enough|the (?:difference|shortfall|balance)|top up|what (?:i|we) need|purse balance|wallet balance)\b/.test(text);
+}
+function purseWithdrawal(s,parts){
+  if(parts.length===1&&parts[0].includes(' so '))parts=parts[0].split(' so ');
+  const desired=parts.length===2&&desiredPurse.exec(parts[0]);
+  const transfer=desired?makeUp.exec(parts[1]):parts.length===1&&specifiedTotal.exec(parts[0]);
+  if(!transfer||transfer[1]&&!s.flags.bowlTaken)return null;
+  const amount=desired?desired[1]:transfer[2]||transfer[3];
+  const goal=/^[0-9]/.test(amount)?Number(amount):balances.indexOf(amount);
+  return goal-s.gold;
+}
+
 // A target for the proceeds of a find is distinct from both the amount
 // to withdraw now and the balance of the entire purse. Only subtract
 // witnessed transfers from this source, never other carried possessions.
@@ -298,6 +329,8 @@ export function directAllocation(s,raw){
   const orderText=checked?tail.trim().replace(/^(?:then|now|so),? /,''):text;
   const clauses=orderText.split(/\s*(?:[,.!;:—–]+|\band\b)\s*/).filter(Boolean);
   if(accounting.test(clauses[0]))clauses.shift();
+  const creditGoal=checked?null:purseWithdrawal(s,clauses);
+  if(creditGoal!==null)return creditGoal>0&&creditGoal<=left&&s.gold+creditGoal<=9999?creditGoal:null;
   let creditPart=null,reserve=null,container=false,adjacent=false,retained=null;
   for(const clause of clauses){
     if(clause==='please')continue;

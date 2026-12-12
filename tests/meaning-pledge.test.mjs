@@ -864,3 +864,46 @@ test('a transition introducing direct speech keeps the player and recipient in s
     speech+' I take the map.'
   ])assert.equal(localPledge(camp,raw),null,raw);
 });
+
+test('a present pledge tag can identify a spoken oath without performing a camp activity',()=>{
+  const s=play(camp,'Ask Mara for rope');
+  for(const raw of [
+    '‘Scout’s honor, Mara, I’ll personally fire up that signal lantern atop Starwatch.’ Just making a pledge over dinner.',
+    '“I’ll give the signal at Starwatch.” I’m swearing an oath to her beside the fire.',
+    'A traveler’s honour, hunter, we will kindle the beacon. We’re giving our word at camp.',
+    '“I shall light the lantern.” Simply taking a solemn oath over supper.',
+    '“Hand on heart, I’ll get the tower shining.” Giving the hunter my word of honour over a bowl of stew.'
+  ]){
+    assert.ok(mayInterpret(s,raw,applyAction(s,raw)),raw);
+    assert.deepEqual(Object.keys(JSON.parse(meaningTask(s,raw).messages[1].content).choices),['pledge_signal'],raw);
+    const result=resolveMeaning(s,raw,['pledge_signal']);
+    assert.ok(result,raw);
+    assert.deepEqual(result.steps,[]);
+    const saved=loadGame(JSON.stringify(result.state));
+    assert.deepEqual(saved.flags,s.flags);
+    assert.deepEqual(saved.inventory,s.inventory);
+    assert.equal(saved.scene,s.scene);
+    assert.equal(saved.memory.commitments.length,1);
+    const [note]=saved.memory.commitments;
+    assert.equal(note.text,raw);
+    assert.deepEqual(note.audience,['mara']);
+    assert.ok(pledged(saved,'signal'));
+    assert.ok(pledged(play(saved,'Return to forest','Go to tower','Light the lantern'),'signal','fulfilled'));
+  }
+  for(const raw of [
+    '“I shall light the lantern.” She’s making a pledge over supper.',
+    '“I shall light the lantern.” I was making a promise at camp.',
+    '“I shall light the lantern.” Just considering making a promise.',
+    '“I shall light the lantern.” I’m not giving my word.',
+    '“I shall light the lantern.” Just making a pledge to the guard.',
+    '“I shall light the lantern.” Giving her my word to Mara.',
+    '“I might light the tower lantern.” I’m making a promise to her.',
+    '“I’ll light the beacon if it rains.” Taking an oath over dinner.',
+    '“I will light the lamp.” Making a promise and eating the stew.',
+    '“I’ll ignite the beacon.” Just taking an oath at camp. Take the rope.',
+    '“I’ll get the tower shining.” I’ll be giving my word later.'
+  ]){
+    assert.equal(localPledge(s,raw),null,raw);
+    assert.equal(resolveMeaning(s,raw,['pledge_signal']),null,raw);
+  }
+});

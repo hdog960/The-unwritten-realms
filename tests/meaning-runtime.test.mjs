@@ -1461,3 +1461,50 @@ test('a future condition is different from a request for one observation now',()
     assert.equal(resolveMeaning(camp,text,['smell_camp']),null,text);
   assert.match(pretend(camp,'I take one long whiff of the stew.','smell_camp').outcome,/onions/i);
 });
+
+test('undecided travel is separate from the observation already requested',()=>{
+  const s=arrive('go to Thornwood','take the branch');
+  for(const raw of ["Leaning on my new walking stick, I study the boot marks for age and direction. I'm undecided about following them.",
+    "I'm on the fence about going up there. I study the tracks to see how old they are.",
+    "I look at the bootprints. I haven't decided whether to follow the trail."]){
+    const r=pretend(s,raw,'age_tracks');
+    assert.equal(r.state.scene,'forest');
+    assert.equal(r.steps.length,1);
+    assert.match(r.outcome,/recent/i);
+    assert.equal(resolveMeaning(s,raw,['age_tracks','go_tower']),null);
+    assert.equal(resolveMeaning(s,raw,['go_tower']),null);
+  }
+});
+
+test('a specifically addressed long-distance greeting uses the signal and observes the reply',()=>{
+  const s=arrive('go to Thornwood','go to the tower','read the chart');
+  const raw='Time to try the other bit of kit up here. Send a hello to the keep and watch for a reply.';
+  const r=pretend(s,raw,'light_lantern');
+  assert.equal(r.state.flags.towerSignal,true);
+  assert.match(r.outcome,/matching light answers/i);
+  assert.equal(r.steps.length,1);
+  for(const text of ['Should I send a hello to the keep and watch for a reply?', 'Say hello to Mara.',
+    'Wait for a reply from the keep.', 'Do not send a greeting to the castle and watch for a response.'])
+    assert.equal(resolveMeaning(s,text,['light_lantern']),null,text);
+});
+
+test('earlier payment, present crossing and counting the remaining money on arrival',()=>{
+  const s=arrive('go to the valley','inspect the reeds','take one crown','go to the road','go to the bridge','pay the ogre three crowns');
+  const raw="He got his cut a minute ago. Walk me across now and count what I've got left when we reach the far side.";
+  const r=pretend(s,raw,'go_fortress');
+  assert.equal(r.steps.length,1);
+  assert.equal(r.state.scene,'fortress');
+  assert.match(r.outcome,/10 spendable/);
+  assert.equal(r.state.gold,s.gold);
+  assert.equal(resolveMeaning(s,raw,['go_crossroads']),null);
+  assert.equal(resolveMeaning(arrive('go to the bridge'),raw,['go_fortress']),null);
+});
+
+test('an explicit tactile test is not a gaze or a depth measurement',()=>{
+  const raw="I'd like to feel which way it's tugging at my fingertips. No need to test how deep it is.";
+  const r=pretend(pole,raw,'touch_water');
+  assert.equal(r.steps[0].method,'hand');
+  assert.match(r.outcome,/chapel/i);
+  assert.equal(r.steps.length,1);
+  for(const act of ['sound_water','skim_water','view_current'])assert.equal(resolveMeaning(pole,raw,[act]),null,act);
+});

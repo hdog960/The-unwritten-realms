@@ -204,6 +204,53 @@ test('a hypothetical sound stands for a separate count, not an action on the con
   ])assert.deepEqual(knownAnswers(s,other),[],other);
 });
 
+test('a count can compare the crock with loose money without moving or inspecting anything',()=>{
+  const s=start('Go to the valley','Inspect the reeds','Take one crown','Take the bowl');
+  for(const q of [
+    'How much cash is rattling around in the crock as opposed to my purse?',
+    'How many crowns are still in the crock and how many in my purse?',
+    'What is in my wallet vs. the vessel?',
+    'How much loose money versus how many coins remain in my dish?'
+  ]){
+    assert.match(verifyReadOnly(s,q,'bowl'),/two old crowns.*13 spendable crowns/);
+    assert.equal(resolveMeaning(s,q,['pocket_2']),null);
+  }
+  assert.deepEqual(knownAnswers(start('Go to the valley'),'How much cash is in the crock as opposed to my purse?'),[]);
+  assert.deepEqual(knownAnswers(s,'How much money is in her crock compared to my purse?'),[]);
+});
+
+test('a composite inventory question preserves the named item and both separate balances',()=>{
+  const s=start('Go to the valley','Inspect the reeds','Take one crown','Take the bowl','Go to the chapel','Take the silver moon charm');
+  const query='Have I got that little moon on me now? And how much cash is rattling around in the crock as opposed to my purse?';
+  for(const q of [
+    query,
+    'Have I still got the charm and how many coins are in the bowl versus my purse?',
+    'Quick bag check. Am I carrying my little moon, and how much money is in my pouch compared with the crock?',
+    'How many loose crowns are in my purse? How many in the crock? Is the moon in my pack?',
+    'Is my silver charm on me? What’s in the bowl compared to my wallet?'
+  ]){
+    assert.match(verifyReadOnly(s,q,'assets'),/silver moon charm.*bowl holds two old crowns.*13 spendable crowns/i);
+    for(const id of ['pocket_2','study_bowl','inspect_charm','hear_area','go_valley'])
+      assert.equal(resolveMeaning(s,q,[id]),null,q);
+  }
+  const cloak='Have I got the cloak? How many loose crowns do I have and how much remains in the crock?';
+  assert.match(verifyReadOnly(s,cloak,'assets'),/travel cloak.*two old crowns.*13 spendable/);
+  const emptier=play(s,'Take one crown');
+  assert.match(verifyReadOnly(emptier,query,'assets'),/one old crown.*14 spendable/);
+  assert.match(verifyReadOnly(play(emptier,'Take one crown'),query,'assets'),/bowl is empty.*15 spendable/);
+  const absent=start('Go to the valley','Inspect the reeds','Take the bowl');
+  assert.ok(!knownAnswers(absent,query).some(c=>/silver moon charm/i.test(c.answer)));
+  for(const q of [
+    query+' Pocket both coins.',query+' Leave the chapel.',query+' Shake the crock.',
+    'Do I have the charm? How many coins are in the crock? Transfer one to my purse.',
+    'Have I got my charm and take the crowns from the crock?',
+    'Do I have the charm? How much cash in my purse versus her crock?'
+  ]){
+    assert.deepEqual(knownAnswers(s,q),[],q);
+    assert.equal(resolveMeaning(s,q,['fact_assets']),null,q);
+  }
+});
+
 test('a budget question without an item or transaction names the purse alone',()=>{
   const s=start('Go to the valley','Inspect the reeds','Take two crowns','Take the bowl');
   for(const q of ['How much can I spend right now?', 'How many crowns are mine to spend?',

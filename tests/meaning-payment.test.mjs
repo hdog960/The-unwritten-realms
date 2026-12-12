@@ -549,3 +549,46 @@ test('after a settled toll a destination can express the trip without buying it 
   for(const state of [newGame(),null,...[{ogre:'charmed'},{bridgeApproach:'east'}].map(f=>({...paid,flags:{...paid.flags,...f}}))])
     assert.equal(settledCrossing(state,'My fare is settled. Far bank for me.'),false);
 });
+
+test('presenting the quoted sum to the guard grants passage even when the player stays on this bank',()=>{
+  for(const raw of [
+    "Here's your three, big guy. I'll wait on this bank once we're square.",
+    'Gorren, here are your three crowns. Once we’re even, we stay here on this bank.',
+    'Here is your 3, tollkeeper! Remain at the west end.',
+    'Here are the three coins from our pouch, big fellow. We will linger on this side.'
+  ]){
+    assert.deepEqual(explicitToll(bridge,raw),{cross:false},raw);
+    assert.ok(mayInterpret(bridge,raw,applyAction(bridge,raw)),raw);
+    const task=meaningTask(bridge,raw);
+    assert.deepEqual(Object.keys(JSON.parse(task.messages[1].content).choices),['pay_here']);
+    const result=resolveMeaning(bridge,raw,['pay_here']);
+    assert.ok(result,raw);
+    assert.deepEqual(result.steps.map(z=>z.capability),['pay']);
+    assert.equal(result.state.scene,'bridge');
+    assert.equal(result.state.flags.ogre,'paid');
+    assert.equal(result.state.gold,bridge.gold-fee);
+    assert.deepEqual(loadGame(result.state),result.state);
+    assert.equal(resolveMeaning(bridge,raw,['pay_cross']),null);
+    assert.equal(explicitToll(result.state,raw),null);
+    assert.equal(explicitToll({...bridge,gold:fee-1},raw),null);
+  }
+  const across=resolveMeaning(bridge,"Big man, here's your three coins. Then I cross.",['pay_cross']);
+  assert.deepEqual(across.steps.map(z=>z.capability),['pay','move']);
+  assert.equal(across.state.gold,bridge.gold-fee);
+  assert.equal(across.state.scene,'fortress');
+});
+
+test('a quoted amount, possession or conditional handover never spends the fare',()=>{
+  for(const raw of [
+    "I've got your three, big guy.", "Not yet. Here's your three, Gorren.",
+    "Here's your two, ogre.", "Here's your four, big guy.", "Here's your three.",
+    "Here's your three, Mara.", "Here's your three stories, Gorren.", "Here's your three, Gorren?",
+    '“Here’s your three, Gorren.”', "I said here's your three, Gorren.",
+    "Here's your three, big guy, if you lower the toll.", "Here's your three, big guy. Don't take it.",
+    "Here's your three, Gorren. I wait on the other bank.", "Here's your three, Gorren. Pay him again."
+  ]){
+    assert.equal(explicitToll(bridge,raw),null,raw);
+    assert.equal(resolveMeaning(bridge,raw,['pay_here']),null,raw);
+    assert.equal(resolveMeaning(bridge,raw,['pay_cross']),null,raw);
+  }
+});

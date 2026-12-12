@@ -4,8 +4,8 @@ import {localPledge,recallPledge} from './meaning-pledge.js';
 export {localPledge};
 import {openSubjects,perceptionMenu,observingArrival} from './meaning-perception.js';
 import {settledCrossing,withheldToll,explicitToll,tollProjection} from './meaning-payment.js';
-import {directAllocation,additionalCoins,discoveryTransfer} from './meaning-balance.js';
-import {wantsPossession,studyingDesign,exploring,fieldTest,limitedSense,watchFromCover,followupReport,activeText,pickupScope,manualTest,handInWater,takeCover,currentOrder,travelOrder,directive,transport,standOrder,watchOrder,deepTest,priceQuestion,cashAndCross,followupOrder,landmarkChoice,callForLight,rod} from './meaning-language.js';
+import {unboundBalance,directAllocation,additionalCoins,discoveryTransfer} from './meaning-balance.js';
+import {wantsPossession,studyingDesign,exploring,fieldTest,limitedSense,watchFromCover,followupReport,activeText,pickupScope,manualTest,handInWater,takeCover,currentOrder,travelOrder,directive,transport,standOrder,watchOrder,deepTest,priceQuestion,cashAndCross,followupOrder,landmarkChoice,directedSignal,callForLight,rod} from './meaning-language.js';
 import {knownAnswers,memoryMenu,rememberedTopics} from './meaning-facts.js';
 import {asksStory,storyOption} from './meaning-story.js';
 import {giftsAtCamp,memoryHints} from './meaning-memory.js';
@@ -184,6 +184,7 @@ const parked=/\b(?:aside|under (?:\w+ )?arm|on (?:the )?(?:bank|shore)|behind my
 const transfer=/\b(?:in|into|for|to) (?:my|our|the) (?:(?:money |coin )?(?:pouch|purse|bag|pack|pockets?|satchel|wallet))\b/;
 const giveOrder=/\b(?:go(?:es)?|come(?:s)?|belong(?:s)?|straight|right|end(?:s)? up) (?:in|into|to|with)\b/;
 export function coinCount(s,text){
+  if(unboundBalance(text))return null;
   // A pack check names a place, not a transfer. Protect both the
   // balance and the inventory when the next clause asks what is held.
   if(/\b(?:wallet|inventory|purse|pocket|pack|bag|pouch) (?:check|inventory|audit|tally)\b/.test(text)&&
@@ -489,6 +490,8 @@ function readingSubjects(text,choices,allowed){
 export function meaningOptions(s,raw){
   const text=activeText(normalize(raw)),positive=affirmations(text).join(' ');
   const {entities}=getSceneAffordances(s);
+  if(directedSignal.test(currentOrder(text))&&callForLight(s,text))
+    return itemOptions(s,entities,raw).filter(o=>o.kind==='light');
   if(observingArrival(s,text)||watchFromCover(s,text))return senseOptions(s,entities).filter(o=>o.id==='wait_watch');
   const discovery=discoveryTransfer(s,raw);
   if(discovery){

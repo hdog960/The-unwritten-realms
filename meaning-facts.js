@@ -16,7 +16,7 @@ const signal=/\b(?:signals?|signall?ed|lit|lantern|lamp|flashes|flash(?:ed)?|fla
 const chart=/\b(?:chart|brass|plate|stars?|alignment|third moon|inscription|writing|rings?)\b/;
 const toll=/\b(?:toll|passage|crossing|gorren|ogre|fee|fare|paid|payment|debt|square|settled|bargain)\b/;
 const purse=/\b(?:balance|purse|cash|gold|money|funds|crowns?|coins?|spendable|pocket change)\b/;
-const bowl=/\b(?:bowl|pottery|dish|clay|vessel|container)\b/;
+const bowl=/\b(?:bowl|pottery|dish|clay|vessel|container|crock)\b/;
 const finds=/\b(?:engraving|etching|drawing|markings?|figures?|design|pattern|picture|scratches)\b/;
 const current=/\b(?:soundings?|measurements?|depths?|currents?|water|probes?|bottom|readings?|undertow|riverbed|how deep)\b/;
 const disturbance=/\b(?:crack|snap|noise|sound|racket|commotion|rustling|animal|deer|broke|snapped)\b/;
@@ -44,24 +44,25 @@ function holdingsQuestion(q){
 // fragments must uniquely identify held items. A place of origin also needs
 // an inventory change from that location, even after a subsequent pickup.
 const hasItems=/^(?:have (?:i|we) (?:still |already )?got|do (?:i|we) (?:still |already )?have|(?:am i|are we) (?:still )?(?:carrying|holding)) /;
+function carriedItem(s,piece){
+  const noun=piece.replace(/^(?:the|that|my|our) /,'').replace(/^(?:little|small) /,'');
+  const site=/^(?:find|souvenir|keepsake|item|thing|prize) (?:from|at|out of) (?:the |those )?([a-z]+(?: [a-z]+)?)$/.exec(noun)?.[1];
+  const source=site&&findAt(s,site);
+  const matches=s.inventory.filter(name=>{
+    const item=inventoryDefinition(name);
+    if(!item)return false;
+    if(site)return source?.items.has(item.id)&&source.place.exec(site)?.[0]===site;
+    return item.aliases.includes(noun)||(' '+name.toLowerCase()+' ').includes(' '+noun+' ');
+  });
+  return matches.length===1?matches[0]:null;
+}
 function carriedPair(s,text){
   const q=text.replace(header,'').replace(/[?!.]+$/,'');
   const list=q.replace(hasItems,'').replace(/^(?:are )?(.+?) (?:still )?with (?:me|us)$/,'$1');
   if(list===q&&(!header.test(text)||!text.endsWith('?')))return null;
   const parts=list.replace(/^both /,'').split(/,? (?:and|plus|&) |, /);
   if(parts.length!==2)return null;
-  const items=s.inventory.filter(name=>inventoryDefinition(name));
-  const pair=parts.map(piece=>{
-    const noun=piece.replace(/^(?:the|that|my|our) /,'').replace(/^(?:little|small) /,'');
-    const site=/^(?:find|souvenir|keepsake|item|thing|prize) (?:from|at|out of) (?:the |those )?([a-z]+(?: [a-z]+)?)$/.exec(noun)?.[1];
-    const source=site&&findAt(s,site);
-    const matches=items.filter(name=>{
-      const item=inventoryDefinition(name);
-      if(site)return source?.items.has(item.id)&&source.place.exec(site)?.[0]===site;
-      return item.aliases.includes(noun)||(' '+name.toLowerCase()+' ').includes(' '+noun+' ');
-    });
-    return matches.length===1?matches[0]:null;
-  });
+  const pair=parts.map(piece=>carriedItem(s,piece));
   if(!pair.every(Boolean)||pair[0]===pair[1])return null;
   return {id:'fact_possession',kind:'query',ops:[],possessionsOnly:true,anchor:/\b(?:have|got|holding|carrying|with|and|plus|check)\b|[&,]/,
     label:'Confirm both items I am already carrying. No pickup or transfer.',
@@ -254,18 +255,19 @@ function looseIfCarried(s,text){
 // the contents. Never perform the gesture, infer a sound from a hidden
 // object, or answer a question about what would spill or be withdrawn.
 const coinNoise=/\b(?:(?:rattl|jingl|jangl|tinkl)(?:es?|ing)|(?:clink|chink|clatter)(?:s|ing)?)\b/;
-const exampleMotion=/\bif (?:i|we) (?:were to )?(?:gently |lightly |just )?(?:(?:shake|shook|move|moved|lift|lifted|jiggle|jiggled|rock|rocked) (?:it|(?:(?:my|our|this|the|that|cracked|clay|old) )*(?:bowl|dish|vessel|container))|(?:give|gave) (?:it|(?:my |our |this |the |that )?(?:bowl|dish|vessel|container)) a (?:little |gentle )?(?:shake|jiggle))\b/;
+const exampleMotion=/\bif (?:i|we) (?:were to )?(?:gently |lightly |just )?(?:(?:shake|shook|move|moved|lift|lifted|jiggle|jiggled|rock|rocked) (?:it|(?:(?:my|our|this|the|that|cracked|clay|old) )*(?:bowl|dish|vessel|container|crock))|(?:give|gave) (?:it|(?:my |our |this |the |that )?(?:bowl|dish|vessel|container|crock)) a (?:little |gentle )?(?:shake|jiggle))\b/;
 const tallyWords=new Set((
   "how many much what what's number tally count total counts figures numbers just only please separately "+
   "i we me us my our i'm we're i've we've the that those this a in inside within there here it its on at to "+
-  'around about and versus vs compared with against right now do would could can am is are be still actually '+
-  'have got carry carrying hear left remain remaining loose spendable spending spend available free cash '+
-  'crown crowns coin coins gold money change purse wallet pocket pockets cracked old clay bowl dish vessel container'
+  'around about and versus vs compared with against as opposed right now do would could can am is are be still actually '+
+  'have got carry carrying hear left remain remains remaining contains holds loose spendable spending spend available free cash '+
+  'crown crowns coin coins gold money change purse wallet pocket pockets pouch balance cracked old clay bowl dish vessel container crock pottery'
 ).split(' '));
 function contentsTally(text){
-  if(!bowl.test(text)||!/\bhow (?:many|much)\b/.test(text)||
-    !/\b(?:cash|crowns?|coins?|change|purse|pockets?|money|wallet|spendable|loose|spend)\b/.test(text))return false;
-  if(!exampleMotion.test(text)&&!coinNoise.test(text))return false;
+  if(!bowl.test(text)||!/\b(?:how (?:many|much)|what(?:'s| is))\b/.test(text)||
+    !/\b(?:cash|crowns?|coins?|change|purse|pockets?|money|wallet|pouch|spendable|loose|spend)\b/.test(text))return false;
+  if(!exampleMotion.test(text)&&!coinNoise.test(text)&&
+     !/\b(?:purse|wallet|pockets?|pouch|loose|spendable)\b/.test(text))return false;
   // Allow a conditional verb only within the hypothetical. A direct
   // order to shake, listen, move or collect is a different request.
   const count=text.replace(header,'').replace(exampleMotion,'');
@@ -276,6 +278,32 @@ function contentsTally(text){
   return count.split(/[ .!?,;:—–-]+/).every(word=>!word||coinNoise.test(word)||tallyWords.has(word));
 }
 
+// A single stock check can include an item as well as two balances.
+// Match an entire ownership question and validate the remaining count
+// independently, so a separate pickup or transfer cannot be skipped.
+function inventoryTally(s,text){
+  if(!bowl.test(text)||!s.flags.reedsInspected)return null;
+  const clauses=text.replace(header,'').replace(/\bvs\./g,'vs')
+    .split(/[?.!;]+ *|(?:, |,? (?:and|plus|also) )(?=how (?:many|much)|(?:do|have) (?:i|we) |am i |are we |is (?:my|our|the|that) )/)
+    .map(c=>c.replace(/^(?:and|also|plus) /,'').replace(/,$/,'').trim()).filter(Boolean);
+  if(clauses.length<2||clauses.length>4)return null;
+  const counts=[],held=[];
+  for(const clause of clauses){
+    const name=hasItems.test(clause)?clause.replace(hasItems,'').replace(/(?: (?:on|with) (?:me|us))?(?: (?:right )?now)?$/,''):
+      /^is (.+?) (?:still )?(?:(?:on|with) (?:me|us)|in (?:my|our) (?:pack|bag|inventory))$/.exec(clause)?.[1];
+    const item=name&&carriedItem(s,name);
+    if(item)held.push(item);
+    else counts.push(clause);
+  }
+  if(!held.length||!contentsTally(counts.join('? ')))return null;
+  const items=[...new Set(held)].map(name=>name.toLowerCase()).join(' and the ');
+  const n=remaining(s.flags);
+  const container=(s.flags.bowlTaken?'The bowl':'The bowl in the reeds')+(n?' holds '+crowns(n)+'.':' is empty.');
+  return {id:'fact_assets',kind:'query',ops:[],anchor:bowl,possessionsOnly:true,
+    label:'Confirm the named items I carry and report both counts separately, bowl and spendable purse. No action or transfer.',
+    answer:'You still carry the '+items+'. '+container+' '+purseBalance(s)};
+}
+
 export function knownAnswers(s,text){
   if(!s?.flags||!text||text.length>MAX_REQUEST)return [];
   const normalized=text.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
@@ -283,6 +311,8 @@ export function knownAnswers(s,text){
   if(/\bpick(?:ing)? up\b/.test(normalized)&&/\b(?:nose|nostrils?|ears?|eyes?|scent|aroma|smells?|odou?r|sounds?|noises?|(?:on|in|from|through) (?:the |this |that )?(?:wind|breeze|air))\b/.test(normalized))return [];
   const pair=carriedPair(s,normalized);
   if(pair)return [pair];
+  const assets=inventoryTally(s,normalized);
+  if(assets)return [assets];
   const request=balanceRequest(normalized);
   const hypothetical=looseIfCarried(s,request);
   const budget=hypothetical||currentBudget(s,request,laterTrip.test(normalized));
@@ -363,7 +393,8 @@ function answerFor(s,q){
     return answer('etching','Recall the marks on the clay bowl',finds,f.bowlStudied?
       'On the bowl a line joins the reeds to a low arch. A figure at each end dips a stick in the water.':
       'You haven’t studied the surface of the bowl yet.');
-  if(f.reedsInspected&&bowl.test(q)&&/\b(?:many|left|remain\w*|inside|contents|hold\w*|coins?|crowns?|money)\b/.test(q)){
+  if(bowl.test(q)&&/\b(?:many|left|remain\w*|inside|contents|hold\w*|coins?|crowns?|money|cash)\b/.test(q)){
+    if(!f.reedsInspected||/\b(?:his|hers?|their|theirs|your|mara|gorren|ogre|hunter)\b/.test(q))return [];
     const n=remaining(f);
     return answer('bowl','Report both counts. Give my loose spendable purse balance excluding the bowl, and how many coins remain inside the bowl. No movement or transfer.',bowl,
       (f.bowlTaken?'You carry the bowl. ':'The bowl stayed in the reeds. ')+(n?'It holds '+crowns(n)+'. ':'It is empty. ')+balance+

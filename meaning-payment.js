@@ -151,12 +151,14 @@ const funds='(?:'+amount+purse+'|(?:his |the |my |our )?'+numeral+source+')';
 const consent=new RegExp('^(?:'+subject+' can have '+funds+'|let '+collector+' have '+funds+'|'+
   '(?:my|our) '+numeral+' (?:crowns|coins) go to '+collector+')(?: now)?$');
 const agreed=new RegExp('^'+subject+' gets '+funds+'(?: now)?$');
-// An addressed allocation can omit the transfer verb. Require all three
-// roles: the exact price, the player's purse, and the collector named
-// as the person receiving the money now.
-const addressee='(?:gorren|ogre|bridge guard|tollkeeper|toll collector)';
+// Addressed payment can be a direct allocation from the player's purse
+// or a present handover of the quoted amount. In both forms require the
+// collector as addressee, not just a statement that the player has money.
+const addressee='(?:gorren|ogre|bridge guard|tollkeeper|toll collector|big (?:guy|fella|fellow|man))';
 const personalTender=numeral+'(?: crowns| coins)?'+source+' (?:for|to) you';
-const addressedTender=new RegExp('^(?:'+addressee+'[,!:] '+personalTender+'|'+personalTender+',? '+addressee+')(?=$|[,;.!] | (?:and|but|then) )');
+const handover="here(?:'s| is| are) (?:your "+numeral+'(?: coins| crowns)?|the '+numeral+' (?:coins|crowns))'+purse;
+const tender='(?:'+personalTender+'|'+handover+')';
+const addressedTender=new RegExp('^(?:'+addressee+'[,!:] '+tender+'|'+tender+',? '+addressee+')(?=$|[,;.!] | (?:and|but|then) )');
 const allocated=new RegExp('^'+subject+' gets '+amount+source+'(?: now)?$');
 // Resolve an unnumbered price only when the player specifies a monetary
 // tender. A story is also a valid way to satisfy Gorren, so the word
@@ -187,7 +189,7 @@ function monetaryFare(clause){
   // They must all pass the same checks as a literal toll instruction.
   return transfer.replace(pricedInMoney,' the toll');
 }
-const local='(?:here|this (?:side|end)|(?:on|at) (?:this|the near|the west|my|our) (?:bank|side|end)|at the landing)';
+const local='(?:here(?: on this (?:side|bank))?|this (?:side|bank|end)|(?:on|at) (?:this|the near|the west|my|our) (?:bank|side|end)|at the landing)';
 const remain=new RegExp("^(?:(?:i|we)(?: will|'ll|'m|'re| am| are)? )?"+
   '(?:(?:stay|remain|linger|pause|hang (?:around|about)|wait)|(?:be )?(?:staying|remaining|lingering|pausing|hanging (?:around|about)|waiting)) (?:right )?(?:put|'+local+')'+
   '(?: for now| for a (?:bit|moment|while)| a (?:bit|little|while)(?: longer| yet)?| a moment longer)?(?: though)?$');
@@ -285,7 +287,7 @@ export function tollProjection(s,raw){
 // can refer to the money in a second clause without repeating its name.
 const possession=new RegExp("^(?:(?:i|we) (?:just |only )?(?:said|told you)(?: that)? )?(?:i|we)(?:'ve got| have got| have| got| can afford| can pay) "+amount+'$');
 const refusal=new RegExp("^(?:(?:i|we) )?(?:(?:(?:didn't|did not) (?:say|tell you)|never (?:said|told you))(?: that)? (?:you|he) (?:could|can|should) (?:take|have|get)|(?:won't|will not|refuse to) (?:pay|hand over|give (?:him|you))) (it|them|"+amount+")(?: now| yet| today)?$");
-const interruption=new RegExp('^(?:(?:hang on|hold on|hold up|wait|easy|hey|no|slow down)[,!:.]? )?(?:(?:'+addressee+'|big (?:guy|fella|fellow)|friend|sir)[,.!:] )?');
+const interruption=new RegExp('^(?:(?:hang on|hold on|hold up|wait|easy|hey|no|slow down)[,!:.]? )?(?:(?:'+addressee+'|friend|sir)[,.!:] )?');
 export function withheldToll(s,raw){
   if(!activeToll(s)||typeof raw!=='string'||raw.length>MAX_REQUEST)return null;
   const text=raw.toLowerCase().replace(/’/g,"'").replace(/\s+/g,' ').trim().replace(/[!.]$/,'');
