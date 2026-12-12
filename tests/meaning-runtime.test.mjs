@@ -479,3 +479,44 @@ test('a sounding can meet resistance without targeting another character',()=>{
   assert.equal(r.state.flags.probeValley,true);
   assert.equal(resolveMeaning(pole,'Hit him with the staff then measure the depth.',['sound_water']),null);
 });
+
+test('hypothetical cost, paying and using past payment are distinct operations',()=>{
+  const approach=arrive('Go to the bridge');
+  const whatIf="Say we're new here. What would it cost to pass this bridge?";
+  const q=pretend(approach,whatIf,'ask_toll');
+  assert.deepEqual(q.state.memory,approach.memory);
+  assert.match(q.outcome,/three crowns/i);
+  assert.equal(q.state.gold,12);
+  assert.equal(resolveMeaning(approach,whatIf,['pay_cross']),null);
+  const raw='The guard can have the toll in coins. Then I stride across to the fortress.';
+  assert.equal(pretend(approach,raw,'pay_cross').state.scene,'fortress');
+  const paid=pretend(approach,'Hand the guard three coins then head straight across the bridge.','pay_cross');
+  assert.equal(paid.state.scene,'fortress');
+  assert.equal(paid.state.gold,9);
+  for(const x of ['Hand the guard three coins then look across the bridge.',
+    'I could hand the guard three coins and head straight across the bridge.',
+    'The ogre can have the fare if he agrees. Then I go across.'])
+    assert.equal(resolveMeaning(approach,x,['pay_cross']),null,x);
+  const done=arrive('Go to the bridge','Pay the ogre three crowns');
+  const used=pretend(done,'That fee was paid earlier. Off we jog to the other bank.','go_fortress');
+  assert.equal(used.state.scene,'fortress');
+  assert.equal(used.state.gold,done.gold);
+});
+
+test('one additional crown is independent of prior transfers and does not inspect its container',()=>{
+  const s=arrive('Go to the valley','Inspect the reeds','Take one crown','Take the bowl');
+  const raw='Slide one more crown into my coin purse from the pottery.';
+  assert.equal(pretend(s,raw,'pocket_1').state.gold,14);
+  assert.equal(resolveMeaning(s,raw,['pocket_2']),null);
+  assert.equal(resolveMeaning(s,raw,['study_bowl']),null);
+  assert.equal(coinCount(s,'take another two or three'),null);
+});
+
+test('looking back can follow a change of stance, without adding a second observation',()=>{
+  const low=arrive('Crouch');
+  const raw='I rise to my full height, then stare over my shoulder at whatever made that noise.';
+  const r=pretend(low,raw,'stand','look_back');
+  assert.equal(r.state.flags.posture,'standing');
+  assert.ok(r.state.flags.noiseInvestigated);
+  assert.equal(resolveMeaning(low,raw,['stand']),null);
+});

@@ -2,13 +2,13 @@
 // and intent descriptions leave the browser. Commands and answers stay local.
 import {localPledge,recallPledge} from './meaning-pledge.js';
 export {localPledge};
-import {currentOrder,travelOrder,directive,transport,standOrder,watchOrder,deepTest} from './meaning-language.js';
+import {currentOrder,travelOrder,directive,transport,standOrder,watchOrder,deepTest,priceQuestion,cashAndCross} from './meaning-language.js';
 import {knownAnswers} from './meaning-facts.js';
 import {storyOption} from './meaning-story.js';
 import {memoryHints} from './meaning-memory.js';
 import {senseOptions} from './sense-options.js';
 import {itemOptions} from './item-options.js';
-import {socialOptions,socialIntent,displayIntent,gift,stock,request} from './social-options.js';
+import {socialOptions,displayFocus,socialIntent,displayIntent,gift,stock,request} from './social-options.js';
 import {getSceneAffordances} from './world-affordances.js';
 import {createSourceClauses,sourceClauseContent} from './action-sources.js';
 import {BIBLE,routeStatus} from './world-bible.js';
@@ -52,11 +52,11 @@ const directionOfAttention=/\b(?:keep (?:an|my) eye|with my eyes|gaze|without mo
 export const inTransit=/\b(?:on (?:the|my|our) (?:way|walk|trek|route) (?:down|up|back|in|out|to|towards?|through|into|over|across)|all the way (?:there|up|down|to|back|across|through)|en route|as (?:i|we) (?:head|walk|go|proceed|make|move|follow|return|climb))\b/;
 const journey=/\b(?:go (?:back|over|down|up|left|right|to)|off (?:we|i) go|take (?:the )?(?:fork|path|road|route|trail)|walk|hike|head (?:back|to|up|down|toward|for|off)|follow|make (?:for|my way|our way)|downhill|uphill|lead me|travel|march|climb|take me|retrace|backtrack|get (?:us|me) (?:to|past|across|over)|come back|return|venture|set (?:off|out)|enter|cross the|pass through|approach|toward|keep going|onward|off to|track down|step (?:into|over|through)|come (?:to|over)|go in|take us)\b/;
 const presentJourney=/\b(?:i(?:'ll| will|'m| am)?|we(?:'ll| will|'re| are)?|let's) (?:now |just |carefully |quietly |quickly )?(?:go(?:ing)?|move|walk\w*|head(?:ing)?|hike|follow\w*|climb\w*|set (?:off|out)|make (?:my|our) way|trek|travel\w*|return|proceed\w*)\b/;
-const splitCount=/\b(?:one|two|three|[123]|both|pair|couple|all but|except|single|rest|remaining|other)\b/;
+const splitCount=/\b(?:one|two|three|[123]|both|pair|couple|all but|except|single|rest|remaining|other|another|extra|further|last|additional)\b/;
 const plural=/\b(?:them|these|those|both|others?|rest|coins?|crowns?|contents|pairs?|couple|pieces?|money|change|cash|gold)\b/;
 const container=/\b(?:dish|crock|vessel|bowl|container|pottery|clay|cup)\b/;
 const packed=/\b(?:as (?:it|they) (?:is|are)|whole|intact|without (?:spilling|emptying|disturbing|taking)|still in|(?:stay\w*|remain\w*) (?:in|inside)|contents (?:inside|untouched)|coins? (?:inside|in (?:it|place)))\b/;
-const separateCoins=/\b(?:remove|pocket|flip|stash|tip|pop|extract|empty|fish|transfer|pour|tip|pluck|scoop|sweep|lift out|take out)\b/;
+const separateCoins=/\b(?:remove|pocket|pop|rake|roll|strip|pour|decant|flip|stash|tip|pop|extract|empty|fish|transfer|pour|tip|pluck|scoop|sweep|lift out|take out)\b/;
 // A financial operation needs its own literal, complete source clause.
 // The model can select only the perception that precedes it. It cannot
 // propose an amount, omit the inspection, or grant itself permission.
@@ -84,6 +84,7 @@ export function afterInspection(s,raw){
 // statement, a quote, an offer, or asking what money would buy.
 export function crossingOrder(s,raw){
   if(s.scene!=='bridge'||s.flags.ogre!=='guarding'||s.gold<BIBLE.rules.toll||s.flags.bridgeApproach!=='west')return false;
+  if(cashAndCross(normalize(raw)))return true;
   const clauses=normalize(raw).replace(/[.!]$/,'').split(/(?:,? (?:and then|and|then) |[.;] (?:then )?)/);
   if(clauses.length!==2)return false;
   const [payment,journey]=clauses;
@@ -168,7 +169,10 @@ const parked=/\b(?:aside|under (?:\w+ )?arm|on (?:the )?(?:bank|shore)|behind my
 const transfer=/\b(?:in|into|for|to) (?:my|our|the) (?:(?:money |coin )?(?:pouch|purse|bag|pack|pockets?|satchel|wallet))\b/;
 const giveOrder=/\b(?:go(?:es)?|come(?:s)?|belong(?:s)?|straight|right|end(?:s)? up) (?:in|into|to|with)\b/;
 export function coinCount(s,text){
-  text=currentOrder(text);
+  text=currentOrder(text)
+    .replace(/\b(?:another|a further|one more|one extra|one additional|an additional|a single|an extra|a second|a third) (?:old )?(coin|crown|piece|one)\b/g,'one $1')
+    .replace(/\banother (?:of (?:them|these|those)|one)\b/g,'one of them')
+    .replace(/\b(?:the )?(?:last|final|remaining|lone) (coin|crown)\b/g,'one $1');
   const n=remaining(s.flags);
   const numbers={one:1,two:2,three:3,single:1,both:2,pair:2,couple:2};
   const read=x=>numbers[x]||Number(x);
@@ -323,6 +327,8 @@ function permission(s,o,text,positive,hints){
     !/\b(?:don't|not|without|before|never|avoid) (?:read\w*|deciph\w*|stud\w*)\b/.test(text);
   if(o.kind==='search')return /\b(?:hands?|fingers?|push|part|separate|spread|comb|search|rummage|rake|pull|sift|feel|sweep|move|shift|dig|clear|brush|pry|wade)\b/.test(positive)&&
     !/\b(?:without (?:touch|disturb|mov)|hands off (?:the |those )?(?:reeds?|stems?|stalks?|plants?)|leave (?:the |those )?(?:reeds?|stems?|stalks?) alone)/.test(text);
+  if(o.id==='study_bowl'&&separateCoins.test(positive)&&plural.test(positive)&&
+     !/\b(?:read|inspect|examine|study|look at|engrav\w*|design|markings|pattern|rim|drawing|scratch\w*|image)\b/.test(positive))return false;
   if(o.id==='study_reeds'||o.id==='study_bowl')return !glimpse.test(positive);
   if(o.kind==='wait')return watchOrder.test(positive)&&!/\b(?:eyes (?:closed|shut)|don't turn|not looking|ears only)\b/.test(text);
   return true;
@@ -361,6 +367,7 @@ export function meaningOptions(s,raw){
   }
   const paid=settleHere(s,raw);
   if(paid)return [paid];
+  if(priceQuestion(s,text))return socialOptions(s,entities,raw).filter(o=>o.id==='ask_toll');
   const recalled=recallPledge(s,raw);
   if(recalled)return [recalled];
   const facts=knownAnswers(s,text);
@@ -402,6 +409,13 @@ export function meaningOptions(s,raw){
     allowed=allowed.filter(o=>['move','take','pose'].includes(o.kind));
   const concrete=allowed.filter(o=>['look','peek','smell','listen','read'].includes(o.kind)&&
     !['survey','hear_area'].includes(o.id)&&o.anchor.test(positive));
+  // Collecting one thing while investigating another is not a request
+  // for two inspections. Retain an examination of the pickup only if
+  // its own clause asks for it.
+  if(allowed.some(o=>o.id==='take_branch')&&allowed.some(o=>o.id==='age_tracks')&&
+     /\b(?:boot\w*|shoe\w*|heel\w*|prints?|foot\w*|tracks?|trail|mark\w*)\b/.test(positive)&&
+     !/\b(?:inspect|examine|look at|check|study) (?:the |my |that |it |a )?(?:fallen |sturdy |wooden )?(?:branch|limb|stick|staff|pole|wood|bough|it)\b/.test(positive))
+    allowed=allowed.filter(o=>!['view_branch','inspect_branch','study_trees'].includes(o.id));
   if(allowed.some(o=>o.kind==='search')&&/\b(?:part|sweep|separate|spread|pull apart|push|comb|rummage|dig)\b/.test(positive)&&
     !/\b(?:listen|hear|first|also|watch|current|water flows?|branch|pole|peek|glance|take|collect)\b/.test(positive))
     allowed=allowed.filter(o=>o.kind==='search'||o.kind==='pose');
@@ -437,7 +451,7 @@ export function meaningOptions(s,raw){
     allowed=allowed.filter(o=>['probe','pose'].includes(o.kind));
   if(usesTool&&hints.method&&repeat.test(text)&&!/\b(?:after|first|also|before|then|inspect|examine|study|look at|compare)\b/.test(positive))
     allowed=allowed.filter(o=>['touch','skim','probe','pose'].includes(o.kind));
-  if(allowed.some(o=>o.id==='ask_toll')&&/\b(?:balance|cost|afford|price|how much|enough|left over|toll|payment|charge|owe)\b/.test(text)&&
+  if(allowed.some(o=>o.id==='ask_toll')&&!allowed.some(o=>o.kind==='move')&&/\b(?:balance|cost|afford|price|how much|enough|left over|toll|payment|charge|owe)\b/.test(text)&&
     !/\b(?:look|hear|see|check|inspect|why|watch|study|examine|would you accept|what kind|which way|where|other side|story|tale)\b/.test(text))
     allowed=allowed.filter(o=>o.id==='ask_toll');
   if(allowed.some(o=>o.kind==='light')&&!allowed.some(o=>o.kind==='read')&&/\b(?:answer|respond|response|reply|signal|return|awake|back)\b/.test(positive)&&
@@ -471,7 +485,7 @@ export function meaningOptions(s,raw){
   if(displays.length&&displayIntent.test(positive)){
     const named=displays.filter(o=>o.anchor.test(positive));
     const choices=named.length?named:displays.filter(o=>o.item===(hints.received||hints.reference));
-    const remaining=positive.replace(/\bwhile (?:holding|keeping|retaining|hanging on to|hanging onto|gripping)\b[^.!?]*/g,'');
+    const remaining=displayFocus(positive);
     if(choices.length&&!/\b(?:ask|also|then|after|first|while|i (?:look|read|study|check|inspect))\b/.test(remaining))return choices;
   }
   if(!displays.length&&['camp','bridge'].includes(s.scene)&&displayIntent.test(positive)&&

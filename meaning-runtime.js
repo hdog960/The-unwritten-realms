@@ -1,4 +1,5 @@
-import {transport,standOrder,travelOrder} from './meaning-language.js';
+import {displayFocus} from './social-options.js';
+import {transport,standOrder,travelOrder,lookAround} from './meaning-language.js';
 // An interpreter can suggest IDs only. Resolve each against the live scene,
 // verify the authored operation and its effects, then rebuild one event using
 // the player's words. No model text or canonical paraphrase enters the save.
@@ -78,7 +79,7 @@ function covered(s,text,choices,catalog){
        !(id==='ready'&&s.flags.combatReady)&&!questionLead.test(text))return false;
   }
   if(positive.match(/\b(?:listen|strain my ears|cup my ear|cock an ear)\b/)&&!has('listen'))return false;
-  if(smell.test(positive)&&!has('smell')&&!has('move')&&!has('query'))return false;
+  if(smell.test(has('show')?displayFocus(positive):positive)&&!has('smell')&&!has('move')&&!has('query'))return false;
   if(!questionLead.test(text)&&actualTake.test(positive)&&
      !/\b(?:take (?:the |a |one |another )?(?:time|moment|path|road|left|right|trail|fork|look|peek|glance|sniff|step|closer)|take (?:it|them) in|pocket (?:is|has)|keep .* pocket)\b/.test(positive)&&
      !has('take')&&!has('request')&&!has('move'))return false;
@@ -96,9 +97,11 @@ function covered(s,text,choices,catalog){
   if(choices.some(o=>o.id==='look_back'||o.id==='wait_watch')&&
      explicitSense.test(positive)&&!vision.test(positive))return false;
   if(choices.some(o=>o.id==='look_back')&&s.scene==='crossroads'&&
-     !vision.test(positive)&&!/(?:over my shoulder|behind me|face|glimpse|catch|backward)/.test(positive))return false;
+     !lookAround.test(positive)&&!/(?:behind me|glimpse)/.test(positive))return false;
   if(has('search')&&glimpse.test(positive)&&!/(?:part|spread|separate|push)/.test(positive))return false;
   if(has('listen')&&!hearing.test(positive)&&!/(?:silent|quiet|tune|strain|underneath|gulp|roar|gurgle)/.test(positive))return false;
+  if(has('pose')&&physical.length===1&&catalog.some(o=>o.id==='look_back')&&lookAround.test(positive)&&
+     /\b(?:then|while|after|and|first|also|before)\b/.test(positive)&&!limitSight.test(text))return false;
   if(has('pose')&&physical.length===1&&/\b(?:and|then|while|to) (?:i )?(?:look|listen|examine|read|inspect|peek|search|see|watch|study|glance)\b/.test(positive))return false;
   if(has('pose')&&physical.length===1&&!choices.some(c=>poseCues[c.id]?.test(positive))&&
      /\b(?:head|ear|eyes?|hand|finger|look|peer|reach|see|listen|read|knees? deep|up the|down the)\b/.test(positive))return false;

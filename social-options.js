@@ -28,17 +28,30 @@ const man=/(?:gorren|the (?:ogre|guard|keeper|big guy|giant|tollkeeper|toll coll
 const witness=words(woman,man,/she|he|they|you/);
 const recipient=words(woman,man,/her|him|them|you/);
 const glimpse=/a (?:closer |quick |proper |good |better |clear )?(?:look|peek|view|glimpse)/;
-const view=words(/see|read|look|inspect|study|examine|view|check|recognize|recognise|make out/,new RegExp('get '+glimpse.source));
-const displayVerb=/(?:angle|point|turn|tilt|lift|rotate|raise|unroll|spread|open|unfold|orient|lay out|face|so|hold|dangle|present|wave|position)/;
+const view=words(/see|read|look|inspect|study|examine|view|check|recognize|recognise|make out|admire|appraise|assess|identify|take in|judge|size up|give an opinion on/,new RegExp('get '+glimpse.source));
+const displayVerb=/(?:angle|point|turn|tilt|lift|rotate|raise|unroll|spread|open|unfold|orient|lay out|face|so|hold|dangle|present|wave|position|spin|twirl|swing|waggle|flaunt|brandish|parade|extend|display|pass|bring|put|place|set|keep)/;
+const whose='(?:her|his|your|their|(?:'+woman.source+'|'+man.source+")['’]s)";
+const closeUp='(?:under|beneath|in front of|before|right by) '+whose+' (?:eyes?|nose|face)';
+const inSight='(?:(?:in|into|within|across) '+whose+' (?:view|sight|eyeline|line of sight|field of (?:view|vision))|'+closeUp+')';
 const toward=new RegExp(displayVerb.source+'\\b[^.!?;]*\\b(?:'+
   witness.source+' (?:can|could|may|might|will) (?:also |clearly |better )?'+view.source+
-  '|(?:towards?|to|facing) '+recipient.source+'|for '+recipient.source+' to '+view.source+')');
+  '|(?:towards?|facing|in front of) '+recipient.source+'|for '+recipient.source+' to '+view.source+
+  '|for '+whose+' (?:inspection|approval|appraisal|opinion)|'+inSight+')');
 const invite=new RegExp('(?:want|invite|allow|ask|encourage|like|need) '+recipient.source+' to '+view.source+
   '|give '+recipient.source+' '+glimpse.source+'|(?:so|where) '+witness.source+' gets? '+glimpse.source);
-export const displayIntent=words(toward,invite,
+const directed=new RegExp('(?:turn|tilt|angle|point|hold|raise|lift|present|display|show|unroll|spread|unfold|rotate|orient|open|lay out|face|dangle|wave|position)\\b[^.!?;]*\\bto '+recipient.source);
+export const displayIntent=words(toward,invite,directed,
   /show|offer a look|present|display|flash|reveal|brandish/,
   /hold\b[^.!?;]*\b(?:up|out|towards?|for)|let\b[^.!?;]*\b(?:see|look|peek|read|check|view|examine|inspect)/,
   /(?:put|bring|place|dangle|wave|raise)\b[^.!?;]*\b(?:in front of (?:her|him|them|mara|gorren)|(?:in|into|within) (?:her|his|their) (?:sight|view))/);
+
+// Showing a carried item already preserves custody. Strip only an explicit
+// retention clause at the end, leaving any separate acts for the caller.
+const witnessProximity=new RegExp('\\b'+closeUp+'\\b','gi');
+const custody=/\b(?:then|afterwards?|while|and|before) (?:i |we |i'll |we'll )?(?:(?:put|putting|tuck(?:ing)?|slip(?:ping)?|stow(?:ing)?|pack(?:ing)?|return(?:ing)?|slide|sliding|fold(?:ing)?) (?:it|that|them) (?:right |straight )?(?:back )?(?:away|(?:in|under|into|inside|to|at|against|on) (?:my|our) (?:arm|hand|side|belt|pack|bag|pouch|coat|cloak|pocket|satchel|chest|shoulder))|(?:keep(?:ing)?|hold(?:ing)?|retain(?:ing)?|hang(?:ing)?|grip(?:ping)?) (?:a (?:tight |firm )?grip on |hold (?:of|on to) |on to |onto )?(?:it|them)(?: (?:tight|firmly|close|myself|in (?:my|our) (?:hands?|grip|possession)|to myself))?)(?: again| as before)?[.! ]*$/i;
+export function displayFocus(text){
+  return text.replace(witnessProximity,'').replace(custody,'').trim();
+}
 
 // A request for supplies is different from a question about stock. Use
 // explicit handovers or borrowing language to narrow ambiguous questions.
@@ -213,8 +226,10 @@ export function socialOptions(s,entities,raw=''){
   // A visit to one speaker cannot deliver an exhibition to a different
   // one. A mention of who made the object need not name its recipient.
   const other=atCamp?words(man,/he|him/):words(woman,/she|her/);
+  const otherOwner=atCamp?'(?:his|'+man.source+"['’]s)":'(?:her|'+woman.source+"['’]s)";
   const elsewhere=new RegExp('\\b(?:(?:show|towards?|to|for|let|facing|give|want|invite|ask|allow|like) '+other.source+
-    '|'+other.source+' (?:can|could|may|would|will|gets?|to) (?:'+view.source+'|'+glimpse.source+'))\\b','i');
+    '|'+other.source+' (?:can|could|may|would|will|gets?|to) (?:'+view.source+'|'+glimpse.source+')'+
+    '|'+otherOwner+' (?:eyes?|face|nose|inspection|approval|appraisal|view|sight|line of sight|opinion))\\b','i');
   if(elsewhere.test(raw)||/\b(?:show (?:me|us)|let (?:me|us) (?:see|read|look)|(?:she|he|mara|gorren) (?:shows|displays)|(?:him|her|mara|gorren) to (?:display|show)|(?:do|did|can|could|would) (?:you|she|he|mara|gorren) (?:show|display|see|read)|(?:your|his|her|their) (?:own )?(?:map|rope|chart|stick|branch|coil|bowl|charm))\b/i.test(raw))return options;
   const source=displaySource(s,raw);
   const named=source&&display.filter(([, ,anchor])=>anchor.test(raw));

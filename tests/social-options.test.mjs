@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyAction,loadGame,newGame} from '../game.js';
 import {getSceneAffordances} from '../world-affordances.js';
-import {socialOptions,socialIntent,displayIntent,request,gift,stock} from '../social-options.js';
+import {socialOptions,socialIntent,displayIntent,displayFocus,request,gift,stock} from '../social-options.js';
 
 const play=(s,...commands)=>commands.reduce((previous,command)=>loadGame(JSON.stringify(applyAction(previous,command).state)),s);
 const camp=play(newGame(),'Go to Thornwood','Go to camp');
@@ -276,4 +276,31 @@ test('casual witness invitations and practical requests use different cues',()=>
   for(const text of ['I want the artist to see my medallion.', 'I hold this rod so the hunter gets a clear view.',
     'I invite the toll collector to inspect my earthenware.', 'I give her a closer look at the clay dish.'])
     assert.ok(displayIntent.test(text),text);
+});
+
+test('physical presentation keeps a nearby witness distinct from a personal sensory check',()=>{
+  const met=play(newGame(),'Go to Thornwood','Take the branch','Go to camp','Talk to Mara');
+  const shows=raw=>socialOptions(met,getSceneAffordances(met).entities,raw).filter(o=>o.kind==='show');
+  for(const raw of [
+    'I spin my souvenir from the pines before her eyes for her to appraise, then put it away.',
+    "I extend what I picked up in Thornwood beneath Mara’s nose, then stow it in my bag.",
+    "I place what I recovered in the woods within the chef's field of vision while keeping a firm grip on it.",
+    'I dangle the thing I got by the trees for her inspection, and slip it into my coat.'
+  ]){
+    const menu=shows(raw);
+    assert.ok(displayIntent.test(raw),raw);
+    assert.deepEqual(menu.map(o=>o.id),['show_branch'],raw);
+    assert.doesNotMatch(displayFocus(raw),/nose|then|while|and slip/i);
+    assert.deepEqual(execute(met,menu[0]).inventory,met.inventory);
+  }
+  for(const raw of ["I raise the stick in front of Gorren's face.",'I put the branch under his nose.',
+    'I unfurl the map for the ogre’s inspection.'])
+    assert.deepEqual(shows(raw),[],raw);
+  assert.ok(!displayIntent.test('I spin the rod before my own eyes.'));
+  assert.ok(!displayIntent.test('I lift my walking stick. Has she noticed?'));
+  for(const extra of ['then I sniff the air.','then put it in her bag.','while holding it and listening to the fire.',
+    'then put it away and ask for directions.','then put it under my nose.']){
+    const raw='I show her the rod, '+extra;
+    assert.ok(displayFocus(raw).endsWith(extra),raw);
+  }
 });

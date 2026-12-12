@@ -1,4 +1,4 @@
-import {probeOrder,currentOrder} from './meaning-language.js';
+import {probeOrder,currentOrder,priceQuestion} from './meaning-language.js';
 import {recallPledge} from './meaning-pledge.js';
 import {knownAnswers} from './meaning-facts.js';
 import {storyOption} from './meaning-story.js';
@@ -21,7 +21,7 @@ export function mayInterpret(s,raw,direct){
   if(!direct||!raw||raw.length>MAX_REQUEST||direct.tooLong||direct.intent?.kind==='cancelled')return false;
   const text=normalize(raw),kind=direct.intent?.kind;
   if((direct.executedSteps||direct.steps?.length)&&!direct.freeform)return false;
-  if(recallPledge(s,raw)||localPledge(s,raw)||settleHere(s,raw)||knownAnswers(s,text).length)return true;
+  if(priceQuestion(s,text)||recallPledge(s,raw)||localPledge(s,raw)||settleHere(s,raw)||knownAnswers(s,text).length)return true;
   if(storyOption(s,raw)||addressedDialogue(s,text))return true;
   if(askedAboutPledge(text)&&s.memory.commitments.length&&
     /\b(?:what|did i|have i|am i|remind|recall|remember)\b/.test(text)&&!/\b(?:and then|and now|renounce|withdraw|take back|break my|then i)\b/.test(text)&&
@@ -81,6 +81,8 @@ export function meaningTask(s,raw){
   const active=currentOrder(normalize(raw));
   const tip=active!==normalize(raw)?
     '\nEarlier events supply context. Resolve only the new instruction at the end. Do not count previous transfers a second time.':
+    kinds.has('pose')&&options.some(o=>o.id==='look_back')&&kinds.has('look')?
+    '\nInclude a requested posture change AND the observation. Looking back means seeing what happened behind, even when standing again.':
     kinds.has('move')&&kinds.has('pose')?
     '\nIf explicitly getting up or taking a new stance before departing, include the posture change and then the travel.':
     kinds.has('promise')&&kinds.has('request')?

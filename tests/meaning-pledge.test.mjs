@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyAction,loadGame,newGame} from '../game.js';
+import {resolveMeaning} from '../meaning-runtime.js';
 import {objective,pledged} from '../campaign.js';
 import {localPledge,recallPledge} from '../meaning-pledge.js';
 
@@ -65,4 +66,40 @@ test('ambiguous obligations, testimony and a second action cannot be replaced wi
     'What did I promise Mara? Then do it.', 'What if I promised to pay him?',
     'What did I promise to Mara and Gorren?', 'Do I still have the rope?'])
     assert.equal(recallPledge(assigned,raw),null,raw);
+});
+
+test('an assured future result can name either the station or its light',()=>{
+  for(const raw of [
+    "You’ve my word, hunter. We’ll send the signal.",
+    "The signal lamp at Starwatch shall shine. On my honour.",
+    "I swear the tower will light up.",
+    "The tower beacon'll flash, that's a promise!",
+    "I give you my word that I’ll ensure the lantern glows.",
+    "We will make the tower shine. You’ve got our word."
+  ]){
+    const offer=localPledge(camp,raw);
+    assert.equal(offer?.id,'pledge_signal',raw);
+    assert.equal(objective(offer.speech),'signal');
+    assert.equal(offer.speech.text,raw);
+  }
+  for(const raw of [
+    "The tower shall shine.", "Mara, the lantern is burning. I swear.",
+    "I swear I saw the signal from here.", "I swear the stars will shine.",
+    "On my honor, I'll make sure the lamp stays dark.",
+    "Trust me. The tower will burn.", "I swear the lantern might shine.",
+    "I swear the tower will glow and I'll come back.",
+    "Gorren, you've got my word I'll make sure the beacon shines."
+  ])assert.equal(localPledge(camp,raw),null,raw);
+});
+
+test('the saved assurance is distinct from its eventual fulfillment',()=>{
+  const raw="Starwatch shall glow. That's my promise.";
+  const accepted=resolveMeaning(camp,raw,['pledge_signal']);
+  const saved=loadGame(JSON.stringify(accepted.state));
+  assert.equal(saved.memory.commitments.at(-1).text,raw);
+  assert.equal(saved.scene,camp.scene);
+  assert.deepEqual(saved.flags,camp.flags);
+  assert.ok(pledged(saved,'signal'));
+  const done=play(saved,'Return to forest','Go to tower','Light the lantern');
+  assert.ok(pledged(done,'signal','fulfilled'));
 });
