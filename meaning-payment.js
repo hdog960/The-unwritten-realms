@@ -39,7 +39,16 @@ const payment=new RegExp('^(?:'+
 // evidence of settlement, unlike a direct transfer "to" the collector.
 const countOut=new RegExp('^count out '+amount+purse+' (to|for) '+collector+'$');
 const countFare=new RegExp('^count out '+fare+source+'$');
-const settled=/ (?:once|after|when) (?:(?:we're|we are) (?:all )?(?:square|even|settled)|(?:he's|he is|gorren is|the toll is) (?:fully )?paid|(?:i|we)(?:'ve| have) (?:paid|settled up))$/;
+// A time clause can refer back to the same payment, never a different
+// amount, beneficiary or condition on the collector's behaviour.
+const subject='(?:he|'+named+')';
+const received=subject+"(?: has| gets| receives|(?:'s| has) (?:got|received|taken|pocketed)) "+
+  '(?:'+fare+'|'+cash+'|his '+numeral+'|(?:his|the) (?:payment|money))(?: in hand)?';
+const settlement="(?:once|after|when|as soon as) (?:(?:we're|we are) (?:all )?(?:square|even|settled)|"+
+  "(?:"+subject+"|the toll)(?:'s| is) (?:been )?(?:fully )?paid|(?:i|we)(?:'ve| have) (?:paid|settled up)|"+received+')';
+const settled=new RegExp(' '+settlement+'$');
+const receipt=new RegExp('^'+settlement+'$');
+const afterReceipt=new RegExp('^'+settlement+' ');
 
 // A carried container is independent of the purse. Recognize a whole
 // sentence preserving it, never a fragment of a second action.
@@ -138,7 +147,6 @@ function fullAmount(s,pair){
 // Accept a player's assent to the collector taking the fee. A bare account
 // of what the guard gets is a description, not an instruction to pay.
 const assent=/^(?:all right|alright|fine|okay|ok|fair enough|agreed|deal|so be it|very well|you win|sure|yes)(?: then)?[,.!:]? /;
-const subject='(?:he|'+named+')';
 const funds='(?:'+amount+purse+'|(?:his |the |my |our )?'+numeral+source+')';
 const consent=new RegExp('^(?:'+subject+' can have '+funds+'|let '+collector+' have '+funds+'|'+
   '(?:my|our) '+numeral+' (?:crowns|coins) go to '+collector+')(?: now)?$');
@@ -155,10 +163,20 @@ const collectorsPrice="(?:his|"+named+"'s) (?:price|(?:full )?due)";
 const passage='the (?:price|cost|charge) (?:of|for) (?:passage|the crossing|crossing the bridge)';
 const demand="(?:what|the (?:price|amount|sum)) (?:he|"+named+")(?:(?:'s| is) asking(?: for)?| asks(?: for)?| asked for| charges| quoted)";
 const pricedInMoney=new RegExp(' (?:'+quotation+'|'+collectorsPrice+'|'+passage+'|'+demand+')(?= |$)');
+// These verbs already specify paying money. An offer to negotiate, an
+// intention to save up and a quoted demand convey no such instruction.
+const cashVerb=/^(?:pony up|stump up|cough up|shell out|fork over|fork out|ante up) /;
+const exactCash=new RegExp('^(?:the |his )?'+numeral+'(?: coins| crowns)? (?:for|to) (?:'+collector+'|'+fare+'|passage|the crossing)$');
 function monetaryFare(clause){
+  const order=clause.replace(lead,'');
+  const monetary=cashVerb.test(order);
+  if(monetary){
+    const tender=order.replace(cashVerb,'');
+    clause=exactCash.test(tender)?'pay the toll':'pay '+tender;
+  }
   if(!pricedInMoney.test(clause))return clause;
   const transfer=clause.replace(currency,'');
-  if(transfer===clause&&!fromWallet.test(clause)||currency.test(transfer))return clause;
+  if((!monetary&&transfer===clause&&!fromWallet.test(clause))||currency.test(transfer))return clause;
   // Keep the surrounding verb, actor, recipient and any qualifiers.
   // They must all pass the same checks as a literal toll instruction.
   return transfer.replace(pricedInMoney,' the toll');
@@ -202,7 +220,10 @@ function staying(part){
 }
 const move='(?:walk|head|stride|step|make (?:my|our) way|go|hike|travel|move|continue|march|stroll|proceed|run|carry on|get (?:me|us)|take (?:me|us))';
 const onward=new RegExp('^(?:cross'+bridge+'|'+move+' (?:straight |right |on )?(?:'+course+'|past (?:him|gorren|the ogre)))(?: (?:to|into|towards?|for) '+destination+')?$');
-const toKeep=new RegExp('^'+move+' (?:straight |right )?(?:to|into|towards?|for) '+destination+'$');
+const toKeep=new RegExp('^(?:'+move+'|set (?:off|out)|make tracks) (?:straight |right )?(?:to|into|towards?|for) '+destination+'$');
+const departure=new RegExp("^(?:i'm|i am|we're|we are) (?:now )?(?:"+
+  '(?:bound|making|setting out) for '+destination+
+  '|(?:heading|headed|off|going|walking) (?:straight |right )?(?:(?:for|to|towards?) '+destination+'|'+course+'))$');
 const intact='(?: (?:intact|untouched|undisturbed|unspent|safely))?';
 const alongside=' with (?:me|us)';
 const together=new RegExp('^(?:(?:let|have) '+reserved.source+' (?:travel|ride|go|come)'+intact+
@@ -214,8 +235,9 @@ function carryingAcross(s,part){
   return heldContents(s,part)&&together.test(part.replace(lead,''));
 }
 function crossing(part){
-  const text=part.replace(lead,'').replace(/ (?:now|right away|immediately|while (?:we are|we\x27re) (?:even|square))$/,'');
-  return onward.test(text)||toKeep.test(text);
+  const current=part.replace(/ (?:now|right away|immediately|while (?:we are|we\x27re) (?:even|square))$/,'');
+  const text=current.replace(lead,'');
+  return onward.test(text)||toKeep.test(text)||departure.test(current);
 }
 
 function activeToll(s){
@@ -258,12 +280,13 @@ export function explicitToll(s,raw){
   if(limited&&(sentences.length-acts.length!==1||pair||!s.flags.bowlTaken||!s.inventory?.includes('Cracked clay bowl')))return null;
   const instructions=limited?acts.join('. '):priced;
   const clauses=instructions.split(/(?:[,;.!] (?!so )(?:and then |and |then )?| (?:and then|and|then|but) | (?=without crossing\b))/);
+  if(clauses.length===3&&receipt.test(clauses[1]))clauses.splice(1,2,clauses[1]+' '+clauses[2]);
   if(clauses.length===3&&remain.test(clauses[1])&&scenicPause.test(clauses[2]))clauses.pop();
   if(clauses.length===3&&staying(clauses[1])&&trailingReason.test(clauses[2]))clauses.pop();
   if(clauses.length>2||clauses.some(clause=>!clause))return null;
   const [request,followup]=clauses;
   const first=monetaryFare(request);
-  const second=followup?.replace(settled,'');
+  const second=followup?.replace(afterReceipt.test(followup)?afterReceipt:settled,'');
   const carry=!!second&&carryingAcross(s,second);
   if(carry&&pair)return null;
   const cross=carry||!!second&&crossing(second);

@@ -209,6 +209,43 @@ test('a later claim of a declared share collects only the player’s allocation 
   assert.deepEqual(seen,before);
 });
 
+test('a chosen count survives a pronoun in the following withdrawal',()=>{
+  for(const [text,count] of [
+    ['A pair of them should suffice. Tuck those into my wallet. Leave the bowl resting where it is.',2],
+    ['I choose one crown, then put it with my other cash.',1],
+    ['Two of ’em are enough. I pocket them.',2],
+    ["One of these'll do fine. Add it to my money.",1],
+    ["Two will do me nicely. Move 'em in with the rest of my coins.",2],
+    ['I settle on a couple of those. I slide them into my purse, leaving the container lying here.',2]
+  ]){
+    assert.equal(directAllocation(seen,text),count,text);
+    const menu=JSON.parse(meaningTask(seen,text).messages.at(-1).content).choices;
+    assert.deepEqual(Object.keys(menu),['pocket_'+count],text);
+    const result=resolveMeaning(seen,text,['pocket_'+count]);
+    assert.equal(result.state.gold,seen.gold+count);
+    assert.equal(result.state.flags.crownsTaken,count);
+    assert.equal(result.state.flags.bowlTaken,false);
+    assert.equal(result.steps.length,1);
+    for(const wrong of ['pocket_3','take_bowl','view_bowl'])assert.equal(resolveMeaning(seen,text,[wrong]),null);
+  }
+});
+
+test('a bare selection, conflicting pronoun or stale object cannot authorize a withdrawal',()=>{
+  const text='A pair of these will do. Put them with my coins.';
+  for(const s of [two,play(newGame(),'Go to the valley'),play(seen,'Inspect the water'),
+    play(seen,'Take the bowl','Go to the chapel','Take the silver moon charm')])
+    assert.equal(directAllocation(s,text),null);
+  for(const raw of [
+    'A pair of them should suffice.', 'I choose one crown. Pocket them.',
+    'I opt for two. Stash that one.', 'Two would do. I might pocket those.',
+    'Two of these. I pocket them if nobody objects.', 'One or two will do. Take them.',
+    'A pair of figs is enough. I put them with my money.', 'Two coins. I transfer them to his purse.',
+    'One crown. Leave the dish alone. Pocket it.', 'I pick out one coin, leave two behind, then pocket them.',
+    'One will do. Pocket it and inspect the bowl.', 'Two will be enough. Do I take them?',
+    "One for me. I won't put it in my purse.", 'I pocket one. I pocket it again.'
+  ])assert.equal(directAllocation(seen,raw),null,raw);
+});
+
 test('a share cannot be guessed, transferred to someone else, collected twice or inferred from a different action',()=>{
   const carried=play(one,'Take the bowl');
   assert.equal(directAllocation(carried,'One for me and one for whoever comes by. I pocket my cut.'),null);

@@ -32,7 +32,8 @@ const man=/(?:gorren|the (?:ogre|guard|keeper|big guy|giant|tollkeeper|toll coll
 // their attribution separately so either can come first.
 // Locating the cook by a task or a place identifies the listener. It
 // does not make the cooking vessel a second subject of the player's turn.
-const station='(?:(?:the|her|a|that|this) )?(?:campfire|fire|pot|kettle|soup|stew|broth|meal|dinner|supper|cooking|food)';
+const dish='(?:(?:[a-z-]{2,16}(?:ing|ed|y)|hot|warm|thick|fragrant) )?(?:soup|stew|broth|brew|meal|dinner|supper|food)';
+const station='(?:(?:the|her|a|that|this) )?(?:campfire|fire|pot|kettle|cooking|'+dish+')';
 const atStation='(?:by|at|beside|near|over|behind|next to|in charge of) '+station;
 const tending='(?:cooking|stirring|preparing|tending|making|doing|minding|watching|looking after|standing over) '+station;
 const host='(?:(?:'+woman.source+'|her|the (?:stranger|host|person|one|camp cook))'+
@@ -265,6 +266,31 @@ const motive=new RegExp('^(?:'+saving+'|for '+purpose+'|to save (?:money|crowns)
 const supplyIntent=new RegExp('^(?:'+indirect+'|'+requestLead+'(?:(?:ask|beg|petition) '+supplyHost+' (?:for|to '+provision+')|(?:borrow|request))'+
   '|(?:(?:mara|hunter|cook|miss|friend|ma\x27am)[,! ]+)?(?:(?:can|could|might|would|will) (?:you|she|'+supplyHost+') (?:please |possibly )?|please )?'+provision+
   ') '+material+'(?: from '+supplyHost+')?(?: for (?:me|us|'+purpose+'))?$');
+// A first meeting can include a second, explicit request for a loan.
+// Match both parts in order. "Have any spare rope?" can be an inventory
+// check, while "have any rope to spare?" asks the host to part with it.
+const spokenHello='(?:say|offer|call(?: out)?|shout|holler|give|send) (?:a )?(?:cheery |cheerful |friendly |polite |warm |loud )?(?:hello|hi|hail|howdy|greetings?|good (?:morning|day|evening)) (?:to|at)';
+const meeting=new RegExp("^(?:(?:i|we)(?:'ll| will)? |let's |let me |please )?(?:politely |warmly )?"+
+  '(?:'+spokenHello+'|greet|hail|introduce (?:myself|ourselves|us) to) '+host+'(?: with '+courtesy+')?$');
+const ownerHas="(?:(?:they|you)(?:'ve| have)|she(?:'s| has)|"+supplyHost+" has)(?: got)?";
+const spareOffer=new RegExp("^(?:(?:i |we )?(?:politely )?ask(?: "+supplyHost+")? (?:if|whether) "+ownerHas+
+  "|(?:have you(?: got)?|do you have|got)) "+material+" (?:going spare|to spare|to (?:lend|loan)(?: (?:me|us))?|(?:you|she|they) (?:can|could) spare)(?: for (?:me|us))?$");
+const directLoan=new RegExp('\\b(?:ask '+supplyHost+' for|request|lend|loan|spare|borrow|give|pass|hand|have)\\b');
+const borrowOffer=new RegExp("^(?:(?:could|can|may|might) (?:i|we) (?:have|borrow|get)|(?:could|can|would|will) you (?:please )?(?:spare|lend|loan)) "+material+"(?: for (?:me|us))?$");
+export function introductoryGift(s,raw){
+  if(s?.scene!=='camp'||s.flags.campMet||s.flags.hunterMap||s.flags.ropeGiven||
+     s.inventory.includes('Charcoal star map')||s.inventory.includes('Hemp rope')||
+     typeof raw!=='string'||!raw||raw.length>800||/["“”\x60]/.test(raw))return false;
+  const text=normalized(raw).replace(/[.!?]+$/,'')
+    .replace(/^(hello|hi|hey|howdy|hail|greetings|good (?:day|morning|afternoon|evening)), (?=mara|cook|hunter|miss|friend|stranger)/,'$1 ');
+  if(!rope.test(text)||/\b(?:another|extra|second|again|replacement|more)\b/.test(text))return false;
+  const split=/^(.*?)(?:,? (?:and then |then |and )|[.!;]+ (?:then )?|, )(.+)$/.exec(text);
+  if(!split||!meeting.test(split[1])&&!salutation.test(split[1]))return false;
+  const ask=split[2].replace(/,? please$/,'').replace(/^((?:i |we )?(?:politely )?ask) for /,'$1 her for ')
+    .replace(/\b(if|whether) they (can|could|would|might|will) /,'$1 she $2 ');
+  if(!spareOffer.test(ask)&&!borrowOffer.test(ask)&&!(supplyIntent.test(ask)&&directLoan.test(ask)))return false;
+  return relationship(s,'mara')!=='distrustful'&&getSceneAffordances(s).entities.some(e=>e.visible&&e.id==='camp.mara'&&e.kind==='actor');
+}
 const background=/^(?:now that|seeing (?:as|that)|given(?: that)?|since|because|as) (?:i|we)(?:'ve| have)? (?:already |just )?(?:agreed to|took on|accepted|signed up for|promised|committed to|got) (?:the |that |this |a |my |our )?(?:(?:watchtower|starwatch|tower|signal|lantern|beacon|light|watch|camp|next|new) )?(?:duty|job|task|assignment|mission|errand|work|promise|trip|journey|climb)\b[,;.!] +/;
 export function supplyOrder(s,raw){
   if(s?.scene!=='camp'||typeof raw!=='string'||!raw||raw.length>800||/["“”\x60]/.test(raw))return false;

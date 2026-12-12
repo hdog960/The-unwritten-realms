@@ -1235,3 +1235,56 @@ test('past compensation can motivate a trip without opening another conversation
   assert.equal(r.state.scene,'fortress');
   assert.equal(r.state.gold,9);
 });
+
+test('the first conversation and a request for spare rope commit in order or together fail',()=>{
+  const s=arrive('go to Thornwood','take the branch','go to camp');
+  const text="I holler a cheery howdy at whoever's tending that oniony brew, then ask if they've any rope going spare.";
+  const r=pretend(s,text,'meet_and_request');
+  assert.deepEqual(r.steps.map(x=>x.capability),['talk','request']);
+  assert.ok(r.state.flags.ropeGiven&&r.state.flags.hunterMap);
+  assert.equal(r.state.memory.events.length,s.memory.events.length+1);
+  assert.equal(r.state.inventory.filter(x=>x==='Hemp rope').length,1);
+  assert.ok(r.state.flags.branchFound);
+  assert.equal(resolveMeaning(r.state,text,['meet_and_request']),null);
+  for(const partial of [['request_rope'],['meet_mara'],['ask_rope']])assert.equal(resolveMeaning(s,text,partial),null);
+});
+
+test('deferring one subject does not cancel an explicit present request',()=>{
+  const s=arrive('go to Thornwood','inspect the bootprints');
+  const text="Might want a walking stick for that hill. I'll pick up the bit of deadfall here, save the climb for later.";
+  const r=pretend(s,text,'take_branch');
+  assert.equal(r.state.scene,'forest');
+  assert.equal(r.state.flags.branchFound,true);
+  assert.equal(resolveMeaning(s,text,['take_branch','go_tower']),null);
+  const reading=pretend(high,"Some climb that was. I'll puzzle out the brass diagram before I so much as touch the lantern.",'read_chart');
+  assert.ok(reading.state.flags.towerLore);
+  assert.ok(!reading.state.flags.towerSignal);
+  const sound=pretend(shrine,'Never mind the shiny stuff. I cup an ear and try to place that glug-glug noise.','hear_water');
+  assert.match(sound.outcome,/underneath the altar/);
+  assert.equal(sound.state.flags.chapelRelic,false);
+});
+
+test('past departure and future conditions are different requests',()=>{
+  const gone=arrive('look behind me');
+  const past='Did my four-legged friend leave any tracks when it hightailed it?';
+  assert.match(pretend(gone,past,'find_tracks').outcome,/split hoofprints/i);
+  assert.equal(resolveMeaning(gone,'When it comes back, look for tracks.',['find_tracks']),null);
+});
+
+test('a pause to listen at the destination uses the new ambient sounds',()=>{
+  const text="Let the crack behind me be somebody else's problem. Take the fork where the bell's ringing, then stop and listen when I get there.";
+  const ids=['go_valley','on_arrival_listen'];
+  const r=pretend(road,text,...ids);
+  assert.deepEqual(r.steps.map(x=>x.capability),['move','listen']);
+  assert.equal(r.state.scene,'valley');
+  assert.equal(r.state.flags.reedsInspected,false);
+  assert.match(r.outcome,/reeds rustle/i);
+  assert.equal(resolveMeaning(road,text,['go_valley']),null);
+  assert.equal(resolveMeaning(road,'Take the valley fork but stop before I arrive and listen.',ids),null);
+});
+
+test('an unresolved choice of amount never becomes permission to empty a bowl',()=>{
+  for(const t of ['My share is one. I slip them in my purse.', 'I choose one crown. Pocket them.', 'One or two will do. Take them.']){
+    assert.equal(resolveMeaning(bowl,t,['pocket_3']),null,t);
+  }
+});

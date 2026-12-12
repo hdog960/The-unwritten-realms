@@ -1,4 +1,5 @@
 import {reservesFunds} from './action-contracts.js';
+import {socialOptions} from './social-options.js';
 import {itemOptions} from './item-options.js';
 import {getSceneAffordances} from './world-affordances.js';
 import {inventoryDefinition} from './inventory-catalog.js';
@@ -81,6 +82,23 @@ export function resolveMeaning(s,raw,acts){
     trail.push(...(turn.event?.referenceTrail??[]));
     state=turn.state;
   }
+  // A greeting may change the other person's willingness to help.
+  // Look up the request only after the introduction, on the preview.
+  if(choices[0].askAfterMeeting){
+    if(!state.flags.campMet||!state.flags.hunterMap||choices.length!==1)return null;
+    const gift=socialOptions(state,getSceneAffordances(state).entities,'Ask Mara for rope')
+      .find(o=>o.id==='request_rope'||o.id==='rope_limit');
+    if(!gift)return null;
+    if(gift.answer)lines.push(gift.answer);
+    else{
+      const result=applyAction(state,gift.command);
+      if(!verify(state,result.state,gift,result)||!result.state.flags.ropeGiven)return null;
+      steps.push(...result.steps.map(z=>({...z,source:raw})));
+      trail.push(...(result.event?.referenceTrail??[]));
+      lines.push(result.outcome);
+      state=result.state;
+    }
+  }
   const requested=choices[0].onDiscovery;
   if(requested){
     // Sample the follow-up capability from the new state only. Never tell
@@ -152,7 +170,7 @@ export function resolveMeaning(s,raw,acts){
   const targetIds=steps.flatMap(z=>[z.resolvedTarget||z.target,...(z.item?[z.item]:[])]);
   const intent={kind:steps.length?'region':'question',question:!steps.length,targetIds,normalized:normalize(raw)};
   if(choices[0].kind==='promise')Object.assign(intent,{kind:'promise',question:false,audience:choices[0].audience});
-  const resolvedAction=fare||story||requested?steps.map(z=>z.capability+' '+(z.resolvedTarget||z.target)).join('; '):choices.flatMap(c=>{
+  const resolvedAction=fare||story||requested||choices[0].askAfterMeeting?steps.map(z=>z.capability+' '+(z.resolvedTarget||z.target)).join('; '):choices.flatMap(c=>{
     const method={probe:'sound',skim:'dip',touch:'hand'}[c.kind];
     if(method)return [c.ops[0]+' ['+method+']'];
     return c.ops.length?c.ops:[(c.kind==='promise'?'pledge ':'ask ')+c.id];

@@ -11,7 +11,7 @@ import {asksStory,storyOption} from './meaning-story.js';
 import {giftsAtCamp,memoryHints} from './meaning-memory.js';
 import {senseOptions} from './sense-options.js';
 import {itemOptions} from './item-options.js';
-import {findAt,supplyOrder,displayToWitness,conversationOpener,repeatSupply,tollEstimate,wantsDirections,socialOptions,displayFocus,socialIntent,displayIntent,gift,stock,request} from './social-options.js';
+import {introductoryGift,findAt,supplyOrder,displayToWitness,conversationOpener,repeatSupply,tollEstimate,wantsDirections,socialOptions,displayFocus,socialIntent,displayIntent,gift,stock,request} from './social-options.js';
 import {getSceneAffordances} from './world-affordances.js';
 import {createSourceClauses,sourceClauseContent} from './action-sources.js';
 import {BIBLE,routeStatus} from './world-bible.js';
@@ -165,7 +165,7 @@ const depart=/\b(?:turn back|retrace|backtrack|get (?:me|us) (?:to|past|across|t
 const eye=/\b(?:gaze|eyes?|sight|look\w*|peer\w*|spot|peek\w*|glanc\w*|view|see|visually|squint|scan|watch|stare)\b/;
 const earsOnly=/\b(?:listen\w*|ears?|hear\w*|audible)\b/;
 export const takeVerb=/\b(?:lug|haul|cart|drag|ferry|tote|schlep|shoulder|fish|filch|salvage|snatch|swipe|snag|flip|pop|take|pick|pocket|purse|stash|stow|scoop|gather|recover|bring|keep|carry|pack|bag|claim|grab|lift|retrieve|fish|put|slip|save|collect|extract|empty|tip|transfer|slide|drop into|goes in|stash|pack up|tuck|acquire|pluck|nab|remove|pull|snag|hoist|sweep|secure|squirrel|sling|raise|mine|hold on to|hang on to|help myself|come (?:along|with|too)|coming (?:along|with|too)|comes (?:along|with|too)|join(?:s)? (?:me|us)|put away|get|pry)\b/;
-const study=/\b(?:learn|read\w*|stud\w*|work out|make (?:out|sense)|examin\w*|inspect\w*|align\w*|unfold|open|unroll|spread|figur\w*|meaning|means?|says?|mark\w*|letter\w*|write|writing|written|words?|tell|saying|say|spell\w*|piece together|unravel|solve|learn|take in|decode|deciph\w*|interpret|understand\w*|pore|translat\w*|trace|symbols?|script\w*|carv\w*|message|direct\w*|landmarks?|place\w*|locations?|consult|check|line (?:it |things |them |these |those |the \w+ )?up|lining up|orient|arrange|align|configure|decode| decipher|meaning|make head or tail|instructions?|understand|explain|what .{1,40} says?)\b/;
+const study=/\b(?:puzzle out|piece together|wrap my head around|make head or tail of|crack the code|learn|read\w*|stud\w*|work out|make (?:out|sense)|examin\w*|inspect\w*|align\w*|unfold|open|unroll|spread|figur\w*|meaning|means?|says?|mark\w*|letter\w*|write|writing|written|words?|tell|saying|say|spell\w*|piece together|unravel|solve|learn|take in|decode|deciph\w*|interpret|understand\w*|pore|translat\w*|trace|symbols?|script\w*|carv\w*|message|direct\w*|landmarks?|place\w*|locations?|consult|check|line (?:it |things |them |these |those |the \w+ )?up|lining up|orient|arrange|align|configure|decode| decipher|meaning|make head or tail|instructions?|understand|explain|what .{1,40} says?)\b/;
 export const glimpse=/\b(?:glanc\w*|peek\w*|peep\w*|brief\w*|passing|glimpse|fleeting|cursory|quick (?:look|glance)|from (?:here|afar|a distance)|momentary|at a distance)\b/;
 export const hearing=/\b(?:hear\w*|ear[s]?|sound\w*|listen\w*|audible|noise\w*|by ear|silence)\b/;
 const branch=rod;
@@ -182,7 +182,10 @@ export function coinCount(s,text){
   if(/\b(?:make (?:it|that)|bring (?:it|that|(?:my|our|the) (?:total|tally)) (?:up )?to|altogether|in total|in all|all told|overall|(?:my|the|our) (?:total|tally))\b/.test(text))return null;
   // Equal shares need a known total, quantity and remainder. A literal
   // number near "each" is a share size, not authorization for that total.
-  if(/\b(?:each|per pocket|apiece)\b/.test(text))return null;
+  if(/\b(?:each|per pocket|apiece|(?:my|our) share)\b/.test(text))return null;
+  // A pronoun must not discard a selector from the previous sentence.
+  // Valid share declarations are already bound by directAllocation.
+  if(/\b(?:one|two|three|[123]|pair|couple|choose|select|pick out|opt for|settle on)\b[^?!]*?[.,;!?]\s+[^.?!;]*?\b(?:take|put|slip|pocket|stash|transfer|collect|claim|slide|move|tuck) (?:it|them|these|those|'?em)\b/.test(currentOrder(text)))return null;
   const clauses=currentOrder(text).split(/[.!;]\s+/);
   const transferAt=clauses.findIndex(c=>takeVerb.test(c)&&!/\b(?:for luck|already|earlier|previously|a while ago)\b/.test(c));
   if(transferAt>0&&clauses.slice(0,transferAt).every(c=>!/\b(?:leave|keep|except|without|never|not|only|just|unless|if|don't|no|none|still|save|but)\b/.test(c)&&!/\?/.test(c)))
@@ -459,6 +462,9 @@ export function meaningOptions(s,raw){
   if(tale)return [tale];
   const more=directAllocation(s,raw)||additionalCoins(s,raw);
   if(more)return itemOptions(s,entities,raw).filter(o=>o.count===more).map(o=>({...o,additional:true}));
+  if(introductoryGift(s,text))return socialOptions(s,entities,raw).filter(o=>o.id==='meet_mara').map(o=>({
+    ...o,id:'meet_and_request',introduction:true,askAfterMeeting:true,
+    label:'Introduce myself to the hunter first and then ask to borrow rope'}));
   const display=displayToWitness(s,normalize(raw));
   if(display)return socialOptions(s,entities,raw).filter(o=>display.includes(o.id));
   const recollection=recallPledge(s,raw);

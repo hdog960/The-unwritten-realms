@@ -1,4 +1,5 @@
 import {reservesFunds} from './action-contracts.js';
+import {introductoryGift} from './social-options.js';
 import {applyAction,loadGame} from './game.js';
 import {covered,viableMenu} from './meaning-constraints.js';
 import {observingArrival} from './meaning-perception.js';
@@ -30,7 +31,7 @@ export function mayInterpret(s,raw,direct){
   // Keep independent questions with their own sets of facts. The
   // single-answer path can still handle an informal combined stock check.
   if(direct.pendingQuestions?.length>1&&knownAnswers(s,text).some(o=>o.id==='fact_recap'))return false;
-  if(observingArrival(s,text)||watchFromCover(s,text)||directAllocation(s,raw)||additionalCoins(s,raw)||discoveryTransfer(s,raw)||explicitToll(s,raw))return true;
+  if(introductoryGift(s,text)||observingArrival(s,text)||watchFromCover(s,text)||directAllocation(s,raw)||additionalCoins(s,raw)||discoveryTransfer(s,raw)||explicitToll(s,raw))return true;
   if(priceQuestion(s,text)||recallPledge(s,raw)||localPledge(s,raw)||settleHere(s,raw)||knownAnswers(s,text).length)return true;
   if(asksStory(s,raw)||storyOption(s,raw)||addressedDialogue(s,text))return true;
   if(kind==='question'&&!(direct.pendingQuestions?.length>1)&&memoryMenu(s,text).length)return true;
@@ -41,6 +42,10 @@ export function mayInterpret(s,raw,direct){
   if(/^(?:say (?:i|we) |let's say |suppose |supposing |imagine )/.test(text)&&text.includes('?')&&speculative(text)&&!defer.test(text))return true;
   if(kind==='question'&&!direct.pendingQuestions?.length&&
      /^(?:which (?:way|path|direction|route)|where (?:would|does|do|will|could|can)|how (?:could|would|do|can) i get)\b/.test(text)&&!defer.test(text))return true;
+  if(kind==='question'&&text!==normalize(raw)&&!defer.test(normalize(raw))&&
+     /^(?:i|we)(?:'ll| will)? (?:take|grab|pick up|claim|collect|bring|retrieve) [^?]+$/.test(text)&&
+     !/\b(?:might|would|could|if|unless|never|later|pretend|told|said|say|then|not|without|don't|pay|ask)\b/.test(text)&&
+     meaningOptions(s,raw).some(o=>o.kind==='take'&&!o.count))return true;
   if(kind==='statement'&&text!==normalize(raw)&&!defer.test(normalize(raw))&&
     !/["“”`]|\b(?:told|said|say|tell|report|claim|warn|ask|suggest|imagine|might|maybe|if|would|could|later|next|not|don't|never|thought|unless|planning)\b/.test(text)&&
     /\b(?:pick up|grab|scoop|collect|pocket|bring|coming with|comes with|retrieve|lift)\b/.test(text)&&
@@ -89,7 +94,9 @@ const readings={read_bell:/\b(?:bell|chime)\b/,read_chart:/\b(?:chart|brass|plat
   read_throne:/\b(?:throne|seat|chair|armrest)\b/,read_map:/\b(?:map|drawing|paper|parchment)\b/,
   read_marks:/\b(?:marks?|wheel|sluice)\b/,read_wall:/\b(?:wall|inscription|stonework)\b/};
 function afterTravel(s,raw){
-  const text=normalize(raw);
+  const text=normalize(raw)
+    .replace(/\b(and then|and|then|next) (?:stop|pause|halt) (?:there |on arrival )?(?:and|to) (?=listen|smell|sniff|look|peek|study|read|inspect|examine|watch|check)/g,'$1 ')
+    .replace(/ (?:once|when|as soon as) (?:i|we) (?:arrive|get there|reach the other side)(?=[.!]?$)/,'');
   if(forbidden.test(text)||text.includes('?'))return null;
   for(const match of text.matchAll(arrival)){
     const first=text.slice(0,match.index).replace(/[.,;!]$/,'');

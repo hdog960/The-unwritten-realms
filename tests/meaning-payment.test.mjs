@@ -4,6 +4,7 @@ import {newGame,applyAction,loadGame} from '../game.js';
 import {BIBLE} from '../world-bible.js';
 import {explicitToll,tollProjection} from '../meaning-payment.js';
 import {resolveMeaning} from '../meaning-runtime.js';
+import {meaningTask,mayInterpret} from '../meaning-task.js';
 
 const bridge=loadGame(applyAction(newGame(),'Go to the bridge').state);
 const fee=BIBLE.rules.toll;
@@ -25,6 +26,55 @@ test('an explicit full handover alone buys passage without moving',()=>{
     'I’ll settle the crossing toll in full!'
   ])assert.deepEqual(explicitToll(bridge,raw),{cross:false},raw);
   assert.deepEqual(bridge,before);
+});
+
+test('informal cash payments bind to one toll and only the stated follow-up',()=>{
+  const s=returnFromValley('take two crowns'),before=structuredClone(s);
+  for(const [raw,cross] of [
+    ['I pony up the going rate. Once the guard has the toll, we’re off to the far bank.',true],
+    ['We shell out the full price. As soon as the keeper gets his three crowns, we are heading over the bridge.',true],
+    ['Fork over his fee. When he has received his money, I cross.',true],
+    ['Fork out the guard’s asking price and set off for the keep.',true],
+    ['Stump up the three for the ogre. After he receives the exact fee we are bound for the castle.',true],
+    ['I cough up the whole fare. Once he gets the full three coins, I wait on this side.',false],
+    ['Ante up the bridge fee out of my own purse.',false]
+  ]){
+    assert.deepEqual(explicitToll(s,raw),{cross},raw);
+    const id=cross?'pay_cross':'pay_here',task=meaningTask(s,raw);
+    assert.ok(task&&mayInterpret(s,raw,applyAction(s,raw)),raw);
+    assert.deepEqual(Object.keys(JSON.parse(task.messages.at(-1).content).choices),[id]);
+    const selection=task.decode({finishReason:'stop',text:JSON.stringify({acts:[id]})});
+    const result=resolveMeaning(s,raw,selection);
+    assert.equal(result?.state.gold,s.gold-fee,raw);
+    assert.equal(result.state.scene,cross?'fortress':'bridge');
+    assert.equal(result.state.flags.ogre,'paid');
+    assert.equal(result.state.flags.crownsTaken,s.flags.crownsTaken);
+    assert.equal(result.state.flags.bowlTaken,false);
+    assert.deepEqual(result.state.inventory,s.inventory);
+    assert.deepEqual(result.steps.map(step=>step.capability),cross?['pay','move']:['pay']);
+    assert.deepEqual(loadGame(result.state),result.state);
+    assert.equal(explicitToll(result.state,raw),null);
+  }
+  assert.deepEqual(s,before);
+});
+
+test('a future destination or a receipt is insufficient to authorize a conditional or conflicting payment',()=>{
+  for(const raw of [
+    'I could pony up the full price. I’m bound for the keep.',
+    'I refuse to fork over the toll. After he gets the fare, I cross.',
+    'Should I shell out the full fare? I’m heading for the keep.',
+    'I promise to cough up his asking price tomorrow. I am off to the far bank.',
+    'I offer to stump up the toll. As soon as the keeper has the fee, I cross.',
+    'I fork out two crowns for the ogre. We are bound for the keep.',
+    'I pony up the fee. Once he pockets two coins, we cross.',
+    'I shell out his fee. When Mara has the three coins, I’m heading for the castle.',
+    'I pay the toll. When he has three more crowns, I’m off to the keep.',
+    'I cough up the fee. After he has his three, pay him again.',
+    'I fork over the fee. Once he gets his three, I walk to camp.',
+    'He has his fee. I’m off to the keep.',
+    'I pony up the toll. Once he has it, I may go across.',
+    'I shell out the fare. If he gets his three, I’m off to the keep.'
+  ])assert.equal(explicitToll(bridge,raw),null,raw);
 });
 
 test('a checked purse balance frames a full count for the collector and a local pause',()=>{

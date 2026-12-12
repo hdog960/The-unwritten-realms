@@ -651,3 +651,66 @@ test('decorations never confer an undertaking on a plan, quote attribution or re
     'I say to the hunter, “I vow to light the lamp if the rain stops.”'
   ])assert.equal(localPledge(camp,raw),null,raw);
 });
+
+test('a pledge may follow an acknowledgement of help and identify the player as the agent of the result',()=>{
+  const prior=play(camp,'Ask Mara for rope');
+  for(const raw of [
+    'My hostess has supplied us generously. To thank her, we shall promise her to set the tower lamp alight.',
+    'Mara has set me up well. In thanks I’ll give my host my word that the beacon will shine through my own efforts.',
+    'The cook outfitted me. In return I promise to light the signal with my own hands.',
+    'You’ve seen to our needs. We swear to Mara that the signal will be lit by our own hands.'
+  ]){
+    const choices=JSON.parse(meaningTask(prior,raw).messages[1].content).choices;
+    assert.deepEqual(Object.keys(choices),['pledge_signal'],raw);
+    const result=resolveMeaning(prior,raw,['pledge_signal']);
+    assert.ok(result,raw);
+    assert.equal(result.steps.length,0);
+    const saved=loadGame(JSON.stringify(result.state));
+    assert.deepEqual(saved.flags,prior.flags);
+    assert.deepEqual(saved.inventory,prior.inventory);
+    assert.equal(saved.scene,prior.scene);
+    assert.equal(saved.memory.commitments.length,1);
+    const note=saved.memory.commitments[0];
+    assert.equal(note.text,raw);
+    assert.deepEqual(note.audience,['mara']);
+    assert.ok(pledged(saved,'signal'));
+    assert.ok(pledged(play(saved,'Return to forest','Go to tower','Light the lantern'),'signal','fulfilled'));
+  }
+  for(const raw of [
+    'If my hostess supplies me, I’ll promise her I’ll light the beacon.',
+    'She outfitted us well. In thanks the lamp will burn through our efforts.',
+    'My host has told me to promise I will send the signal.',
+    'She has equipped me. In return I told her I will kindle the beacon.',
+    'To repay her I’ll promise her the beacon will glow by his hand.',
+    'In return for more supplies I promise to light the signal.',
+    'She has equipped me. In return I swear to the guard the tower light will shine.'
+  ])assert.equal(localPledge(prior,raw),null,raw);
+});
+
+test('completed supply remarks and an indirect listener leave the actual reminder read-only',()=>{
+  const both=play(assigned,'Return to forest','Go to the road','Go to the bridge','I promise Gorren to pay the toll');
+  for(const raw of [
+    'The map is stowed. Anyway, what did we tell our hostess we would do?',
+    'With the gear all packed, what task did I undertake for my host?',
+    'Coil accounted for. Which duty did I agree to with my benefactor?',
+    'The chart and gear are in my pack. What did I tell the camp cook I’d do?'
+  ]){
+    assert.deepEqual(Object.keys(JSON.parse(meaningTask(both,raw).messages[1].content).choices),['recall_signal'],raw);
+    const result=resolveMeaning(both,raw,['recall_signal']);
+    assert.ok(result,raw);
+    assert.match(result.outcome,/promised Mara.*signal lantern.*still stands/);
+    assert.deepEqual(result.state.inventory,both.inventory);
+    assert.deepEqual(result.state.memory,both.memory);
+    assert.deepEqual(result.state.flags,both.flags);
+    assert.equal(result.steps.length,0);
+    assert.equal(resolveMeaning(both,raw,['recall_toll']),null);
+  }
+  for(const raw of [
+    'The rope is ready. What did my host tell me she would do?',
+    'Supplies all packed. What did I tell the mapmaker I’d bought?',
+    'Is the gear packed? What task did I agree to with my host?',
+    'Get my rope. What did I tell my hostess I would do?',
+    'Map put away. What did I promise the hunter and the guard?',
+    'The gear is ready. Did I promise the cook? Then go to the tower.'
+  ])assert.equal(recallPledge(both,raw),null,raw);
+});

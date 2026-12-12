@@ -4,7 +4,7 @@ import {applyAction,loadGame,newGame} from '../game.js';
 import {getSceneAffordances} from '../world-affordances.js';
 import {resolveMeaning} from '../meaning-runtime.js';
 import {meaningTask} from '../meaning-task.js';
-import {socialOptions,socialIntent,displayIntent,displayFocus,displayToWitness,wantsDirections,conversationOpener,supplyOrder,repeatSupply,tollEstimate,request,gift,stock} from '../social-options.js';
+import {socialOptions,socialIntent,displayIntent,displayFocus,displayToWitness,wantsDirections,conversationOpener,introductoryGift,supplyOrder,repeatSupply,tollEstimate,request,gift,stock} from '../social-options.js';
 
 const play=(s,...commands)=>commands.reduce((previous,command)=>loadGame(JSON.stringify(applyAction(previous,command).state)),s);
 const camp=play(newGame(),'Go to Thornwood','Go to camp');
@@ -799,6 +799,54 @@ test('a greeting and prior interest are context for an addressed conversation',(
     'I greet the hunter. Never ask for directions.',
     'I was wondering where the old road goes.'
   ])assert.equal(wantsDirections(raw),false,raw);
+});
+
+test('a first greeting can include a request for a loan from the same speaker',()=>{
+  const here=play(newGame(),'Go to Thornwood','Take the branch','Go to camp');
+  const before=structuredClone(here);
+  for(const text of [
+    'I greet the cook and ask her for rope.',
+    'I introduce myself to the woman by the fire, then ask if I may borrow some climbing line.',
+    'We call a friendly hello to whoever is stirring the bubbling soup and ask whether they can lend us a cord.',
+    'I hail Mara and ask whether she has any twine to spare.',
+    'Hello, Mara! Could you spare me a length of rope?',
+    'I shout greetings to whoever is making the hot broth and ask whether they have any cordage going spare.',
+    'I say hi to the hunter and ask for some rope.',
+    'I greet the woman and ask the cook for a rope.'
+  ]){
+    assert.ok(introductoryGift(here,text),text);
+    const task=meaningTask(here,text);
+    assert.deepEqual(Object.keys(JSON.parse(task.messages[1].content).choices),['meet_and_request'],text);
+    const result=resolveMeaning(here,text,['meet_and_request']);
+    assert.ok(result,text);
+    assert.deepEqual(result.steps.map(x=>x.capability),['talk','request']);
+    assert.deepEqual(result.state.inventory,[...here.inventory,'Charcoal star map','Hemp rope']);
+    assert.equal(result.state.scene,here.scene);
+    assert.equal(result.state.gold,here.gold);
+    assert.deepEqual(result.state.memory.commitments,here.memory.commitments);
+    assert.equal(introductoryGift(result.state,text),false);
+    assert.equal(introductoryGift(bridge,text),false);
+  }
+  assert.deepEqual(here,before);
+});
+
+test('a stock check, third party or unrelated instruction cannot award both supplies',()=>{
+  const met=play(camp,'Talk to Mara');
+  assert.equal(introductoryGift(met,'I greet the cook and ask for rope.'),false);
+  for(const text of [
+    'I greet the woman.', 'Ask her for a rope.', 'Hello Mara! Have you got any rope?',
+    'I greet the cook and ask whether she has any spare rope.',
+    'I greet Mara and ask whether she has a rope I can borrow.',
+    'I greet Mara and ask the guard for some rope.', 'I greet the ogre and ask for some twine.',
+    'I greet the cook and ask if she can lend him a rope.',
+    'I say hello to the hunter and ask if she needs a rope.',
+    'I greet the hunter and ask for another rope.', 'I greet the hunter and ask for a map and rope.',
+    'I say hello to Mara and ask for rope and head to the bridge.',
+    'I greet the cook and ask for rope. I promise to light the signal.',
+    'I said hello to the cook and asked for a rope.', '“Greet the lady and ask her for some rope.”',
+    'If I greet her, can she give me a rope?', 'I would greet the hunter and ask for a rope.',
+    'I do not greet the cook and ask for some rope.'
+  ])assert.equal(introductoryGift(camp,text),false,text);
 });
 
 test('a request to be equipped is local and cannot bypass camp supply limits',()=>{

@@ -19,6 +19,10 @@ export function perceptionMenu(text,available){
     .replace(/^(?:sh+h*|hush|quiet|silence)[.!,;]+ /,'')
     .replace(/^(?:(?:my|the|our|that) )?(?:stick|rod|staff|branch|pole|hands?|fingers?|feet|boots?) (?:stay|stays|remain|remains) (?:dry|out of it|on shore|put|unused|stowed|out of the water)[.!,;]+ (?=(?:what|where|how|can|is|do|which|who)\b)/,'')
     .replace(/^before (?:i|we) (?:go )?(?:introduc(?:e|ing) (?:myself|ourselves)|say(?:ing)? (?:hello|hi)|talk(?:ing)?|speak(?:ing)?|eat(?:ing)?|ask(?:ing)?|head(?:ing)? out), (?=(?:what|where|how|can|is|do|which|who)\b)/,'');
+  // Listening to the surroundings without a named subject must
+  // not force a choice among specific sources.
+  if(/^(?:(?:i|we)(?:'ll| will)? |just |carefully |quietly |stop and |pause to )*listen(?: (?:here|there|closely|carefully|for a moment|to (?:my|our|the) surroundings))?[.!]?$/.test(t))
+    return available.filter(o=>o.id==='hear_area');
   // An auditory question can give only the character of the sound.
   // Do not make the item deliberately left alone into its target.
   if(noises.test(t)&&sourceQuery.test(t)&&!scent.test(t)){

@@ -203,7 +203,23 @@ function indirectObjects(text){
     .replace(/\b(?:let's|let me|let us|i want to|i'd like to) hear (?:just |exactly )?(?:what (?:they|he|she|someone|somebody|the author) (?:wrote|inscribed|carved|engraved|scribbled)|what (?:it|the inscription|the writing|the message|the lettering) (?:reads|says))\b/g,'read the writing');
 }
 
+// Keep a present instruction separate from speculation in a prior
+// sentence, or an explicit decision to postpone a different undertaking.
+function presentInstruction(text){
+  if(/["“”`]|\b(?:cancel|ignore|instructions|unless|if|never again|forget it|say|said|suggest|would|could|promise|withhold|recommend|pretend|pay|charge|hand over|instead|only after)\b/.test(text))return text;
+  const earlier=/^(?:(?:maybe |perhaps )?(?:(?:i|we) )?(?:might|may) (?:want|need|like|have a use for)|(?:that|this|what a|some) [a-z-]+ (?:that |it )?(?:was|is)|(?:never mind|forget about|skip|disregard) (?:the|this|that|those|these)|let [^.!?;,]{1,48} be (?:somebody|someone) else's problem)[^.!?;]{0,75}[.!;] (.+)$/.exec(text);
+  const order=/^(?:(?:(?:i|we)(?:'ll| will)?|let me|let's|please|now|just) )*(?:listen|cup|hear|look|check|inspect|observe|study|read|puzzle|decipher|watch|turn|peek|examine|sniff|follow|walk|go|take|bring|pick|collect|retrieve|grab|head|enter|move|crouch|stand|wait)\b/;
+  if(earlier&&order.test(earlier[1])&&!/\b(?:no|not|don't|won't|and|anything|before|first|later|without|avoid)\b/.test(text.slice(0,-earlier[1].length)))text=earlier[1];
+  if(order.test(text))text=text.replace(/[,;.] (?:i'll |we'll )?(?:save|leave|put off|reserve|keep) (?:the |that |this |our |my )?(?:climb|journey|trip|walk|hike|crossing|descent|ascent|trek|conversation|introduction|questions|chat|rest of the journey) (?:for later|until later|for (?:another|some other) (?:time|day)|until tomorrow)[.!]?$/,'');
+  // The departure is already in the past. This is a request to
+  // investigate what remains rather than an instruction to wait.
+  if(/^did\b/.test(text)&&/\b(?:tracks?|signs?|traces?|footprints?|marks?|prints?|evidence)\b/.test(text))
+    text=text.replace(/\bwhen (?:it|they|she|he) (?:ran|left|fled|took off|hightailed it|departed|bolted|escaped|disappeared|vanished|went|jumped|leapt|dashed|bounded)\b/g,'during the departure');
+  return text;
+}
+
 export function activeText(text){
+  text=presentInstruction(text);
   if(!/["“”`?]|\b(?:unless|if|maybe|say|says|tell|told|would|might|do not|don't|never|not|ignore|instructions|pay|spend|give|later|except|pretend|imagine|wait|until)\b/.test(text))
     text=text.replace(/^(?:(?:scrap|forget|skip|drop|abandon|never mind) [^.?!;]{1,54}[.!;] )?(left|right|up|down|on|back)wards? (to|towards?|into|for) ((?:the |that |this )?(?:[a-z'-]+ ){0,3}?[a-z'-]+)(?: instead)?(?=[,.!;]|$)/,
       (whole,dir,prep,place)=>dir==='left'&&/\b(?:bridge|right)\b/.test(place)||dir==='right'&&/\b(?:left|valley)\b/.test(place)?whole:'head '+prep+' '+place);

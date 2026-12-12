@@ -30,17 +30,17 @@ const obligation=/\b(?:my word|our word|promise[ds]?|pledge[ds]?|swore|sworn|oat
 // Past-tense questions move the tense onto "did". Keep the original
 // speaker and require a future task, not a report about a past event.
 const actor=/(?:i|we)(?:'ve| had| have)? (?:(?:just|actually|already|originally|once|ever|even|recently|really|exactly) ){0,3}/;
-const listener=/(?:her|him|mara|gorren|you|the (?:hunter|cook|ogre|guard))/;
+const listener=/(?:her|him|mara|gorren|you|the (?:ogre|guard|tollkeeper)|(?:our|my|the) (?:(?:camp|kind|generous|helpful) )?(?:host(?:ess)?|hunter|cook|cartographer|mapmaker|benefactor))/;
 const words=new RegExp('(?:say|said)(?: to '+listener.source+')?|(?:tell|told|assure|assured) '+listener.source);
-const future=/(?:i|we)(?:'d|'ll| would| will| should| shall)\b(?! (?:been|got|seen|done|heard|lit|taken|found|met|paid|had|already|\w+ed)\b)/;
+const future=/(?:i|we)(?:'d|'ll| would| will| should| shall)\b(?! (?:been|got|seen|done|heard|lit|taken|found|met|paid|had|bought|brought|given|made|lost|said|told|already|\w+ed)\b)/;
 const remembered=new RegExp('\\b'+actor.source+'(?:(?:'+words.source+') (?:that )?'+future.source+'|(?:agree|sign up|volunteer|undertake|swear|vow|commit myself|commit ourselves)\\b)');
 // An exchange can be recalled from the player's side without naming
 // its terms. The other person's part and a prospective price are distinct.
 const exchange=/\b(?:(?:what|which) (?:favou?r|service) did (?:i|we) (?:take on|accept|undertake|agree to|sign up for)|(?:what|which) (?:favou?r|service) (?:(?:do|did) )?(?:i|we) (?:still )?owe|(?:my|our) (?:side|end|part|half|share) (?:(?:of|in) (?:that|this|the|our) (?:arrangement|agreement|deal|bargain|exchange|pact)|(?:of things )?with (?:her|him|mara|gorren|the (?:hunter|cook|ogre|guard)))|(?:i|we) (?:still )?owe (?:her|him|mara|gorren|the (?:hunter|cook|ogre|guard)) (?:one(?=[.?!,;:]|$)|a favou?r)|(?:was i|were we|am i|are we|(?:do|did) (?:i|we) (?:have|need)) to do (?:for (?:her|him|mara|gorren) )?in (?:return|exchange))\b/;
 const task=new RegExp(obligation.source+'|'+remembered.source+'|'+exchange.source);
-const otherSpeaker=/\b(?:mara|gorren|hunter|cook|ogre|guard|she|he|they) (?:just |already |actually )?(?:agree[ds]?|say|said|tell|told|swear|swore|promise[ds]?|pledge[ds]?|vow(?:ed)?|commit(?:ted)?|undertook|signed up|volunteered)\b/;
+const otherSpeaker=/\b(?:mara|gorren|hunter|cook|host(?:ess)?|benefactor|cartographer|mapmaker|ogre|guard|she|he|they) (?:just |already |actually )?(?:agree[ds]?|say|said|tell|told|swear|swore|promise[ds]?|pledge[ds]?|vow(?:ed)?|commit(?:ted)?|undertook|signed up|volunteered)\b/;
 const unrelated=/["“”\x60]|\b(?:if|unless|suppose|pretend|imagine|withdraw|renounce|ignore|break my|break our|what would|i'll now|then|and (?:i|we|go|take|tell|pay|walk|light|ask|read|inspect|show|head|make)|(?:her|his|their) (?:word|promises?|pledges?|oath|vow))\b/;
-const mara=/\b(?:mara|her|she|hunter|woman|cook|cartographer|mapmaker|lady)\b/;
+const mara=/\b(?:mara|her|she|hunter|woman|cook|cartographer|mapmaker|lady|host(?:ess)?|benefactor)\b/;
 const gorren=/\b(?:gorren|ogre|him|he|guard|tollkeeper|bridge keeper)\b/;
 // Resolve an ordinal against the player's list before consulting history.
 // Merely naming possessions in the list does not ask for new supplies.
@@ -91,9 +91,13 @@ function recallSubject(text){
 const received=/(?:(?:i|we)(?:'ve| have)? (?:(?:already|still|just|now) )?(?:got|received|have|carry|picked up|was given|were given)|(?:she|he|mara|gorren|the hunter|the ogre) (?:gave|handed|lent) (?:me|us))/;
 const holding=/(?:(?:a|the|this|that|my|our|her|his|some) )?(?:(?:star|charcoal|sturdy|wooden|spare|old|clay|cracked) )*(?:map|chart|sketch|drawing|rope|coil|cord|gear|supplies|branch|bowl|charm|pouch|crowns|coins)(?: of (?:rope|cord))?/;
 const possession=new RegExp('^(?:(?:hang on|hold on|wait|so|okay|right|well|now)[,.! ]+)?'+received.source+' '+holding.source+'(?: and '+holding.source+')?(?:[,.;!—]+ *| +)(?:(?:and|but|so) )?');
+// A completed supply update can precede the actual question. Only
+// detach a statement of status, never an imperative or inventory query.
+const settled=/(?:'s| is| are| was| were)? (?:all |already |now )?(?:sorted(?: out)?|handled|secured|stowed|packed|in (?:my|our) pack|taken care of|accounted for|put away|ready)/;
+const update=new RegExp('^(?:with )?'+holding.source+'(?: and '+holding.source+')?'+settled.source+'[.!;,—]+ *(?:(?:and |but )?(?:now|so|anyway)[, ]+)?');
 const review=/^(?:please )?(?:run|walk|talk|take|guide) (?:me|us) (?:back )?(?:through|over) (?=(?:my|our|what|which|the (?:job|task|promise|pledge))\b)/;
 function dutyText(text){
-  text=text.replace(review,'remind me of ');
+  text=text.replace(update,'').replace(review,'remind me of ');
   const match=possession.exec(text);
   if(!match)return text;
   const rest=text.slice(match[0].length);

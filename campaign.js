@@ -102,7 +102,12 @@ const emphasis=/^(?:(?:i|we) (?:really |truly )?mean (?:it|that|every word(?: of
 // may be detached, never a claim about what someone said or did next.
 const benefactor=/(?:she|mara|the cook|the hunter|you)/;
 const kindness=/(?:(?:did|done) (?:me|us) a (?:good turn|(?:real |big |great )?favou?r)|helped (?:me|us)(?: out)?|been (?:very |so |really )?(?:kind|generous|helpful)(?: to (?:me|us))?)/;
-const gratitude=new RegExp('^(?:'+benefactor.source+"(?:'s|'ve| has| have)? "+kindness.source+'|(?:i|we) owe (?:you|her|mara|the hunter) (?:one|a favou?r)|in (?:return|thanks)(?: for (?:her|your) (?:help|kindness))?)[.,!;:—]+ *(?:(?:and )?so |and )?');
+// An acknowledgement describes the player's reason for speaking. It
+// must be past or completed, with no request, condition or future trade.
+const provision=/(?:(?:equipped|supplied|provisioned|outfitted|helped|prepared) (?:me|us)|(?:set|fixed|kitted|fitted|decked) (?:me|us) (?:up|out)|seen to (?:my|our) needs)(?: (?:very |really |quite )?(?:well|nicely|generously|properly))?/;
+const gratitude=new RegExp('^(?:'+benefactor.source+"(?:'s|'ve| has| have)? (?:"+kindness.source+'|'+provision.source+')|(?:i|we) owe (?:you|her|mara|the hunter) (?:one|a favou?r))[.,!;:—]+ *(?:(?:and )?so |and )?');
+const reciprocity=/^(?:in (?:return|thanks)|to (?:repay|thank) (?:her|you|mara))(?: for (?:her|your|the) (?:help|kindness|generosity|hospitality))?[,.:;— ]+(?=(?:i|we|you|my|our|mara)\b)/;
+const campHost=/\b(?:the|my|our) (?:(?:camp|kind|generous|helpful) )?(?:host(?:ess)?|benefactor|cook|hunter|mapmaker|cartographer)\b/g;
 const greeting=/^(?:(?:thanks|thank you)(?: (?:mara|for (?:that|this|everything|your help|the (?:map|rope))))?|you(?:'ve| have) been (?:so |very )?(?:helpful|kind|generous)|i appreciate (?:it|your help))[.,!]+ +/;
 // A vocative or a present-tense speech instruction may introduce direct
 // words. A speaker attribution ("Mara:"), a past report and an embedded
@@ -145,7 +150,8 @@ function declarationParts(text){
 }
 function playerAssurance(raw,quoted){
   let words=raw.toLowerCase().replace(/[’‘]/g,"'").trim().replace(/\s+/g,' ')
-    .replace(greeting,'').replace(gratitude,'')
+    .replace(campHost,'the hunter')
+    .replace(greeting,'').replace(gratitude,'').replace(reciprocity,'')
     .replace(/\b(starwatch|tower)'s (?=(?:beacon|light|lamp|lantern|signal)\b)/g,'$1 ')
     .replace(/\b(i|we|you|she|mara|hunter|cook|tower|starwatch|lantern|beacon|signal|light|lamp)'ll\b/g,'$1 will')
     .replace(/\byou've\b/g,'you have').replace(/\bthat's\b/g,'that is')
@@ -173,6 +179,9 @@ const ensureVerb=new RegExp('(?:see(?: to it)?(?: '+personal.source+')? that|(?:
 const responsibility=/(?:seeing (?:to it )?that|(?:ensuring|making (?:sure|certain))(?: that)?)/;
 const ensuring=new RegExp('^(?:'+ensureVerb.source+'|'+ownership.source+responsibility.source+') (.+)$');
 const personalStart=new RegExp('^'+personal.source+' ');
+// A first-person attribution at the end can modify a future result
+// rather than a first-person verb. Do not strip another person's agency.
+const ownAgency=/,? (?:by (?:my|our) (?:own )?hands?|with (?:my|our) (?:own )?(?:two )?hands|through (?:my|our) (?:own )?efforts)$/;
 const personalEnd=new RegExp(' '+personal.source+'$');
 export function signalAssurance(raw){
   if(typeof raw!=='string'||raw.length>MAX_REQUEST)return false;
@@ -182,7 +191,7 @@ export function signalAssurance(raw){
   if(!parts.explicit&&!vow.test(text)&&!assent.test(text)&&!ending.test(text)&&!accountable.test(text))return false;
   const core=text.replace(assent,'');
   const declaration=core.replace(vow,'').replace(assent,'').replace(ending,'')
-    .replace(deadline,'');
+    .replace(deadline,'').replace(ownAgency,'');
   if(signalResult(declaration,false))return true;
   if(accountable.test(declaration)){
     const duty=ensuring.exec(declaration.replace(/^(?:i|we) /,''));
