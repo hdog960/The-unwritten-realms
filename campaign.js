@@ -16,28 +16,48 @@ function lighting(words){
 // The station can stand for the light it sends. In a future declaration
 // the subject must be the station or its lamp, never an unrelated light.
 const station=/(?:the )?(?:tower|starwatch(?: tower)?)/;
-const source=/(?:the |that )?(?:(?:starwatch|tower|signal) )*(?:lamp|lantern|signal|beacon)(?: (?:at|on|in|above) (?:the )?(?:tower|starwatch(?: tower)?))?/;
+const source=/(?:the |that )?(?:(?:starwatch |tower |signal )+light|(?:(?:starwatch|tower|signal) )*(?:lamp|lantern|signal|beacon)|light(?= (?:at|on|in|above) ))(?: (?:at|on|in|above) (?:the )?(?:tower|starwatch(?: tower)?))?/;
 const emitter=new RegExp('^(?:'+source.source+'|'+station.source+') (.+)$');
 const lightEffect=/^(?:shine|glow|flash|gleam|light up|be (?:lit|lighted|ignited|alight|shining)|send (?:its|the|a) signal)$/;
 function signalResult(words,expected){
   const result=emitter.exec(words);
   if(!result)return false;
   const verb=result[1];
-  if(/^(?:will|shall) /.test(verb))return lightEffect.test(verb.replace(/^(?:will|shall) /,''));
+  if(/^(?:will|shall) /.test(verb)){
+    const effect=verb.replace(/^(?:will|shall) /,'');
+    return lightEffect.test(effect)||source.test(words)&&/^(?:burn|blaze|be (?:burning|blazing|glowing|ablaze))$/.test(effect);
+  }
   if(!expected)return false;
   if(source.test(words)&&/^(?:burns|blazes)$/.test(verb))return true;
   return /^(?:(?:is|gets) (?:lit|lighted|ignited)|shines|glows|gleams|flashes|lights up|(?:sends|gives|flashes) (?:its|the|a) signal)$/.test(verb);
 }
-export function signalAssurance(raw){
-  if(typeof raw!=='string'||raw.length>MAX_REQUEST)return false;
-  const text=raw.toLowerCase().replace(/[’‘]/g,"'").trim().replace(/\s+/g,' ')
-    .replace(/\b(i|we|tower|starwatch|lantern|beacon|lamp)'ll\b/g,'$1 will')
+// A present instruction to address the hunter can contain an assurance
+// in indirect speech. Normalize the listener only inside that construction.
+// Past testimony and an unadorned prediction are not promises.
+const witness=/(?:mara|her|the hunter|the cook)/;
+const address=new RegExp('^(?:(?:i|we) )?(?:(?:tell|assure|say to) '+witness.source+'|let '+witness.source+' know)(?: that)?[,: ]+');
+const deadline=/ (?:before (?:i'm|i am|we're|we are) (?:done|through|finished)|by the time (?:i|we) finish|for (?:you|her)|later|afterwards)$/;
+function playerAssurance(raw){
+  let words=raw.toLowerCase().replace(/[’‘]/g,"'").trim().replace(/\s+/g,' ')
+    .replace(/\b(i|we|tower|starwatch|lantern|beacon|signal|light|lamp)'ll\b/g,'$1 will')
     .replace(/\byou've\b/g,'you have').replace(/\bthat's\b/g,'that is')
+    .replace(/\b(my|our) (?:solemn |sworn |sacred |personal )?word(?: of honou?r)?\b/g,'$1 word')
     .replace(/^(?:mara|the hunter|hunter|the cook)[,.! :]+/,'')
     .replace(/[.!]+$/,'');
+  if(address.test(words)){
+    words=words.replace(address,'')
+      .replace(/^(?:she|mara|the hunter) (?:has(?: got)?|holds) /,'you have ')
+      .replace(/^(?:she|mara)'s got /,'you have ')
+      .replace(/^(?:she|mara|the hunter) can /,'you can ');
+  }
+  return words;
+}
+export function signalAssurance(raw){
+  if(typeof raw!=='string'||raw.length>MAX_REQUEST)return false;
+  const text=playerAssurance(raw);
   if(!vow.test(text)&&!assent.test(text)&&!ending.test(text))return false;
   const declaration=text.replace(vow,'').replace(assent,'').replace(ending,'')
-    .replace(/ (?:for (?:you|her)|later|afterwards)$/,'');
+    .replace(deadline,'');
   if(signalResult(declaration,false))return true;
   if(!future.test(declaration)&&!(vow.test(text)&&/^to /.test(declaration)))return false;
   const act=declaration.replace(future,'').replace(/^to /,'');

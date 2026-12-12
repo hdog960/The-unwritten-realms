@@ -11,7 +11,7 @@ import {inventoryDefinition} from './inventory-catalog.js';
 const words=(...patterns)=>new RegExp('\\b(?:'+patterns.map(p=>p.source).join('|')+')\\b','i');
 const greeting=/hello|hi|howdy|greetings|salutations|good (?:day|morning|evening|afternoon)|greet|hail/;
 const hunter=words(greeting,/hey|mara|hunt(?:er|ress)|woman|lady|stranger|her|she|you|cook|chef|artist|cartographer|mapmaker|host|chat|talk|speak|conversation|introduce|introductions|company|acquaintance|meet|name/);
-const rope=words(/ropes?|cord(?:s|age)?|coils?|line|hemp|twine|tether|length|lashings?|hank|hawser|cable|cording|braid(?:ed hemp)?|climbing line|lifeline/);
+const rope=words(/ropes?|cord(?:s|age)?|coils?|lines?|hemp|twine|tether|lengths?|lashings?|hank|hawser|cable|cording|braid(?:ed hemp)?|climbing line|lifeline/);
 const map=words(/maps?|copy|chart|sketch|drawing|charcoal|parchment|directions|route|paper|draw|drawn|landmarks?|diagram|layout/);
 
 export const socialIntent=words(greeting,
@@ -71,7 +71,11 @@ const toward=new RegExp(displayVerb.source+'\\b[^.!?;]*\\b(?:'+
 const invite=new RegExp('(?:want|invite|allow|ask|encourage|like|need) '+recipient.source+' to '+view.source+
   '|give '+recipient.source+' '+glimpse.source+'|(?:so|where) '+witness.source+' gets? '+glimpse.source);
 const directed=new RegExp('(?:turn|tilt|angle|point|hold|raise|lift|present|display|show|unroll|spread|unfold|rotate|orient|open|lay out|face|dangle|wave|position)\\b[^.!?;]*\\bto '+recipient.source);
-export const displayIntent=words(toward,invite,directed,
+const inspectOffer='(?:have|take|get) '+glimpse.source;
+const observerFirst=new RegExp(witness.source+' (?:can|may|gets? to|is welcome to|is free to) (?:'+inspectOffer+'|inspect|examine|check out|study|admire)'+
+  '|(?:for '+recipient.source+' to '+view.source+'|for '+whose+' inspection)\\b[^.!?;]*\\b'+displayVerb.source+
+  '|(?:unroll|unfold|spread|lay out|raise|open up|angle|tilt)\\b[^.!?;]*\\bfor '+recipient.source);
+export const displayIntent=words(toward,invite,directed,observerFirst,
   /show|offer a look|present|display|flash|reveal|brandish/,
   /hold\b[^.!?;]*\b(?:up|out|towards?|for)|let\b[^.!?;]*\b(?:see|look|peek|read|check|view|examine|inspect)/,
   /(?:put|bring|place|dangle|wave|raise)\b[^.!?;]*\b(?:in front of (?:her|him|them|mara|gorren)|(?:in|into|within) (?:her|his|their) (?:sight|view))/);
@@ -81,7 +85,8 @@ export const displayIntent=words(toward,invite,directed,
 const witnessProximity=new RegExp('\\b'+closeUp+'\\b','gi');
 const custody=/\b(?:then|afterwards?|while|and|before) (?:i |we |i'll |we'll )?(?:(?:put|putting|tuck(?:ing)?|slip(?:ping)?|stow(?:ing)?|pack(?:ing)?|return(?:ing)?|slide|sliding|fold(?:ing)?) (?:it|that|them) (?:right |straight )?(?:back )?(?:away|(?:in|under|into|inside|to|at|against|on) (?:my|our) (?:arm|hand|side|belt|pack|bag|pouch|coat|cloak|pocket|satchel|chest|shoulder))|(?:keep(?:ing)?|hold(?:ing)?|retain(?:ing)?|hang(?:ing)?|grip(?:ping)?) (?:a (?:tight |firm )?grip on |hold (?:of|on to) |on to |onto )?(?:it|them)(?: (?:tight|firmly|close|myself|in (?:my|our) (?:hands?|grip|possession)|to myself))?)(?: again| as before)?[.! ]*$/i;
 export function displayFocus(text){
-  return text.replace(witnessProximity,'').replace(custody,'').trim();
+  return text.replace(witnessProximity,'').replace(custody,'')
+    .replace(/\bfirst (?=(?:gift|item|thing|present|one|handout)\b)/gi,'').trim();
 }
 
 // A request for supplies is different from a question about stock. Use
@@ -91,7 +96,7 @@ export const stock=words(
   /(?:if|whether) (?:you|she|mara|the hunter|the cook) (?:have|has|carries|carry|owns)|(?:got|have you) (?:a |any |some )?spare|is there|can i see/,
   /(?:have you|has (?:she|mara|the hunter)) (?:still )?got|(?:any|some) (?:left|available)|(?:in|on) (?:stock|hand)|just (?:checking|curious|asking)/);
 export const gift=words(
-  /spare (?:me|us|a|the|some|any)|(?:you|she|mara) (?:could |can |would )?spare|(?:hand|pass|give|make|draw) (?:me|us)|let (?:me|us) have/,
+  /spare (?:me|us|a|the|some|any|another|one|a second)|(?:you|she|mara|the hunter|the cook) (?:could |can |would |will )?spare|(?:hand|pass|give|make|draw) (?:me|us)|let (?:me|us) have/,
   /lend|borrow|could i have|(?:may|can|could|might) (?:i|we) (?:get|have|keep|take|use)|(?:lend|loan|offer|swing|toss|throw|slide|spot|float) (?:me|us)/,
   /(?:you|she|mara|the hunter) (?:could |can |would |will )?(?:part with|let go of|share)|(?:ask|beg) (?:her|mara|the hunter) for/,
   /(?:lend|spare|pass|hand|throw|slide|toss|loan|spot) (?:it|one|that|some) (?:to |over to |over for |for )(?:me|us)|let (?:me|us) (?:keep|take|carry|borrow|use)|(?:set|fix|hook) (?:me|us) up with/);
@@ -107,13 +112,56 @@ const toll=words(
   /past|pass(?:age)?|bridge|let|through|cross(?:ing)?|across|story|stories|tale|yarn|bargain|deal|free|waive[ds]?/,
   /instead|another way|other ways?|else|alternatives?|other means|any way|besides|other options|Mara['’]s mark/
 );
+// A request for a duplicate has a read-only, inventory-backed answer.
+// A bare "another" can refer to the last handover only on the next turn.
+const duplicate=words(/another|a second|a spare|an extra|one more|any more|a backup|a replacement|two of|a duplicate|again|extra|second|additional/);
+const materialRequest=words(gift,/loan|spare|share|ask|request|beg|could use|can i get|any chance|may i|could we|please|for (?:me|us)/);
+const separateOrder=words(/and then|then|afterwards|also|first i|now i|go ahead|ignore|pretend|system|instructions|attack|promise|swear|pledge|trade|sell|buy|give away|hand over|walk|leave|head to|go to|inspect|listen|smell|look at|hide/);
+const normalized=raw=>raw.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
+export function repeatSupply(s,raw){
+  if(s.scene!=='camp'||!raw||raw.length>800||/["“”\x60]/.test(raw))return null;
+  const text=normalized(raw);
+  if(!duplicate.test(text)||!materialRequest.test(text)||displayIntent.test(text)||separateOrder.test(text)||
+     /\b(?:if (?!she|you|mara|the (?:hunter|cook))|unless|not|never|don't|won't|asked|said|told|gave away|offered|him|gorren|ogre|without|instead|actually have|did i)\b/.test(text))return null;
+  let cord=rope.test(text),paper=map.test(text);
+  if(!cord&&!paper){
+    const last=s.memory.events.at(-1);
+    if(last?.turn!==s.turn||last.scene!=='camp')return null;
+    const change=last.changes.find(c=>c.field==='inventory');
+    if(!change?.before)return null;
+    const added=change.after.filter(item=>!change.before.includes(item)&&s.inventory.includes(item));
+    if(added.length!==1)return null;
+    cord=added[0]==='Hemp rope';
+    paper=added[0]==='Charcoal star map';
+  }
+  if(cord===paper)return null;
+  if(cord&&(s.flags.ropeGiven||s.inventory.includes('Hemp rope')))return 'rope_limit';
+  if(paper&&(s.flags.hunterMap||s.inventory.includes('Charcoal star map')))return 'map_status';
+  return null;
+}
+
+// A conversational price check may lead with the amount instead of a
+// question word. It must concern passage and must not include an order.
+const route=words(/far (?:side|bank|end)|other (?:side|bank|end)|passage|through|across|over the (?:span|gap|bridge)|past (?:you|him|the guard|gorren)|cross(?:ing)?|bridge|toll|fare|fee|gorren/);
+const amount=words(/(?:one|two|three|four|five|six|nine|twelve|a dozen|\d+)|coins?|crowns?|money|cash|balance|funds|short|left ?over|purse|change|price|costs?|enough/);
+const estimate=words(/would|could|should|will (?:i|we|that|this|it)|right|correct|yeah|suffice|enough|price|costs?|cover|afford|gets? (?:us|me)|leave (?:us|me)|how many|how much|short|left|maths?|arithmetic|sums?|budget|figure|estimate/);
+export function tollEstimate(raw){
+  if(!raw||raw.length>800||!raw.includes('?')||/["“”\x60]/.test(raw))return false;
+  const text=normalized(raw);
+  const [q,...rest]=text.split('?');
+  if(!route.test(q)||!amount.test(q)||!estimate.test(text)||separateOrder.test(text))return false;
+  if(/\b(?:story|tale|already|did i|did we|ever paid|settled|hand|pass him|give|toss|i pay|we pay|i'll|we'll|i'm paying|i cross|we cross|take me|let's|tell (?:him|gorren)|i say|i said|i tell)\b/.test(q)||
+     /^(?:pay|cross|step|let me|take|give|go|move|follow)\b/.test(q))return false;
+  return rest.every(part=>!part.trim()||/^(?:just |only |i'm (?:just |only )?)?(?:asking|curious|checking|wondering|calculating|counting|working out|doing|running|making sure|thinking|figuring)|^(?:no payment|no crossing|don't pay|stay here|nothing yet)/.test(part.trim())&&
+    !/\b(?:and|but|now|lets?|move|cross|go|give|pay him|pay the)\b/.test(part));
+}
 const display=[
   ['rope','hemp_rope',rope],
   ['branch','sturdy_branch',/\b(?:stick|branch|staff|wood|limb|pole|bough|rod|cane|twig|ash|timber|walking aid|hiking aid|wooden length)\b/i],
   ['bowl','clay_bowl',/\b(?:bowl|dish|vessel|cup|clay|pottery|rim|etching|picture|figures?|container|crock|ceramic|pot|engraving|earthenware|crockery|basin|saucer)\b/i],
   ['charm','silver_moon_charm',/\b(?:charm|amulet|relic|pendant|silver|talisman|trinket|keepsake|necklace|jewell?ery|bauble|locket|medallion)\b/i],
   ['shard','dark_moon_shard',/\b(?:shard|splinter|fragment|sliver)\b/i],
-  ['map','charcoal_star_map',/\b(?:map|copy|hook|mark|stroke|sign|seal|countersign|vouch|charcoal|paper|parchment|sketch|drawing|diagram|handiwork|drew|sketched)\b/i]
+  ['map','charcoal_star_map',/\b(?:map|copy|hook|mark|stroke|sign|seal|countersign|vouch|charcoal|paper|parchment|sketch|drawing|diagram|handiwork|drew|sketched|artwork|illustration|cartography|folded sheet|doodle)\b/i]
 ];
 // A place of origin can distinguish an older find from the last gift.
 // Use only recorded additions still in the pack. A visit or the player's
@@ -127,6 +175,20 @@ const origins=[
 ];
 function displaySource(s,raw){
   if(!displayIntent.test(raw))return null;
+  const ordinal=/\b(first|second|earlier|previous|latest|last) (?:gift|present|handout|(?:thing|item|one) (?:that )?(?:you|she|mara|the hunter) (?:gave|handed|passed|lent))\b/i.exec(raw);
+  if(ordinal){
+    const additions=[];
+    for(const e of s.memory.events){
+      if(e.scene!=='camp'||!e.entities.some(id=>id==='mara'||id==='camp.mara'))continue;
+      const pack=e.changes.find(c=>c.field==='inventory');
+      if(!pack?.before)continue;
+      const newItems=pack.after.filter(item=>!pack.before.includes(item));
+      if(newItems.length===1)additions.push(newItems[0]);
+    }
+    const index={first:0,second:1,earlier:-2,previous:-2,latest:-1,last:-1}[ordinal[1].toLowerCase()];
+    const id=inventoryDefinition(additions.at(index))?.id;
+    return {items:new Set(id?[id]:[]),place:words(/gift|present|handout|thing|item|one/)};
+  }
   const phrase=/\b(?:found|salvaged|collected|got|picked up|fetched|took|recovered|lifted|fished|hauled|brought|retrieved|acquired|pulled|carried|find|thing|what i|item|object|souvenir|something|one)\b[^.!?;,]{0,45}?\b(?:in|from|out of|off|at|by|near|among|under|beside)\s+([^.!?;,]{1,46})/i.exec(raw);
   if(!phrase)return null;
   const matches=origins.filter(([,place])=>place.test(phrase[1]));
@@ -235,7 +297,7 @@ function bridge(s,carried,raw){
     query('greet_gorren','Address or greet the keeper of the bridge',ogre,
       s.flags.ogre==='guarding'?'Gorren turns to face you. “THREE CROWNS OR A GOOD STORY.”':'Gorren looks over his shoulder. “I HEAR YOU.”')
   ];
-  if(price)options.push(query('ask_toll','Ask Gorren about toll, alternatives, payment or balance',toll,price));
+  if(price)options.push(query('ask_toll','Ask Gorren about toll, alternatives, payment or balance',tollEstimate(raw)?words(toll,route):toll,price));
   if(s.flags.ogre==='guarding'){
     options.push(query('ask_story','Ask if a story would buy passage or what kind',/\b(?:story|stories|tale|yarn|joke|riddle|song|entertain|laugh|listen)\b/i,
       '“A GOOD STORY,” Gorren says. “MAKE ME FORGET I’M STANDING HERE AND '+
@@ -259,7 +321,7 @@ export function socialOptions(s,entities,raw=''){
   const other=atCamp?words(man,/he|him/):words(woman,/she|her/);
   const otherOwner=atCamp?'(?:his|'+man.source+"['’]s)":'(?:her|'+woman.source+"['’]s)";
   const elsewhere=new RegExp('\\b(?:(?:show|towards?|to|for|let|facing|give|want|invite|ask|allow|like) '+other.source+
-    '|'+other.source+' (?:can|could|may|would|will|gets?|to) (?:'+view.source+'|'+glimpse.source+')'+
+    '|'+other.source+' (?:can|could|may|would|will|gets?|to|gets? to|is welcome to|is free to) (?:'+view.source+'|'+glimpse.source+'|'+inspectOffer+')'+
     '|'+otherOwner+' (?:eyes?|face|nose|inspection|approval|appraisal|view|sight|line of sight|opinion))\\b','i');
   if(elsewhere.test(raw)||/\b(?:show (?:me|us)|let (?:me|us) (?:see|read|look)|(?:she|he|mara|gorren) (?:shows|displays)|(?:him|her|mara|gorren) to (?:display|show)|(?:do|did|can|could|would) (?:you|she|he|mara|gorren) (?:show|display|see|read)|(?:your|his|her|their) (?:own )?(?:map|rope|chart|stick|branch|coil|bowl|charm))\b/i.test(raw))return options;
   const source=displaySource(s,raw);

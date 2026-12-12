@@ -1,5 +1,6 @@
 import {displayFocus} from './social-options.js';
-import {activeText,takeCover,transport,standOrder,travelOrder,lookAround,followupOrder} from './meaning-language.js';
+import {inventoryDefinition} from './inventory-catalog.js';
+import {limitedSense,watchFromCover,activeText,takeCover,transport,standOrder,travelOrder,lookAround,followupOrder} from './meaning-language.js';
 // An interpreter can suggest IDs only. Resolve each against the live scene,
 // verify the authored operation and its effects, then rebuild one event using
 // the player's words. No model text or canonical paraphrase enters the save.
@@ -7,7 +8,7 @@ import {observationDetail} from './sense-options.js';
 import {BIBLE} from './world-bible.js';
 import {applyAction,loadGame} from './game.js';
 import {recordWorldEvent,materialSnapshot} from './world-memory.js';
-import {meaningOptions,normalize,addressedDialogue,affirmations,glimpse,hearing,contingent,inTransit,localPledge} from './meaning-options.js';
+import {meaningPlan,meaningOptions,normalize,addressedDialogue,affirmations,glimpse,hearing,contingent,inTransit,localPledge} from './meaning-options.js';
 import {mayInterpret} from './meaning-task.js';
 import {remaining} from './region-rules.js';
 
@@ -30,6 +31,7 @@ const costs=new Set(['take','talk','request','light','show','touch','probe','ski
 const perceptual=new Set(['listen','smell','peek','look','read','search','wait']);
 
 function covered(s,text,choices,catalog){
+  if(watchFromCover(s,text))return choices.length===1&&choices[0].id==='wait_watch';
   if(catalog[0]?.kind==='fare')return choices.length===1&&choices[0]===catalog[0];
   if(catalog.some(o=>o.speech))return choices.length===catalog.length&&choices.every((o,i)=>o===catalog[i]);
   text=activeText(text);
@@ -49,7 +51,7 @@ function covered(s,text,choices,catalog){
      (!has('read')||!has('light')))return false;
   if(ordered&&catalog.some(o=>o.kind==='talk')&&catalog.some(o=>o.kind==='smell')&&
      smell.test(positive)&&(!has('smell')||!has('talk')))return false;
-  const renewed=!!followupOrder(text)||/(?:[.!,;] | but )(?:(?:i'm|i am|we are) )?(?:all ears|ears? only|eyes? only|(?:my )?ears? (?:open|pricked)|[a-z]+ by ear)\b/.test(text)||/(?:[.!,;] | but )(?:(?:i|we) )?(?:just |only )?(?:look|listen|peek|watch|hear|study|observe|inspect|examine|glance|sniff|smell|check|read)\b/.test(text);
+  const renewed=!!limitedSense(text)||!!followupOrder(text)||/(?:[.!,;] | but )(?:(?:i'm|i am|we are) )?(?:all ears|ears? only|eyes? only|(?:my )?ears? (?:open|pricked)|[a-z]+ by ear)\b/.test(text)||/(?:[.!,;] | but )(?:(?:i|we) )?(?:just |only )?(?:look|listen|peek|watch|hear|study|observe|inspect|examine|glance|sniff|smell|check|read)\b/.test(text);
   const immediatePose=physical.every(c=>c.kind==='pose'&&c.anchor.test(positive.split(/\bif\b/)[0]))&&!/^if\b/.test(text);
   if(!positive||scopeDeny.test(text)&&!(renewed&&physical.every(c=>perceptual.has(c.kind)))||contingent(text)&&!immediatePose&&!(has('request')&&/\bask\b.*\bif\b/.test(text)))return false;
   if(/\b(?:show|give|hand|throw|bring|offer|pass|toss) (?:it|the |my |him|her|them|these|those)/.test(positive)&&
@@ -87,7 +89,7 @@ function covered(s,text,choices,catalog){
      !/\b(?:take (?:the |a |one |another )?(?:time|moment|path|road|left|right|trail|fork|look|peek|glance|sniff|step|closer)|take (?:it|them) in|pocket (?:is|has)|keep .* pocket)\b/.test(positive)&&
      !has('take')&&!has('request')&&!has('move'))return false;
   if(choices.some(x=>['take','request','light','move','probe','skim','search','talk'].includes(x.kind))&&
-     /\b(?:unless|might|would i|would happen|just asking|later|not yet)\b/.test(text)&&
+     /\b(?:unless|might|would i|would happen|just asking|later|not yet)\b/.test(text.replace(/^[^.;!?]*\bfirst, [a-z' -]+ later[.!;] /,''))&&
      !(has('request')&&/\bask\b.*\bif\b/.test(text)))return false;
   if(choices.some(x=>x.kind==='take')&&/\b(?:how many|count|look at|examine|inspect|study)\b/.test(positive)&&
      !choices.some(x=>x.kind==='query'||x.kind==='look'||x.ops.length===2))return false;
@@ -133,9 +135,9 @@ export function resolveMeaning(s,raw,acts){
   if(!Array.isArray(acts)||!acts.length||acts.length>3||new Set(acts).size!==acts.length)return null;
   const direct=applyAction(s,raw);
   if(!mayInterpret(s,raw,direct))return null;
-  const catalog=meaningOptions(s,raw);
+  const {options:catalog,action,report}=meaningPlan(s,raw);
   const choices=acts.map(id=>catalog.find(c=>c.id===id));
-  if(choices.some(c=>!c)||!covered(s,normalize(raw),choices,catalog))return null;
+  if(choices.some(c=>!c)||!covered(s,normalize(action),choices,catalog))return null;
   const {fare,story,cross,wait}=choices[0];
   if((fare||story)&&choices.length!==1)return null;
   // Nothing below writes to the caller's state. A refusal or a target
@@ -143,7 +145,7 @@ export function resolveMeaning(s,raw,acts){
   let state=loadGame(s),source='PC semantic interpretation';
   const steps=[],trail=[],lines=[];
   for(const choice of choices){
-    const available=choice.speech?localPledge(state,raw):meaningOptions(state,raw).find(c=>c.id===choice.id);
+    const available=choice.speech?localPledge(state,action):meaningOptions(state,action).find(c=>c.id===choice.id);
     if(!available||available.command!==choice.command||available.kind!==choice.kind)return null;
     if(available.kind==='fare'||available.story)continue;
     if(available.answer){
@@ -199,6 +201,13 @@ export function resolveMeaning(s,raw,acts){
     trail.push(...(r.event?.referenceTrail??[]));
     lines.push(r.outcome);
     state=r.state;
+  }
+  if(report){
+    if(report.pack){
+      if(state.inventory.some(item=>!inventoryDefinition(item)))return null;
+      lines.push(state.inventory.length?'You carry '+state.inventory.join(', ')+'.':'Your pack is empty.');
+    }
+    if(report.balance)lines.push('You have '+state.gold+' spendable '+(state.gold===1?'crown':'crowns')+' in your purse.');
   }
   const outcome=lines.join('\n\n');
   if(!outcome||outcome.length>4096)return null;

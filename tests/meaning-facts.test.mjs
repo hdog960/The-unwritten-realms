@@ -190,3 +190,58 @@ test('an independent command or unknown request prevents a recall-only response'
     'What did I say about the chart?'
   ])assert.deepEqual(knownAnswers(lit,text),[],text);
 });
+
+test('indirect reminders and balance checks do not repeat actions or convert items into currency',()=>{
+  const chart=play(tower,'Read the chart');
+  const prompt='Refresh my memory on the stars, could you? That old lantern is for later.';
+  assert.match(answer(chart,prompt,'chart'),/third moon/);
+  assert.deepEqual(resolveMeaning(chart,prompt,['fact_chart']).steps,[]);
+  const rich=start('Go to the valley','Inspect the reeds','Take two crowns','Go to the chapel','Take the silver moon charm');
+  const money='Run a tally for us. How many coins do we have excluding the amulet?';
+  const direct='How many coins have I got if I exclude my charm?';
+  for(const ask of [money,direct]){
+    const line=answer(rich,ask,'purse');
+    assert.match(line,/14 spendable/);
+    const result=resolveMeaning(rich,ask,['fact_purse']);
+    assert.deepEqual(result.steps,[]);
+    assert.deepEqual(result.state.inventory,rich.inventory);
+    assert.equal(result.state.gold,14);
+  }
+  assert.deepEqual(knownAnswers(rich,'How many coins if I sell my charm?'),[]);
+  assert.deepEqual(knownAnswers(chart,'Walk me through the woods.'),[]);
+});
+
+test('questions about carrying a container respect visibility, focus, and how many coins remain',()=>{
+  const valley=start('Go to the valley');
+  const lift='Would we be able to lift it, contents included? Just asking.';
+  assert.deepEqual(knownAnswers(valley,lift),[]);
+  assert.deepEqual(knownAnswers(valley,'Can I lift the bowl?'),[]);
+  const seen=play(valley,'Inspect the reeds');
+  assert.match(answer(seen,lift,'carry_bowl'),/Yes.*three old crowns/);
+  const fewer=play(seen,'Take two crowns');
+  const text='Can I stow the dish with its contents? I have not chosen yet.';
+  assert.match(answer(fewer,text,'carry_bowl'),/one old crown/);
+  const result=resolveMeaning(fewer,text,['fact_carry_bowl']);
+  assert.deepEqual(result.steps,[]);
+  assert.deepEqual(result.state.flags,fewer.flags);
+  assert.equal(result.state.gold,14);
+  assert.deepEqual(result.state.inventory,fewer.inventory);
+  assert.match(answer(play(fewer,'Take the bowl'),text,'carry_bowl'),/already carry/);
+  assert.deepEqual(knownAnswers(seen,'Can we take a look at the bowl?'),[]);
+  assert.deepEqual(knownAnswers(seen,'Can I lift the bowl? Pocket the coins.'),[]);
+  assert.deepEqual(knownAnswers(seen,'Could I take that bowl and give it to somebody?'),[]);
+});
+
+test('possibility checks rely on the current site and equipment, without giving away future discoveries',()=>{
+  const valley=start('Go to the valley');
+  const probe='Could we measure the depth from here?';
+  assert.match(answer(valley,probe,'depth_tool'),/need a straight stick/);
+  const equipped=start('Go to Thornwood','Take the branch','Go to the road','Go to the valley');
+  assert.match(answer(equipped,probe,'depth_tool'),/your sturdy branch/);
+  assert.doesNotMatch(answer(equipped,probe,'depth_tool'),/Bellrace|handspan|gravel|chapel/);
+  assert.deepEqual(knownAnswers(camp,probe),[]);
+  assert.match(answer(play(valley,'Go to the chapel'),'Can I pick up the amulet?','available_item'),/within reach/);
+  assert.deepEqual(knownAnswers(camp,'Can I pick up the amulet?'),[]);
+  assert.doesNotMatch(answer(tower,'Can we read this star chart?','read_chart'),/moon|silver|alignment/i);
+  assert.doesNotMatch(answer(tower,'Could I send a signal?','send_signal'),/keep|answer/i);
+});

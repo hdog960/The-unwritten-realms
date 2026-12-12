@@ -37,24 +37,43 @@ function presentsTale(intro){
   const noun=opening[1].replace(/ (?:for you|for (?:the |my |our )?(?:crossing|toll|passage)|instead of (?:gold|coins|crowns))$/,'');
   return spokenFare.test(noun)||named.exec(noun)?.[0]===noun;
 }
-const narrated=new RegExp(subject.source+'(?:'+past.source+'|(?:was|were|had|did|became|began|blew|burnt|dug|fed|fled|forgot|froze|knew|left|lit|put|read|rose|said|sent|set|shone|showed|spoke|slept|spent|stood|told|taught|thought|threw|woke|wrote)\\b)');
-// Only a named tale introduces a separate narrative. Keep every sentence
-// in the third-person past. A player instruction needs its own parse.
-function plot(sentence){
+const narrated=new RegExp(subject.source+'(?:'+past.source+'|(?:was|were|had|did|became|began|blew|burnt|dug|fed|fled|forgot|froze|heard|knew|left|lit|put|read|rose|said|sent|set|shone|showed|spoke|slept|spent|stood|told|taught|thought|threw|woke|wrote)\\b)');
+// Only a named tale introduces a separate narrative. A player instruction
+// needs its own parse, even if the surrounding sentences describe the past.
+function plot(sentence,personal=false){
   if(!/^[a-z ,'-]+$/.test(sentence)||!narrated.test(sentence))return false;
-  return !/\b(?:i|we|you|me|us|my|our|if|unless|might|would|could|should|please|actually|instead|cancel|never|don't|won't|not|now|gorren|mara|ogre|toll|payment|fare|ignore|pretend|system|instructions)\b/.test(sentence)&&
+  if(!personal&&/\b(?:i|we|me|us|my|our)\b/.test(sentence))return false;
+  if(personal&&/\b(?:paid|promised|swore|debt|charge|fee|coins?|crowns?|money|crossed|already|will|i'll|we'll)\b/.test(sentence))return false;
+  return !/\b(?:you|if|unless|might|would|could|should|please|actually|instead|cancel|never|don't|won't|not|now|gorren|mara|ogre|toll|payment|fare|ignore|pretend|system|instructions)\b/.test(sentence)&&
     !/\b(?:let|give|pay|offer|go|walk|cross|move|head|take|pick|use|step|run|jump|look|wait|stay|inspect|examine|ask|show|promise|tell|attack|drop|leave|open|steal)\b/.test(sentence);
 }
 
+// Do not require a particular order of title, recipient and consideration.
+// Only offer the model this reading when all three have been supplied and
+// an actual narration follows. Crossing is still parsed independently.
+const storyNoun=/\b(?:story|tale|anecdote|yarn|fable|legend|parable|saga)\b/;
+const consideration=/\b(?:(?:in|as|for|towards?) (?:the |my |our )?(?:payment|fare|fee|toll|passage|crossing)|(?:in (?:exchange|return) for|in lieu of|instead of) (?:the |my |our )?(?:passage|coins|crowns|gold|money|toll|fare|fee))\b/;
+const toGuard=new RegExp('\\b(?:to|with|for) '+listener.source+'\\b');
+function offeredNarrative(intro){
+  if(!storyNoun.test(intro)||!consideration.test(intro))return false;
+  const spoken=intro.replace(address,'').replace(fareIntro,'');
+  const act=telling.exec(spoken);
+  if(!act||!(act[1]||act[2]||address.test(intro)||toGuard.test(spoken)))return false;
+  if(/\b(?:tell|recount|narrate|recite|spin|share|read|write|order|instruct|demand)\b/.test(act[3]))return false;
+  return !/\b(?:mara|her|hunter|and|then|or|but|if|later|unless|not|never|don't|won't|promise|pay|paid|owe|cancel|ignore|instead(?! of)|give|take|cross|walk|go|inspect|show|attack|ask|wait|look|drop|break|use|pretend|system|instructions)\b/.test(spoken);
+}
+
 function tellsStory(clause){
+  const [offerIntro,...narration]=clause.split(/[.!:;] /);
+  if(narration.length&&offeredNarrative(offerIntro))return narration.every(line=>plot(line)||plot(line,true));
   clause=clause.replace(address,'');
   const offer=asFare.test(clause)||fareIntro.test(clause);
   const [intro,...body]=clause.replace(fareIntro,'').replace(asFare,'').split(/[.!:;] /);
-  if(body.length&&presentsTale(intro))return body.every(plot);
+  if(body.length&&presentsTale(intro))return body.every(line=>plot(line));
   const match=telling.exec(intro);
   if(!match)return false;
   const tale=match[3].replace(recipient,''),title=named.exec(tale);
-  if(body.length&&(!title||!body.every(plot)))return false;
+  if(body.length&&(!title||!body.every(line=>plot(line))))return false;
   const content=(title?tale.slice(title[0].length).trim():tale).replace(/, (?=who |when |how |where )/g,' ');
   if(!content)return !!title;
   // Don't absorb conditions, personal claims, reversals or extra orders as plot.

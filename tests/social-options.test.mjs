@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyAction,loadGame,newGame} from '../game.js';
 import {getSceneAffordances} from '../world-affordances.js';
-import {socialOptions,socialIntent,displayIntent,displayFocus,wantsDirections,request,gift,stock} from '../social-options.js';
+import {socialOptions,socialIntent,displayIntent,displayFocus,wantsDirections,repeatSupply,tollEstimate,request,gift,stock} from '../social-options.js';
 
 const play=(s,...commands)=>commands.reduce((previous,command)=>loadGame(JSON.stringify(applyAction(previous,command).state)),s);
 const camp=play(newGame(),'Go to Thornwood','Go to camp');
@@ -330,4 +330,55 @@ test('route thoughts, wrong audiences, refusals and separate orders cannot impli
     'If she seems friendly I ask her for directions.', 'Ask the hunter to keep her map and give directions.',
     'I tell Mara I asked for directions.', 'Mara says “I need directions.”'
   ])assert.equal(wantsDirections(text),false,text);
+});
+
+test('earlier gifts retain their identity when the witness is named first',()=>{
+  const first=play(camp,'Talk to Mara'),s=play(first,'Ask Mara for rope');
+  const shown=(at,text)=>socialOptions(at,getSceneAffordances(at).entities,text).filter(o=>o.kind==='show');
+  for(const [text,id] of [
+    ['The cook may take a closer look at the first gift.','show_map'],
+    ['Mara is welcome to inspect the earlier present.','show_map'],
+    ['She gets to examine the last item she handed over.','show_rope'],
+    ['For her to see the second gift I hold it out in my hand.','show_rope']
+  ]){
+    const menu=shown(s,text);
+    assert.ok(displayIntent.test(text),text);
+    assert.deepEqual(menu.map(x=>x.id),[id],text);
+    assert.deepEqual(execute(s,menu[0]).inventory,s.inventory);
+  }
+  assert.deepEqual(shown(first,'She can inspect the second gift.'),[]);
+  assert.deepEqual(shown(s,'The guard may take a peek at my line.'),[]);
+  assert.ok(!displayIntent.test('I wonder if the hunter noticed the cord.'));
+});
+
+test('repeated supply requests require evidence and cannot borrow an unrelated gift',()=>{
+  const mapped=play(camp,'Talk to Mara'),supplied=play(mapped,'Ask Mara for rope');
+  for(const text of ['Might I borrow another hank of cord?', 'Could the cook spare a second coil?',
+    'For the return trip, can I get an extra length of hemp?']){
+    assert.equal(repeatSupply(supplied,text),'rope_limit',text);
+    assert.equal(repeatSupply(mapped,text),null,text);
+  }
+  assert.equal(repeatSupply(mapped,'Can you spare another?'),'map_status');
+  assert.equal(repeatSupply(supplied,'Can you spare another?'),'rope_limit');
+  assert.equal(repeatSupply(supplied,'Could I have another copy of that map?'),'map_status');
+  assert.equal(repeatSupply(bridge,'Can I get another coil?'),null);
+  for(const text of ['Do I already have a second rope?','Can I have another map and another rope?',
+    'Can I borrow another line, then go to the tower?', 'I show the hunter my spare cord again.'])
+    assert.equal(repeatSupply(supplied,text),null,text);
+});
+
+test('colloquial crossing estimates quote the prospective cost without charging it',()=>{
+  for(const text of ['A few coins would cover passage, right?', '3 gets us over the bridge?',
+    'Two for the toll would be enough? Only checking.', 'My purse covers the fee, correct?']){
+    assert.ok(tollEstimate(text),text);
+    const ask=socialOptions(bridge,getSceneAffordances(bridge).entities,text).find(o=>o.id==='ask_toll');
+    assert.ok(ask.anchor.test(text));
+    assert.match(ask.answer,/12 crowns.*9 crowns/);
+    assert.equal(ask.kind,'query');
+    assert.equal(ask.command,undefined);
+  }
+  for(const text of ['Pay the guard three crowns.', 'Pay the fare, all right?', 'Give him the toll and cross?',
+    'Three covers passage? Then I pay him.', 'Did I already pay three at the bridge?',
+    'Where is the far bank?', 'Why would someone leave a story at the bridge?'])
+    assert.equal(tollEstimate(text),false,text);
 });

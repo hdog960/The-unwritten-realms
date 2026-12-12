@@ -2,13 +2,13 @@
 // and intent descriptions leave the browser. Commands and answers stay local.
 import {localPledge,recallPledge} from './meaning-pledge.js';
 export {localPledge};
-import {activeText,pickupScope,manualTest,handInWater,takeCover,currentOrder,travelOrder,directive,transport,standOrder,watchOrder,deepTest,priceQuestion,cashAndCross,followupOrder,landmarkChoice,callForLight,rod} from './meaning-language.js';
+import {limitedSense,watchFromCover,followupReport,activeText,pickupScope,manualTest,handInWater,takeCover,currentOrder,travelOrder,directive,transport,standOrder,watchOrder,deepTest,priceQuestion,cashAndCross,followupOrder,landmarkChoice,callForLight,rod} from './meaning-language.js';
 import {knownAnswers} from './meaning-facts.js';
 import {storyOption} from './meaning-story.js';
 import {memoryHints} from './meaning-memory.js';
 import {senseOptions} from './sense-options.js';
 import {itemOptions} from './item-options.js';
-import {wantsDirections,socialOptions,displayFocus,socialIntent,displayIntent,gift,stock,request} from './social-options.js';
+import {repeatSupply,tollEstimate,wantsDirections,socialOptions,displayFocus,socialIntent,displayIntent,gift,stock,request} from './social-options.js';
 import {getSceneAffordances} from './world-affordances.js';
 import {createSourceClauses,sourceClauseContent} from './action-sources.js';
 import {BIBLE,routeStatus} from './world-bible.js';
@@ -176,6 +176,7 @@ export function coinCount(s,text){
   if(transferAt>0&&clauses.slice(0,transferAt).every(c=>!/\b(?:leave|keep|except|without|never|not|only|just|unless|if|don't|no|none|still|save|but)\b/.test(c)&&!/\?/.test(c)))
     text=clauses.slice(transferAt).join('. ');
   text=currentOrder(text)
+    .replace(/\b(?:a second|a third|one more|an additional|an extra|a further|another) one\b/g,'one')
     .replace(/\b(?:another|a further|one more|one extra|one additional|an additional|a single|an extra|a second|a third) (?:old )?(coin|crown|piece|one)\b/g,'one $1')
     .replace(/\banother (?:of (?:them|these|those)|one)\b/g,'one of them')
     .replace(/\b(?:the )?(?:last|final|remaining|lone) (coin|crown)\b/g,'one $1');
@@ -356,6 +357,9 @@ function permission(s,o,text,positive,hints){
 // Do not interpret quoted content as physical instructions.
 export function addressedDialogue(s,text){
   if(!['camp','bridge'].includes(s.scene))return null;
+  const again=repeatSupply(s,text);
+  if(again)return [again];
+  if(s.scene==='bridge'&&tollEstimate(text))return ['ask_toll'];
   if(s.scene==='camp'&&wantsDirections(text))return s.flags.hunterMap?['ask_map']:['meet_mara'];
   const quote=/^([^"“”]*?)["“]([^"“”]+)["”][.!]?$/.exec(text);
   if(!quote)return null;
@@ -376,6 +380,7 @@ export function addressedDialogue(s,text){
 export function meaningOptions(s,raw){
   const text=activeText(normalize(raw)),positive=affirmations(text).join(' ');
   const {entities}=getSceneAffordances(s);
+  if(watchFromCover(s,text))return senseOptions(s,entities).filter(o=>o.id==='wait_watch');
   const dialogue=addressedDialogue(s,text);
   if(dialogue)return socialOptions(s,entities,raw).filter(o=>dialogue.includes(o.id));
   const promise=localPledge(s,raw);
@@ -410,6 +415,10 @@ export function meaningOptions(s,raw){
          label:o.label+' then pay the full toll'+(fare.wait?' and wait here':''),
          fare:true,wait:fare.wait}));
   }
+  const by=limitedSense(text);
+  if(by==='listen')allowed=allowed.filter(o=>o.kind==='listen'&&
+      !(s.scene==='crossroads'&&o.id==='hear_bell'&&!/\b(?:bell|chimes?|toll|ring)\b/.test(positive)));
+  if(by==='sight')allowed=allowed.filter(o=>['look','peek'].includes(o.kind));
   if(earsOnly.test(text)&&sightFixed.test(text))
     allowed=allowed.filter(o=>['pose','listen','query'].includes(o.kind));
   if(allowed.some(o=>o.kind==='touch')&&bareHand.test(positive)&&
@@ -418,6 +427,10 @@ export function meaningOptions(s,raw){
   if(allowed.some(o=>o.count)&&splitCount.test(positive)&&
      !/\b(?:how much|how many|inspect|study|check|count|look)\b/.test(positive))
     allowed=allowed.filter(o=>o.count||o.kind==='pose'||o.kind==='move');
+  // Merely bracing a held item while speaking is not inspecting it.
+  if(allowed.some(o=>o.kind==='talk')&&/\b(?:rest|prop|park|hold|tuck|balance|lean|carry|keeping|holding|resting|draped|tucked)\b/.test(positive)&&
+    !/\b(?:inspect|study|examine|take a look|look at|check|sniff|smell|listen|investigate|read|ask|show|taste|request)\b/.test(positive))
+    allowed=allowed.filter(o=>o.kind==='talk'||o.kind==='pose');
   if(allowed.some(o=>o.id==='meet_mara')&&!s.flags.hunterMap&&socialIntent.test(positive))
     allowed=allowed.filter(o=>o.id!=='greet_mara');
   if(allowed.some(o=>o.kind==='talk')&&socialIntent.test(positive)&&
@@ -538,4 +551,15 @@ export function meaningOptions(s,raw){
   if(allowed.length>1&&!/\b(?:surroundings|everything|around me|survey|look around|nearby|all around|area|anything else)\b/.test(positive))
     allowed=allowed.filter(o=>o.id!=='survey');
   return allowed;
+}
+
+// The suffix is part of every candidate in this turn. It cannot be
+// omitted by the model, selected on its own, or answered from stale state.
+export function meaningPlan(s,raw){
+  const report=followupReport(raw);
+  if(report&&!followupReport(report.action)){
+    const options=meaningOptions(s,report.action).filter(o=>['take','show','request','talk','move','fare','light','read','look','pose','probe','touch','skim','search'].includes(o.kind));
+    if(options.some(o=>!['look','pose'].includes(o.kind)))return {options,report,action:report.action};
+  }
+  return {options:meaningOptions(s,raw),report:null,action:raw};
 }

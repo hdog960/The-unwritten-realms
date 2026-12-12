@@ -1,9 +1,11 @@
 // Read-only questions about results already reached. Authored flags, actual
 // possessions and the most recent material change take precedence over claims.
 import {families} from './action-sources.js';
+import {getSceneAffordances} from './world-affordances.js';
+import {recentMeaning} from './meaning-memory.js';
 import {directive} from './meaning-language.js';
 import {MAX_REQUEST} from './campaign.js';
-import {BIBLE} from './world-bible.js';
+import {BIBLE,regionalObject} from './world-bible.js';
 import {inventoryDefinition} from './inventory-catalog.js';
 import {crowns,remaining} from './region-rules.js';
 
@@ -22,7 +24,7 @@ const acquired=/\b(?:received|gave|give|handed|hand|brought|took|picked up|added
 
 const map=/\b(?:map|drawing|sketch|charcoal|parchment|paper|diagram|(?:she|mara|hunter) (?:drew|sketched))\b/;
 const landmarks=/\b(?:landmarks?|destinations?|places?|locations?|sites?|spots?|points?|names?|marked|depict\w*|show(?:s|n|ed)?|illustrat\w*|label\w*|drew|drawn|features?|what(?:'s| is| was) on)\b/;
-const header=/^(?:please[, ]+)?(?:a |one )?(?:quick |little |brief |current )?(?:inventory|stock(?: ?tak(?:e|ing))?|tally|status|audit|summary|rundown|count)(?: check| report| update)?(?:,? please)?[.:!,]+ */;
+const header=/^(?:please[, ]+)?(?:(?:do|give me|make|run) )?(?:a |one )?(?:quick |little |brief |current )?(?:inventory|stock(?: ?tak(?:e|ing))?|tally|status|audit|summary|rundown|count)(?: check| report| update)?(?: for (?:me|us))?(?:,? please)?[.:!,]+ */;
 const carried=/\b(?:items?|gear|possessions?|stuff|supplies|packing|pack|backpack|belongings|inventory|clothes|cloak|rations?|provisions|branch|stick|rope|hemp|coil|cord|maps?|charcoal|jewel(?:le|e)?ry|jewels?|trinkets?|valuables?|charms?|amulet|pendant|relic|shard)\b/;
 const otherOwner=/\b(?:mara|hunter|gorren|ogre|he|she|him|her|hers|his|they|their|theirs|you|your)\b/;
 const transaction=/\b(?:cost|charge|worth|pay|toll|buy|sell|afford|spend|price|trade|give|lend|borrow|spare|ask|offer|take|pocket|pick up|hand over|keep|steal|drop|leave(?! (?:me|us)\b)|transfer|bring|collect|get)\b/;
@@ -38,9 +40,13 @@ function holdingsQuestion(q){
 // Separate the information request from remarks about doing nothing.
 // Only a complete restraint can be skipped. A new verb after it is checked
 // on its own and keeps the whole turn in the action interpreter.
-const aside=/^(?:just (?:checking|asking|curious)|please|thanks|thank you|hang on|sorry|oh|okay|hmm|right|one more thing|(?:that|once|one|one time) (?:is|was|should be) (?:plenty|enough)|no need to (?:do|touch|change) anything|nothing else|i missed (?:it|that)|i (?:forgot|forget|can't recall|can't remember))$/;
+const aside=/^(?:(?:will|would|could|can) you|if you (?:can|please)|(?:i|we) (?:haven't|have not) (?:chosen|decided|committed|made up (?:my|our) minds?)(?: yet)?|(?:i'm|we're) (?:only|just) (?:asking|checking|wondering|thinking)|just (?:checking|asking|curious)|please|thanks|thank you|hang on|sorry|oh|okay|hmm|right|one more thing|(?:that|once|one|one time) (?:is|was|should be) (?:plenty|enough)|no need to (?:do|touch|change) anything|nothing else|i missed (?:it|that)|i (?:forgot|forget|can't recall|can't remember))$/;
+const postponed=/^(?:(?:that|the|this|my|our|those|these) )?(?:[a-z-]+ ){1,4}(?:can wait|will have to wait|comes? later|is for later|are for later)$/;
 const restraint=/^(?:(?:please |i |we )?(?:don't|do not|will not|won't|no need to|no more|no|nothing|without)\b|(?:i'm|we're|i am|we are) not (?:going to |about to )?\w+|(?:(?:i|we)(?:'ll| will)? )?(?:leave|keep) .+ (?:be|alone|untouched|as is|as it is|as they are|in place)\b)/;
 const excluded=/["“”`]|\b(?:would|might|should|will|suppose|unless|if (?!any(?:one|body|thing)?\b)|say|said|claim(?:ed)?|told|tell (?!me\b)|yesterday|before that|used to|promise\w*|vow\w*|oath|my word|pledge\w*|pretend|ignore)\b/;
+const reminder=/^(?:please )?(?:(?:walk|talk|run|take|guide) (?:me|us) (?:back )?(?:through|over)|refresh (?:my|our) memory (?:of|about|on)|recap|(?:review|go (?:back )?over)(?= (?:what|the (?:last|previous|earlier)|my notes))|remind (?:me|us) of)\b/;
+const possibility=/^(?:(?:could|can|may) (?:i|we)|(?:am i|are we|would (?:i|we) be) able to|is it possible (?:for (?:me|us) )?to|is there (?:a|any) way to|do (?:i|we) have (?:a way|the means|what it takes|anything) to)\b/;
+const exclusion=/\b(?:if (?:we|i|you) (?:exclude|discount|leave out)|excluding|without counting|not counting|leaving out) (?:my |the |that )?(?:[a-z]+ ){0,3}(?:charm|trinket|bowl|relic|amulet|jewel(?:le|e)?ry|gear|other belongings)$|\bif (?:we|i|you) leave (?:my |the |that )?(?:[a-z]+ ){0,3}(?:charm|trinket|bowl|relic|amulet|gear) out(?: of (?:it|the count|that))?$/;
 function questions(raw){
   const heading=header.test(raw);
   const text=raw.replace(header,'');
@@ -51,13 +57,19 @@ function questions(raw){
     const clauses=part.split(/(?:,|[—–]|\b(?:but|and|while|also|plus)\b)\s*/).map(x=>x.trim()).filter(Boolean);
     const content=[];
     for(const [index,phrase] of clauses.entries()){
-      if(aside.test(phrase))continue;
+      if(aside.test(phrase)||postponed.test(phrase))continue;
       if(restraint.test(phrase)&&!/^i don't (?:remember|recall)\b/.test(phrase))continue;
       if(index&&(families(phrase)||directive.test(phrase)||/^(?:(?:i|we)(?:'ll| will)? |please |now )?(?:show|ask|tell|send|leave|go|try|take|use|light|give|pay|begin|start|turn|feel|move)\b/.test(phrase)))return [];
       content.push(phrase);
     }
     if(!content.length)continue;
-    const q=content.join(', ');
+    let q=content.join(', ').replace(reminder,'remind me');
+    // Excluding a non-currency item from a balance check never sells it.
+    if(purse.test(q)&&/\b(?:how much|how many|spendable|balance)\b/.test(q))q=q.replace(exclusion,'').trim();
+    if(possibility.test(q)&&!excluded.test(q.replace(possibility,''))){
+      queries.push(q);
+      continue;
+    }
     const list=(heading||text.endsWith('?'))&&holdingsQuestion(q)&&
       /^(?:my |our |any )?(?:cash|money|gold|crowns?|coins?|funds|purse|pack|inventory|belongings|gear|items?|possessions?|supplies|balance)\b/.test(q);
     const subject=q.replace(/\b((?:the |that |this )?(?:chart|map|sketch|drawing|engraving|note)) (?:say|said)\b/g,'$1 show');
@@ -86,6 +98,7 @@ function answerFor(s,q){
   const previous=s.memory?.events.at(-1);
   const change=field=>previous?.turn===s.turn&&previous.changes.find(c=>c.field===field);
   const pastQuestion=past.test(q);
+  if(possibility.test(q))return capability(s,q,answer);
   const items=s.inventory.filter(name=>inventoryDefinition(name));
   const contents=items.length?'You carry '+items.join(', ')+'.':'Your pack is empty.';
 
@@ -155,5 +168,54 @@ function answerFor(s,q){
   if(f.noiseInvestigated&&disturbance.test(q)&&pastQuestion&&/\b(?:what|which|who|remember|remind)\b/.test(q)&&
      (s.scene==='crossroads'||/\b(?:fork|road|twig|branch|snap|deer)\b/.test(q)))
     return answer('tracks','Recall the source of the snap',disturbance,'An ivy-antlered deer broke the branch behind you and vanished into the trees.');
+  return [];
+}
+
+// Capability questions are deliberately narrower than actions. Check what
+// is present and usable now, without revealing the results of trying it.
+const pick=/\b(?:take|pick up|lift|carry|bring|pack|grab|stow|haul|lug|tote|pocket|collect|keep|remove)\b/;
+const probe=/\b(?:probe|sound(?:ing)? (?:the |this |that )?(?:water|pool|stream|current)|depth|deep|bottom|riverbed|bed of the stream)\b/;
+const containerRef=/\b(?:it|that|this|the (?:whole|entire) (?:lot|thing)|everything|all of (?:it|that))\b/;
+function capability(s,q,answer){
+  if(/\b(?:trade|sell|buy|offer|give|hand over|pay|owe|ask|swap|throw|spill|break|drop|discard|hide|damage|force|other side|unlock|open|guarantee)\b/.test(q)||directive.test(q))return [];
+  const {entities}=getSceneAffordances(s);
+  const can=(id,act)=>entities.some(e=>e.id===id&&e.visible&&!e.owner&&e.capabilities.includes(act));
+  const has=id=>entities.some(e=>e.id===id&&e.owner==='self'&&e.visible);
+  const remembered=recentMeaning(s);
+  const target=remembered.reference||s.flags.focusId;
+  if(pick.test(q)){
+    if(/\b(?:look|peek|glance|moment|time|picture|step|rest|sniff|whiff|closer|study|inspect|examine)\b/.test(q))return [];
+    const indirect=containerRef.test(q)&&['valley.bowl','valley.coins','inventory.clay_bowl'].includes(target);
+    if((bowl.test(q)||indirect)&&(can('valley.bowl','take')||has('inventory.clay_bowl'))){
+      const n=remaining(s.flags);
+      const held=has('inventory.clay_bowl');
+      const contents=n?crowns(n)+' inside':'no coins inside';
+      return answer('carry_bowl','Can I carry the bowl with its contents?',pick,
+        (held?'You already carry the bowl with ':'Yes. You can lift the bowl with ')+contents+
+        '. Only coins you move into your purse count as spending money.');
+    }
+    const items=[
+      [/\b(?:branch|stick|limb|bough|staff)\b/,'forest.branch','inventory.sturdy_branch','sturdy branch'],
+      [/\b(?:amulet|charm|talisman|trinket|pendant|relic)\b/,'chapel.charm','inventory.silver_moon_charm','silver moon charm']
+    ];
+    for(const [name,source,id,what] of items)if(name.test(q)&&!bowl.test(q)){
+      if(has(id))return answer('held_item','Check if I already carry this item',name,'You already have the '+what+' in your pack.');
+      if(can(source,'take'))return answer('available_item','Check whether this item can be taken',name,'Yes. The '+what+' is within reach. You can put it in your pack.');
+    }
+  }
+  if(probe.test(q)&&!pick.test(q)&&!/\b(?:swim|dive|jump|wade|drink|cross|reach across)\b/.test(q)){
+    const water=Object.keys(BIBLE.soundings).some(id=>regionalObject(s,id)?.affordances.includes('probe'));
+    if(!water)return [];
+    const branch=has('inventory.sturdy_branch');
+    const reply=/\b(?:rope|cord|line|hands?|fingers?)\b/.test(q)?
+      'That method only tests the surface. ':'';
+    return answer('depth_tool','Check whether my gear can test the water depth',probe,reply+
+      (branch?'You can probe the water with your sturdy branch.':'You need a straight stick to probe the depth. You have none in your pack.'));
+  }
+  if(/\b(?:read|decipher|study|consult)\b/.test(q)&&chart.test(q)&&can('tower.chart','read')&&!map.test(q))
+    return answer('read_chart','Can I read the chart here?',chart,'Yes. The brass star chart is here, within reading distance.');
+  if(signal.test(q)&&/\b(?:light|ignite|send|kindle|signal)\b/.test(q)&&can('tower.lantern','light'))
+    return answer('send_signal','Can I send a signal here?',signal,s.flags.towerSignal?
+      'The signal lantern is already burning.':'Yes. The signal lantern hangs beside the stair, still unlit.');
   return [];
 }

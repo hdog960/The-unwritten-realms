@@ -134,3 +134,43 @@ test('statements, past events and obligations of another speaker do not become r
     'If I agree to light the lamp, will she let me have a rope?'])
     assert.equal(recallPledge(assigned,q),null,q);
 });
+
+test('an instruction to convey an assurance preserves its exact listener and words',()=>{
+  const prior=play(camp,'Ask Mara for rope');
+  for(const raw of [
+    'I tell the hunter that she has our word of honour the beacon will be blazing.',
+    'Let Mara know she can rely on me, I shall send the signal.',
+    'Say to her, you have my sworn word that the light at Starwatch will glow.',
+    'Tell the cook she has my word, the signal light will be lit by the time we finish.'
+  ]){
+    const accepted=resolveMeaning(prior,raw,['pledge_signal']);
+    assert.ok(accepted,raw);
+    const after=loadGame(JSON.stringify(accepted.state));
+    const note=after.memory.commitments.at(-1);
+    assert.deepEqual(note.audience,['mara']);
+    assert.equal(note.text,raw);
+    assert.equal(after.scene,'camp');
+    assert.deepEqual(after.inventory,prior.inventory);
+    assert.deepEqual(after.flags,prior.flags);
+    assert.ok(pledged(after,'signal'));
+    const done=play(after,'Return to forest','Go to tower','Light the lantern');
+    assert.ok(pledged(done,'signal','fulfilled'));
+  }
+});
+
+test('hearsay, past assurances, another listener and predictions do not create a new pledge',()=>{
+  for(const raw of [
+    "I told the hunter she had my word I would light the signal.",
+    "She has my word the beacon will glow.",
+    "Tell the guard he has my word I'll send the signal.",
+    "Tell Mara she gave me her word she would light the lantern.",
+    "Tell the cook that I said I'd send the signal.",
+    "Tell her I’m going to light the beacon.",
+    "Tell her the tower lantern will be lit.",
+    "Say to her she has my word the camp light will glow.",
+    "Tell Mara she has my word the tower will be blazing.",
+    "Tell Mara she has my word the lamp was lit.",
+    "Tell Mara she can count on me, I'll light the lantern if she pays.",
+    "Tell the hunter she has my word the beacon will glow before I go to the bridge."
+  ])assert.equal(localPledge(camp,raw),null,raw);
+});

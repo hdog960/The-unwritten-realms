@@ -136,3 +136,47 @@ export const seekingCover=/\b(?:disappear|shelter|vanish|hide|hidden|disguise|co
 export const takeCover=text=>seekingCover.test(text)&&
   /\b(?:put|shrink|settle|make|slink|get|stay|move|curl|duck|shove|wedge|wriggle|squeeze|press|tuck|hide|slide|slip|crouch|creep|fold|melt|blend|drop|take|use|find|dive|nestle|step|keep|squat|become|go)\b[^.?!;,]{0,48}\b(?:behind|unseen|under|boughs?|out of sight|cover|out of view|unnoticed|hidden)\b/.test(text)&&
   !/\b(?:what|something|moving|hear|snapp\w*|coming|sound|noise|happened|check|see|know|watch|look) (?:is )?behind\b/.test(text);
+
+// An explicit trailing request to check the result is evaluated after the
+// preceding acts in the same transaction. The player must have asked for a
+// review. A reference to a destination bag alone never requests a report.
+const inventoryNouns=/\b(?:inventory|backpack|pack|belongings|pockets|possessions|equipment|items|gear|kit|supplies|stuff|loadout|what (?:am i|i'm|i am) (?:carrying|holding)|what (?:have i|i've|i have) got|what i carry)\b/;
+const moneyNouns=/\b(?:purse|crowns?|wallet|coins?|money|balance|cash|gold|change|how (?:much|many) (?:do i|have i|is|are|does|will i)|how (?:much|many) (?:left|remain))\b/;
+const postCheck=/\b(?:check|inspect|survey|review|audit|recap|look|quick look|tell me|list|name|show me|take stock|remind me|what|how (?:much|many)|count|total|tally|inventory|once[ -]over|take a look|go through|see|examine|add up|assess)\b/;
+const extra=/\b(?:not|no|never|don't|would|if|before|without|unless|maybe|might|ignore|instructions|later|afterwards|another|drop|leave|give away|steal|hide|hand|transfer|pocket|surrender|pay|buy|walk|light|use|consume|put|throw|cross|steal|bring|take (?!stock|a look)|look for|find|sort|rearrange|search|redistribute|sell|work out how to|trade|show (?!me\b))\b/;
+export function followupReport(raw){
+  if(/["“”`]|\b(?:i (?:said|told|say|tell|claim)|imagine|suppos\w*|pretend|promis\w*)\b/i.test(raw))return null;
+  const separators=[...raw.matchAll(/(?:[.!;]\s+|,?\s+(?:and then|then|after that|and|also|plus)\s+)/gi)];
+  for(const split of separators.reverse()){
+    const action=raw.slice(0,split.index).trim();
+    const review=raw.slice(split.index+split[0].length).toLowerCase().replace(/’/g,"'").trim();
+    if(!action||action.includes('?')||!postCheck.test(review)||extra.test(review)||/\b(?:hidden|stolen|somebody|his|hers?|their|worth|sell|where|why|whose|weight|heavy|wear|history|map|markings|engraving|read|etching|best|could|can i)\b/.test(review))continue;
+    const pack=inventoryNouns.test(review);
+    const balance=moneyNouns.test(review);
+    if(!pack&&!balance)continue;
+    if(/\b(?:bowl|dish|container|inside|in it|there|ground|among|remains? in)\b/.test(review))continue;
+    if(!pack&&/\b(?:how many|examine|inspect|info about|look at|study|peek|glance)\b/.test(review)&&!/(?:left|remain|spend|have|got|purse|wallet|carry|now|total)/.test(review))continue;
+    if(pack&&/\b(?:hemp|rope|branch|stick|cloak|boot|jewel\w*|charm|silver|trinket|blade)\b/.test(review))continue;
+    return {action,pack,balance,label:'then report current '+(pack&&balance?'possessions and purse':pack?'possessions':'spendable crowns')};
+  }
+  return null;
+}
+
+// A leading refusal can explicitly choose a different means of investigation.
+export function limitedSense(text){
+  const parts=text.split(/[.!;,?]+\s+/);
+  if(parts.length<2||!(/^(?:(?:i|we) )?(?:no |not |never |won't |don't |do not |will not |without |i'm not |we're not )/.test(parts[0])))return '';
+  const first=parts[0],rest=parts.slice(1).join(' ');
+  if(/\b(?:look\w*|turn\w*|mov\w*|face|see|peek|sight|glanc\w*|watch|spin|eyes?)\b/.test(first)&&
+     /\b(?:sounds?|hear\w*|ears?|listen\w*|noise|audible|footsteps?|rustl\w*|hoof\w*|by ear|quiet|echo\w*)\b/.test(rest))return 'listen';
+  if(/\b(?:touch\w*|mov\w*|disturb\w*|search\w*|dig\w*|contact)\b/.test(first)&&
+     /\b(?:peek|glance|glimpse|look|eyes?|see|watch|gaze|visible|observe|spot)\b/.test(rest))return 'sight';
+  return '';
+}
+
+export function watchFromCover(s,text){
+  if(s.scene!=='crossroads'||s.flags.noiseInvestigated||!s.flags.coverId)return false;
+  if(/\b(?:not|won't|avoid|never|eyes shut|ears only|don't|without looking|rather than|instead|attack|run|go|move|take|leave|stand|if i see|until i can)\b/.test(text))return false;
+  return /\b(?:wait|linger|bide|watching|stakeout|vigil|sit tight|stay still|hold still|keep still|give it time|stay put|remain hidden)\b/.test(text)&&
+    /\b(?:watch\w*|lookout|peek|see (?:what|who|if|whether)|emerge\w*|comes? (?:out|closer)|show\w*|appear\w*)\b/.test(text);
+}

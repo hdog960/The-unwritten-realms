@@ -593,3 +593,29 @@ test('independent fact sets stay separate even when their subjects are related',
   assert.equal(d.pendingQuestions?.length,2);
   assert.equal(mayInterpret(s,raw,d),false);
 });
+
+test('an end-of-turn report reads from the committed change and cannot add an independent transfer',()=>{
+  const gain=pretend(shrine,'I pick up the little silver keepsake, then list my gear and cash.','take_charm');
+  assert.ok(gain.state.flags.chapelRelic);
+  assert.match(gain.outcome,/You carry .*Silver moon charm[\s\S]*12 spendable/);
+  assert.equal(gain.steps.length,1);
+  const coins=pretend(bowl,'I pocket two old crowns and check my balance.','pocket_2');
+  assert.equal(coins.state.gold,14);
+  assert.match(coins.outcome,/14 spendable/);
+  assert.doesNotMatch(coins.outcome,/12 spendable|You carry/);
+  assert.equal(resolveMeaning(bowl,'I pocket two old crowns and check my balance.',['pocket_1']),null);
+  const task=meaningTask(bowl,'I pocket two old crowns and check my balance.');
+  assert.equal(JSON.parse(task.options.responseFormat.schema).properties.acts.maxItems,1);
+});
+
+test('a wait in cover and a hearing-only investigation have distinct outcomes',()=>{
+  const covered=arrive('hide');
+  const seen=pretend(covered,'Stay put for a while and watch for anything to come out.','wait_watch');
+  assert.ok(seen.state.flags.noiseInvestigated);
+  assert.match(seen.outcome,/deer/i);
+  const raw='No turning my head. Can my ears make out any footsteps?';
+  const heard=pretend(road,raw,'hear_snap');
+  assert.ok(!heard.state.flags.noiseInvestigated);
+  assert.doesNotMatch(heard.outcome,/deer/i);
+  assert.equal(resolveMeaning(road,raw,['look_back']),null);
+});

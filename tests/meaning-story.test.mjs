@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {storyOption} from '../meaning-story.js';
 import {applyAction,newGame,loadGame} from '../game.js';
 import {resolveMeaning} from '../meaning-runtime.js';
+import {meaningTask} from '../meaning-task.js';
 
 const bridge={scene:'bridge',flags:{ogre:'guarding',bridgeApproach:'west'}};
 
@@ -154,5 +155,43 @@ test('an unfulfilled offer or order within a tale cannot buy passage',()=>{
     'Here is my tale. A fox stole a bell. Inspect the bridge and cross.',
     'I pay with a yarn. A cat caught an echo. Please wave us through to the keep if it is safe.',
     'Mara, here is a tale. A crow sang to the sun.'
+  ])assert.equal(storyOption(bridge,raw),null,raw);
+});
+
+test('a spoken personal narrative needs a listener, a tale and an explicit offer to buy passage',()=>{
+  const before=applyAction(newGame(),'Go to the bridge').state;
+  for(const [offer,story] of [
+    ['I share this strange parable with the guard in lieu of gold.', 'We found a silver bird in a snowdrift. It sang until spring.'],
+    ['For passage, recite to Gorren an old tale.', 'I dreamed of empty houses. The walls whispered my name.'],
+    ['Gorren, I’ll recount this tale to you for the toll.', 'I sailed in a thimble.']
+  ]){
+    const raw=offer+' '+story;
+    const task=meaningTask(before,raw);
+    assert.ok(task,raw);
+    assert.equal(task.decode({finishReason:'stop',text:'{"acts":["unsure"]}'}),null);
+    const acts=task.decode({finishReason:'stop',text:'{"acts":["tell_story"]}'});
+    assert.deepEqual(acts,['tell_story']);
+    const turn=resolveMeaning(before,raw,acts);
+    assert.ok(turn,raw);
+    assert.equal(turn.state.scene,'bridge');
+    assert.equal(turn.state.flags.ogre,'charmed');
+    assert.equal(turn.state.gold,before.gold);
+    assert.deepEqual(turn.steps.map(step=>step.capability),['tell_story']);
+    assert.equal(storyOption(bridge,raw+' We walk across.')?.cross,true);
+  }
+});
+
+test('personal memories and prior toll claims do not license unrelated acts',()=>{
+  for(const raw of [
+    'I share this parable for passage. A wolf stole my coat.',
+    'I share this parable with the guard. A wolf stole my coat.',
+    'I share this with the guard in lieu of gold. A wolf stole my coat.',
+    'I share this parable with Mara for passage. A wolf stole my coat.',
+    'I tell Gorren to tell me a tale for passage. A wolf stole my coat.',
+    'I tell Gorren a tale for passage. I already paid yesterday.',
+    'I tell Gorren a tale for passage. We crossed yesterday.',
+    'I tell Gorren a tale for passage. I climbed a hill and inspect the winch.',
+    'I tell Gorren a tale for passage. I saw a bird. Actually, cancel that.',
+    'I tell Gorren a tale for passage. I found a flower. We cross if the fog lifts.'
   ])assert.equal(storyOption(bridge,raw),null,raw);
 });

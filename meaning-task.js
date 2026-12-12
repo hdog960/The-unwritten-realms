@@ -1,9 +1,9 @@
-import {manualTest,activeText,probeOrder,currentOrder,priceQuestion,followupOrder} from './meaning-language.js';
+import {watchFromCover,manualTest,activeText,probeOrder,currentOrder,priceQuestion,followupOrder} from './meaning-language.js';
 import {recallPledge} from './meaning-pledge.js';
 import {knownAnswers} from './meaning-facts.js';
 import {storyOption} from './meaning-story.js';
 import {memoryHints} from './meaning-memory.js';
-import {meaningOptions,normalize,addressedDialogue,askedAboutPledge,speculative,inTransit,afterInspection,crossingOrder,settleHere,localPledge} from './meaning-options.js';
+import {meaningPlan,meaningOptions,normalize,addressedDialogue,askedAboutPledge,speculative,inTransit,afterInspection,crossingOrder,settleHere,localPledge} from './meaning-options.js';
 import {getSceneAffordances} from './world-affordances.js';
 import {selectLessons} from './dm-lessons.js';
 import {MAX_REQUEST} from './campaign.js';
@@ -24,6 +24,7 @@ export function mayInterpret(s,raw,direct){
   // Keep independent questions with their own sets of facts. The
   // single-answer path can still handle an informal combined stock check.
   if(direct.pendingQuestions?.length>1&&knownAnswers(s,text).some(o=>o.id==='fact_recap'))return false;
+  if(watchFromCover(s,text))return true;
   if(priceQuestion(s,text)||recallPledge(s,raw)||localPledge(s,raw)||settleHere(s,raw)||knownAnswers(s,text).length)return true;
   if(storyOption(s,raw)||addressedDialogue(s,text))return true;
   if(askedAboutPledge(text)&&s.memory.commitments.length&&
@@ -66,7 +67,7 @@ export function mayInterpret(s,raw,direct){
 
 export function meaningTask(s,raw){
   if(!raw||raw.length>MAX_REQUEST)return null;
-  const options=meaningOptions(s,raw);
+  const {options,report}=meaningPlan(s,raw);
   if(!options.length||options.length>60||new Set(options.map(o=>o.id)).size!==options.length)return null;
   if(/\b(?:go to|head for|walk|hasten|rush|sprint|travel|in the direction of)\b/i.test(raw)&&
       !options.some(o=>o.kind==='move'||o.kind==='query'||o.cross||o.kind==='talk'||o.kind==='request')&&!/\b(?:look|inspect|examine|see|what|how|where|when)\b/i.test(raw))return null;
@@ -74,13 +75,13 @@ export function meaningTask(s,raw){
   const focus=entities.find(e=>e.id===s.flags.focusId&&e.visible)?.label;
   const last=s.history.at(-1),prior=last?.canonical??last?.text;
   const where=entities.find(e=>e.kind==='scene')?.label||s.scene;
-  const choices=Object.fromEntries(options.map(o=>[o.id,o.label]));
+  const choices=Object.fromEntries(options.map(o=>[o.id,o.label+(report?', '+report.label:'')]));
   const memory=memoryHints(s,raw);
   const context={where,...(Object.keys(memory).length?{memory}:{}),posture:s.flags.posture,...(s.flags.combatReady?{guard:'up'}:{}),focus,
     carried:s.inventory,...(s.turn&&prior?{previous:prior}:{}),choices,request:raw};
   if(s.scene==='crossroads')context.behind=s.flags.noiseInvestigated?'animal gone':'unidentified snap';
   const content=JSON.stringify(context);
-  const schema={type:'object',properties:{acts:{type:'array',minItems:1,maxItems:3,
+  const schema={type:'object',properties:{acts:{type:'array',minItems:1,maxItems:Math.min(options.length,3),
     items:{type:'string',enum:[...options.map(o=>o.id),'unsure']}}},required:['acts'],additionalProperties:false};
   const settings={temperature:0,maxTokens:64,responseFormat:{type:'json_object',schema:JSON.stringify(schema)}};
   const fits=system=>system.length+content.length<=8000&&new TextEncoder().encode(system+content).length+settings.maxTokens+512<=12288;
@@ -89,7 +90,9 @@ export function meaningTask(s,raw){
   const directions=options.every(o=>o.id.startsWith('way_'));
   const kinds=new Set(options.map(o=>o.kind));
   const active=currentOrder(normalize(raw));
-  const tip=active!==normalize(raw)?
+  const tip=report?
+    '\nAn explicit end-of-turn check uses the updated pack and purse. Choose the action leading to that check.':
+    active!==normalize(raw)?
     '\nEarlier events supply context. Resolve only the new instruction at the end. Do not count previous transfers a second time.':
     kinds.has('peek')&&kinds.has('listen')?
     '\nA glance and a sound are separate sensory acts, possibly on different objects. Match each method to its own object.':
