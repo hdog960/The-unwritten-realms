@@ -1,0 +1,59 @@
+// A story can buy permission. Only a separate player instruction can use it.
+import {MAX_REQUEST} from './campaign.js';
+
+const listener=/(?:gorren|him|the (?:bridge |big )?(?:ogre|tollkeeper|guard))/;
+const telling=new RegExp("^(?:please )?(?:(?:i|we)(?:'ll)? )?(?:(?:tell|recount|relate|narrate|share|recite|spin)(?: ("+listener.source+"))?|(?:regale|entertain) ("+listener.source+") with) (.+)$");
+const recipient=new RegExp(' (?:to|with|for) '+listener.source+'$');
+const named=/^(?:(?:a|an|the|my) )?(?:(?:short|good|funny|silly|ridiculous|old|little|tall|long|wild|amusing|brief|favorite|favourite|true|fairy) ){0,2}(?:story|tale|fable|yarn|anecdote|legend)\b/;
+const topic=/^(?:about|of|how|where|in which|from) [a-z]/;
+// With no story noun, look for a third-person subject and a past event.
+// A determiner followed by an adjective ("my twisted ankle") doesn't count.
+const episode=/^(?:about |of |how |the time |when )/;
+const subject=/\b(?!(?:my|the|a|an|our|their|his|her|[a-z]+'s) )[a-z]+ (?:(?:who|that) )?(?:once |had |was |got )?/;
+const past=/(?:[a-z]{3,}ed|ate|beat|broke|brought|built|caught|came|drew|drove|fell|flew|found|fought|gave|got|grew|held|hid|kept|led|lost|made|met|paid|ran|rode|sang|saw|slew|sold|stole|swam|took|went|won|wore)\b/;
+const event=new RegExp(subject.source+past.source);
+
+function tellsStory(clause){
+  const match=telling.exec(clause.replace(/ (?:for (?:safe )?passage|instead of (?:paying|coins)|as (?:the |my )?toll)$/,''));
+  if(!match)return false;
+  const tale=match[3].replace(recipient,''),title=named.exec(tale);
+  const content=title?tale.slice(title[0].length).trim():tale;
+  if(!content)return !!title;
+  // Don't absorb conditions, personal claims, reversals or extra orders as plot.
+  if(!/^[a-z '-]+$/.test(content)||/\b(?:i|we|you|me|us|pay|payment|toll|owe|promise|if|unless|would|could|might|later|instead|but|then|not|never|cancel|actually|to mara|to her)\b/.test(content))return false;
+  if(/\band (?:cross|go|walk|move|head|proceed|step|take|give|ask|tell|look|inspect|wait|stay)\b/.test(content))return false;
+  return title?topic.test(content):!!(match[1]||match[2])&&episode.test(tale)&&event.test(tale.replace(episode,''));
+}
+
+const acceptance=/(?:if|once|when) (?:(?:gorren|he|the ogre) (?:(?:accepts|enjoys|likes|takes) (?:it|that|(?:my|the) (?:story|tale|yarn))(?: as (?:payment|the toll))?|laughs|lets (?:me|us) (?:pass|through|across)|steps aside)|(?:it|that) (?:works|satisfies him|gets (?:me|us) (?:past|through|across)))/;
+const across=/(?:across|over)(?: (?:it|the (?:bridge|span)))?/;
+const depart=/(?:(?:(?:i|we)(?:'ll| will)? )?(?:go|walk|head|step|move|proceed|continue|stride) (?:on )?|(?:i'm|we're|i am|we are) off )/;
+const cross=/(?:(?:i|we)(?:'ll| will)? )?cross(?: (?:it|(?:the |this )?(?:bridge|span)))?/;
+const destination=/(?: (?:to|towards?|into) (?:the )?(?:ashen keep|keep|fortress|other side|far side))?/;
+const move='(?:'+cross.source+'|'+depart.source+across.source+')'+destination.source;
+const journey=new RegExp('^(?:'+acceptance.source+',? (?:then )?'+move+'|'+move+'(?: '+acceptance.source+')?)$');
+const stay=/^(?:but )?(?:i |we )?(?:(?:do not|don't|won't) cross(?: the bridge)?|(?:stay|wait|remain) (?:here|put|on this side))$/;
+
+export function storyOption(s,raw){
+  if(s.scene!=='bridge'||s.flags.ogre!=='guarding'||typeof raw!=='string'||raw.length>MAX_REQUEST)return null;
+  const text=raw.toLowerCase().replace(/’/g,"'").replace(/\s+/g,' ').trim().replace(/[.!]$/,'');
+  if(/["“”`‘?]|(?:^|\W)'|'(?:\W|$)/.test(text))return null;
+  const split=/(?:[,.;!] (?:and,? |then )?| (?:and then|and|then|afterwards?),? | (?=if |once |when ))/g;
+  for(const m of text.matchAll(split)){
+    const next=text.slice(m.index+m[0].length);
+    const crossing=journey.test(next);
+    if(!crossing&&!stay.test(next))continue;
+    const first=text.slice(0,m.index);
+    // "A story about mice who sing and cross the bridge" describes mice.
+    if(m[0]===' and '&&/\b(?:about|of|how|who|that)\b/.test(first)&&!/^(?:i|we|if|when|once)\b/.test(next))continue;
+    if(!tellsStory(first))continue;
+    if(crossing&&s.flags.bridgeApproach!=='west')return null;
+    return option(crossing);
+  }
+  return tellsStory(text)?option(false):null;
+}
+
+function option(cross){
+  return {id:'tell_story',kind:'story',story:true,cross,
+    label:'Tell Gorren a story for passage'+(cross?', then cross the bridge':''),ops:[]};
+}

@@ -11,7 +11,7 @@ import {remaining} from './region-rules.js';
 
 const explicitSense=/\b(?:listen\w*|hear\w*|ears?|audible)\b/;
 const vision=/\b(?:see|watch|sight|eyes?|peek|peer|glance|look|check|spot|identify|turn|spin|view|scan|find|make out|examine|inspect|read|study|trace|gaze)\b/;
-const motion=/\b(?:walk|follow|travel|head (?:to|for|towards?|down(?:hill)?|up(?:hill)?|back|into|out|over|off)|hike|set off|go (?:to|toward|back|up|down)|set out|make my way|approach|enter|return to|cross the)\b/;
+const motion=/\b(?:walk|follow(?:ing)?|travel|head (?:to|for|towards?|down(?:hill)?|up(?:hill)?|back|into|out|over|off)|hike|set off|go (?:to|toward|back|up|down)|set out|make my way|approach|enter|return to|cross the)\b/;
 const actualTake=/\b(?:pick (?:it |them )?up|pocket|collect|grab|stow|retrieve|take (?:the|one|two|three|all|those|these|it|them|just|only|both))\b/;
 const questionLead=/^(?:what|which|where|how|why|if|is|are|could|would|should|did|do|does|has|have|can|will|may)\b/;
 const smell=/\b(?:smell\w*|sniff\w*|scent\w*|aroma|whiff|nose|inhale|nostrils?)\b/;
@@ -27,12 +27,12 @@ const poseCues={
 const costs=new Set(['take','talk','request','light','show','touch','probe','skim','search','move']);
 const perceptual=new Set(['listen','smell','peek','look','read','search','wait']);
 
-function covered(s,text,choices){
+function covered(s,text,choices,catalog){
   const positive=affirmations(text).join(' ');
   const has=kind=>choices.some(x=>x.kind===kind);
   const physical=choices.filter(x=>x.kind!=='query');
   if(!physical.length)return choices.every(x=>x.answer);
-  if(choices.length===1&&choices[0].cross)return true;
+  if(choices.length===1&&(choices[0].cross||choices[0].story))return true;
   const renewed=/(?:[.!,;] | but )(?:(?:i|we) )?(?:just |only )?(?:look|listen|peek|watch|hear|study|observe|inspect|examine|glance|sniff|smell|check|read)\b/.test(text);
   const immediatePose=physical.every(c=>c.kind==='pose'&&c.anchor.test(positive.split(/\bif\b/)[0]))&&!/^if\b/.test(text);
   if(!positive||scopeDeny.test(text)&&!(renewed&&physical.every(c=>perceptual.has(c.kind)))||contingent(text)&&!immediatePose&&!(has('request')&&/\bask\b.*\bif\b/.test(text)))return false;
@@ -74,7 +74,7 @@ function covered(s,text,choices){
      !choices.some(x=>x.kind==='query'||x.kind==='look'||x.ops.length===2))return false;
   if(choices.some(o=>o.kind==='show')&&choices.length>1&&
     !/\b(?:then|after|also|while)\b/.test(positive))return false;
-  if(!has('move')&&inTransit.test(positive)&&!questionLead.test(text))return false;
+  if(!has('move')&&catalog.some(o=>o.kind==='move')&&inTransit.test(positive)&&!questionLead.test(text))return false;
   if(!has('move')&&motion.test(positive.replace(/\b(?:step|walk|go|move) (?:right )?(?:over |up )?to (?:her|him|mara|gorren|the (?:woman|hunter|man|ogre))\b/g,''))&&!questionLead.test(text)&&
      !/\b(?:my eyes|with my gaze|listening|visually|follow (?:the )?(?:current|flow|line|water))\b/.test(positive))return false;
   if((has('look')||has('peek')||has('wait')||has('read'))&&limitSight.test(text))return false;
@@ -114,9 +114,9 @@ export function resolveMeaning(s,raw,acts){
   if(!mayInterpret(s,raw,direct))return null;
   const catalog=meaningOptions(s,raw);
   const choices=acts.map(id=>catalog.find(c=>c.id===id));
-  if(choices.some(c=>!c)||!covered(s,normalize(raw),choices))return null;
-  const fare=choices[0].fare;
-  if(fare&&choices.length!==1)return null;
+  if(choices.some(c=>!c)||!covered(s,normalize(raw),choices,catalog))return null;
+  const {fare,story,cross,wait}=choices[0];
+  if((fare||story)&&choices.length!==1)return null;
   // Nothing below writes to the caller's state. A refusal or a target
   // invalidated by an earlier step discards the entire preview.
   let state=loadGame(s),source='PC semantic interpretation';
@@ -124,7 +124,7 @@ export function resolveMeaning(s,raw,acts){
   for(const choice of choices){
     const available=meaningOptions(state,raw).find(c=>c.id===choice.id);
     if(!available||available.command!==choice.command||available.kind!==choice.kind)return null;
-    if(available.cross)continue;
+    if(available.cross||available.story)continue;
     if(available.answer){
       lines.push(available.answer);
       continue;
@@ -139,15 +139,32 @@ export function resolveMeaning(s,raw,acts){
     trail.push(...(turn.event?.referenceTrail??[]));
     state=turn.state;
   }
+  if(story){
+    // The story buys permission only. A separate player instruction
+    // may use it once the game actually records acceptance.
+    const result=applyAction(state,'Tell Gorren a good story');
+    if(result.freeform||result.state.flags.ogre!=='charmed'||result.state.gold!==s.gold||
+       result.state.scene!==s.scene||result.state.hp!==s.hp||result.state.inventory.join()!==s.inventory.join())return null;
+    lines.push('Halfway through your tale Gorren leans closer. At the end he laughs so hard the bridge trembles. “THAT ONE’S WORTH THE CROSSING.” He steps aside and leaves your purse alone.');
+    steps.push({capability:'tell_story',target:'bridge.ogre',source:raw,succeeded:true});
+    state=result.state;
+    if(cross){
+      const move=applyAction(state,'Go to the keep');
+      if(!verify(state,move.state,{kind:'move',ops:['move route.fortress']},move))return null;
+      steps.push({...move.steps[0],source:raw});
+      lines.push(move.outcome);
+      state=move.state;
+    }
+  }
   if(fare){
-    const commands=['Pay the ogre three crowns',...(choices[0].cross?['Go to the keep']:choices[0].wait?['Wait and watch']:[])];
+    const commands=['Pay the ogre three crowns',...(cross?['Go to the keep']:wait?['Wait and watch']:[])];
     for(const command of commands){
-      const payment=command===commands[0],cross=!payment&&choices[0].cross;
+      const payment=command===commands[0],crossing=!payment&&cross;
       const r=applyAction(state,command),step=r.steps?.[0];
       if(r.freeform||r.recordedClarification||r.steps?.length!==1||!step.succeeded||
-        r.state.scene!==(cross?'fortress':s.scene)||r.state.hp!==s.hp||r.state.flags.ogre!=='paid'||
+        r.state.scene!==(crossing?'fortress':s.scene)||r.state.hp!==s.hp||r.state.flags.ogre!=='paid'||
         r.state.gold!==s.gold-BIBLE.rules.toll||r.state.inventory.join()!==s.inventory.join()||
-        (payment?step.capability!=='pay'||step.target!=='bridge.ogre':cross?step.capability!=='move'||step.target!=='route.fortress':step.capability!=='wait'))return null;
+        (payment?step.capability!=='pay'||step.target!=='bridge.ogre':crossing?step.capability!=='move'||step.target!=='route.fortress':step.capability!=='wait'))return null;
       steps.push({...step,source:raw});
       lines.push(r.outcome);
       state=r.state;
@@ -160,7 +177,7 @@ export function resolveMeaning(s,raw,acts){
   const targetIds=steps.flatMap(z=>[z.resolvedTarget||z.target,...(z.item?[z.item]:[])]);
   const intent={kind:steps.length?'region':'question',question:!steps.length,targetIds,normalized:normalize(raw)};
   if(choices[0].kind==='promise')Object.assign(intent,{kind:'promise',question:false,audience:choices[0].audience});
-  const resolvedAction=fare?steps.map(z=>z.capability+' '+(z.resolvedTarget||z.target)).join('; '):choices.flatMap(c=>{
+  const resolvedAction=fare||story?steps.map(z=>z.capability+' '+(z.resolvedTarget||z.target)).join('; '):choices.flatMap(c=>{
     const method={probe:'sound',skim:'dip',touch:'hand'}[c.kind];
     if(method)return [c.ops[0]+' ['+method+']'];
     return c.ops.length?c.ops:[(c.kind==='promise'?'pledge ':'ask ')+c.id];

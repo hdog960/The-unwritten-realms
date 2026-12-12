@@ -79,7 +79,7 @@ function camp(s,carried){
 
 const money=n=>n+' '+(n===1?'crown':'crowns');
 
-function tollAnswer(s,carried){
+function tollAnswer(s,carried,raw){
   const status=answerConversation(s,'Gorren, did I pay the toll?')?.outcome;
   if(!status)return null;
   const balance=' You have '+money(s.gold)+' to spend.';
@@ -94,11 +94,23 @@ function tollAnswer(s,carried){
   let terms=' The full toll is due at once. One or two crowns won’t buy passage.';
   if(f.maraVouched&&carried('charcoal_star_map'))terms+=' You could also show Gorren Mara’s mark on your map.';
   if(f.ogreWarned&&f.bridgePeg==='repaired')terms+=' You could ask Gorren to waive the toll for your repair.';
-  return status+terms+balance+preview;
+  const uses=paymentCount(raw);
+  if(!uses)return status+terms+balance+preview;
+  const total=uses*BIBLE.rules.toll,after=s.gold-total;
+  const estimate=after>=0?'Yes. You would have '+money(after)+' left.':'No. You would be '+money(-after)+' short.';
+  return estimate+' At '+money(BIBLE.rules.toll)+' each, '+uses+' payments would cost '+money(total)+'.'+balance+
+    ' Gorren needs just one full toll or a good story to let you through.';
 }
 
-function bridge(s,carried){
-  const price=tollAnswer(s,carried);
+function paymentCount(raw){
+  if(!raw||!/\b(?:afford|enough|cost|pay|toll|price|crossing|fee|trip|cover)\b/i.test(raw))return null;
+  const m=/\b(?:(twice|thrice|double|triple)|(two|three|four|five|six|[2-9]) (?:times|crossings?|fees?|payments?|trips?|tolls?))\b/i.exec(raw);
+  const key=(m?.[1]||m?.[2])?.toLowerCase();
+  return key?({twice:2,double:2,two:2,thrice:3,triple:3,three:3,four:4,five:5,six:6}[key]||Number(key)):null;
+}
+
+function bridge(s,carried,raw){
+  const price=tollAnswer(s,carried,raw);
   const options=[
     query('greet_gorren','Address or greet the keeper of the bridge',ogre,
       s.flags.ogre==='guarding'?'Gorren turns to face you. “THREE CROWNS OR A GOOD STORY.”':'Gorren looks over his shoulder. “I HEAR YOU.”')
@@ -114,14 +126,14 @@ function bridge(s,carried){
   return options;
 }
 
-export function socialOptions(s,entities){
+export function socialOptions(s,entities,raw=''){
   const options=obligations(s);
   const atCamp=s.scene==='camp',actor=atCamp?'camp.mara':'bridge.ogre';
   if(!atCamp&&(s.scene!=='bridge'||['dead','fled'].includes(s.flags.ogre)))return options;
   if(!entities.some(e=>e.visible&&e.kind==='actor'&&e.id===actor))return options;
   const carried=item=>entities.some(e=>e.visible&&e.owner==='self'&&e.id==='inventory.'+item&&s.inventory.includes(e.label));
   const name=atCamp?'Mara':'Gorren';
-  options.push(...(atCamp?camp(s,carried):bridge(s,carried)));
+  options.push(...(atCamp?camp(s,carried):bridge(s,carried,raw)));
   for(const [noun,item,anchor] of display){
     if(!carried(item))continue;
     // The marked copy at the bridge can settle a toll. Leave that special

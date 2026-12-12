@@ -1,3 +1,4 @@
+import {storyOption} from './meaning-story.js';
 import {memoryHints} from './meaning-memory.js';
 import {meaningOptions,normalize,askedAboutPledge,speculative,inTransit,afterInspection,crossingOrder} from './meaning-options.js';
 import {getSceneAffordances} from './world-affordances.js';
@@ -17,6 +18,7 @@ export function mayInterpret(s,raw,direct){
   if(!direct||!raw||raw.length>MAX_REQUEST||direct.tooLong||direct.intent?.kind==='cancelled')return false;
   const text=normalize(raw),kind=direct.intent?.kind;
   if((direct.executedSteps||direct.steps?.length)&&!direct.freeform)return false;
+  if(storyOption(s,raw))return true;
   // Resolve hypothetical questions without recording claims.
   if(/^(?:say (?:i|we) |let's say |suppose |supposing |imagine )/.test(text)&&text.includes('?')&&speculative(text)&&!defer.test(text))return true;
   if(kind==='question'&&!direct.pendingQuestions?.length&&
@@ -66,7 +68,9 @@ export function meaningTask(s,raw){
   if(!fits(guide))return null;
   const [example]=selectLessons(raw,{limit:1});
   const directions=options.every(o=>o.id.startsWith('way_'));
-  const tip=options.some(o=>o.kind==='move')&&options.some(o=>o.kind==='take')?
+  const tip=options.length>1&&options.some(o=>o.id==='hide')&&options.some(o=>o.id==='wait_watch')?
+    '\nHiding includes getting low and staying concealed. A separate request to wait and watch happens after taking cover.':
+    options.some(o=>o.kind==='move')&&options.some(o=>o.kind==='take')?
     '\nA pickup on the way to a destination requires both acts. Choose the pickup first and the move last.':
     options.length===1?'\nChoose the listed action if it matches, even when expressed indirectly. Reject any contrary or incomplete option.':
     directions?'\nSelect the destination asked ABOUT. A hypothetical route is an information request, never travel. Exclude alternatives the speaker rejected.':

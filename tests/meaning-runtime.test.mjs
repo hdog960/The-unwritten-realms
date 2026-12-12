@@ -297,3 +297,48 @@ test('polite requests and immediate actions may span two sentences',()=>{
   const reply=pretend(high,'Get that signal lamp lit. I watch for a reply.','light_lantern');
   assert.ok(reply.state.flags.towerSignal);
 });
+
+test('cover, a later watch, and continued readiness are different goals',()=>{
+  const raw='I squeeze behind the boughs, then wait and watch for movement.';
+  const r=pretend(road,raw,'hide','wait_watch');
+  assert.ok(r.state.flags.noiseInvestigated);
+  assert.ok(r.state.flags.coverId);
+  assert.ok(!meaningOptions(road,raw).some(o=>o.id==='crouch'));
+  const guarded=arrive('Crouch','Raise my guard');
+  const stand='I get back on my feet but keep my guard high.';
+  const standing=pretend(guarded,stand,'stand');
+  assert.equal(standing.state.flags.focusId,guarded.flags.focusId);
+  assert.ok(standing.state.flags.combatReady);
+  assert.equal(resolveMeaning(guarded,stand,['stand','view_keep']),null);
+});
+
+test('location and extent descriptions cannot make a crouch or a move',()=>{
+  const s=arrive('Enter forest','Take the branch','Go to the road','Go to the valley',
+    'Probe the water with my branch','Enter chapel');
+  const repeat='Repeat that measurement down by the altar with the stick.';
+  assert.equal(resolveMeaning(s,repeat,['crouch','sound_water']),null);
+  const r=pretend(s,repeat,'sound_water');
+  assert.equal(r.state.flags.posture,s.flags.posture);
+  assert.ok(r.state.flags.sawUndertow);
+  const search='I spread the stems and inspect all the way down to the mud.';
+  assert.ok(pretend(valley,search,'part_reeds').state.flags.reedsInspected);
+});
+
+test('a repeated price question is arithmetic and cannot settle the crossing',()=>{
+  const at=arrive('Go to the bridge');
+  const r=pretend(at,'Would I have enough for three tolls at that price?','ask_toll');
+  assert.equal(r.state.gold,12);
+  assert.equal(r.state.flags.ogre,'guarding');
+  assert.match(r.outcome,/3 payments would cost 9 crowns/);
+});
+
+test('story acceptance and explicitly using passage form one turn',()=>{
+  const at=arrive('Go to the bridge');
+  const raw='I recount a yarn about a baker who stole the moon to Gorren, then cross the bridge.';
+  const r=pretend(at,raw,'tell_story');
+  assert.equal(r.state.gold,12);
+  assert.equal(r.state.scene,'fortress');
+  assert.equal(r.state.flags.ogre,'charmed');
+  assert.deepEqual(r.steps.map(s=>s.capability),['tell_story','move']);
+  assert.equal(resolveMeaning(at,'I tell Gorren I paid him already.',['tell_story']),null);
+});

@@ -1,6 +1,7 @@
 // Candidate meanings come from the current world. Only their public names
 // and intent descriptions leave the browser. Commands and answers stay local.
 import {objective,pledged} from './campaign.js';
+import {storyOption} from './meaning-story.js';
 import {memoryHints} from './meaning-memory.js';
 import {senseOptions} from './sense-options.js';
 import {itemOptions} from './item-options.js';
@@ -26,7 +27,7 @@ const roads={
   fortress:['keep',/\b(?:keep|castle|fortress|citadel|ruins?|across|cross|other side|far side|stronghold)\b/],
   chapel:['chapel',/\b(?:ruins?|chapel|church|bell\w*|tolling|ringing|shrine|altar|sanctuary)\b/],
   camp:['camp',/\b(?:camp\w*|smok\w*|cook\w*|plumes?|fire|haze|wisp\w*|mara|hunter|downhill|down the slope)\b/],
-  tower:['tower',/\b(?:tower|watchtower|starwatch|climb|boots?|prints?|\w*prints|tracks?|uphill|trail|up the slope)\b/],
+  tower:['tower',/\b(?:tower|watchtower|starwatch|climb|boots?|prints?|\w*prints|tracks?|footsteps?|uphill|trail|up the slope)\b/],
   sluice:['Bellrace',/\b(?:bellrace|sluice|waterway|passage|tunnel|steps|hidden stair)\b/],
   vault:['vault',/\b(?:vault|underground|below|downstairs|hatch|spiral stair)\b/]
 };
@@ -36,10 +37,10 @@ const via={
   'forest.tower':'along bootprints uphill','valley.chapel':'beside the water',
   'bridge.fortress':'across the toll bridge','fortress.vault':'down through hatch'
 };
-const travel=/\b(?:double back|wind|amble|trudge|tramp|jog|saunter|slink|make|bear|veer|cut through|off|go|move|walk|follow|pursue|head|cross|reach|enter|climb|descend|ascend|take|travel|make|set|return|back|hike|trek|continue|carry on|through|towards?|off|stride|leave|bound|into|toward|downhill|uphill|race|over|lead|leads|end up|brings?|where|leaving|venture|step|check out|down|up|to|after|out|visit|approach|trail|try|rush|sprint|hurry|push|slip|creep|sneak|advance|wander|march|tracking|trace|track|find|way|path|route|runs?)\b/;
+const travel=/\b(?:double back|wind|amble|trudge|tramp|jog|saunter|slink|make|bear|veer|cut through|off|go|move|walk|follow\w*|pursu\w*|head|cross|reach|enter|climb|descend|ascend|take|travel|make|set|return|back|hike|trek|continue|carry on|through|towards?|off|stride|leave|bound|into|toward|downhill|uphill|race|over|lead|leads|end up|brings?|where|leaving|venture|step|check out|down|up|to|after|out|visit|approach|trail|try|rush|sprint|hurry|push|slip|creep|sneak|advance|wander|march|tracking|trace|track|find|way|path|route|runs?)\b/;
 const negative=/\b(?:against|cancel|scrap|forget about|hold off on|decide not to|don't|do not|cannot|can't|shouldn't|wouldn't|won't|will not|not|never|no|without|avoid|before|instead of|rather than|except|unless|until|but not|refuse to|refrain from)\b/;
 const question=/\b(?:where|whether|how|which|what|why|is there|could i|does|can i|would|if|might|should|can we|will|are there|is it|wonder|tell me)\b|\?/;
-const reference=/\b(?:they|them|those|these|it|its|that one|that|there|the same|whatever|which one|this)\b/;
+const reference=/\b(?:they|their|theirs|them|those|these|it|its|that one|that|there|the same|whatever|which one|this)\b/;
 
 // An explicit method, limit or prior reference narrows the interpretation
 // without assuming that the player has changed targets or moved.
@@ -103,7 +104,7 @@ function localOptions(s,entities,text){
     const cue=entities.find(x=>x.id===s.flags.focusId&&x.routeTarget===e.id&&x.visible);
     const viaName=via[s.scene+'.'+dest];
     const viaText=viaName?' ('+viaName+')':'';
-    const anchor=cue&&reference.test(text)?reference:road[1];
+    const anchor=cue&&reference.test(text)?new RegExp(road[1].source+'|'+reference.source):road[1];
     const status=routeStatus(s,s.scene,dest);
     if(question.test(text)){
       const block=status==='guarded'?' Gorren still bars the crossing.':status==='locked'?' The way is still locked.':'';
@@ -131,7 +132,7 @@ export function affirmations(text){
 }
 // Direction words can apply to a gaze, not just to a journey. Constrain
 // methods with a positive verb and reject contrary methods before sampling.
-const depart=/\b(?:double back|amble|trudge|tramp|jog|saunter|slink|bear|veer|cut through|off (?:we|i) go|go|move|walk|strike out|make (?:for|my way|a beeline)|head (?:for|over|back|up|down|off|to|towards?|into)|cross|travel|wander|take (?:the |that )?(?:trail|path|fork|road|way)|step|enter|venture|descend|ascend|climb|leave|depart|continue|backtrack|turn (?:left|right)|approach|return|stride|hike|hurry|race|rush|sprint|trek|slip|advance|traipse|march|set (?:off|out)|proceed|press on|follow|trace|chase|pursue|going|toward the|off to)\b/;
+const depart=/\b(?:double back|amble|trudge|tramp|jog|saunter|slink|bear|veer|cut through|off (?:we|i) go|go|move|walk|strike out|make (?:for|my way|a beeline)|head (?:for|over|back|up|down|off|to|towards?|into)|cross|travel|wander|take (?:the |that )?(?:trail|path|fork|road|way)|step|enter|venture|descend|ascend|climb|leave|depart|continue|backtrack|turn (?:left|right)|approach|return|stride|hike|hurry|race|rush|sprint|trek|slip|advance|traipse|march|set (?:off|out)|proceed|press on|follow\w*|trace|chase|pursu\w*|going|toward the|off to)\b/;
 const eye=/\b(?:gaze|eyes?|sight|look\w*|peer\w*|spot|peek\w*|glanc\w*|view|see|visually|squint|scan|watch|stare)\b/;
 const earsOnly=/\b(?:listen\w*|ears?|hear\w*|audible)\b/;
 export const takeVerb=/\b(?:take|pick|pocket|purse|stash|stow|scoop|gather|recover|bring|keep|carry|pack|bag|claim|grab|lift|retrieve|fish|put|slip|save|collect|extract|empty|tip|transfer|slide|drop into|goes in|stash|pack up|tuck|acquire|pluck|nab|remove|pull|snag|hoist|sweep|secure|squirrel|sling|raise|mine|hold on to|hang on to|help myself|come with|coming with|comes with|get|pry)\b/;
@@ -216,12 +217,16 @@ function permission(s,o,text,positive,hints){
     return true;
   }
   const material=method||['move','take','light','request','talk','search','show'].includes(o.kind);
+  // A thing named as a place, a point along a tool, or a continuing
+  // stance is not a new command to look or move.
+  if(o.id==='view_keep'&&!/\b(?:(?:the|to|at|that|ashen|distant|old|ruined|toward|a) keep|keep's|fortress|castle|battlements?|stronghold|citadel|ruins?)\b/.test(positive))return false;
   const hypothetical=speculative(text);
   if(material&&/\b(?:changed? my mind|think better of (?:it|that)|on second thought|decide(?:d)? against|cancel(?:led)?|back out|stop short|call (?:it|that) off)\b/.test(text))return false;
   if(material&&(hypothetical||!o.anchor.test(positive)&&!recentItem&&!repeated))return false;
-  if(method&&repeated&&!text.includes('?')&&!/^(?:what|which|how|if|could|would|can|may|is)\b/.test(text)&&!/\b(?:rope|foot|toe|line|cord|cloak|without|instead|rather)\b/.test(text)){
+  if(method&&repeated&&!text.split(/[.!;]/)[0].includes('?')&&!/^(?:what|which|how|if|could|would|can|may|is)\b/.test(text)&&!/\b(?:rope|foot|toe|line|cord|cloak|without|instead|rather)\b/.test(text)){
     const wanted={sound:'probe',dip:'skim',touch:'touch'}[hints.method];
-    const changed=/\b(?:only|just|barely|full depth|all the way|surface|instead|skim\w*|bottom|deeper|different|this time|rather)\b/.test(positive);
+    const changed=/\b(?:only|just|barely|surface|instead|skim\w*|deeper|different|this time|rather)\b/.test(positive)||
+      wanted!=='probe'&&/\b(?:bottom|full depth|all the way|as far)\b/.test(text);
     if(!changed&&!bareHand.test(positive)&&(!branch.test(positive)||wanted!=='touch'))return wanted===o.kind;
   }
   if(hypothetical&&(o.kind!=='pose'||!o.anchor.test(positive.split(/\bif\b/)[0])))return false;
@@ -233,7 +238,8 @@ function permission(s,o,text,positive,hints){
     if(o.id==='stand'&&(s.flags.posture==='standing'||!/\b(?:feet|rise|upright|standing|straighten|stand|height|back up|get up|up again|push myself up)\b/.test(positive)))return false;
     if(o.id==='crouch'&&s.flags.posture==='crouched')return false;
     if(o.id==='hide'&&s.flags.coverId)return false;
-    if(o.id==='hide'&&!/\b(?:cover|shelter|between (?:me|myself|us)|out of view|slip behind|conceal\w*|hide|hiding|hidden|tuck|shadows?|out of sight|unseen|duck behind|screen|cower)\b/.test(positive))return false;
+    if(o.id==='crouch'&&!/\b(?:kne\w*|haunch\w*|duck\w*|squat\w*|crouch\w*|hunker\w*|stoop\w*|bending|bend (?:down|low)|getting low|get (?:down|low)|drop (?:down|low|onto|to)|sink\w* (?:down|low|to|onto)|down (?:on|to) (?:my |one |a )?(?:knee\w*|heel\w*|haunch\w*)|down low|lower (?:myself|my body|my stance)|sitting on my heels)\b/.test(positive))return false;
+    if(o.id==='hide'&&!/\b(?:cover|shelter|between (?:me|myself|us)|out of view|(?:slip|duck|creep|step|get|shift|move|slide|squeeze|take shelter|tuck|hunker|crouch) (?:in |down |myself )?(?:behind|under)|conceal\w*|hide|hiding|hidden|tuck|shadows?|out of sight|unseen|duck behind|screen|cower)\b/.test(positive))return false;
     if(o.id==='lie_down'&&!/\b(?:lie|lay|sprawl\w*|flat|prone|belly|stomach|ground)\b/.test(positive))return false;
     if(o.id==='stand'&&/\b(?:up the|stand (?:still|guard|watch)|head up|up to|look up|it up|things up|pick up|light up|back up if)\b/.test(positive))return false;
     if((o.id==='crouch'||o.id==='lie_down')&&/\b(?:look|peer|head|gaze|go|way|right) down\b/.test(positive)&&!/\b(?:knee|lower myself|crouch|lie|squat|down low)\b/.test(positive))return false;
@@ -300,9 +306,11 @@ export function meaningOptions(s,raw){
     return [{id:'pledge_signal',kind:'promise',label:'Give Mara my word to light the tower signal later',
       ops:[],audience:['mara'],answer:'Mara nods. “I’ll watch the tower, then. Keep your word.” You promised to light the signal at Starwatch.'}];
   }
+  const tale=storyOption(s,raw);
+  if(tale)return [tale];
   if(crossingOrder(s,raw))return [{id:'pay_cross',kind:'fare',fare:true,cross:true,ops:[],
     label:'Pay the full toll to Gorren now, then cross into the keep'}];
-  const choices=[...localOptions(s,entities,text),...senseOptions(s,entities),...itemOptions(s,entities,raw,hints),...socialOptions(s,entities)];
+  const choices=[...localOptions(s,entities,text),...senseOptions(s,entities),...itemOptions(s,entities,raw,hints),...socialOptions(s,entities,raw)];
   let allowed=choices.filter(o=>(!conflict||o.kind!=='move')&&permission(s,o,text,positive,hints));
   // Keep the model's menu faithful to non-negotiable constraints.
   // If the player selects a method explicitly, other means are not offers.
@@ -328,18 +336,34 @@ export function meaningOptions(s,raw){
     allowed=allowed.filter(o=>['move','take','pose'].includes(o.kind));
   const concrete=allowed.filter(o=>['look','peek','smell','listen','read'].includes(o.kind)&&
     !['survey','hear_area'].includes(o.id)&&o.anchor.test(positive));
+  if(allowed.some(o=>o.kind==='search')&&/\b(?:part|sweep|separate|spread|pull apart|push|comb|rummage|dig)\b/.test(positive)&&
+    !/\b(?:listen|hear|first|also|watch|current|water flows?|branch|pole|peek|glance|take|collect)\b/.test(positive))
+    allowed=allowed.filter(o=>o.kind==='search'||o.kind==='pose');
+  if(allowed.some(o=>o.kind==='move')&&s.flags.focusId&&reference.test(positive)&&
+    /\b(?:following|follow|chase|pursu\w*|tracking|take me|go after)\b/.test(positive)&&
+    !/\b(?:if|whether|look|eyes?|gaze|study|watch|inspect|check|examine|see|ask|where|which)\b/.test(text))
+    allowed=allowed.filter(o=>['move','pose','take'].includes(o.kind));
   // The broader vocabulary matters when the noun is unfamiliar. When
   // the player names a visible subject, avoid competing unrelated targets.
   if(concrete.length)allowed=allowed.filter(o=>!['look','peek','smell','listen'].includes(o.kind)||
     o.anchor.test(positive)||o.ops[0]?.split(' ')[1]===hints.reference||['survey','hear_area'].includes(o.id));
   // If a restriction rules out the secondary activity, it is not a
   // request for an alternate way of doing that activity.
+  if(allowed.some(o=>o.id==='hide')){
+    allowed=allowed.filter(o=>o.id!=='crouch');
+    if(allowed.some(o=>o.id==='wait_watch')&&/\b(?:watch|sit tight|bide|wait|linger|see what)\b/.test(positive)&&
+       !/\b(?:listen|ears?|hear|smell|sniff|look at|study|inspect|read|examine|leave|go to)\b/.test(positive))
+      allowed=allowed.filter(o=>o.id==='hide'||o.id==='wait_watch'||o.id==='ready');
+  }
   if(allowed.some(o=>o.id==='hide')&&sightFixed.test(text)&&!earsOnly.test(positive)&&
      !/\b(?:wait|watch|listen|smell|sniff|inspect|look|check|hear|find|see|ask|tell|take|follow|to the)\b/.test(positive))
     allowed=allowed.filter(o=>o.id==='hide'||o.id==='ready');
   const usesTool=allowed.some(o=>['touch','skim','probe'].includes(o.kind));
   if(usesTool&&hints.method&&repeat.test(text)&&!/\b(?:after|first|also|before|then|inspect|examine|study|look at|compare)\b/.test(positive))
     allowed=allowed.filter(o=>['touch','skim','probe','pose'].includes(o.kind));
+  if(allowed.some(o=>o.id==='ask_toll')&&/\b(?:balance|cost|afford|price|how much|enough|left over|toll|payment|charge|owe)\b/.test(text)&&
+    !/\b(?:look|hear|see|check|inspect|why|watch|study|examine|would you accept|what kind|which way|where|other side|story|tale)\b/.test(text))
+    allowed=allowed.filter(o=>o.id==='ask_toll');
   if(allowed.some(o=>o.kind==='light')&&/\b(?:answer|respond|response|reply|signal|return|awake|back)\b/.test(positive)&&
     !/\b(?:chart|marks?|star[s]?|symbols|gear|plate|inspect|examine|before|read|align|climb|return to|head back)\b/.test(positive))
     allowed=allowed.filter(o=>o.kind==='light'||o.kind==='pose');
