@@ -152,6 +152,8 @@ export const displayIntent=words(toward,invite,directed,observerFirst,
 // Showing a carried item already preserves custody. Strip only explicit
 // retention clauses, leaving any separate acts for the caller.
 const ownership=/(?:(?:it(?:'s| is) |this (?:is |stays )?|it (?:remains|stays) )?(?:still )?(?:mine|ours)|(?:i|we)(?:'m|'re| am| are) (?:still )?keeping it|(?:i|we)(?:'ll| will)? keep it|nothing changes hands|no handover|just (?:for show|a look|a peek))(?:,? (?:though|of course|mind you))?(?:,? (?:contents included|(?:and )?all its contents|(?:with )?(?:the |its )?(?:contents|coins|crowns|everything) (?:intact|inside|included|and all)|and everything in it))?/;
+const keepInPack=/[,.;! —-]+(?:i|we) (?:need|want|would like) (?:it|that|this) (?:right )?back(?: in (?:my|our) (?:pack|bag|pouch|pocket|hands?|satchel))?(?: afterwards?| when (?:she|he|you)(?:'s| is| are|'re) done)?$/;
+const keptContents=/,? with (?:all )?(?:the |its |my )?(?:money|coins|crowns|contents) (?:still )?(?:inside|intact|in it|in place)$/;
 const beforeDisplay=new RegExp('^'+ownership.source+'[.,;!:]+ +');
 const afterDisplay=new RegExp('[.,;! —-]+?'+ownership.source+'$');
 const witnessProximity=new RegExp('\\b'+closeUp+'\\b','gi');
@@ -198,18 +200,34 @@ const supplyHost="(?:mara|her|(?:the|our|my) (?:cook|chef|hunter|huntress|host|h
 const requestLead="(?:(?:please|now|just|politely|kindly|i|we|i'll|we'll|let's|let me|i'd like to|i want to) ){0,4}";
 const provision="(?:(?:kit|fit|deck) (?:me|us) out with|(?:fix|set|hook) (?:me|us) up with|(?:equip|outfit|supply|provide|help) (?:me|us) with|(?:lend|spare|hand|pass|give|loan|offer|bring|fetch|find|toss) (?:me|us)|let (?:me|us) (?:have|borrow|take|use))";
 const material="(?:(?:her|your|the|that|a|one|another|any|some|an extra|a spare|a little) )?(?:(?:coil|length|piece|bit|hank|stretch) of )?(?:hemp |sturdy |spare |climbing )?(?:rope|cord|line|cordage|twine|hemp|tether|coil)";
-const supplyIntent=new RegExp('^(?:'+requestLead+'(?:(?:ask|beg|petition) '+supplyHost+' (?:for|to '+provision+')|(?:borrow|request))'+
+// An indirect request still needs an active appeal and a transfer to
+// the speaker. Merely wondering about someone else's supplies is not one.
+const conversation=new RegExp("^(?:while|as|since|now that) (?:(?:we're|we are|i'm|i am) (?:still )?(?:talking|chatting|speaking|in conversation)|we (?:talk|chat|speak)|(?:talking|chatting|speaking))(?: (?:with|to) "+supplyHost+")?[,;.]? +");
+const inquire='(?:ask(?: '+supplyHost+')?|see|find out|check(?: with '+supplyHost+')?) (?:whether|if) ';
+const willing='(?:you|she|'+supplyHost+') (?:can|could|would|might|will|would be willing to|is willing to) ';
+const indirect=requestLead+inquire+'(?:'+willing+'(?:'+provision+'|spare|lend|loan)|(?:i|we) (?:can|could|may|might) (?:have|borrow|get|take))';
+// An assertion about what Mara can do does not establish that the
+// player asked her to do it. Exclude the transfer from the wider menu.
+const assertion=new RegExp("^(?:(?:i|we) (?:think|guess|suppose|believe) (?:that )?)?"+willing+"(?:"+provision+"|spare|lend|loan) "+material+"(?: for (?:me|us))?[.!]*$");
+const purpose='(?:the|my|our) (?:next |upcoming )?(?:trip|road|journey|climb|hike|descent|crossing|ascent)';
+const saving="(?:(?:this|that|it)(?:'d| would| could| might| will|'ll) (?:save|spare) (?:me|us) (?:from )?(?:having to (?:buy|purchase|pay for|find) (?:one|it|some)|money|(?:some )?crowns)|(?:this|that|it)(?:'d| would| could| might) (?:help|come in handy|be useful) (?:for|on|with) "+purpose+")";
+const motive=new RegExp('^(?:'+saving+'|for '+purpose+'|to save (?:money|crowns)|to avoid (?:buying|paying for) (?:one|it|some))$');
+const supplyIntent=new RegExp('^(?:'+indirect+'|'+requestLead+'(?:(?:ask|beg|petition) '+supplyHost+' (?:for|to '+provision+')|(?:borrow|request))'+
   '|(?:(?:mara|hunter|cook|miss|friend|ma\x27am)[,! ]+)?(?:(?:can|could|might|would|will) (?:you|she|'+supplyHost+') (?:please |possibly )?|please )?'+provision+
-  ') '+material+'(?: from '+supplyHost+')?(?: for (?:me|us|the trip|the road|the journey|the climb))?$');
+  ') '+material+'(?: from '+supplyHost+')?(?: for (?:me|us|'+purpose+'))?$');
 const background=/^(?:now that|seeing (?:as|that)|given(?: that)?|since|because|as) (?:i|we)(?:'ve| have)? (?:already |just )?(?:agreed to|took on|accepted|signed up for|promised|committed to|got) (?:the |that |this |a |my |our )?(?:(?:watchtower|starwatch|tower|signal|lantern|beacon|light|watch|camp|next|new) )?(?:duty|job|task|assignment|mission|errand|work|promise|trip|journey|climb)\b[,;.!] +/;
 export function supplyOrder(s,raw){
   if(s?.scene!=='camp'||typeof raw!=='string'||!raw||raw.length>800||/["“”\x60]/.test(raw))return false;
   let text=normalized(raw).replace(background,'').replace(/[.!?]+$/,'');
   const parts=text.split(/[.!;]+ +/);
-  while(parts.length>1&&dialogueLead(parts[0]))parts.shift();
+  while(parts.length>1&&(dialogueLead(parts[0])||motive.test(parts[0])))parts.shift();
+  if(parts.length===2&&motive.test(parts[1]))parts.pop();
   if(parts.length===2&&/^(?:no (?:rush|need|hurry) to (?:leave|go|move on|head out)(?: yet)?|(?:i|we)(?:'ll| will) (?:stay here|stay put|leave later|travel later))$/.test(parts[1]))parts.pop();
   if(parts.length!==1)return false;
-  text=parts[0].replace(/,? (?:before (?:we|i) (?:part|leave|go|head out|set off|part ways)|please|if (?:she|you) (?:can|could)|if possible)$/,'');
+  text=parts[0].replace(conversation,'');
+  const comma=text.indexOf(',');
+  if(comma>0&&motive.test(text.slice(0,comma)))text=text.slice(comma+1).trim();
+  text=text.replace(/,? (?:before (?:we|i) (?:part|leave|go|head out|set off|part ways)|please|if (?:she|you) (?:can|could)|if possible)$/,'');
   return supplyIntent.test(text)&&getSceneAffordances(s).entities.some(e=>e.visible&&e.id==='camp.mara'&&e.kind==='actor');
 }
 export function repeatSupply(s,raw){
@@ -334,6 +352,9 @@ function presentationGrammar(actor,objective,subject,possessive,address){
   const owner="(?:"+actor.source+"'s|"+possessive+"|your)";
   // A vocative and an invitation may precede the gesture. Only accept
   // a complete call for attention, never an arbitrary preceding sentence.
+  // Doubt about the listener's knowledge is compatible with a definite
+  // offer to show them the object. Doubt about the offer itself is not.
+  const recognition=new RegExp("^(?:(?:maybe|perhaps) "+observer+" (?:recognises?|recognizes?|knows?|remembers?|can identify|will recognize|will recognise)|"+observer+" (?:might|may|could) (?:recognize|recognise|know|remember|identify)) (?:this|that|it|what this is|what it is)[.!;]+ +");
   const attention='(?:(?:take|have|get) '+glimpse.source+'(?: at)?|look(?: at)?|check out|check (?:this|that|it|these|those) out|feast your eyes on|get a load of|behold)';
   const cue='(?: (?:here|this|that|it|these|those)(?: one| thing| find| beauty| treasure| here)?)?';
   const call='(?:'+address+'|'+actor.source+')';
@@ -356,7 +377,7 @@ function presentationGrammar(actor,objective,subject,possessive,address){
   const join='(?:,? (?:and |and then |then |to )|[.;] (?:then )?)(?:i |we )?';
   const item='([a-z ]{1,100}?)';
   const action=new RegExp('^(?:'+offer+item+'|'+hold+item+'(?: up| out)?'+purpose+'|'+retrieve+item+join+offer+'(?:it|that|this))$');
-  return {addressed,preface,invitation,action};
+  return {addressed,preface,recognition,invitation,action};
 }
 const presentations={
   camp:presentationGrammar(woman,'her','she','her','hunter|cook|miss|lady'),
@@ -374,7 +395,7 @@ const objectNames={
 };
 export function displayToWitness(s,raw){
   if(!['camp','bridge'].includes(s.scene)||!raw||raw.length>800||!displayIntent.test(raw))return null;
-  const {preface,invitation,action}=presentations[s.scene];
+  const {preface,recognition,invitation,action}=presentations[s.scene];
   let order=normalized(raw).replace(/[“”]/g,'"').replace(beforeDisplay,'');
   const speech=/^(["'])([^"]{1,160}?)\1[,.!:]* +(.+)$/.exec(order);
   let discovery;
@@ -388,13 +409,17 @@ export function displayToWitness(s,raw){
     order=speech[3].replace(beforeDisplay,'');
     if(!/^(?:i|we)\b/.test(order))return null;
   }
-  const text=order.replace(preface,'').replace(/[.,! ]+$/,'').replace(afterDisplay,'')
-    .replace(grip,'').replace(custody,'').replace(/[.,! ]+$/,'')
+  const gesture=order.replace(recognition,'').replace(preface,'').replace(/[.,! ]+$/,'')
+    .replace(keepInPack,'').replace(afterDisplay,'');
+  const contents=keptContents.test(gesture);
+  if(contents&&!remaining(s.flags))return null;
+  const text=gesture.replace(keptContents,'').replace(grip,'').replace(custody,'').replace(/[.,! ]+$/,'')
     .replace(/[,.;! —-]+(?:(?:only|just) a (?:look|peek|glimpse)(?:,? (?:mind|please))?|nothing changes hands|no handover|without (?:giving it away|letting go|handing it over))$/,'')
     .replace(/^(?:(?:i|we)(?:'ll| will)? |let me |please )/,'');
   const match=action.exec(text);
   if(!match||/^show her (?!my |the |our |this |that )/.test(text))return null;
   const phrase=match.slice(1).find(Boolean).trim()
+    .replace(/ (?:that |which )?(?:i|we) (?:found|brought|retrieved|pulled|collected|took|carried|fished|recovered|picked up)(?: up| back)?(?= (?:from|in|out of) )/,'')
     .replace(/ (?:from|out of) (?:my|our|the) (?:pack|bag|satchel|pouch|pocket)$/,'')
     .replace(/^(?:the|that|this|my|our) /,'').replace(/^(?:little|small|old|large|own) /,'');
   const [name,origin,...extra]=phrase.split(/ (?:from|out of|in) (?:the )?/);
@@ -402,7 +427,7 @@ export function displayToWitness(s,raw){
   const source=origin&&findAt(s,origin);
   if(origin&&(!source||source.place.exec(origin)?.[0]!==origin))return null;
   const generic=source&&/^(?:find|souvenir|thing|object|item)$/.test(name);
-  const container=/\b(?:contents|inside|coins|crowns|everything in it|(?:peek|peer|look|glance) (?:in|into it))\b/.test(order);
+  const container=contents||/\b(?:contents|inside|coins|crowns|everything in it|(?:peek|peer|look|glance) (?:in|into it))\b/.test(order);
   const shown=socialOptions(s,getSceneAffordances(s).entities,raw).filter(o=>o.kind==='show'&&
     (!container||o.id==='show_bowl')&&
     (!source||source.items.has(o.item.slice('inventory.'.length)))&&
@@ -429,7 +454,7 @@ function obligations(s){
   return options;
 }
 
-function camp(s,carried){
+function camp(s,carried,raw){
   const f=s.flags,options=[];
   if(!f.hunterMap&&!carried('charcoal_star_map')){
     options.push(act('request_map','Ask Mara to give me a map to carry',map,'request','Ask Mara for a map','talk camp.mara'));
@@ -444,7 +469,7 @@ function camp(s,carried){
   const ropeLimit=hasRope?'“You’ve already had my only coil,” Mara says.':
     relationship(s,'mara')==='distrustful'?'“I trusted you once,” Mara says. “The rope stays here.”':
     !f.hunterMap?'Mara rests a hand on the coil of hemp. “We’ve hardly met. Sit and talk with me first.”':null;
-  options.push(ropeLimit?query('rope_limit',hasRope?'Ask Mara to spare a second length of rope and hear her response':'Ask Mara to give or lend me a length of rope now',rope,ropeLimit):
+  if(!assertion.test(normalized(raw).replace(conversation,'')))options.push(ropeLimit?query('rope_limit',hasRope?'Ask Mara to spare a second length of rope and hear her response':'Ask Mara to give or lend me a length of rope now',rope,ropeLimit):
     act('request_rope','Request rope from Mara to take or borrow',rope,'request','Ask Mara for rope','request camp.mara'));
   options.push(query('ask_rope','Ask if Mara has rope, without requesting it',rope,
     hasRope?ropeLimit:'“One coil of hemp rope,” Mara says, patting her pack.'));
@@ -532,7 +557,7 @@ export function socialOptions(s,entities,raw=''){
   if(!entities.some(e=>e.visible&&e.kind==='actor'&&e.id===actor))return options;
   const carried=item=>entities.some(e=>e.visible&&e.owner==='self'&&e.id==='inventory.'+item&&s.inventory.includes(e.label));
   const name=atCamp?'Mara':'Gorren';
-  options.push(...(atCamp?camp(s,carried):bridge(s,carried,raw)));
+  options.push(...(atCamp?camp(s,carried,raw):bridge(s,carried,raw)));
   // A visit to one speaker cannot deliver an exhibition to a different
   // one. A mention of who made the object need not name its recipient.
   const text=normalized(raw);

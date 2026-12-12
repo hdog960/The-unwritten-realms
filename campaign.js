@@ -4,11 +4,18 @@ export const MAX_REQUEST=800;
 // Spoken assurances can put their binding words before or after the
 // undertaking. Parse the entire sentence. A plan, report, conditional
 // or incomplete pledge must never become a settleable commitment.
-const future=/^(?:i|we) (?:will|shall) /;
-const vow=/^(?:i |we )?(?:hereby )?(?:pledge|promise|vow|swear)(?: (?:to )?(?:you|mara|the hunter|the cook|her)(?! (?:will|shall) ))?(?: that)?[,.! :]+/;
+const future=/^(?:i|we) (?:(?:personally|myself|ourselves) )?(?:will|shall) /;
+const vow=/^(?:i |we )?(?:hereby )?(?:(?:solemnly|personally) )?(?:pledge|promise|vow|swear)(?: (?:to )?(?:you|mara|the hunter|the cook|her)(?! (?:will|shall) ))?(?: that)?[,.! :]+/;
 const assurance=/(?:you (?:can (?:count on|trust|rely on) (?:me|us)|have (?:got )?(?:my|our) word)|(?:count on|trust|rely on) (?:me|us)|(?:i |we )?give (?:her|you|mara|the hunter|the cook) (?:my|our) word|(?:on )?(?:my|our) (?:word|honou?r)(?: on it)?|that is (?:my |our |a )?(?:promise|pledge|vow))/;
-const assent=new RegExp('^'+assurance.source+'(?:, (?:mara|hunter|the hunter)(?! (?:will|shall) ))?(?: that)?[,.! :]+');
-const ending=new RegExp('[,!. ]+(?:(?:i |we )?(?:promise|swear|vow)(?: it| to you)?|'+assurance.source+')$');
+// A formal declaration may frame either end of a pledge, including an
+// assurance outside quoted speech. Keep the owner and listener explicit.
+const ownWord=/(?:my|our) (?:(?:solemn|personal|sworn|sacred|binding) )?(?:oath|pledge|vow|promise|word(?: of honou?r)?)/;
+const presentation=/(?:(?:here|this|that)(?:'s| is)|you(?:'ve| have)(?: got)?|take|(?:i|we) give (?:you|her|mara|the cook|the hunter))/;
+const formal=new RegExp('(?:'+presentation.source+' )?'+ownWord.source+'(?: on (?:it|this|that))?');
+const binding=new RegExp('(?:'+formal.source+'|'+assurance.source+')');
+const assent=new RegExp('^'+binding.source+'(?:, (?:mara|hunter|the hunter|the cook)(?! (?:will|shall) ))?(?: that)?[,.! :;—]+');
+const ending=new RegExp('[,!.;: —]+(?:(?:i |we )?(?:promise|swear|vow)(?: it| to you)?|'+binding.source+')$');
+const formalTag=new RegExp('^'+formal.source+'[.!]?$');
 // A generic "light" needs a signal or station to disambiguate it. A
 // result may sit on either side of the location ("get ... lit at ..." or
 // "get ... at ... lit"). Getting a lamp alone is not lighting it.
@@ -35,6 +42,9 @@ function lighting(words){
 // The station can stand for the light it sends. In a future declaration
 // the subject must be the station or its lamp, never an unrelated light.
 const emitter=/^(.+?) ((?:will|shall|burns|blazes|is|gets|shines|glows|gleams|flashes|lights|sends|gives)\b.*)$/;
+// Ongoing effects count under a future modal or a promise to bring
+// them about. A plain account of the present still describes testimony.
+const ongoingSignal=/^(?:shining|glowing|flashing|gleaming|lighting up|(?:sending|giving|flashing) (?:its|the|a) signal)$/;
 const lightEffect=/^(?:shine|glow|flash|gleam|light up|be (?:lit|lighted|ignited|alight|shining)|send (?:its|the|a) signal)$/;
 // With an explicit pledge, the future result can be expressed from
 // the recipient's perspective. Merely seeing an object is not proof that
@@ -62,10 +72,12 @@ function signalResult(words,expected){
   if(!hasLamp&&!stationGoal.test(subject))return false;
   if(/^(?:will|shall) /.test(verb)){
     const effect=verb.replace(/^(?:will|shall) /,'');
-    return lightEffect.test(effect)||hasLamp&&/^(?:burn|blaze|be (?:burning|blazing|glowing|ablaze))$/.test(effect);
+    if(lightEffect.test(effect)||effect.startsWith('be ')&&ongoingSignal.test(effect.slice(3)))return true;
+    return hasLamp&&/^(?:burn|blaze|be (?:burning|blazing|ablaze))$/.test(effect);
   }
   if(!expected)return false;
-  if(hasLamp&&/^(?:burns|blazes)$/.test(verb))return true;
+  if(/^is /.test(verb)&&ongoingSignal.test(verb.slice(3)))return true;
+  if(hasLamp&&/^(?:burns|blazes|is (?:burning|blazing|ablaze|alight))$/.test(verb))return true;
   return /^(?:(?:is|gets) (?:lit|lighted|ignited)|shines|glows|gleams|flashes|lights up|(?:sends|gives|flashes) (?:its|the|a) signal)$/.test(verb);
 }
 // A present instruction to address the hunter can contain an assurance
@@ -102,13 +114,16 @@ function declarationParts(text){
     const content=text.slice(1,close+1).trim();
     const tail=text.slice(close+2).replace(/^[.,!]?\s*/,'').replace(/’/g,"'");
     if(/["“”‘]|(?:^|[^a-z])['’]|['’](?:[^a-z]|$)/.test(content))return null;
-    const explicit=marked.test(tail);
+    const explicit=marked.test(tail)||formalTag.test(tail);
     if(tail&&!explicit&&!emphasis.test(tail))return null;
     return {content,explicit,quoted:true};
   }
   // Equivalent unquoted first-person speech followed by the same tag.
   const tag=/[.,!;]+ ([^.,!;]+[.!]?)$/.exec(text.replace(/’/g,"'"));
-  if(tag&&(marked.test(tag[1])||emphasis.test(tag[1])))return {content:text.slice(0,tag.index),explicit:marked.test(tag[1])};
+  if(tag){
+    const explicit=marked.test(tag[1])||formalTag.test(tag[1]);
+    if(explicit||emphasis.test(tag[1]))return {content:text.slice(0,tag.index),explicit};
+  }
   return {content:text,explicit:false};
 }
 function playerAssurance(raw,quoted){
@@ -130,21 +145,36 @@ function playerAssurance(raw,quoted){
   }
   return words.replace(/^(?:you can )?(?:count on|rely on|trust) (?:me|us) to /,'you have my word i will ');
 }
+// Responsibility can be expressed through a first-person undertaking
+// or by committing to ensure the same result. Scope intensifiers to this
+// frame rather than dropping words from the outcome itself.
+const personal=/(?:personally|myself|ourselves)/;
+const ownership=/(?:take|accept|assume) (?:(?:personal|full|sole) )?responsibility for /;
+const accountable=new RegExp('^(?:i|we) '+ownership.source);
+const ensureVerb=new RegExp('(?:see(?: to it)?(?: '+personal.source+')? that|(?:ensure|make (?:sure|certain))(?: '+personal.source+')?(?: that)?)');
+const responsibility=/(?:seeing (?:to it )?that|(?:ensuring|making (?:sure|certain))(?: that)?)/;
+const ensuring=new RegExp('^(?:'+ensureVerb.source+'|'+ownership.source+responsibility.source+') (.+)$');
+const personalStart=new RegExp('^'+personal.source+' ');
+const personalEnd=new RegExp(' '+personal.source+'$');
 export function signalAssurance(raw){
   if(typeof raw!=='string'||raw.length>MAX_REQUEST)return false;
   const parts=declarationParts(raw.trim().toLowerCase().replace(/\s+/g,' '));
   if(!parts)return false;
   const text=playerAssurance(parts.content,parts.quoted);
-  if(!parts.explicit&&!vow.test(text)&&!assent.test(text)&&!ending.test(text))return false;
+  if(!parts.explicit&&!vow.test(text)&&!assent.test(text)&&!ending.test(text)&&!accountable.test(text))return false;
   const declaration=text.replace(vow,'').replace(assent,'').replace(ending,'')
     .replace(deadline,'');
   if(signalResult(declaration,false))return true;
-  const undertaking=vow.test(text)||assent.test(text)&&/\b(?:my|our) word\b/.test(text);
+  if(accountable.test(declaration)){
+    const duty=ensuring.exec(declaration.replace(/^(?:i|we) /,''));
+    return !!duty&&signalResult(duty[1],true);
+  }
+  const undertaking=vow.test(text)||assent.test(text)&&ownWord.test(text);
   if(!future.test(declaration)&&!(undertaking&&/^to /.test(declaration)))return false;
-  const act=declaration.replace(future,'').replace(/^to /,'');
+  const act=declaration.replace(future,'').replace(/^to /,'').replace(personalStart,'').replace(personalEnd,'');
   if(lighting(act)||/^(?:send|give|raise|flash) (?:the |a )?(?:tower |starwatch )?signal(?: (?:at|from|on) (?:the )?(?:tower|starwatch))?$/.test(act))return true;
   if(/^make (?:the )?(?:starwatch(?: tower)?|tower) (?:shine|glow|light up)$/.test(act))return true;
-  const ensure=/^(?:see (?:to it )?that|make (?:sure|certain)(?: that)?|ensure(?: that)?) (.+)$/.exec(act);
+  const ensure=ensuring.exec(act);
   return !!ensure&&signalResult(ensure[1],true);
 }
 export function objective(note){

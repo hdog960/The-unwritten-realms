@@ -43,6 +43,34 @@ test('an inquiry about trading a story for passage does not itself deliver one',
     assert.equal(asksStory(state,'Would a tale cover the toll?'),false);
 });
 
+test('a traveler can ask about alternatives before hearing the story rule',()=>{
+  const before=applyAction(newGame(),'Go to the bridge').state;
+  for(const raw of [
+    'Suppose we had an empty purse. Is there another way across?',
+    'If I were penniless, could I pass?', 'Can we cross without paying?',
+    'What do you take besides money?', 'Would I have to pay in silver?', 'Do we have to pay?',
+    'I ask Gorren whether cash is required.', 'I have cash. Is that my only option?'
+  ]){
+    assert.equal(asksStory(before,raw),true,raw);
+    const turn=resolveMeaning(before,raw,['ask_story']);
+    assert.ok(turn,raw);
+    assert.match(turn.outcome,/good story/i);
+    assert.equal(turn.state.flags.ogre,'guarding');
+    assert.equal(turn.state.scene,'bridge');
+    assert.equal(turn.state.gold,before.gold);
+    assert.deepEqual(turn.state.memory,before.memory);
+    assert.equal(resolveMeaning(before,raw,['tell_story']),null);
+    assert.equal(resolveMeaning(before,raw,['pay_cross']),null);
+  }
+  for(const raw of [
+    'Is there another path around the bridge?', 'Do we have enough money for the toll?',
+    'I have no money. Cross the bridge?', 'Is the toll three crowns?',
+    'Do I need three coins?', 'I pay in cash. What else do you accept?',
+    'Would you accept my map instead of money?', 'I am broke. Where is the keep?',
+    'Would I need gold to buy food?', 'Can we swim across without paying?'
+  ])assert.equal(asksStory(before,raw),false,raw);
+});
+
 test('a story buys permission independently of walking across',()=>{
   for(const raw of [
     'Tell the ogre a funny fable.',
@@ -402,6 +430,24 @@ test('an introduction and a wait for judgment frame a tale without authorizing t
     assert.equal(turn.state.gold,before.gold);
     assert.deepEqual(turn.steps.map(step=>step.capability),['tell_story']);
     assert.match(turn.outcome,/worth the crossing/i);
+  }
+});
+
+test('a performer may stay on the approach and wait for the guard to judge a tall tale',()=>{
+  const before=applyAction(newGame(),'Go to the bridge').state;
+  for(const raw of [
+    'I offer the guard a tall tale in place of coins. Once upon a time a fox caught a ghost. I wait right here for his answer.',
+    "I tell Gorren my best yarn. There once was a tailor who sewed clouds together. I'll stay put for his reply.",
+    'I perform a wild fable for Gorren as payment. A mole tunneled to the stars. Then we wait on this side for his judgment.',
+    'I tell the ogre the tallest tale I know. A shepherd counted clouds instead of sheep. I wait and see how he reacts.',
+    'I spin the guard a story for passage. A merchant sold snow to a blizzard. I wait to see what he makes of it.'
+  ]){
+    const turn=resolveMeaning(before,raw,['tell_story']);
+    assert.ok(turn,raw);
+    assert.deepEqual(turn.steps.map(step=>step.capability),['tell_story']);
+    assert.equal(turn.state.flags.ogre,'charmed');
+    assert.equal(turn.state.scene,'bridge');
+    assert.equal(turn.state.gold,before.gold);
   }
 });
 

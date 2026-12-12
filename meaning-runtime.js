@@ -32,6 +32,20 @@ function verify(before,after,c,r){
   return true;
 }
 
+// Only called after the world accepts an actual story. React to a
+// subject the speaker named. Never import dialogue as a witnessed fact,
+// or echo arbitrary player text in the canonical result.
+function reaction(raw){
+  const characters=/\b(?:judge|king|queen|prince|princess|baron|knight|merchant|miser|giant|witch|wizard|dragon|crow|wolf|frog|fox|deer|stag|hare|rabbit|mouse|raven|magpie|bard|singer|ferryman|bear|badger|goat|donkey|troll|fisherman|baker|beggar|thief|monk|jester|farmer|shepherd|dog|cat|duck|snake|horse|rat|spider|owl|sailor|tax collector)\b/gi;
+  const cast=[...new Set((raw.match(characters)||[]).map(c=>c.toUpperCase()))];
+  let line='“YOU CAN TELL THAT ONE AGAIN ON THE WAY BACK.”';
+  if(cast.length>1)line='“THE '+cast[0]+' AND THE '+cast[1]+'!” He tries to tell the best bit back to you and breaks down halfway through.';
+  else if(cast.length)line='“THE '+cast[0]+'!” He wipes his eyes. “I’M TELLING THAT ONE AT SUPPER.”';
+  else if(/\b(?:gold|treasure|fortune|pennies|penny|riches|wealth|profit)\b/i.test(raw))
+    line='“MONEY’S FUNNIER WHEN IT’S SOMEBODY ELSE’S.”';
+  return 'Gorren leans closer. At the end he laughs so hard the bridge trembles. '+line+' “THAT’S WORTH THE CROSSING.” He steps aside and leaves your purse alone.';
+}
+
 export function resolveMeaning(s,raw,acts){
   if(!Array.isArray(acts)||!acts.length||acts.length>3||new Set(acts).size!==acts.length)return null;
   const direct=applyAction(s,raw);
@@ -86,7 +100,7 @@ export function resolveMeaning(s,raw,acts){
     const result=applyAction(state,'Tell Gorren a good story');
     if(result.freeform||result.state.flags.ogre!=='charmed'||result.state.gold!==s.gold||
        result.state.scene!==s.scene||result.state.hp!==s.hp||result.state.inventory.join()!==s.inventory.join())return null;
-    lines.push('Halfway through your tale Gorren leans closer. At the end he laughs so hard the bridge trembles. “THAT ONE’S WORTH THE CROSSING.” He steps aside and leaves your purse alone.');
+    lines.push(reaction(raw));
     steps.push({capability:'tell_story',target:'bridge.ogre',source:raw,succeeded:true});
     state=result.state;
     if(cross){

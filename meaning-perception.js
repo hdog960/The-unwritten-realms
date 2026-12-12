@@ -2,6 +2,8 @@
 // subject indirectly, let the model ground it against visible candidates
 // for that sense. The scene authorizes every operation. This can never
 // choose travel, a hand search, a payment, a promise or an item transfer.
+const noises=/\b(?:slurp|gurgle?|bubble?|rattle?|roar|churn|trickle?|splash|drip|rumbl|croak|lap|tinkle?|patter|clatter|crackle?|scrap|rustle?|creak|gulp|glug|hiss|whisper|murmur|squeak|groan|chime|ring|toll|tap|scrape|clink|clank|slosh|squelch|knock|thud|howl|whistle?|buzz|hum|drum)(?:s|ing|ping|ming|ding|ning)?\b/;
+const sourceQuery=/\b(?:hear|listen|ears?|audible|by ear|sound|noise|tell where|where|what's making|what is making|who is making|what makes|making (?:all )?(?:that|the)|source|coming from|make out|pinpoint|locate|place that)\b/;
 const aural=/\b(?:listen\w*|hear\w*|ears?|audible|by sound|noise\w*|sounds? like|sound of|tune in|catch (?:a|the) sound|eavesdrop\w*|make out (?:a|the) sound)\b/;
 const scent=/\b(?:smell\w*|nose|sniff\w*|scent\w*|whiff|inhale|breath\w* in|aroma|odou?r)\b/;
 const visual=/\b(?:eye\w*|look\w*|inspect\w*|watch\w*|see\w*|spot\w*|peek|glanc\w*|view\w*|read|scan|gaze|glimpse|study|examine|survey)\b/;
@@ -12,6 +14,15 @@ export function perceptionMenu(text,available){
   // "if I close my eyes" describes the means of listening now. Any
   // condition on an external event still needs the conditional resolver.
   const t=text.replace(new RegExp('(?:if (?:i|we) )?'+noSight.source,'g'),' ').trim();
+  // An auditory question can give only the character of the sound.
+  // Do not make the item deliberately left alone into its target.
+  if(noises.test(t)&&sourceQuery.test(t)&&!scent.test(t)){
+    const focus=t.replace(/^(?:i |we )?(?:leave|leaving|keep|let) (?:the |this |that |my |those )?(?:[a-z-]+ ){0,3}(?:alone|be|untouched|in place|where (?:it is|they are)|as (?:it is|they are))[.!;,] /,'');
+    if(!other.test(focus.replace(/\b(?:can|could) (?:i|we|you) tell\b/g,''))&&!visual.test(focus)&&!/\b(?:or|maybe|never|don't|not|would|could have|why|recall|remember|did|earlier|already|avoid|if i|without listening|turn around|deaf)\b/.test(focus)){
+      const specific=available.filter(o=>o.kind==='listen'&&o.id!=='hear_area');
+      if(specific.length)return specific;
+    }
+  }
   if(other.test(t)||/\b(?:unless|if|would|might|when|later|maybe|did|could have|what happens|what will|not|before|why|used to)\b/.test(t))return [];
   const ears=aural.test(t),nose=scent.test(t);
   if(ears===nose||visual.test(t))return [];

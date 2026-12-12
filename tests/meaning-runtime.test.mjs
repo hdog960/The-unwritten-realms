@@ -980,3 +980,32 @@ test('a flame applied to a beacon calls for a signal, not a survey',()=>{
   assert.match(r.outcome,/answers/i);
   assert.equal(resolveMeaning(high,"What would happen if we put some fire in the lantern?",['light_lantern']),null);
 });
+
+test('light verbs preserve attention and never authorize a transfer',()=>{
+  const glance=pretend(valley,'Give those reeds a quick glance. Do not disturb them.','glance_reeds');
+  assert.ok(!glance.state.flags.reedsInspected);
+  assert.equal(glance.state.gold,12);
+  const read=pretend(high,"Perhaps the brass plate has an answer. I'll give it a thorough read. The beacon stays unlit.",'read_chart');
+  assert.ok(read.state.flags.towerLore);
+  assert.ok(!read.state.flags.towerSignal);
+  const a=pretend(shrine,'Leave the case alone. Where is that gurgling coming from?','hear_water');
+  assert.match(a.outcome,/altar/i);
+  assert.ok(!a.state.flags.probeChapel);
+});
+
+test('a descriptive relative clause can identify a travel destination',()=>{
+  const s=arrive('Crouch');
+  const r=pretend(s,'Back on my feet, then follow whichever path leads into the trees.','stand','go_forest');
+  assert.equal(r.state.scene,'forest');
+  assert.equal(r.state.flags.posture,'standing');
+  assert.equal(resolveMeaning(s,'Do I take the fork that goes to the trees?',['go_forest']),null);
+});
+
+test('an accepted story gets a response to its characters without spending money',()=>{
+  const s=arrive('Go to the bridge');
+  const r=pretend(s,'I tell Gorren a story about a fox who tricked a king into buying his own castle.','tell_story');
+  assert.match(r.outcome,/fox and the king/i);
+  assert.equal(r.state.gold,12);
+  assert.equal(r.state.scene,'bridge');
+  assert.equal(r.state.flags.ogre,'charmed');
+});

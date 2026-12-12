@@ -27,6 +27,47 @@ test('an explicit full handover alone buys passage without moving',()=>{
   assert.deepEqual(bridge,before);
 });
 
+test('a checked purse balance frames a full count for the collector and a local pause',()=>{
+  const s=returnFromValley('take one crown');
+  for(const raw of [
+    'My pouch holds 13 crowns. Count out the fare for the keeper and pause here to take in the scenery.',
+    'We have a bit of extra money now. Count out the toll for the guard, then we stay here and enjoy the view.',
+    'I have enough to cover the fare. I count out the toll for the guard then pause on the near bank.',
+    'We have thirteen coins in our purse. Count out three crowns for the ogre and let us admire our surroundings a moment.',
+    'I have some more gold, so count out his fee for Gorren. I’ll savor the scenery from here for a while.'
+  ]){
+    assert.deepEqual(explicitToll(s,raw),{cross:false},raw);
+    const result=resolveMeaning(s,raw,['pay_here']);
+    assert.equal(result?.state.gold,s.gold-fee,raw);
+    assert.equal(result.state.flags.ogre,'paid');
+    assert.equal(result.state.scene,'bridge');
+    assert.deepEqual(result.steps.map(step=>step.capability),['pay']);
+    assert.equal(resolveMeaning(s,raw,['pay_cross']),null);
+  }
+  assert.deepEqual(explicitToll(s,'I pay the fee. Take a moment to enjoy the landscape.'),{cross:false});
+});
+
+test('balance context cannot excuse a false premise, an incomplete transfer or independent actions',()=>{
+  const s=returnFromValley('take one crown');
+  const relative='I have more money. Count out the toll for Gorren.';
+  assert.equal(explicitToll(bridge,relative),null);
+  assert.equal(explicitToll({...s,memory:undefined},relative),null);
+  for(const raw of [
+    'My purse holds twelve crowns. Count out the fare for the guard.',
+    'I have 14 coins now. Count out the fee for Gorren.',
+    'I might have extra coins. Count out the fee for the guard.',
+    'I have 13 coins. Count out the fee.', 'I have thirteen crowns. Gorren gets the fee.',
+    'I have more money. Count out two coins for the keeper.',
+    'I have 13 coins. Count out the fee for the hunter.',
+    'I have enough for the toll. Count out the coins for him if he asks.',
+    'I have some extra cash. Count out three crowns for him? Wait here.',
+    'I have more coins. Do not count out the fee for him.',
+    'I have more cash. Count out the toll for him then admire the view from the far bank.',
+    'I have extra money. Count out the toll for him, then pause to inspect the hoist.',
+    'Pay the fee and stay here and enjoy the view and walk across.'
+  ])assert.equal(explicitToll(s,raw),null,raw);
+});
+
 test('a named fare can be settled from loose funds while leaving a carried vessel intact',()=>{
   const s=returnFromValley('take one crown','take the bowl');
   for(const raw of [

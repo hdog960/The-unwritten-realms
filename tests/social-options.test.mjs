@@ -389,6 +389,33 @@ test('a spoken invitation can frame a display while the player keeps the find an
   ])assert.equal(displayToWitness(met,text),null,text);
 });
 
+test('uncertainty about recognition leaves a definite invitation to inspect a find intact',()=>{
+  const met=play(newGame(),'Go to the valley','Inspect the reeds','Take the bowl','Go to the road',
+    'Go to Thornwood','Take the branch','Go to camp','Talk to Mara');
+  for(const [text,id] of [
+    ['Perhaps the cook knows what it is. I show her the clay vessel that I recovered from the reeds, with its coins intact. I want it back afterwards.','show_bowl'],
+    ['Mara might recognize that. I let her see the staff I carried back from the trees. I need it back in my hands.','show_branch']
+  ]){
+    assert.deepEqual(displayToWitness(met,text),[id],text);
+    const result=resolveMeaning(met,text,[id]);
+    assert.ok(result,text);
+    assert.deepEqual(result.state.inventory,met.inventory);
+    assert.equal(result.state.flags.crownsTaken,0);
+    assert.equal(result.state.gold,met.gold);
+    if(id==='show_bowl')assert.ok(result.state.flags.maraSawBowl);
+  }
+  for(const text of [
+    'Maybe I show her my bowl.', 'Perhaps he knows it. I show her my dish.',
+    'She might recognize it. I show her the dish I found in the pines.',
+    'I show the cook my staff with the coins inside.',
+    'I let her see the vessel from the reeds. I want the coins in my purse.',
+    'I let her see the bowl and hand it to her. I want it back later.'
+  ])assert.equal(displayToWitness(met,text),null,text);
+  const empty=play(met,'Take two coins from the bowl','Take one coin from the bowl');
+  assert.equal(empty.flags.crownsTaken,3);
+  assert.equal(displayToWitness(empty,'Let her see the bowl with its coins inside.'),null);
+});
+
 test('direct display requires a single supported possession and complete invitation to the present witness',()=>{
   const met=play(camp,'Talk to Mara','Ask Mara for rope');
   for(const text of [
@@ -611,6 +638,44 @@ test('a request to be equipped is local and cannot bypass camp supply limits',()
     'I promise to light the beacon. Give me the rope.',
     'Give me a rope. I leave the clearing.', 'Never ask Mara for a rope.'
   ])assert.equal(supplyOrder(met,raw),false,raw);
+});
+
+test('a request made during conversation can name its purpose without ordering a purchase or trip',()=>{
+  const met=play(camp,'Talk to Mara');
+  const requests=[
+    'As we talk, I check with Mara whether she could spare us some cord. That would save us money.',
+    'This might come in handy on our climb. I ask the cook if I can borrow a rope.',
+    'For my upcoming hike, I find out if the hunter will lend me a length of line.',
+    'As we speak, I ask the hunter whether she could spare some climbing rope for us.',
+    'While speaking to the cook I’ll see if she can help me with a coil of hemp. That could spare me from having to purchase one.'
+  ];
+  for(const text of requests){
+    assert.ok(supplyOrder(met,text),text);
+    const r=resolveMeaning(met,text,['request_rope']);
+    assert.ok(r,text);
+    assert.deepEqual(r.state.inventory,[...met.inventory,'Hemp rope']);
+    assert.equal(r.state.scene,met.scene);
+    assert.equal(r.state.gold,met.gold);
+    assert.deepEqual(r.state.memory.commitments,met.memory.commitments);
+    assert.deepEqual(r.steps.map(step=>step.capability),['request']);
+    assert.equal(supplyOrder(bridge,text),false);
+  }
+  for(const statement of ['She could give me a rope.', 'I think the cook can spare some cordage.',
+    'While we talk, Mara might hand me a coil.', 'I check whether she has some spare rope.'])
+    assert.equal(resolveMeaning(met,statement,['request_rope']),null,statement);
+  const equipped=play(met,'Ask Mara for rope');
+  const again=resolveMeaning(equipped,requests[0],['rope_limit']);
+  assert.match(again.outcome,/only coil/i);
+  assert.deepEqual(again.state.inventory,equipped.inventory);
+  for(const text of [
+    'While chatting I wonder if she will lend us some rope.',
+    'As we talk I ask whether she has a spare coil.', 'She could give me a rope.',
+    'I’ll see whether Gorren could lend me a rope.', 'I ask the hunter whether she will lend him a line.',
+    'While chatting I check whether she could spare me some cord. I buy one.',
+    'I’ll see whether the cook will lend me a coil, then I leave.',
+    'I might ask her to give me a coil.', 'She told me to see if the cook will offer me a coil.',
+    'I ask Mara for a rope. I promise to light the signal.'
+  ])assert.equal(supplyOrder(met,text),false,text);
 });
 
 test('single-quoted greetings can invite a reply without reporting testimony',()=>{

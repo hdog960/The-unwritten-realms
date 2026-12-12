@@ -147,11 +147,27 @@ function adjunct(text){
   if(!m||/\b(?:and|or|coin\w*|money|crowns?|change|one|both|two|three|contents|half|all|purse|pouch|wallet|my|our|your|his|her|their)\b/.test(m[2]))return text;
   return 'i take '+m[2]+' and '+m[3];
 }
+// Distinguish the light verbs of perception ("give ... a glance")
+// from their transfer sense. Preserve the subject and the degree of
+// attention. A recipient, a quoted instruction or a handover is excluded.
+function perceptionPhrases(text){
+  const act={look:'look at',glance:'glance at',peek:'peek at',read:'read',sniff:'sniff',whiff:'smell',glimpse:'glance at',inspection:'inspect',listen:'listen to',examination:'examine',onceover:'inspect'};
+  return text
+    .replace(/\bgive ((?:(?:the|this|that|those|these|my|our|a|an) )?(?:[a-z-]+ ){0,4}[a-z'-]+) (?:one|a|an) ((?:(?:really|very|quick|brief|passing|close|closer|long|good|little|short|proper|careful|thorough|hard|solid|detailed|full|cursory|second|fresh|last|final|serious|careless|casual|cautious|sideways|sidelong|hasty|slow|fleeting|tiny|momentary|better) )*)(look|glance|peek|read|sniff|whiff|glimpse|inspection|listen|examination|once-?over)\b/g,
+      (match,who,degree,method)=>/\b(?:him|her|them|you|me|everyone|hunter|mara|gorren|woman|man|ogre|cook|lady|guard|and|to|from|or|with|without|never|no|not)\b/.test(who)?
+        match:(/^(?:passing|quick|brief|fleeting|cursory|hasty|short|momentary) /.test(degree)?'brief ':'')+act[method.replace('-','')]+' '+who)
+    .replace(/\b(?:have|get|catch|draw|take|steal|grab) (?:one|a|another) (?:really |very )?(?:quick |good |little |long |big |proper |deep |strong |better |closer )?(?:sniff|whiff|noseful|lungful) (?:at|of|from)\b/g,'smell')
+    .replace(/\b(?:see|learn|try|check|find out|discover|determine|test|hear|listen|watch|look|smell|sniff) (?:if|whether) (?:i|we) can (?:make out|recognise|recognize|pick out|detect|identify|place|tell|spot|distinguish|work out)\b/g,'try to identify')
+    .replace(/\b(?:too (?:shy|nervous|afraid|busy|timid|scared|wary) to|not (?:ready|going|in the mood) to) (?:say (?:anything|hello|hi|a word)|chat|talk|speak|start a conversation)(?: yet)?\b/g,'in silence');
+}
 export function activeText(text){
   text=text.replace(/\b((?:brass|engraved|etched|written|carved|star|alignment|printed)) instructions\b/g,'$1 writing');
   if(/["“”`]|\b(?:cancel|instead|unless|on second thought|forget it|only if|changed? my mind|wait until|ignore|instructions)\b/.test(text))return text;
   text=text.replace(/^(?:maybe|perhaps|probably|looks like|seems like) [^.!?;]{1,100}[.!;] (?=(?:i|we)(?:'ll| will)? (?:get ready|brace|raise|stand|crouch|kneel|hide|duck|listen|look|turn|watch|check|examine|study|inspect|read|wait|take cover|prepare)\b)/,'');
-  text=predicates(timing(presentTense(adjunct(restraint(text)))))
+  text=perceptionPhrases(predicates(timing(presentTense(adjunct(restraint(text))))))
+    .replace(/^(?:maybe|perhaps|possibly|probably|could be|i bet|i wonder (?:if|whether)) ([^.!?;]{1,90})[.!;] (?=(?:now |so |then )?(?:(?:we|i)(?:'ll| will)? |let me |let's )?(?:give|read|inspect|look|listen|take a (?:look|peek)|show|let (?:her|him|them) see|examine|smell|sniff|glance|peek|watch|study|see|check|try|decipher|trace|follow up|find out|compare|investigate)\b)/,
+      (match,context)=>/\b(?:if|unless|instead|not|later|cancel|without|never|won't|don't|offer|promise|say|pay|spend|should|would|might)\b/.test(context)?match:'regarding '+context+'. ')
+    .replace(/\b(?:take|follow|head (?:for|along|down|up)|select|choose|use|pick) (?:which(?:ever)?|whatever|the) (?:one|path|trail|route|road|way|fork|branch|turn|turning|track) (?:that |which )?(?:goes|leads|runs|takes (?:me|us)|points|heads|winds|passes|gets (?:me|us)) (?:(?:up |down |back |straight |out |over )?(?:to|toward|towards|past|by|through|into|along|after|near) )/g,'head toward ')
     .replace(/\b(?:beneath|below|underneath|under) (?:the |its |that )?(?:water'?s? )?surface\b/g,'under the water')
     .replace(/^(?:we |i )?may as well (?=(?:pack|carry|bring|keep|take|grab|pick|collect|lift|follow|walk|head|move|go|wait|hide|look|glance|check|inspect|read|light|talk|say|ask)\b)(?!.*(?:\?|\b(?:later|if|unless|might|or|perhaps|maybe|would|not|never)\b))/,'')
     .replace(/\b(?:my |our )?(?:stomach|feet|nose|gut|i|we) (?:vote|votes|opt|opts|decide|settle|settles) for (?:going (?:to |after )?|tracking down |following |finding |reaching |visiting |heading (?:to|for) )(?!(?:a |the )?(?:bottom|depth|current|direction|source of (?:the |that )?(?:snap|noise|crack|sound))\b)/g,'head for ')

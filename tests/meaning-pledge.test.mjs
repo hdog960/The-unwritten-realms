@@ -468,3 +468,44 @@ test('a past supplier identifies the listener only through a recorded transfer',
     'Which task did I agree to for the woman who gave me a map and the ogre?'
   ])assert.equal(recallPledge(both,raw),null,raw);
 });
+
+test('a formal opening or closing can bind the player to bring about an ongoing result',()=>{
+  for(const raw of [
+    'This is our pledge, Mara. We’ll personally ensure the beacon is flashing.',
+    "I'll take full responsibility for making sure the signal lamp glows. Here is my oath.",
+    "‘We shall see to it ourselves that the tower is shining.’ You’ve got our word on this.",
+    'I accept responsibility for ensuring that the beacon gets lit.',
+    'Mara, here is my sworn promise: I will see that the tower is giving a signal.',
+    'I solemnly swear I myself will make certain the signal lantern is burning.',
+    'You have our pledge, hunter. The tower shall be flashing a signal. We give you our word.'
+  ]){
+    const result=resolveMeaning(camp,raw,['pledge_signal']);
+    assert.ok(result,raw);
+    const saved=loadGame(JSON.stringify(result.state));
+    assert.equal(saved.memory.commitments.at(-1).text,raw);
+    assert.equal(saved.memory.commitments.length,1);
+    assert.deepEqual(saved.flags,camp.flags);
+    assert.deepEqual(saved.inventory,camp.inventory);
+    assert.ok(pledged(saved,'signal'));
+    const done=play(saved,'Return to forest','Go to tower','Light the lantern');
+    assert.ok(pledged(done,'signal','fulfilled'));
+  }
+});
+
+test('asserting a current fact or accepting blame for the past cannot create a new task',()=>{
+  for(const raw of [
+    'I swear the tower is flashing a signal.',
+    'My oath: the beacon was glowing.',
+    'I take responsibility for ensuring the lantern was lit.',
+    'She accepts responsibility for making sure the lamp shines.',
+    'I assume responsibility for making sure the whole tower is on fire.',
+    'I accept responsibility for ensuring the lamp stays dark.',
+    'I will personally make certain the lamp is shining.',
+    'Here is her promise. I will light the beacon.',
+    'This is my pledge to Gorren. I will make sure the lamp shines.',
+    'We heard her say we will personally make sure the tower glows. You have our word.',
+    'I could personally ensure that Starwatch shines. You have my oath.',
+    "I'll ensure the tower is glowing if you feed me. You have my word on it.",
+    'Mara, I swear to ensure the tower shines. Then take the map.'
+  ])assert.equal(localPledge(camp,raw),null,raw);
+});

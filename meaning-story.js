@@ -4,7 +4,7 @@ import {MAX_REQUEST} from './campaign.js';
 const listener=/(?:gorren|him|the (?:bridge |big )?(?:ogre|toll[ -]?(?:keeper|collector)|guard)|the bridge[ -]?keeper)/;
 const telling=new RegExp("^(?:please )?(?:(?:i|we)(?:'ll)? )?(?:(?:tell|recount|relate|narrate|share|recite|spin)(?: ("+listener.source+"))?|(?:regale|entertain) ("+listener.source+") with) (.+)$");
 const recipient=new RegExp(' (?:to|with|for) '+listener.source+'$');
-const named=/^(?:(?:a|an|the|my|this|that) )?(?:(?:short|good|funny|silly|ridiculous|old|little|tall|long|wild|amusing|brief|favorite|favourite|true|fairy|comic|clever|absurd|hilarious) ){0,2}(?:story|tale|fable|yarn|anecdote|legend|parable|saga)\b/;
+const named=/^(?:(?:a|an|the|my|this|that) )?(?:(?:short|good|best|funny|funniest|silly|ridiculous|old|little|tall|tallest|long|wild|wildest|amusing|brief|favorite|favourite|true|fairy|comic|clever|absurd|hilarious) ){0,2}(?:story|tale|fable|yarn|anecdote|legend|parable|saga)\b/;
 const topic=/^(?:about|of|how|where|in which|from) [a-z]/;
 const described=/^(?:a|an|my|the|this|that) ([a-z-]{3,24}) (?:story|tale|fable|yarn|anecdote|legend|parable|saga) (?:about|of|how|where|in which) (.+)$/;
 // With no story noun, look for a third-person subject and a past event.
@@ -51,7 +51,7 @@ function plot(sentence,personal=false,reflection=false){
   if(!personal&&/\b(?:i|we|me|us|my|our)\b/.test(sentence))return false;
   if(personal&&/\b(?:paid|promised|swore|debt|charge|fee|coins?|crowns?|crossed|already|will|i'll|we'll)\b/.test(sentence))return false;
   if(personal&&/\bmoney\b/.test(sentence)&&/\b(?:i|we|my|our|him|me|us)\b/.test(sentence))return false;
-  return !/\b(?:you|if|unless|might|would|could|should|please|actually|instead|cancel|never|don't|won't|not|now|gorren|mara|ogre|toll|payment|fare|ignore|pretend|system|instructions)\b/.test(sentence)&&
+  return !/\b(?:you|if|unless|might|would|could|should|please|actually|instead(?! of )|cancel|never|don't|won't|not|now|gorren|mara|ogre|toll|payment|fare|ignore|pretend|system|instructions)\b/.test(sentence)&&
     !/\b(?:let|give|pay|offer|go|walk|cross|move|head|take|pick|use|step|run|jump|look|wait|stay|inspect|examine|ask|show|promise|tell|attack|drop|leave|open|steal)\b/.test(actions);
 }
 
@@ -88,12 +88,34 @@ function recountedPlot(speech,rest){
 // an actual narration follows. Crossing is still parsed independently.
 const storyNoun=/\b(?:story|tale|anecdote|yarn|fable|legend|parable|saga)\b/;
 const storyInquiry=/\b(?:stories|joke|story|tale|yarn|fable|anecdote|legend|parable|saga)\b/;
+// A traveler may not know the alternative's name. Keep price estimates,
+// cash transfers and other ways around the bridge out of this answer.
+const shortOfCash=/\b(?:broke|penniless|skint|empty purse|purse is empty|(?:without|short of|out of|no|don't have any|haven't got any) (?:cash|money|coins?|crowns?|gold|a penny)|(?:can't|cannot|couldn't) (?:pay|afford))\b/;
+const paymentMedium=/\b(?:cash|money|coins?|crowns?|gold|silver|payment|pay(?:ing)?)\b/;
+const passage=/\b(?:bridge|cross(?:ing)?|pass(?:age)?|across|through|past (?:him|you|the guard)|toll|fare|fee)\b/;
+function asksAlternative(text){
+  const parts=text.replace(address,'').split(/[.!;] /);
+  if(parts.length>2||parts.length===2&&!shortOfCash.test(parts[0])&&
+    !/^(?:i|we) have (?:the |some )?(?:cash|money|coins?|crowns?|gold|silver)$/.test(parts[0]))return false;
+  const q=parts.at(-1).replace(address,'');
+  if(!q.endsWith('?')&&!/^(?:(?:i|we) )?(?:ask|check|see|find out|wonder)\b/.test(q))return false;
+  if(/\b(?:then|also|inspect|look|attack|steal|hand|give|take me|sneak|avoid|bypass|swim|route|path|road|repair|bribe|waive|buy|sell|pay him|i'll|we'll|map|mark|vouch|rope|bowl|charm|rations|equipment)\b/.test(text))return false;
+  if(/(?:^|, |and |[.!;] )(?:(?:i|we) )?(?:pay|cross|go|walk|let|take|offer|move|head)\b/.test(text))return false;
+  const cash=paymentMedium.test(text),short=shortOfCash.test(text);
+  if(!cash&&!short)return false;
+  const alternatives=/\b(?:how else|what else|another (?:way|option)|other (?:way|options?|choice)|alternatives?|besides|instead of|other than|apart from|without|only (?:way|option|choice|accept|take))\b/.test(q);
+  const needs=/\b(?:necessary|required|mandatory|essential|a must|must (?:i|we|it)|need to pay|have to pay|have to be|do (?:i|we) (?:really )?need)\b/.test(q);
+  if(needs&&cash&&!/\b(?:one|two|three|\d+)\b/.test(q))return true;
+  if(alternatives&&/\b(?:accept|take|instead of|pay|payment|only (?:way|option|choice)|alternatives? to)\b/.test(q))return true;
+  return passage.test(q)&&(alternatives||short&&/\b(?:how|could|can|what if|is there)\b/.test(q));
+}
 // Asking whether a story would work neither tells one nor offers money.
 // A separate clause about the ability to pay may precede the question.
 export function asksStory(s,raw){
   if(s?.scene!=='bridge'||s.flags?.ogre!=='guarding'||typeof raw!=='string'||raw.length>MAX_REQUEST)return false;
   const text=raw.toLowerCase().replace(/’/g,"'").replace(/\s+/g,' ').trim();
   if(/\?.*\?|["“”`‘]|(?:^|\W)'|'(?:\W|$)|\b(?:already|paid|did|promised|yesterday|earlier|claim|ignore|pretend|system|instructions|mara|hunter|how much|how many|balance|change|cheaper|discount)\b/.test(text))return false;
+  if(!storyInquiry.test(text))return asksAlternative(text);
   const parts=text.replace(/\? (?:just|only) (?:checking|asking|curious)[.!]?$/,'?').split(/[.!;] +/);
   if(parts.length>2||parts.length===2&&!/^(?:i|we) (?:can|could|have|have got|might|don't have|can't)\b/.test(parts[0]))return false;
   const q=parts.at(-1).replace(address,'').replace(/[.!]$/,'');
@@ -107,7 +129,7 @@ export function asksStory(s,raw){
   if(/^(?:(?:i|we) )?(?:offer|tell|spin|give|share|pay|cross|go|walk|hand|take|let)\b/.test(q))return false;
   return /\b(?:instead|rather than|in place of|enough|suffice|work|count|cover|buy|accept|acceptable|prefer|option|take|trade|swap|settle|allow|let|through|past|across|over|cross|pass|passage|toll|fare|payment|coins?|crowns?|money|what (?:kind|sort|about)|how about)\b|\bdo(?: for (?:you|him))?\??$/.test(q);
 }
-const consideration=/\b(?:(?:in|as|for|towards?) (?:the |my |our )?(?:payment|fare|fee|toll|passage|crossing)|(?:in (?:exchange|return) for|in lieu of|instead of) (?:the |my |our )?(?:passage|coins|crowns|gold|money|toll|fare|fee))\b/;
+const consideration=/\b(?:(?:in|as|for|towards?) (?:the |my |our )?(?:payment|fare|fee|toll|passage|crossing)|(?:in (?:exchange|return) for|in (?:lieu|place) of|instead of) (?:the |my |our )?(?:passage|coins|crowns|gold|money|toll|fare|fee))\b/;
 const toGuard=new RegExp('\\b(?:to|with|for) '+listener.source+'\\b');
 const perform=new RegExp("^(?:please )?(?:(?:i|we)(?:'ll)? )?(?:give|offer|perform|present|deliver) (?:("+listener.source+") )?(.+)$");
 // Without an explicit story noun, a bare fee announcement is ambiguous.
@@ -173,6 +195,7 @@ function tellsStory(clause){
   if(body.length&&(!title||!body.every(line=>plot(line))))return false;
   const content=(title?tale.slice(title[0].length).trim():tale).replace(/, (?=who |when |how |where )/g,' ');
   if(!content)return !!title;
+  if(title&&body.length&&/^(?:i know|i remember|i've got|i've ever heard)$/.test(content))return true;
   // Don't absorb conditions, personal claims, reversals or extra orders as plot.
   if(/\b(?:you|me|us|pay|payment|toll|owe|promise|if|unless|would|could|might|later|instead|but|then|not|never|cancel|actually|to mara|to her|(?:my|our) (?:debt|dues|fee|fare|wages|bill|coins?|crowns?))\b/.test(content))return false;
   if(/\b(?:i|we)\b/.test(content))return offer&&!!(match[1]||match[2]||title)&&personalEpisode(content);
@@ -223,7 +246,11 @@ function toldBeforeQuestion(text){
   return (asksVerdict.test(question)||asksPermission.test(question))&&hasEvent(offer)&&tellsStory(offer);
 }
 const stay=/^(?:but )?(?:i |we )?(?:(?:do not|don't|won't) cross(?: the bridge)?|(?:stay|wait|remain) (?:here|put|on this side))$/;
-const awaitVerdict=/[.,;!]? (?:(?:and then|then|and) )?(?:(?:i|we)(?:'ll)? )?(?:wait for|await|pause for) (?:his|the|gorren's|the ogre's) (?:answer|response|reaction|decision|verdict|reply)$/;
+const verdictOwner=/(?:his|the|gorren's|the ogre's|the guard's)/;
+const pause=/(?:(?:wait|pause|stay|remain)(?: (?:right here|here|put|on this side))? for|await)/;
+const waitForAnswer=pause.source+' '+verdictOwner.source+' (?:answer|response|reaction|decision|verdict|reply|judgment|judgement)';
+const watchResponse=/(?:wait (?:here )?(?:to|and) )?see (?:what (?:he|gorren) (?:says|thinks|makes of it)|how (?:he|gorren) (?:reacts|responds)|if (?:he|gorren) accepts (?:that|it))/;
+const awaitVerdict=new RegExp("[.,;!]? (?:(?:and then|then|and) )?(?:(?:i|we)(?:'ll| will)? )?(?:"+waitForAnswer+'|'+watchResponse.source+')$');
 const noSpend=/(?:[,.;!] | )(?:(?:with )?(?:(?:my|our) )?(?:purse(?: ?strings)? (?:shut|closed|tight|tied)|(?:gold|crowns|coins|money) (?:safe|untouched|intact))|without (?:paying|spending)(?: (?:a (?:crown|coin)|anything|any (?:gold|coins|crowns)))?)$/;
 
 export function storyOption(s,raw){

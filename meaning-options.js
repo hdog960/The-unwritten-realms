@@ -617,6 +617,11 @@ export function meaningOptions(s,raw){
   if(allowed.some(o=>o.kind==='move')&&!text.includes('?')&&
      !/\b(?:which way|wonder|find out|tell me|would|want to know|directions?)\b/.test(text))
     allowed=allowed.filter(o=>!o.id.startsWith('way_'));
+  // A limit about a second object does not commission another
+  // inspection. Retain the option to inspect if independently requested.
+  if(allowed.some(o=>o.kind==='read')&&/\b(?:light|beacon|lamp|lantern|signal)\b[^;.,!?]{0,32}\b(?:off|dark|unlit|alone|untouched|out|can wait)\b/.test(text)&&
+    !/\b(?:inspect|also|check|observe|examine|study|look at|watch|glance at|compare)\b/.test(positive))
+    allowed=allowed.filter(o=>o.id!=='view_lantern');
   if(allowed.some(o=>o.kind==='read')&&study.test(positive)&&!glimpse.test(text))
     allowed=allowed.filter(o=>!allowed.some(r=>r.kind==='read'&&r.id.slice(5)===o.id.replace(/^(?:view|peek)_/,'')));
   // A concrete goal rules out substitute inspections of the instrument

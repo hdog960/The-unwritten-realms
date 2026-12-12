@@ -34,8 +34,8 @@ const payment=new RegExp('^(?:'+
   '|'+hand+' (?:over )?'+amount+' '+receiver+purse+
   '|'+deposit+
   ')(?: now| in (?:cash|coins|crowns)| for (?:passage|the crossing))?$');
-// Merely counting money does not spend it. Count out the named fare to
-// the collector, or count it for that collector and expressly proceed.
+// Bare counting is insufficient. A count "for" someone needs additional
+// evidence of settlement, unlike a direct transfer "to" the collector.
 const countOut=new RegExp('^count out '+amount+purse+' (to|for) '+collector+'$');
 const countFare=new RegExp('^count out '+fare+source+'$');
 const settled=/ (?:once|after|when) (?:(?:we're|we are) (?:all )?(?:square|even|settled)|(?:he's|he is|gorren is|the toll is) (?:fully )?paid|(?:i|we)(?:'ve| have) (?:paid|settled up))$/;
@@ -79,6 +79,28 @@ function verifiedProceeds(s,found=price){
   }
   return taken===s.flags.crownsTaken&&taken<=BIBLE.rules.reedCrowns&&balance===s.gold&&
     taken>=found&&balance-taken>=price-found;
+}
+
+// A purse remark can frame a subsequent payment. Check exact balances
+// against live money and comparative claims against recorded gains.
+const balances='zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen'.split(' ');
+const balanceLead=/^(.+?)[.;!,] (?:so )?(.+)$/;
+const holding=/^(?:(?:i|we)(?:(?:'ve| have) (?:now )?got| (?:now )?(?:have|got|carry|hold))|(?:my|our) (?:purse|pouch|pocket) (?:now )?(?:holds|contains|has)) (.+?)(?: in (?:my|our) (?:purse|pouch|pocket))?(?: now)?$/;
+const increased=/^(?:(?:a little|a bit(?: of)?|a few|some|slightly) )?(?:more|extra) (?:money|cash|coins|crowns|gold)$/;
+const sufficient=new RegExp('^enough(?: (?:money|cash|coins|crowns|gold))? (?:for|to (?:cover|pay)) '+fare+'$');
+function balanceOrder(s,text){
+  const parts=balanceLead.exec(text);
+  if(!parts)return null;
+  const sum=holding.exec(parts[1])?.[1];
+  if(!sum)return null;
+  const exact=/^([a-z]+|\d{1,4}) (?:coins?|crowns?)$/.exec(sum);
+  if(exact){
+    const amount=/^\d/.test(exact[1])?Number(exact[1]):balances.indexOf(exact[1]);
+    return amount===s.gold?parts[2]:null;
+  }
+  if(sufficient.test(sum))return s.gold>=price?parts[2]:null;
+  const gain=s.flags.crownsTaken;
+  return increased.test(sum)&&gain>=(sum.startsWith('a few ')?2:1)&&verifiedProceeds(s,gain)?parts[2]:null;
 }
 
 // Bind both sums to their own sources before splitting on "and". Coins
@@ -125,7 +147,7 @@ function monetaryFare(clause){
 }
 const local='(?:here|(?:on|at) (?:this|the near|the west|my|our) (?:bank|side|end)|at the landing)';
 const remain=new RegExp("^(?:(?:i|we)(?: will|'ll|'m|'re| am| are)? )?"+
-  '(?:stay(?:ing)?|remain(?:ing)?|linger(?:ing)?|hang(?:ing)? (?:around|about)|wait(?:ing)?) (?:right )?(?:put|'+local+')'+
+  '(?:stay(?:ing)?|remain(?:ing)?|linger(?:ing)?|paus(?:e|ing)|hang(?:ing)? (?:around|about)|wait(?:ing)?) (?:right )?(?:put|'+local+')'+
   '(?: for now| for a (?:bit|moment|while)| a (?:bit|little|while)(?: longer)?| a moment longer)?(?: though)?$');
 const lead=/^(?:please,? )?(?:(?:i|we)(?: will|'ll)? |let's )?(?:now |just |promptly |carefully )?/;
 const destination='(?:the )?(?:ashen keep|keep|fortress|castle|(?:far|other|opposite) (?:side|bank|end)|ruins)';
@@ -148,9 +170,17 @@ const later=new RegExp("^(?:(?:i|we)(?:'ll| will)? )?(?:"+
   '|(?:'+journey+'|be (?:along|over|across)|come (?:along|over|across)|follow) (?:later|another time|in (?:a (?:minute|bit|moment|while)|a few minutes)))$');
 const catchingUp='(?:(?:get|got|find|found|regain|regained) (?:my|our) bearings|(?:catch|caught) (?:my|our) breath|(?:orient|collect) (?:myself|ourselves))';
 const orientation=new RegExp(" (?:to |(?:till|until|while) (?:i|we)(?:'ve| have)? )"+catchingUp+"$| (?:till|until) (?:i'm|we're|i am|we are) ready$");
+// Taking in the scenery can explain a pause. A named object to inspect
+// or a different vantage point would be a separate request.
+const scenery='(?:enjoy|admire|savou?r|take in|soak (?:in|up)|appreciate) (?:the |this |my |our )(?:view|scenery|surroundings|landscape|sights)';
+const vantage='(?: (?:from (?:right )?(?:here|(?:this|the near|the west) (?:side|bank|end))|'+local+'))?';
+const duration='(?: (?:for )?a (?:little(?: while)?|bit|moment|minute|while)(?: longer)?)?';
+const scenicPause=new RegExp("^(?:(?:i|we)(?: will|'ll)? |let (?:me|us) |let's )?"+
+  '(?:(?:pause|stop|linger|wait|stay)(?: '+local+')?'+duration+' to |take a (?:moment|minute) to )?'+
+  scenery+vantage+duration+'$');
 function staying(part){
   const text=part.replace(/^(?:but |while )/,'').replace(unfinished,'');
-  return remain.test(text.replace(orientation,''))||later.test(text);
+  return remain.test(text.replace(orientation,''))||later.test(text)||scenicPause.test(text);
 }
 const move='(?:walk|head|stride|step|make (?:my|our) way|go|hike|travel|move|continue|march|stroll|proceed|run|carry on|get (?:me|us)|take (?:me|us))';
 const onward=new RegExp('^(?:cross'+bridge+'|'+move+' (?:straight |right |on )?(?:'+course+'|past (?:him|gorren|the ogre)))(?: (?:to|into|towards?|for) '+destination+')?$');
@@ -186,9 +216,11 @@ export function explicitToll(s,raw){
   // Every clause must be consumed. Refusals, quotations, conditions,
   // hypothetical prices, extra operations and repeated payments fall out.
   const opening=text.replace(assent,'');
-  const order=opening.replace(budget,'');
+  const funded=balanceOrder(s,opening);
+  const order=funded??opening.replace(budget,'');
+  const forecast=!funded&&opening!==order;
   const pair=splitMoney.exec(order);
-  if(pair&&(opening!==order||!fullAmount(s,pair)))return null;
+  if(pair&&(forecast||!fullAmount(s,pair)))return null;
   // A verified pair only supplies the amount. The ordinary payment
   // grammar must still authorize the verb, recipient and every clause.
   const priced=pair?order.replace(splitMoney,' '+price+' coins'):order;
@@ -198,6 +230,7 @@ export function explicitToll(s,raw){
   if(limited&&(sentences.length-acts.length!==1||pair||!s.flags.bowlTaken||!s.inventory?.includes('Cracked clay bowl')))return null;
   const instructions=limited?acts.join('. '):priced;
   const clauses=instructions.split(/(?:[,;.!] (?!so )(?:and then |and |then )?| (?:and then|and|then|but) | (?=without crossing\b))/);
+  if(clauses.length===3&&remain.test(clauses[1])&&scenicPause.test(clauses[2]))clauses.pop();
   if(clauses.length===3&&staying(clauses[1])&&trailingReason.test(clauses[2]))clauses.pop();
   if(clauses.length>2||clauses.some(clause=>!clause))return null;
   const [request,followup]=clauses;
@@ -207,12 +240,12 @@ export function explicitToll(s,raw){
   if(second&&!cross&&!staying(second))return null;
   const transfer=first.replace(lead,'');
   if(!limited&&!pair&&foundMoney.test(transfer))return verifiedProceeds(s)?{cross}:null;
-  if(opening!==order)return null;
-  if(!pair&&(consent.test(first)||order!==text&&agreed.test(first)))return {cross};
+  if(forecast)return null;
+  if(!pair&&(consent.test(first)||opening!==text&&agreed.test(first)))return {cross};
   const counted=countOut.exec(transfer);
   // Count out a fee from an identified purse only when the player
   // explicitly proceeds or describes the next step after settlement.
   if(countFare.test(transfer)&&(cross||second!==followup))return {cross};
-  if(!payment.test(transfer)&&!(counted&&(cross||counted[1]==='to')))return null;
+  if(!payment.test(transfer)&&!(counted&&(cross||counted[1]==='to'||funded)))return null;
   return {cross};
 }
