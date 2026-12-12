@@ -73,9 +73,25 @@ function bearing(s,verb,phrase,paid){
   return landmark(s,route,verb==='follow');
 }
 
+// Selecting a branch at the fork can be a complete instruction. The
+// postponed issue must belong to that branch and never authorizes it.
+const selection=/^(?:(?:i|we)(?:'ll| will) (?:choose|take)|let's take|(?:it's|it is))? ?(?:the )?(right|left|middle|central|straight)(?:-hand| hand)? (?:path|fork|branch|trail|road|way|turn)(?: for (?:me|us)| it is| please)$/;
+const deferAcross=/^(?:i|we)(?:'ll| will) (?:think|worry|decide) about (?:getting across|the crossing|the toll|paying|the fare) (?:later|(?:once|when) (?:i'm|we're|i am|we are) there)$/;
+function chooseFork(s,text){
+  if(s.scene!=='crossroads')return;
+  const parts=text.split(/[.!;] /);
+  const dir=selection.exec(parts[0])?.[1];
+  if(!dir||parts.length>2||parts.length===2&&(dir!=='right'||!deferAcross.test(parts[1])))return;
+  const dest=dir==='right'?'bridge':dir==='left'?'valley':'forest';
+  if(routeStatus(s,s.scene,dest)!=='open')return [];
+  return departureOptions(s,normalize(LOCATIONS[dest])).filter(o=>o.id==='go_'+dest);
+}
+
 export function travelCandidates(s,raw){
   if(!s?.flags||s.flags.ending||typeof raw!=='string'||raw.length>MAX_REQUEST||/[?"“”`]/.test(raw))return;
   const request=normalize(raw).replace(/[.!]+$/,'').replace(/,? please$/,'');
+  const chosen=chooseFork(s,request);
+  if(chosen)return chosen;
   const receipt=paidBefore.exec(request);
   const wish=destinationWish.exec(request.slice(receipt?.[0].length||0));
   if(wish&&s.scene==='bridge'){

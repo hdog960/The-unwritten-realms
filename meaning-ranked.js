@@ -206,6 +206,11 @@ export function rankedOptions(s,raw,text,menu,exits){
   const nominated=intentFamilies(s.scene,text,terms);
   const displays=['camp','bridge'].includes(s.scene)&&[...nominated].some(id=>id.startsWith('show_'))?
     displayToWitness(s,text):null;
+  if(s.scene==='camp'&&/\b(?:she|mara|the hunter|the cook) (?:has )?just (?:gave|given|handed|lent|passed)\b/.test(text)){
+    // Resolve a handover by the changed inventory rather than the
+    // nearest matching noun. evidenceDisplay checks the actual witness.
+    for(const option of socialOptions(s,entities,''))if(option.kind==='show')nominated.add(option.id);
+  }
   if(s.scene==='camp'&&/\b(?:cloak|cape|mantle)\b/.test(text))nominated.add('show_cloak');
   function candidate(id){
     if(id.startsWith('show_')&&evidenceDisplay(s,raw,id)===id)

@@ -51,7 +51,7 @@ function quantity([,word,noun]){
 
 // A declaration about the rest constrains the pool at its destination.
 // In particular, "both" describes the entire group there, never a subset.
-function matchesPool(subject,n,original){
+export function matchesPool(subject,n,original){
   if(n<1||n===original&&/\b(?:other|rest|remainder)\b/.test(subject))return false;
   if(/^(?:the (?:rest|remainder|(?:whole )?lot)|everything|all of it)$/.test(subject))return true;
   if(/^(?:the )?(?:last|other|final)$/.test(subject))return n===1;

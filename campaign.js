@@ -192,9 +192,19 @@ const opening=new RegExp('^'+flourish.source+'(?:, '+vocative.source+')?[,!:.;�
 function directOpening(text){
   return text.replace(addressed,'').replace(opening,'').replace(addressed,'');
 }
+// Eye contact may qualify a present, addressed oath on either side of a
+// quotation. Never detach it from an arbitrary report or from the duty.
+const oathToWitness=new RegExp('(?:i give '+witness.source+' my word|we give '+witness.source+' our word|(?:i|we) (?:promise|pledge|swear) (?:to )?'+witness.source+')');
+const eyeContact=new RegExp('(?:looking '+witness.source+' (?:straight |right )?in the eyes?|meeting (?:her|mara[’\']s) (?:eyes|gaze))');
+const accompanied=oathToWitness.source+', '+eyeContact.source;
+const beforeWords=new RegExp('^'+accompanied+'[,.:!—]+ *(?=["“\'‘])');
+const afterWords=new RegExp('^'+accompanied+'[.!]?$');
+const otherParty=/\b(?:she|he|they|mara|the cook|the hunter)(?:[’']ll| (?:will|shall))\b/;
 function declarationParts(text){
   const intro=directOpening(text.replace(speaking,''));
-  const speech=intro.replace(assent,'').replace(vow,'');
+  const openingOath=beforeWords.exec(text);
+  const speech=openingOath?text.slice(openingOath[0].length):intro.replace(assent,'').replace(vow,'');
+  const framed=speech!==text;
   if(/^["“'‘]/.test(speech))text=speech;
   const quote={"'":"'","‘":"’",'"':'"','“':'”'}[text[0]];
   if(quote){
@@ -205,10 +215,12 @@ function declarationParts(text){
     const content=text.slice(1,close+1).trim();
     const tail=text.slice(close+2).replace(/^[.,!]?\s*/,'').replace(/’/g,"'");
     if(/["“”‘]|(?:^|[^a-z])['’]|['’](?:[^a-z]|$)/.test(content))return null;
-    const explicit=bindingTag(tail);
+    const closingOath=afterWords.test(tail);
+    if(openingOath&&tail||closingOath&&framed||(openingOath||closingOath)&&otherParty.test(content))return null;
+    const explicit=closingOath||bindingTag(tail);
     const spoken=attributed.test(tail);
     if(tail&&!explicit&&!spoken&&!emphasis.test(tail))return null;
-    return {content:spoken?content.replace(/,$/,''):content,explicit:explicit||speech!==intro,quoted:true};
+    return {content:spoken||explicit?content.replace(/,$/,''):content,explicit:explicit||speech!==intro,quoted:true};
   }
   // Equivalent unquoted first-person speech followed by the same tag.
   const tag=/[.,!;]+ ([^.,!;]+[.!]?)$/.exec(text.replace(/’/g,"'"));
@@ -273,6 +285,7 @@ function futureDuty(words){
 // Accept responsibility for a signal as a result. A bare light, a piece
 // of equipment or a place to visit does not identify that undertaking.
 const responsibleFor=/^(?:you can )?(?:count on|rely on) (?:me|us) for (.+)$/;
+const personalDuty=/(?:,? and |[.!;] )(?:i (?:will|shall) (?:be the one to )?|we (?:will|shall) (?:be the ones to )?)(?:see to (?:it|that)|make it happen)$/;
 function signalClause(text,explicit){
   const duty=responsibleFor.exec(text);
   if(duty)return /\b(?:light|signal|beacon)\b/.test(duty[1])&&signalLamp(duty[1]);
@@ -281,6 +294,10 @@ function signalClause(text,explicit){
   const declaration=futureDuty(core.replace(vow,'').replace(assent,'').replace(ending,''))
     .replace(deadline,'').replace(ownAgency,'').replace(speakerFocus,'i will ');
   if(signalResult(declaration,false))return true;
+  // A second clause can confirm responsibility for an already complete
+  // future result. It cannot make a prediction into a promise on its own.
+  const result=declaration.replace(personalDuty,'');
+  if(result!==declaration&&!observer.test(result)&&signalResult(result,false))return true;
   if(accountable.test(declaration)){
     const duty=ensuring.exec(declaration.replace(/^(?:i|we) /,''));
     return !!duty&&signalResult(duty[1],true);

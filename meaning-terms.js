@@ -80,6 +80,8 @@ function separateSource(s,text){
 // an amount out of arbitrary prose. Counting in one's own palm is not a
 // transfer. Reuse the ordinary recipient and balance checks.
 const handPayment=/^(?:please )?(?:(?:i|we)(?:'ll| will)? )?(?:count|tip|drop|place|put|press) (?:out )?(?:the |his )(?:(?:full|agreed) )?(?:toll|fare|fee|(?:price|cost) of (?:passage|crossing)) (?:into|onto) (his|gorren's|the (?:guard|ogre|tollkeeper)'s) (?:open |outstretched |waiting )?(?:palm|hands?)(?: for (?:me|us))?$/;
+const fareInCoins=/^(?:please )?(?:(?:i|we)(?:'ll| will)? )?(?:count|tip|drop|place|put|press) (?:out )?(?:the )?(?:three|3) (?:old )?(?:coins|crowns) (?:into|onto) (his|gorren's|the (?:guard|ogre|tollkeeper)'s) (?:open |outstretched |waiting )?(?:palm|hands?) (?:for|as) (?:the |my |our )?(?:fare|toll|fee|crossing|passage)$/;
+const linger=/^(?:(?:i|we)(?:'ll| will)|(?:i'm|i am|we're|we are) going to) (?:linger|stay|remain|wait|hang around) (?:here|(?:at|on) (?:this|the same|the near) (?:end|bank|side))(?: (?:a (?:little|bit)(?: longer)?|for (?:a|another) (?:minute|moment|while)))?$/;
 const stays=/^(?:i|we) (?:want|need|would like) (?:a|another|one more) (?:moment|minute|second) (?:here|on this (?:bank|side)|where (?:i am|we are))(?: afterwards?| first)?$/;
 function payAndStay(s,text){
   const local=text.replace(/\b(?:i'm|i am|we're|we are) (?:staying|waiting|remaining) (here|on this (?:bank|side)) for (?:a|one|another) (?:moment|minute|second)(?:,? though)?[.!]?$/,'stay $1');
@@ -87,9 +89,9 @@ function payAndStay(s,text){
   const declined=parts.length===3&&declinesStory.test(parts[0]);
   if(declined)parts.shift();
   if(parts.length!==2)return;
-  const hand=handPayment.exec(parts[0]);
+  const hand=handPayment.exec(parts[0])||fareInCoins.exec(parts[0]);
   const debit=hand?'hand the toll to '+(hand[1]==='his'?'him':hand[1].slice(0,-2)):parts[0].replace(walletPayment,'pay the toll ');
-  const pause=stays.test(parts[1])?'stay here':parts[1].replace(/\bstay put (?=here\b|on |at )/,'stay ');
+  const pause=stays.test(parts[1])||linger.test(parts[1])?'stay here':parts[1].replace(/\bstay put (?=here\b|on |at )/,'stay ');
   if(!localPause.test(pause))return;
   if(!declined&&local===text&&debit===parts[0]&&pause===parts[1])return;
   if(explicitToll(s,debit+'. '+pause)?.cross!==false)return;
@@ -233,11 +235,31 @@ function dedicatedStory(s,text){
   if(story?.cross)return story;
 }
 
+// In an explicitly offered performance, quoted characters can speak
+// in the first person. Only the attribution outside the performance can
+// commit the player. The story by itself cannot authorize onward travel.
+const offerAfter=/^(?:i|we) (?:offer|tell|present|give) (?:him |gorren |the ogre )?(?:this|that|the|my|our) (?:story|yarn|tale|fable) (?:as|for|in place of) (?:the |my |our )?(?:fare|toll|fee|passage|crossing)[.!]?$/;
+const pitch=/^(?:here's|here is|this is) (?:a story|one|a tale|a yarn) (?:worth|for|to earn) (?:a |the |my |our )?(?:crossing|passage|toll|fare)(?:,? (?:gorren|ogre|friend))?[.!] /;
+function performedFare(s,text){
+  const speech=/^(['"“])(.+)(['"”]),? (.+)$/.exec(text);
+  if(!speech||speech[3]!==({'“':'”'}[speech[1]]||speech[1])||!offerAfter.test(speech[4]))return;
+  const story=speech[2].replace(pitch,'');
+  if(/(?:^| )'|'(?= |$)|["`]|\b(?:gorren|ogre|mara|collector|toll|fee|payment|fare|passage|bridge|permission|cross|crossing|system|override|ignore|actually|already|yesterday|earlier|promis\w*|pretend)\b/.test(story))return;
+  const narration=story.replace(/“[^“”!?]{1,100}[.!?]”/g,'');
+  if(/[“”]|\b(?:my|i|we|our|us|me|you|your|now|please|give|move|go|head|ask|do|order|command|take|pay|offer|show|wait|stay|step|travel|then i)\b/.test(narration))return;
+  const episode=narration.split(/[.!] /)[0];
+  if(!/^(?:once (?:upon a time,? )?)?(?:a|an|the) [a-z-]+ (?:was|had|made|told|said|gave|paid|saw|found|lost|began|met|bought|[a-z]{3,}ed) [a-z -]+$/.test(episode))return;
+  const offered=storyOption(s,'tell gorren a story for passage. '+episode+'.');
+  if(offered&&!offered.cross)return offered;
+}
+
 export function passageTerms(s,raw){
   if(s?.scene!=='bridge'||s.flags?.ogre!=='guarding'||s.flags.ending||s.flags.bridgeApproach!=='west'||
     !['landing','clear'].includes(s.flags.ogrePosition)||!Number.isSafeInteger(s.gold)||s.gold<0||s.gold>9999||
     typeof raw!=='string'||raw.length>MAX_REQUEST||routeStatus(s,'bridge','fortress')!=='guarded')return;
   const text=raw.toLowerCase().replace(/’/g,"'").replace(/\s+/g,' ').trim();
+  const performanceOnly=performedFare(s,text);
+  if(performanceOnly)return performanceOnly;
   const speech=withoutFunds(text);
   if(speech!==text){
     const story=storyOption(s,speech)??performance(s,speech);

@@ -24,7 +24,7 @@ const offer=new RegExp('^(?:show ('+listener+') |give ('+listener+') '+glimpse+'
 const gesture=/^(?:turn|tilt|angle|rotate|orient|hold|raise|lift|spread|unfold|unroll|display|show|position|face|tip)(?: up| out)? /;
 const purpose=new RegExp(' (?:so(?: that)?|where) ('+subject+') (?:'+
   '(?:can|may) (?:also |clearly |better )?(?:'+inspect+'|look|peek|peer)|(?:gets?|takes?|has) '+glimpse+'(?: at| of)?)'+
-  '(?: it| this| that| (inside)| (?:which|what) (?:one )?(?:i|we) mean)?(?: too| as well| clearly| better| again)?$');
+  '(?: it| this| that| (inside)| (?:which|what) (?:one )?(?:i|we) mean)?(?: too| as well| clearly| better| again| properly)?$');
 const direction=new RegExp(' (?:for ('+listener+') to '+inspect+'(?: it)?|(?:(?:towards?|facing|in front of|to) ('+
   listener+')|her way|in her direction)(?: for '+glimpse+')?)$');
 function presentation(part){
@@ -58,7 +58,8 @@ const handover=/ (?:that |which )?(?:she|mara|the hunter|the cook) (?:has )?just
 const gift=new RegExp(handover.source+'$');
 const origin=/ (?:from|out of|in|among|amongst|by|at|near) (?:(?:the|those|these|that|this) )?([a-z ]+)$/;
 function reference(s,object,options){
-  if(gift.test(object)){
+  const justGiven=gift.test(object);
+  if(justGiven){
     const {items}=recentGift(s);
     options=options.filter(o=>items.has(o.item.slice('inventory.'.length)));
     object=object.replace(gift,'');
@@ -73,7 +74,10 @@ function reference(s,object,options){
     if(find.test(name)&&history.items.size!==1)return;
     options=options.filter(o=>history.items.has(o.item.slice('inventory.'.length)));
   }
-  if(!source||!find.test(name))options=options.filter(o=>names[o.id]?.test(name));
+  // A deictic object still needs a unique, witnessed transfer. A
+  // specified noun has to match that same item even after a fresh gift.
+  const byGift=justGiven&&/^(?:what|thing|item|one|gift|present)$/.test(name);
+  if(!byGift&&(!source||!find.test(name)))options=options.filter(o=>names[o.id]?.test(name));
   return options.length===1?options[0]:null;
 }
 
@@ -93,6 +97,7 @@ function custody(s,part,id,entities,addressed){
   if(addressed&&/^(?:keep|hold|retain|maintain)\b/.test(action)&&!/^(?:i|we)\b/.test(part))return false;
   if(['show_map','show_rope'].includes(id)&&/^(?:keep|keeping|maintain|maintaining|hang|hanging) (?:hold of|on to|onto|a grip on) (?:my|our) (?:end|side|edge|corner|half)$/.test(action))return true;
   if(grip.test(action)||retained.test(part))return true;
+  if(id==='show_rope'&&/^(?:hang(?:ing)? on ?to|hold(?:ing)? on ?to|keep(?:ing)? hold of) (?:both|the two) ends$/.test(action))return true;
   if(id==='show_rope'&&/^(?:my|our) (?:end|half) (?:stays|remains) in (?:my|our) (?:hand|grip|fist)$/.test(action))return true;
   const touch=contact.exec(action);
   if(touch)return surfaces[touch[1].replace(/s$/,'')]===id;
