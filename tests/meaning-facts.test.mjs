@@ -166,7 +166,12 @@ test('two different known subjects can be recalled together without dropping eit
   const query='What did the chart say? And where did the answering light come from?';
   const words=answer(lit,query,'recap');
   assert.match(words,/Moonlight opens.*Ashen Keep/);
-  assert.deepEqual(resolveMeaning(lit,query,['fact_recap']).steps,[]);
+  // The local reader can describe both outcomes. When two distinct
+  // question slots already exist, only their joint answer may commit.
+  const planned=applyAction(lit,query);
+  assert.equal(planned.pendingQuestions.length,2);
+  assert.equal(resolveMeaning(lit,query,['fact_recap']),null);
+  assert.deepEqual(planned.steps,[]);
   const full=play(camp,'Ask Mara for rope');
   assert.match(answer(full,'How much money have I got? What am I carrying?','recap'),/12 spendable.*Hemp rope/);
   assert.match(answer(full,'Brief stock check. Am I packing the coil and how many crowns does that leave us with?','assets'),/12 spendable.*Hemp rope/);

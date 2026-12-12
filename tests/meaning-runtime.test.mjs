@@ -585,3 +585,11 @@ test('delaying a separate activity leaves the current observation intact',()=>{
   const late='Those old tracks can wait. Grab the branch and hike down to camp.';
   assert.equal(pretend(wood,late,'take_branch','go_camp').state.scene,'camp');
 });
+
+test('independent fact sets stay separate even when their subjects are related',()=>{
+  const s=arrive('Enter forest','Go to the tower','Read the chart');
+  const raw='What have I learned from this chart? Has the lamp been lit?';
+  const d=applyAction(s,raw);
+  assert.equal(d.pendingQuestions?.length,2);
+  assert.equal(mayInterpret(s,raw,d),false);
+});

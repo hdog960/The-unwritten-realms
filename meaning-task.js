@@ -21,6 +21,9 @@ export function mayInterpret(s,raw,direct){
   if(!direct||!raw||raw.length>MAX_REQUEST||direct.tooLong||direct.intent?.kind==='cancelled')return false;
   const text=activeText(normalize(raw)),kind=direct.intent?.kind;
   if((direct.executedSteps||direct.steps?.length)&&!direct.freeform)return false;
+  // Keep independent questions with their own sets of facts. The
+  // single-answer path can still handle an informal combined stock check.
+  if(direct.pendingQuestions?.length>1&&knownAnswers(s,text).some(o=>o.id==='fact_recap'))return false;
   if(priceQuestion(s,text)||recallPledge(s,raw)||localPledge(s,raw)||settleHere(s,raw)||knownAnswers(s,text).length)return true;
   if(storyOption(s,raw)||addressedDialogue(s,text))return true;
   if(askedAboutPledge(text)&&s.memory.commitments.length&&
