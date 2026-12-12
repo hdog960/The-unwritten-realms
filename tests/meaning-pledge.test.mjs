@@ -174,3 +174,41 @@ test('hearsay, past assurances, another listener and predictions do not create a
     "Tell the hunter she has my word the beacon will glow before I go to the bridge."
   ])assert.equal(localPledge(camp,raw),null,raw);
 });
+
+test('a reference to one part of a list answers only the selected part',()=>{
+  const s=play(camp,'Ask Mara for rope','I promise Mara to light the signal lantern');
+  for(const q of [
+    'Supplies, a drawing, an assignment. What was the final thing again?',
+    'A chore and a coil. Could you refresh my memory about the former?',
+    'The map plus the errand. What was that latter one?',
+    'Something to do, a chart and some gear. Remind me of the first part.'
+  ]){
+    const answer=resolveMeaning(s,q,['recall_signal']);
+    assert.ok(answer,q);
+    assert.match(answer.outcome,/promised Mara.*signal lantern/);
+    assert.deepEqual(answer.state.memory,s.memory);
+    assert.deepEqual(answer.state.inventory,s.inventory);
+    assert.deepEqual(answer.state.flags,s.flags);
+    assert.equal(answer.state.scene,s.scene);
+  }
+  for(const q of ['An errand and some rope. What was the last thing?',
+    'A job plus a map. What was the third item?',
+    'A task and some directions. Explain the second one?',
+    'What was my task? Give me more rope.','What job would I have if I accepted?',
+    'Does she have another job for us?', 'What was her duty?', "What is the cook's job?",
+    'What was my job at the chapel?', 'What was my assignment for Gorren?'])
+    assert.equal(recallPledge(s,q),null,q);
+});
+
+test('most recent duty uses the chronological ledger, not the menu order',()=>{
+  const both=play(assigned,'Return to forest','Go to the road','Go to the bridge','I promise Gorren to pay the toll');
+  assert.equal(recallPledge(both,'What was my assignment again?'),null);
+  assert.equal(recallPledge(both,'Which was the latest job I accepted?').id,'recall_toll');
+  assert.equal(recallPledge(both,'What was my last task for the cook?').id,'recall_signal');
+  assert.equal(recallPledge(both,'What task was I doing for both the hunter and the ogre?'),null);
+  const completed=play(both,'Pay the toll');
+  assert.match(recallPledge(completed,'Did I finish my most recent task?').answer,/Gorren.*kept your word/);
+  const other=play(assigned,'I promise Mara to bring her a basket of peaches.');
+  assert.equal(recallPledge(other,'What was my latest errand?'),null);
+  assert.equal(recallPledge(camp,'What job did I accept?'),null);
+});

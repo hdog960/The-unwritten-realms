@@ -35,19 +35,58 @@ const otherSpeaker=/\b(?:mara|gorren|hunter|cook|ogre|guard|she|he|they) (?:just
 const unrelated=/["“”\x60]|\b(?:if|unless|suppose|pretend|imagine|withdraw|renounce|ignore|break my|break our|what would|i'll now|then|and (?:i|we|go|take|tell|pay|walk|light|ask|read|inspect|show|head|make)|(?:her|his|their) (?:word|promises?|pledges?|oath|vow))\b/;
 const mara=/\b(?:mara|her|she|hunter|woman|cook|cartographer|mapmaker|lady)\b/;
 const gorren=/\b(?:gorren|ogre|him|he|guard|tollkeeper|bridge keeper)\b/;
+// Resolve an ordinal against the player's list before consulting history.
+// Merely naming possessions in the list does not ask for new supplies.
+const work=/\b(?:job|task|assignment|errand|duty|responsibility|mission|chore|work to do|something to do)\b/;
+const position=/\b(?:(?:that|the|this) )?(first|second|third|last|final|latter|former)(?: (?:bit|part|one|item|thing|point))?\b/;
+const latest=/\b(?:latest|last|most recent|newest|just (?:made|accepted|took on|agreed|signed up|promised))\b/;
+const speculation=/\b(?:maybe|perhaps|hypothetical\w*|might|could i|should i|would i|would we|could we|should we|planning|possible|available|(?:new|another|next|potential|prospective) (?:job|task|errand|assignment|mission|duty|chore)|apply for|looking for|look for|sign me up|hire|wages?|earn|reward|salary|hypothetically)\b/;
+const extraAct=/(?:^|[;.,?!] |\b(?:and|also|plus|while) )(?:(?:please|now|just|i|we|i'll|we'll|let's) )*(?:get|ask|show|hand|give|lend|pass|take|walk|head|set off|leave|go|light|inspect|study|look|bring|pay|settle|finish|complete|pick|accept|request|send|read|check|borrow|tell (?!me\b))\b/;
+const otherSubject=/\b(?:map|rope|branch|pouch|gear|supply|supplies|inventory|coil|cord|pack|drawing|sketch|water|altar|charm|throne|vault|sluice|chapel|bellrace|reeds?|bowl|deer|bootprints?|tracks?|hoist|brake|ravine)\b/;
+const quest=part=>work.test(part)||task.test(part);
+function recallSubject(text){
+  const ordinal=position.exec(text);
+  if(!ordinal)return {text,ordered:latest.test(text)};
+  const before=text.slice(0,ordinal.index);
+  const list=before.split(/[.?!;:—]+/).find(piece=>quest(piece)&&/(?:,|\band\b|\bplus\b)/.test(piece));
+  if(!list)return {text,ordered:latest.test(text)};
+  const items=list.split(/(?:,\s*(?:and |plus )?|\s+(?:and|plus)\s+)/).map(x=>x.trim()).filter(Boolean);
+  if(items.length<2||items.length>6)return null;
+  const index={first:0,second:1,third:2,last:items.length-1,final:items.length-1,
+    former:items.length===2?0:-1,latter:items.length===2?1:-1}[ordinal[1]];
+  if(!items[index]||!quest(items[index]))return null;
+  return {text:items[index]+' '+text.slice(ordinal.index+ordinal[0].length),ordered:latest.test(items[index])};
+}
+
 export function recallPledge(s,raw){
   if(!raw||raw.length>MAX_REQUEST||!s.memory.commitments.length)return null;
   const text=normalize(raw);
-  if(!recall.test(text)||!task.test(text)||unrelated.test(text)||otherSpeaker.test(text))return null;
+  if(!recall.test(text)||!quest(text)||unrelated.test(text)||otherSpeaker.test(text)||speculation.test(text)||extraAct.test(text))return null;
+  const subject=recallSubject(text);
+  if(!subject)return null;
+  const focus=subject.text;
+  if(work.test(focus)){
+    if(!/\b(?:what|which|remind|recall|remember|forgot|forget|memory|recap|refresh|my|our|accepted|agreed|signed up|took on|still|already|did i|have i)\b/.test(text))return null;
+    if(/\b(?:their|his|her|your|mara's|gorren's|ogre's|hunter's|cook's|guard's) (?:job|work|task|duty|responsibility|mission)\b|\b(?:all|both|every|who else|whose|other job)\b/.test(focus)||otherSubject.test(focus))return null;
+  }
   if(/\b(?:i|we) (?:promise|swear|pledge|vow|agree)\b/.test(text)&&
      !/\b(?:did|didn't) (?:i|we) (?:promise|swear|pledge|vow|agree)\b/.test(text))return null;
   if(/[?!.;] (?:please |now |let's |i |we )?(?:go|take|pay|head|cross|give|light|read|try|tell|do it|pick|walk|inspect|promise|show|ask)\b/.test(text))return null;
-  const signal=mara.test(text)||/\b(?:tower|starwatch|signal|beacon|lantern)\b/.test(text);
-  const toll=gorren.test(text)||/\b(?:bridge|toll|pay|payment|crowns?|coins?)\b/.test(text);
+  const signal=mara.test(focus)||/\b(?:tower|starwatch|signal|beacon|lantern)\b/.test(focus);
+  const toll=gorren.test(focus)||/\b(?:bridge|toll|pay|payment|crowns?|coins?)\b/.test(focus);
   if(signal&&toll)return null;
+  // The most recent matching entry determines a temporal reference.
+  // Do not fall back to an older supported duty if the latest is unknown.
+  const audience=signal?'mara':toll?'ogre':null;
+  const notes=s.memory.commitments.filter(note=>!audience||note.audience.includes(audience));
+  const recent=notes.at(-1);
+  if(!recent)return null;
+  const goal=objective(recent);
+  if((subject.ordered||work.test(focus))&&!goal)return null;
+  if(work.test(focus)&&!subject.ordered&&notes.some(n=>objective(n)!==goal))return null;
   // The same source provides both the current status and its earned
   // description. With no visible entities the only options are obligations.
   const matches=socialOptions(s,[]).filter(o=>o.id.startsWith('recall_')&&
-    (!signal||o.id==='recall_signal')&&(!toll||o.id==='recall_toll'));
-  return matches.length===1?{...matches[0],anchor:task}:null;
+    (!signal||o.id==='recall_signal')&&(!toll||o.id==='recall_toll')&&(!subject.ordered||o.id==='recall_'+goal));
+  return matches.length===1?{...matches[0],anchor:task.test(focus)?task:work}:null;
 }

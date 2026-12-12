@@ -1,8 +1,9 @@
+import {observingArrival} from './meaning-perception.js';
 import {explicitToll} from './meaning-payment.js';
 import {discoveryTransfer,additionalCoins} from './meaning-balance.js';
 import {watchFromCover,manualTest,activeText,probeOrder,currentOrder,priceQuestion,followupOrder} from './meaning-language.js';
 import {recallPledge} from './meaning-pledge.js';
-import {knownAnswers} from './meaning-facts.js';
+import {knownAnswers,memoryMenu} from './meaning-facts.js';
 import {storyOption} from './meaning-story.js';
 import {transactionContext,memoryHints} from './meaning-memory.js';
 import {meaningPlan,meaningOptions,normalize,addressedDialogue,askedAboutPledge,speculative,inTransit,afterInspection,crossingOrder,settleHere,localPledge} from './meaning-options.js';
@@ -26,9 +27,10 @@ export function mayInterpret(s,raw,direct){
   // Keep independent questions with their own sets of facts. The
   // single-answer path can still handle an informal combined stock check.
   if(direct.pendingQuestions?.length>1&&knownAnswers(s,text).some(o=>o.id==='fact_recap'))return false;
-  if(watchFromCover(s,text)||additionalCoins(s,raw)||discoveryTransfer(s,raw)||explicitToll(s,raw))return true;
+  if(observingArrival(s,text)||watchFromCover(s,text)||additionalCoins(s,raw)||discoveryTransfer(s,raw)||explicitToll(s,raw))return true;
   if(priceQuestion(s,text)||recallPledge(s,raw)||localPledge(s,raw)||settleHere(s,raw)||knownAnswers(s,text).length)return true;
   if(storyOption(s,raw)||addressedDialogue(s,text))return true;
+  if(kind==='question'&&!(direct.pendingQuestions?.length>1)&&memoryMenu(s,text).length)return true;
   if(askedAboutPledge(text)&&s.memory.commitments.length&&
     /\b(?:what|did i|have i|am i|remind|recall|remember)\b/.test(text)&&!/\b(?:and then|and now|renounce|withdraw|take back|break my|then i)\b/.test(text)&&
     !/["“”]/.test(text)&&meaningOptions(s,raw).every(o=>o.id.startsWith('recall_')))return true;
@@ -83,7 +85,7 @@ export function meaningTask(s,raw){
     carried:s.inventory,...(s.turn&&prior?{previous:prior}:{}),choices,request:raw};
   if(s.scene==='crossroads')context.behind=s.flags.noiseInvestigated?'animal gone':'unidentified snap';
   const content=JSON.stringify(context);
-  const schema={type:'object',properties:{acts:{type:'array',minItems:1,maxItems:Math.min(options.length,3),
+  const schema={type:'object',properties:{acts:{type:'array',minItems:1,maxItems:options[0]?.sensoryOnly?1:Math.min(options.length,3),
     items:{type:'string',enum:[...options.map(o=>o.id),'unsure']}}},required:['acts'],additionalProperties:false};
   const settings={temperature:0,maxTokens:64,responseFormat:{type:'json_object',schema:JSON.stringify(schema)}};
   const fits=system=>system.length+content.length<=8000&&new TextEncoder().encode(system+content).length+settings.maxTokens+512<=12288;
@@ -94,7 +96,11 @@ export function meaningTask(s,raw){
   const active=currentOrder(normalize(raw));
   // Transfer patterns between unrelated situations. Demonstrations never
   // contain the current scene, the outcome, or a candidate action ID.
-  const lesson=options[0]?.onDiscovery?
+  const lesson=options.every(o=>o.id.startsWith('fact_'))&&options.length>1?
+    '\nMatch the question to remembered subjects, even if described by a property or earlier result. Use only the topics requested. Decline if none match.':
+    options[0]?.sensoryOnly?
+    '\nDistinguish the subject from the landmark: in "hear the musicians near the fountain" listen to the musicians, not the water. Pick a single source or decline.':
+    options[0]?.onDiscovery?
     '\nA conditional instruction can be carried out in order. Investigate first, then act only if the specified condition holds.':
     kinds.has('pose')&&kinds.size===1&&options.length>1?
     '\nA body position and a defensive stance are independent. Include both when the speaker requests both. Maintaining eye direction needs no other action.':

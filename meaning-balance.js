@@ -41,12 +41,15 @@ export function additionalCoins(s,raw){
   if(!taken)return null;
   const text=raw.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
   const parts=text.split(/(?:[.!;,]+ | and (?=leave |leaving ))/).map(x=>x.replace(/[.!]+$/,''));
+  if(parts.at(-1)==='please')parts.pop();
+  const total=/^(?:make (?:that|it)|bring (?:that|it|the total) (?:up )?to|that'll be) (a pair|two|three|2|3)(?: (?:coins|crowns))? (?:in|for|into) (?:my|our) (?:wallet|purse|pouch|pocket)(?: (?:from|out of) (?:the|that|this|my) (?:find|stash|bowl|haul|lot|dish))?$/.exec(parts[0]);
+  if(total)parts.shift();
   const earlier=past.exec(parts[0])||shortfall.exec(parts[0]);
   if(earlier){
     if(number(earlier[1])!==taken)return null;
     parts.shift();
   }
-  const command=order.exec(parts.shift());
+  const command=order.exec((parts.shift()||'').replace(/^(.*?\b(?:fish|pull|dig|scoop|pluck)) out /,'$1 '));
   if(!command||parts.length>1)return null;
   const [,verb,object]=command;
   const personal=object.replace(/ for (?:me|myself|us|ourselves)$/,'');
@@ -77,6 +80,7 @@ export function additionalCoins(s,raw){
     count=left;
   }else return null;
   if(parts.length&&!deferred.test(parts[0])&&!(leaveOne.test(parts[0])&&left-count===1))return null;
+  if(total&&taken+count!==(/^(?:3|three)$/.test(total[1])?3:2))return null;
   return count<=left&&s.gold+count<=9999?count:null;
 }
 

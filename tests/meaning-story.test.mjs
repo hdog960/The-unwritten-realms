@@ -245,3 +245,27 @@ test('a performed tale needs a recipient, a stated exchange and actual plot',()=
     'I give him a story.', 'I give the guard a fable as my fee if he likes it.'])
     assert.equal(storyOption(bridge,intro+plot),null,intro);
 });
+
+test('a fare announcement can introduce a complete anecdote without naming its genre',()=>{
+  const before=applyAction(newGame(),'Go to the bridge').state;
+  for(const raw of [
+    'Here is our fee, guard. I hid a rainbow in my hat. When I lifted it, the room filled with rain.',
+    'I give the ogre my fare: A fish won the race and the judge fell into the lake.',
+    'I tell Gorren my toll. A cook baked a mountain. The village ate it in a week.'
+  ]){
+    const turn=resolveMeaning(before,raw,['tell_story']);
+    assert.ok(turn,raw);
+    assert.equal(turn.state.flags.ogre,'charmed');
+    assert.equal(turn.state.scene,'bridge');
+    assert.equal(turn.state.gold,before.gold);
+    assert.deepEqual(turn.steps.map(step=>step.capability),['tell_story']);
+  }
+  for(const raw of [
+    'I give the ogre my fare.',
+    'Here is our fee. I searched my pack.',
+    'I give Gorren my fare. I paid before. He accepted it.',
+    'Here is my payment. I opened my purse. I tossed him three.',
+    'Here is the fare. I found a flower. Look at the hoist.',
+    'I give Mara my toll. A cat chased a mouse. The mouse chased it back.'
+  ])assert.equal(storyOption(bridge,raw),null,raw);
+});

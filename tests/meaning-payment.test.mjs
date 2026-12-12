@@ -71,3 +71,31 @@ test('only the live western landing with an unpaid toll accepts sufficient spend
   assert.equal(explicitToll(null,raw),null);
   assert.equal(explicitToll(bridge,null),null);
 });
+
+test('assent and a present handover do not authorize a crossing',()=>{
+  const richer={...bridge,gold:13};
+  for(const raw of [
+    'Fair enough! Gorren gets the three crowns now. I remain on the near side.',
+    'Deal. The guard gets the full fee from our pouch, but we stay here.',
+    "Let the toll collector have 3 from my pocket. I'm lingering at the landing.",
+    'My three coins go to him and I stay put for now.',
+    'The ogre can have his fee but I will hang around here for a moment.',
+    'Okay, I slide him three coins. I stay at this end a little longer.'
+  ])assert.deepEqual(explicitToll(richer,raw),{cross:false},raw);
+  assert.equal(richer.gold,13);
+  assert.deepEqual(explicitToll(richer,'Agreed, he gets the bridge toll. Then we walk over the span.'),{cross:true});
+});
+
+test('an agreement cannot be inferred from a quote, question, forecast or unsupported amount',()=>{
+  for(const text of [
+    'Gorren gets three coins from each traveler.', 'He gets three from my purse.',
+    'Fair enough, he gets two crowns now and one later.', 'Well, does he get my three crowns?',
+    'Okay, he gets the fee if the bridge is safe.', 'Sure, he gets three from the bowl.',
+    'Fine, he gets three of your coins.', 'Agreed. He gets his three friends.',
+    'Fine, he gets the fee. I stay here and inspect the hoist.', 'Fine, he never gets the fee.',
+    'He can have three of the crowns if he agrees.', 'Yes, he got the full toll.',
+    'The hunter can have the fee.', '“Fair enough, Gorren gets the toll,” I tell her.',
+    'Maybe he can have my three coins.', 'No, he can have the fee.', 'He can’t have my three crowns.',
+    'I promise he can have his fee.', 'The guard gets three crowns tomorrow.', 'Fine, he gets the toll, right?'
+  ])assert.equal(explicitToll(bridge,text),null,text);
+});

@@ -7,7 +7,7 @@ import {remaining,crowns} from './region-rules.js';
 const bowl=/\b(?:bowl|dish|vessel|container|crock|cup|pottery|clay|crockery|earthenware|crockpot|ceramic|pot|thing)\b/i;
 const art=/\b(?:etch(?:ing|ings|ed)?|rim|lip|picture|drawing|image|design|engraving|markings?|pattern|carving|sketch|motif|illustration|grime|silt|decoration|inscription|relief|figures?)\b/i;
 const coins=/\b(?:coins?|crowns?|money|pouch|wallet|loot|metal|mates?|twins?|remainder|cash|change|contents|treasure|currency|pieces?|purse|pocket|pair|couple|both|those|them|these|others?|rest|last|remaining|additional)\b/i;
-const charm=/\b(?:charm|silver|moon|jewel\w*|locket|bauble|ornament|token|accessory|medallion|trinket|talisman|relic|pendant|amulet|treasure|keepsake|necklace)\b/i;
+const charm=/\b(?:charm|silver|moon|jewel\w*|locket|bauble|ornament|token|accessory|medallion|crescent|bauble|jewellery|jewelry|keepsake|trinket|talisman|relic|pendant|amulet|treasure|keepsake|necklace)\b/i;
 const branch=/\b(?:branch|ash|stick|wood|bough|limb|pole|rod|staff|wooden|walking aid|walking stick|sapling|baton|twig|cane|timber)\b/i;
 const lantern=/\b(?:lantern|lamp|wick|blaze|signal(?:ing|ling)?|flame|beacon|light|flash|flame|torch|wick|lighthouse|fire)\b/i;
 const map=/\b(?:map|copy|paper|parchment|sketch|landmarks?|places|locations|charcoal|drawing|unfold|unroll|directions)\b/i;

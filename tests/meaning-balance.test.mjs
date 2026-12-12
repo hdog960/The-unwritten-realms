@@ -121,3 +121,9 @@ test('unsupported contingencies, other acts, negation and ambiguous amounts cann
     'Can I inspect the reeds and pocket two coins?'
   ])assert.equal(discoveryTransfer(valley,raw),null,raw);
 });
+
+test('a requested subtotal is a constraint on a further withdrawal',()=>{
+  assert.equal(additionalCoins(one,'Make it two in my wallet. Fish out one more, please.'),1);
+  assert.equal(additionalCoins(one,'Make it three in my wallet. Fish out one more, please.'),null);
+  assert.equal(additionalCoins(two,'Bring it to a pair in my pocket. Pocket another.'),null);
+});

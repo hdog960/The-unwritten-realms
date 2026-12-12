@@ -245,3 +245,49 @@ test('possibility checks rely on the current site and equipment, without giving 
   assert.doesNotMatch(answer(tower,'Can we read this star chart?','read_chart'),/moon|silver|alignment/i);
   assert.doesNotMatch(answer(tower,'Could I send a signal?','send_signal'),/keep|answer/i);
 });
+
+test('holding a current crouch acknowledges real cover without a new observation',()=>{
+  const covered=start('Go to the valley','Hide');
+  const text="I’ll stay low behind the rushes. Let's stay out of sight.";
+  const words=answer(covered,text,'posture');
+  assert.match(words,/crouched.*cover.*reeds/i);
+  assert.doesNotMatch(words,/bowl|crown|unseen|no one can see/i);
+  const r=resolveMeaning(covered,text,['fact_posture']);
+  assert.deepEqual(r.steps,[]);
+  assert.deepEqual(r.state.flags,covered.flags);
+  assert.deepEqual(r.state.journal,covered.journal);
+  assert.deepEqual(knownAnswers(start('Go to the valley','Crouch'),text),[]);
+  assert.deepEqual(knownAnswers(start('Hide'),text),[]);
+  for(const other of ['I hunker behind the reeds, then inspect them.', 'Stay low and listen.',
+    'Hide under the boughs.', 'I squat behind the tree.', 'I crouch and raise my guard.'])
+    assert.deepEqual(knownAnswers(covered,other),[],other);
+});
+
+test('recent engraving questions depend on a real reading and preserve the unlit lantern',()=>{
+  const read=play(tower,'Read the chart');
+  const q='Put off the signal. What did I just learn from the markings?';
+  assert.deepEqual(knownAnswers(tower,q),[]);
+  const r=resolveMeaning(read,q,['fact_chart']);
+  assert.match(r.outcome,/silver ring.*third moon/i);
+  assert.deepEqual(r.steps,[]);
+  assert.deepEqual(r.state.flags,read.flags);
+  assert.deepEqual(r.state.journal,read.journal);
+  assert.deepEqual(knownAnswers(play(read,'Light the signal lantern'),q),[]);
+  assert.deepEqual(knownAnswers(read,'What did I just learn from the markings? Light the lamp.'),[]);
+});
+
+test('a dependent place fragment shares a witnessed signal answer without taking over a different subject',()=>{
+  const lit=play(tower,'Read the chart','Light the signal lantern');
+  const text='Did anyone respond a moment ago? From which direction?';
+  const line=answer(lit,text,'signal');
+  assert.equal(line.match(/Ashen Keep/g)?.length,1);
+  assert.deepEqual(resolveMeaning(lit,text,['fact_signal']).steps,[]);
+  assert.equal(answer(lit,'From where?','signal'),line);
+  assert.deepEqual(knownAnswers(tower,'From where?'),[]);
+  assert.deepEqual(knownAnswers(play(lit,'Read the chart'),'From where?'),[]);
+  assert.deepEqual(knownAnswers(lit,'How much gold do I have? From where?'),[]);
+  assert.deepEqual(knownAnswers(lit,'Was there an answer? Then read the chart.'),[]);
+  const batch='What was written on the chart? Did the lantern work?';
+  assert.match(answer(lit,batch,'recap'),/silver ring.*Ashen Keep/i);
+  assert.equal(resolveMeaning(lit,batch,['fact_recap']),null);
+});

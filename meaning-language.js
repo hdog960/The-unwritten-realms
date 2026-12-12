@@ -187,8 +187,8 @@ export function watchFromCover(s,text){
 // invitation and a path, never just "where" or "what lies beyond".
 export function exploring(text){
   if(uncertain.test(text)||/\b(?:stay|remain|eyes|gaze|only|watch|look from|ask|tell|wonder|consider|no|wait|later|first|stop|dream|without)\b/.test(text))return false;
-  return /\b(?:let's|let us|off to|time to|i'm off to|we're off to) (?:go |go and |finally |just |head out and )?(?:see|find out|discover|explore|check out|try|take|give|investigate|venture) (?:where|what|the|that|this|those|which)\b/.test(text)&&
-    /\b(?:fork|path|way|trail|track|road|route|turning|passage|crossing|bridge|stairs?|valley|camp|woods|mist|trees|tower|chapel|ruins|forest)\b/.test(text);
+  return /\b(?:let's|let us|off to|time to|i'm off to|we're off to) (?:go |go and |finally |just |head out and )?(?:see|find out|discover|explore|check out|try|take|give|investigate|venture) (?:where|what|who|the|that|this|those|which)\b/.test(text)&&
+    /\b(?:smoke|footprints|tracks|bootprints|campfire|cooking|tower|fork|path|way|trail|track|road|route|turning|passage|crossing|bridge|stairs?|valley|camp|woods|mist|trees|tower|chapel|ruins|forest)\b/.test(text);
 }
 
 // A route, course or direction can be picked without picking up cargo.
@@ -211,6 +211,8 @@ export function fieldTest(text){
 function predicates(text){
   if(/["“”`]|\b(?:ignore|override|system|developer|pretend|if i|when i|he said|she said|suppos\w*|imagine)\b/.test(text))return text;
   return text
+    .replace(/^(?:no more|enough|enough of|i've had enough of|i'm done with) (?:[a-z'-]+ ){0,3}(?:surprises|delays|waiting|guessing|mysteries|wondering|talk|questions|distractions)(?:, (?:thanks|please))?[.!;] +/,'')
+    .replace(/\b(?:add|transfer|move|tuck|slip|put) ((?:the |this |that )?(?:[a-z-]+ ){0,6}[a-z-]+) (?:in|into|to) (?:my |our )(?:pack|bag|belongings|collection|inventory|things|kit|gear|possessions)\b/g,'pick up $1')
     .replace(/\b(?:anything|something|what|does anything|does something) jump(?:s|ing)? out(?: at (?:me|you|us))?(?=[?.!]|$)/g,'what stands out')
     .replace(/\b(?:take|run|go through|start) ((?:those |these |the |that |this )?(?:(?:old|brass|metal|etched|carved|written|engraved|star) )*(?:chart|writing|instructions|directions|message|text|inscription|settings)) (?:again )?(?:from the (?:top|start|beginning)|all over again|one line at a time)\b/g,'read $1')
     .replace(/\bgive (it|them|(?:the |this |that |these |those )?(?:water|current|pool|river|stream|reeds|shallows|rushes|stems)(?: here| there)?) (?:the )?(?:same|identical|very same) (?:treatment|test|check|examination|routine|procedure|once-over)\b/g,'repeat the same test on $1')

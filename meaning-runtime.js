@@ -2,7 +2,8 @@ import {displayFocus} from './social-options.js';
 import {itemOptions} from './item-options.js';
 import {getSceneAffordances} from './world-affordances.js';
 import {inventoryDefinition} from './inventory-catalog.js';
-import {cargo,limitedSense,watchFromCover,activeText,takeCover,transport,standOrder,travelOrder,lookAround,followupOrder} from './meaning-language.js';
+import {observingArrival} from './meaning-perception.js';
+import {exploring,cargo,limitedSense,watchFromCover,activeText,takeCover,transport,standOrder,travelOrder,lookAround,followupOrder} from './meaning-language.js';
 // An interpreter can suggest IDs only. Resolve each against the live scene,
 // verify the authored operation and its effects, then rebuild one event using
 // the player's words. No model text or canonical paraphrase enters the save.
@@ -33,7 +34,8 @@ const costs=new Set(['take','talk','request','light','show','touch','probe','ski
 const perceptual=new Set(['listen','smell','peek','look','read','search','wait']);
 
 function covered(s,text,choices,catalog){
-  if(watchFromCover(s,text))return choices.length===1&&choices[0].id==='wait_watch';
+  if(catalog[0]?.sensoryOnly)return choices.length===1&&choices[0].sensoryOnly;
+  if(observingArrival(s,text)||watchFromCover(s,text))return choices.length===1&&choices[0].id==='wait_watch';
   if(catalog[0]?.onDiscovery||catalog[0]?.additional)return choices.length===1&&choices[0]===catalog[0];
   if(catalog[0]?.kind==='fare')return choices.length===1&&choices[0]===catalog[0];
   if(catalog.some(o=>o.speech))return choices.length===catalog.length&&choices.every((o,i)=>o===catalog[i]);
@@ -70,7 +72,7 @@ function covered(s,text,choices,catalog){
   if(has('move')&&choices.slice(0,-1).some(x=>!['pose','take','look','peek','read','listen','smell'].includes(x.kind)))return false;
   if(costly.length>1){
     if(costly.length!==2||costly[0].kind!=='take'||costly[1].kind!=='move')return false;
-    const split=positive.search(inTransit.test(positive)?inTransit:motion);
+    const split=positive.search(inTransit.test(positive)?inTransit:exploring(text)?/\b(?:let's|let us|off to|time to)\b/:motion);
     if(!transport.test(positive)&&(split<0||!/\b(?:take|bring|pick|grab|carry|pack|pocket|stow|sling|snag|collect|lift|retrieve)\b/.test(positive.slice(0,split))))return false;
   }
   if(has('pose')&&choices[0].kind!=='pose')return false;

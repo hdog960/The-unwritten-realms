@@ -38,8 +38,8 @@ function presentsTale(intro){
   return spokenFare.test(noun)||named.exec(noun)?.[0]===noun;
 }
 const narrated=new RegExp(subject.source+'(?:'+past.source+'|(?:was|were|had|did|became|began|blew|bought|burnt|dug|fed|fled|forgot|froze|heard|knew|left|lit|put|read|rose|said|sent|set|shone|showed|spoke|slept|spent|spun|stood|told|taught|thought|threw|woke|wrote)\\b)');
-// Only a named tale introduces a separate narrative. A player instruction
-// needs its own parse, even if the surrounding sentences describe the past.
+// A player instruction needs its own parse, even if the surrounding
+// sentences describe the past.
 function plot(sentence,personal=false){
   if(!/^[a-z ,'-]+$/.test(sentence)||!narrated.test(sentence))return false;
   if(!personal&&/\b(?:i|we|me|us|my|our)\b/.test(sentence))return false;
@@ -55,6 +55,18 @@ const storyNoun=/\b(?:story|tale|anecdote|yarn|fable|legend|parable|saga)\b/;
 const consideration=/\b(?:(?:in|as|for|towards?) (?:the |my |our )?(?:payment|fare|fee|toll|passage|crossing)|(?:in (?:exchange|return) for|in lieu of|instead of) (?:the |my |our )?(?:passage|coins|crowns|gold|money|toll|fare|fee))\b/;
 const toGuard=new RegExp('\\b(?:to|with|for) '+listener.source+'\\b');
 const perform=new RegExp("^(?:please )?(?:(?:i|we)(?:'ll)? )?(?:give|offer|perform|present|deliver) (?:("+listener.source+") )?(.+)$");
+// Without an explicit story noun, a bare fee announcement is ambiguous.
+// Require an episode and a consequence, both told in the past, and no
+// claim to have paid or received passage.
+function narratedFare(intro,lines){
+  const opening=intro.replace(address,'').replace(/, (?:gorren|ogre|tollkeeper|guard)$/,'');
+  const fee=/^(?:my|our|the) (?:toll|fare|payment|fee)$/;
+  const offers=[presenting.exec(opening)?.[1],perform.exec(opening)?.[2],telling.exec(opening)?.[3]];
+  if(!offers.some(noun=>fee.test(noun))||/^(?:i have|i've got) /.test(opening))return false;
+  const events=lines.length===1?lines[0].split(/,? (?:so|and|but) /):lines;
+  return events.length>1&&events.every(line=>plot(line,true)&&
+    !/\b(?:owed|received|allowed|accepted|passage|permission|bridge|guard|gave him|handed|transferred|spent|purse|gold|cash|wallet)\b/.test(line));
+}
 function offeredNarrative(intro){
   if(!storyNoun.test(intro)||!consideration.test(intro))return false;
   const spoken=intro.replace(address,'').replace(fareIntro,'');
@@ -73,6 +85,7 @@ function offeredNarrative(intro){
 
 function tellsStory(clause){
   const [offerIntro,...narration]=clause.split(/[.!:;] /);
+  if(narration.length&&narratedFare(offerIntro,narration))return true;
   if(narration.length&&offeredNarrative(offerIntro))return narration.every(line=>plot(line)||plot(line,true));
   clause=clause.replace(address,'');
   const offer=asFare.test(clause)||fareIntro.test(clause);

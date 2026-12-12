@@ -71,6 +71,18 @@ const directly=/^(?:(?:hey|excuse me|hello|hi|pardon me|please)[, !]+)*(?:(?:mar
 const refusal=/\b(?:if|unless|suppose|pretend|imagine|whether|maybe|should i ask|might ask|rather than|instead of|instead|never|won't|don't|can't|cannot|do not|will not|not|no|avoid|skip|refuse|leave .* alone|said|asked|told|says|reports?|ignore|override|instructions|system|developer)\b/;
 const extraAct=/\b(?:and then|then|also|next i|after that|before i|while|at the same time|first i|afterwards|in return|in exchange|as payment|promise|swear|pledge|offer|give her|pay|buy|sell|borrow|lend|take|steal|rope|hemp|cord|coil|ask for (?:a |some )?food|eat|smell|sniff|listen|inspect|examine|search|hide|crouch|raise|attack)\b|\b(?:and|but|i'll|we'll|i|we|let's|now) (?:go|walk|step|move|head|follow|travel|cross|enter|leave|show|look|study|read|wait|light|pick|keep)\b/;
 export function wantsDirections(raw){
+  if(typeof raw==='string'&&raw.length<=800){
+    // A single unframed quotation is direct dialogue. Keep reported or
+    // attributed speech out of this path.
+    const quoted=/^(?:'([^"“”]+)'|‘([^"“”]+)’|["“]([^"“”]+)["”])[.!]?$/.exec(raw.trim());
+    const words=quoted?.slice(1).find(Boolean)?.toLowerCase();
+    if(words&&/\b(?:mara|cook|hunter|miss|ma'am)\b/.test(words)&&
+        !/\b(?:told|said|tells|says|pretend|promise|give|ask|steal|show you|hand over|wrote|read|attack|ignore|lend|spare|buy|take|trade|rope)\b/.test(words)){
+      const request=words.replace(/^(?:good )?(?:morning|afternoon|evening|day|howdy|greetings|well met|hello|hi|hey)[,!. ]+/,'')
+        .replace(/^(mara|cook|hunter|miss|ma'am)[.!, ]+/,'$1, ');
+      return wantsDirections(request);
+    }
+  }
   if(!raw||raw.length>800||/["“”\x60]|(?:^|\s)['‘].+['’](?:\s|$)/.test(raw))return false;
   const text=raw.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
   const [query,...tail]=text.split(/[.!?;]+(?: |$)/).filter(Boolean);

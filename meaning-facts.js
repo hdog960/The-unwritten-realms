@@ -42,14 +42,18 @@ function holdingsQuestion(q){
 // on its own and keeps the whole turn in the action interpreter.
 const aside=/^(?:(?:will|would|could|can) you|if you (?:can|please)|(?:i|we) (?:haven't|have not) (?:chosen|decided|committed|made up (?:my|our) minds?)(?: yet)?|(?:i'm|we're) (?:only|just) (?:asking|checking|wondering|thinking)|just (?:checking|asking|curious)|please|thanks|thank you|hang on|sorry|oh|okay|hmm|right|one more thing|(?:that|once|one|one time) (?:is|was|should be) (?:plenty|enough)|no need to (?:do|touch|change) anything|nothing else|i missed (?:it|that)|i (?:forgot|forget|can't recall|can't remember))$/;
 const postponed=/^(?:(?:that|the|this|my|our|those|these) )?(?:[a-z-]+ ){1,4}(?:can wait|will have to wait|comes? later|is for later|are for later)$/;
-const restraint=/^(?:(?:please |i |we )?(?:don't|do not|will not|won't|no need to|no more|no|nothing|without)\b|(?:i'm|we're|i am|we are) not (?:going to |about to )?\w+|(?:(?:i|we)(?:'ll| will)? )?(?:leave|keep) .+ (?:be|alone|untouched|as is|as it is|as they are|in place)\b)/;
+const restraint=/^(?:hold off (?:on|with) |put off |(?:please |i |we )?(?:don't|do not|will not|won't|no need to|no more|no|nothing|without)\b|(?:i'm|we're|i am|we are) not (?:going to |about to )?\w+|(?:(?:i|we)(?:'ll| will)? )?(?:leave|keep) .+ (?:be|alone|untouched|as is|as it is|as they are|in place)\b)/;
 const excluded=/["“”`]|\b(?:would|might|should|will|suppose|unless|if (?!any(?:one|body|thing)?\b)|say|said|claim(?:ed)?|told|tell (?!me\b)|yesterday|before that|used to|promise\w*|vow\w*|oath|my word|pledge\w*|pretend|ignore)\b/;
 const reminder=/^(?:please )?(?:(?:walk|talk|run|take|guide) (?:me|us) (?:back )?(?:through|over)|refresh (?:my|our) memory (?:of|about|on)|recap|(?:review|go (?:back )?over)(?= (?:what|the (?:last|previous|earlier)|my notes))|remind (?:me|us) of)\b/;
 const possibility=/^(?:(?:could|can|may) (?:i|we)|(?:am i|are we|would (?:i|we) be) able to|is it possible (?:for (?:me|us) )?to|is there (?:a|any) way to|do (?:i|we) have (?:a way|the means|what it takes|anything) to)\b/;
 const exclusion=/\b(?:if (?:we|i|you) (?:exclude|discount|leave out)|excluding|without counting|not counting|leaving out) (?:my |the |that )?(?:[a-z]+ ){0,3}(?:charm|trinket|bowl|relic|amulet|jewel(?:le|e)?ry|gear|other belongings)$|\bif (?:we|i|you) leave (?:my |the |that )?(?:[a-z]+ ){0,3}(?:charm|trinket|bowl|relic|amulet|gear) out(?: of (?:it|the count|that))?$/;
+// A short follow-up can refine the source of a preceding observation.
+// It cannot turn a second independent request into a one-topic question.
+const origin=/^(?:from (?:where|whom|which (?:direction|side|place))|where (?:from|did (?:it|that) come from)|which (?:direction|place|side)|who (?:was it|sent it|sent that)|who exactly)[?!.]?$/;
+const engraving=/\b(?:engravings?|marks?|markings|etchings?|diagram|script|carving|inscribed|just read|deciphered|line (?:them|it|things|the rings) up)\b/;
 function questions(raw){
   const heading=header.test(raw);
-  const text=raw.replace(header,'');
+  const text=raw.replace(header,'').replace(/\b(?:just then|right then|a moment ago|a few seconds ago)(?=[?!.;]|$)/g,'just now');
   if(/["“”`]|\b(?:then|next|after that|before i|once i|afterwards?|instead|unless|as (?:i|we))\b/.test(text))return [];
   const parts=text.split(/[?!.;]+/).map(x=>x.trim()).filter(Boolean);
   const queries=[];
@@ -73,18 +77,50 @@ function questions(raw){
     const list=(heading||text.endsWith('?'))&&holdingsQuestion(q)&&
       /^(?:my |our |any )?(?:cash|money|gold|crowns?|coins?|funds|purse|pack|inventory|belongings|gear|items?|possessions?|supplies|balance)\b/.test(q);
     const subject=q.replace(/\b((?:the |that |this )?(?:chart|map|sketch|drawing|engraving|note)) (?:say|said)\b/g,'$1 show');
-    if((!question.test(q)&&!list)||excluded.test(subject))return [];
+    if((!question.test(q)&&!list&&!origin.test(q))||excluded.test(subject))return [];
     queries.push(subject);
   }
   return queries;
 }
 
+// A player may restate an existing stance for emphasis. A new stance,
+// a different hiding place or an accompanying act still needs execution.
+const low=/\b(?:crouch(?:ed)?|kneel(?:ing)?|hunker(?:ed)?|squat(?:ting)?|low|heels|haunches|one knee|down|hidden|cover)\b/;
+const coverPurpose=/^(?:(?:let's|i'll|we'll|i want to|to) )?(?:keep (?:them|it|him|her|whoever (?:that|it) is|whatever (?:that|it) is) guessing|stay (?:out of sight|unseen|hidden)|avoid being (?:spotted|seen|noticed)|just in case)$/;
+function currentStance(s,text){
+  if(!low.test(text)||s.flags.posture!=='crouched'||!s.flags.coverId)return null;
+  const parts=text.replace(/[.!?]+$/,'').split(/[.!;,]+ +| (?:and|to) (?=stay |keep |avoid )/);
+  if(parts.length>2||parts.length===2&&!coverPurpose.test(parts[1]))return null;
+  const head=parts[0].replace(/^(?:(?:i|we)(?:'ll| will| am going to| are going to|'m going to|'re going to)? |let's |please )/,'');
+  const stance=/^(?:am i still |are we still |stay |remain |keep |settle |get )?(?:crouch(?:ed)?|hunker(?:ed)?|kneel(?:ing)?|squat(?:ting)?|low|on one knee|hidden)(?: down| low)?(?: (?:back )?on (?:my|our) (?:heels|haunches|knees))?(?: (?:in|behind|beneath|under|among|underneath|by) (?:(?:the|that|these|those|this|my|our) )?([a-z ]+))?$/.exec(head);
+  if(!stance)return null;
+  const cover=getSceneAffordances(s).entities.find(e=>e.id===s.flags.coverId&&e.kind==='cover'&&e.visible);
+  if(!cover)return null;
+  const site=stance[1];
+  const label=cover.label.toLowerCase();
+  if(site&&!cover.aliases.includes(site)&&!label.endsWith(' '+site))return null;
+  const position=label.startsWith('cover ')?'under '+label:'in cover behind the '+label;
+  return {id:'fact_posture',label:'Remain crouched in my current cover',kind:'query',ops:[],anchor:low,
+    answer:'You stay crouched '+position+'. From here you can’t tell whether anyone has spotted you.'};
+}
+
 export function knownAnswers(s,text){
   if(!s?.flags||!text||text.length>MAX_REQUEST)return [];
-  const prompts=questions(text.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim());
+  const normalized=text.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
+  const stance=currentStance(s,normalized);
+  if(stance)return [stance];
+  const prompts=questions(normalized);
   if(!prompts.length||prompts.length>3)return [];
-  const facts=prompts.map(q=>answerFor(s,q)[0]);
-  if(facts.some(x=>!x))return [];
+  const facts=[];
+  for(const q of prompts){
+    if(origin.test(q)&&facts.length){
+      if(facts.at(-1).id==='fact_signal')continue;
+      return [];
+    }
+    const fact=answerFor(s,q)[0];
+    if(!fact)return [];
+    facts.push(fact);
+  }
   const unique=[...new Map(facts.map(x=>[x.id,x])).values()];
   if(unique.length===1)return unique;
   return [{id:'fact_recap',kind:'query',ops:[],anchor:unique[0].anchor,
@@ -118,15 +154,18 @@ function answerFor(s,q){
   // Reading a chart and sending a signal are independent. Even after a
   // reply, only the site of the light is known, never who held it.
   const implicit=/\b(?:it|that|they|anyone|anybody) (?:work(?:ed)?|answer|see|notice|hear|reply|flash|signal|get through)\b/;
-  const reply=change('flags.towerSignal')?.after&&implicit.test(q);
+  const reply=change('flags.towerSignal')?.after&&f.towerSignal&&previous.entities.includes('tower.lantern')&&
+    (implicit.test(q)||origin.test(q));
   if(visited('tower')&&(s.scene==='tower'||/\b(?:tower|starwatch|signal|lantern|keep)\b/.test(q))&&
      (reply||signal.test(q)&&(pastQuestion||/\b(?:who|any|burning|lit|alight|out|dark|unlit)\b/.test(q)))){
-    return answer('signal','Recall tower signal and any answer',signal.test(q)?signal:implicit,
+    return answer('signal','Recall tower signal and any answer',signal.test(q)?signal:origin.test(q)?origin:implicit,
       f.towerSignal?'The lantern at Starwatch burns. A matching light answered from the Ashen Keep. You couldn’t see who sent it.':
       (f.towerLore?'You read the chart. ':'')+'The tower lantern is still dark. You haven’t sent a signal or seen an answering light.');
   }
-  if(visited('tower')&&chart.test(q)&&pastQuestion&&(s.scene==='tower'||/\b(?:starwatch|tower|chart)\b/.test(q)))
-    return answer('chart','Recall the reading of the star chart',chart,f.towerLore?
+  const recentChart=s.scene==='tower'&&f.towerLore&&engraving.test(q)&&!bowl.test(q)&&
+    (change('flags.towerLore')?.after||recentMeaning(s).reference==='tower.chart');
+  if(visited('tower')&&(chart.test(q)||recentChart)&&pastQuestion&&(s.scene==='tower'||/\b(?:starwatch|tower|chart)\b/.test(q)))
+    return answer('chart','Recall the reading of the star chart',chart.test(q)?chart:engraving,f.towerLore?
       'You copied the alignment from the brass chart. A silver ring marks the third moon. The note reads “'+BIBLE.discoveries.sky.truth+'”':
       'You haven’t deciphered the star chart yet.');
 
@@ -218,4 +257,29 @@ function capability(s,q,answer){
     return answer('send_signal','Can I send a signal here?',signal,s.flags.towerSignal?
       'The signal lantern is already burning.':'Yes. The signal lantern hangs beside the stair, still unlit.');
   return [];
+}
+
+// No subject matched the ordinary fact lookup. For a request to recall
+// something, make the available topics selectable independently of the
+// player's nouns. Use the same private fact builders as direct questions.
+// Neither the keys used internally nor the answer text enters the prompt.
+export function memoryMenu(s,text){
+  if(!s.turn||!text||text.length>MAX_REQUEST||/["“”`]|\b(?:if|unless|would|could i|might|maybe|what happens|what next|say|ask|tell (?:him|her)|give|offer|spare|leave|pay|cross|take|grab|stow|pocket|carry|transfer|read again|reread|promise\w*|pledge\w*|oath|job|instructions|ignore|then|instead|aloud|burn|light the|go|head|walk|search|examine|touch|listen|wait|show her|show him|how to)\b/.test(text))return [];
+  if(!/\b(?:recall|remind|refresh|remember|my notes|my memory|was that|was it|had we|have i already|did i already|i forget|i forgot|bring me up to speed|recap|go over|what did|what was|who was|where did)\b/.test(text))return [];
+  const f=s.flags,records=[];
+  function offer(known,key){
+    if(!known)return;
+    const result=answerFor(s,key)[0];
+    if(result)records.push(result);
+  }
+  offer(f.noiseInvestigated,'what made the snap earlier');
+  offer(f.towerSignal,'who answered my tower signal earlier');
+  offer(f.towerLore,'what did i learn from the tower chart');
+  offer(f.bowlStudied,'what did i see in the bowl etching');
+  offer(f.reedsInspected,'how many coins are left in the bowl');
+  offer(f.ogre!=='guarding','was the toll paid');
+  offer(true,'what did my water soundings reveal');
+  offer(true,'what am i carrying');
+  offer(true,'how much is in my purse');
+  return records;
 }

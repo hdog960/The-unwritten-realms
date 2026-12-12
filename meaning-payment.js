@@ -4,13 +4,15 @@
 import {BIBLE,routeStatus} from './world-bible.js';
 import {MAX_REQUEST} from './campaign.js';
 
-const collector='(?:gorren|him|the (?:bridge |toll |big |mossy |moss-backed )?(?:ogre|guard|keeper|tollkeeper|collector|fellow|guy))';
+const named='(?:gorren|the (?:bridge |toll |big |mossy |moss-backed )?(?:ogre|guard|keeper|tollkeeper|collector|fellow|guy))';
+const collector='(?:him|'+named+')';
 const price=BIBLE.rules.toll;
 const numeral=price===3?'(?:three|3)':String(price);
 const fare='(?:the |his |my |our |your )?(?:(?:exact|full|whole|required|entire|agreed|usual) )?(?:bridge |crossing )?(?:toll|fee|fare)';
 const cash='(?:the |his |my |our |your )?(?:full |exact |required |agreed )?'+numeral+' (?:coins|crowns)(?: (?:as|for|to cover) (?:'+fare+'|passage|the crossing))?';
 const amount='(?:'+fare+'|'+cash+')';
-const purse='(?: (?:from|out of) (?:my|our) (?:coin |money )?(?:purse|pouch|pocket|bag))?';
+const source=' (?:from|out of) (?:my|our) (?:coin |money )?(?:purse|pouch|pocket|bag)';
+const purse='(?:'+source+')?';
 const hand='(?:hand|give|send|pass|slide|toss|flip|pay)';
 const receiver='(?:to|over to|into the hands of) '+collector;
 const payment=new RegExp('^(?:'+
@@ -26,6 +28,15 @@ const payment=new RegExp('^(?:'+
 // Merely counting money does not spend it. Count out the named fare to
 // the collector, or count it for that collector and expressly proceed.
 const countOut=new RegExp('^count out '+amount+purse+' (to|for) '+collector+'$');
+// Accept a player's assent to the collector taking the fee. A bare account
+// of what the guard gets is a description, not an instruction to pay.
+const assent=/^(?:all right|alright|fine|okay|ok|fair enough|agreed|deal|so be it|very well|you win|sure|yes)(?: then)?[,.!:]? /;
+const subject='(?:he|'+named+')';
+const funds='(?:'+amount+purse+'|(?:his |the |my |our )?'+numeral+source+')';
+const consent=new RegExp('^(?:'+subject+' can have '+funds+'|let '+collector+' have '+funds+'|'+
+  '(?:my|our) '+numeral+' (?:crowns|coins) go to '+collector+')(?: now)?$');
+const agreed=new RegExp('^'+subject+' gets '+funds+'(?: now)?$');
+const remain=/^(?:but )?(?:(?:i|we)(?: will|'ll|'m|'re| am| are)? )?(?:stay(?:ing)?|remain(?:ing)?|linger(?:ing)?|hang(?:ing)? (?:around|about)|wait(?:ing)?) (?:right )?(?:here|put|(?:on|at) (?:this|the near|the west|my|our) (?:bank|side|end)|at the landing)(?: for now| for a (?:bit|moment|while)| a (?:bit|little|while)(?: longer)?| a moment longer)?(?: though)?$/;
 const lead=/^(?:please,? )?(?:(?:i|we)(?: will|'ll)? |let's )?(?:now |just |promptly |carefully )?/;
 const destination='(?:the )?(?:ashen keep|keep|fortress|castle|(?:far|other|opposite) (?:side|bank|end)|ruins)';
 const bridge='(?: (?:the |this |that )?(?:bridge|span|gap))?';
@@ -46,11 +57,13 @@ export function explicitToll(s,raw){
   const text=raw.toLowerCase().replace(/’/g,"'").replace(/\s+/g,' ').trim().replace(/[.!]$/,'');
   // Every clause must be consumed. Refusals, quotations, conditions,
   // hypothetical prices, extra operations and repeated payments fall out.
-  const clauses=text.split(/(?:[,;.!] (?:and then |and |then )?| (?:and then|and|then) )/);
+  const order=text.replace(assent,'');
+  const clauses=order.split(/(?:[,;.!] (?:and then |and |then )?| (?:and then|and|then|but) )/);
   if(clauses.length>2||clauses.some(clause=>!clause))return null;
   const [first,second]=clauses;
-  const cross=!!second;
-  if(cross&&!crossing(second))return null;
+  const cross=!!second&&crossing(second);
+  if(second&&!cross&&!remain.test(second))return null;
+  if(consent.test(first)||order!==text&&agreed.test(first))return {cross};
   const transfer=first.replace(lead,'');
   const counted=countOut.exec(transfer);
   if(!payment.test(transfer)&&!(counted&&(cross||counted[1]==='to')))return null;

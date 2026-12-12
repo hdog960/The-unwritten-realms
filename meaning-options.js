@@ -2,10 +2,11 @@
 // and intent descriptions leave the browser. Commands and answers stay local.
 import {localPledge,recallPledge} from './meaning-pledge.js';
 export {localPledge};
+import {perceptionMenu,observingArrival} from './meaning-perception.js';
 import {explicitToll} from './meaning-payment.js';
 import {additionalCoins,discoveryTransfer} from './meaning-balance.js';
 import {studyingDesign,exploring,fieldTest,limitedSense,watchFromCover,followupReport,activeText,pickupScope,manualTest,handInWater,takeCover,currentOrder,travelOrder,directive,transport,standOrder,watchOrder,deepTest,priceQuestion,cashAndCross,followupOrder,landmarkChoice,callForLight,rod} from './meaning-language.js';
-import {knownAnswers} from './meaning-facts.js';
+import {knownAnswers,memoryMenu} from './meaning-facts.js';
 import {storyOption} from './meaning-story.js';
 import {memoryHints} from './meaning-memory.js';
 import {senseOptions} from './sense-options.js';
@@ -384,7 +385,7 @@ export function addressedDialogue(s,text){
 export function meaningOptions(s,raw){
   const text=activeText(normalize(raw)),positive=affirmations(text).join(' ');
   const {entities}=getSceneAffordances(s);
-  if(watchFromCover(s,text))return senseOptions(s,entities).filter(o=>o.id==='wait_watch');
+  if(observingArrival(s,text)||watchFromCover(s,text))return senseOptions(s,entities).filter(o=>o.id==='wait_watch');
   const discovery=discoveryTransfer(s,raw);
   if(discovery){
     const id=discovery.manual?'part_reeds':'study_reeds';
@@ -400,6 +401,8 @@ export function meaningOptions(s,raw){
   if(tale)return [tale];
   const more=additionalCoins(s,raw);
   if(more)return itemOptions(s,entities,raw).filter(o=>o.count===more).map(o=>({...o,additional:true}));
+  const recollection=recallPledge(s,raw);
+  if(recollection)return [recollection];
   const dialogue=addressedDialogue(s,text);
   if(dialogue)return socialOptions(s,entities,raw).filter(o=>dialogue.includes(o.id));
   const promise=localPledge(s,raw);
@@ -411,10 +414,12 @@ export function meaningOptions(s,raw){
   const paid=settleHere(s,raw);
   if(paid)return [paid];
   if(priceQuestion(s,text))return socialOptions(s,entities,raw).filter(o=>o.id==='ask_toll');
-  const recalled=recallPledge(s,raw);
-  if(recalled)return [recalled];
   const facts=knownAnswers(s,text);
   if(facts.length)return facts;
+  const memories=memoryMenu(s,text);
+  if(memories.length)return memories;
+  const bySense=perceptionMenu(text,senseOptions(s,entities));
+  if(bySense.length)return bySense.map(o=>({...o,sensoryOnly:true}));
   const conflict=routeConflict(s,text,entities),hints=memoryHints(s,text);
   if(crossingOrder(s,raw))return [{id:'pay_cross',kind:'fare',fare:true,cross:true,ops:[],
     label:'Pay the full toll to Gorren now, then cross into the keep'}];
@@ -442,6 +447,10 @@ export function meaningOptions(s,raw){
   if(sightFixed.test(text)&&allowed.some(o=>o.kind==='pose')&&
       !/\b(?:listen\w*|ear\w*|hear\w*|wait|watch|catch|sound|noise|audible|look|peek|see|attend|focus|notice|observe|sniff|smell)\b/.test(positive))
     allowed=allowed.filter(o=>!['listen','look','peek','wait','smell'].includes(o.kind));
+  if(allowed.some(o=>o.kind==='take')&&/\b(?:pick up|pocket|collect|grab|stow|retrieve|take)\b/.test(positive)&&
+      /\b(?:leave|keep)\b[^.,;!?]{1,60}\b(?:alone|untouched|in place|behind|where|as is)\b/.test(text)&&
+      !/\b(?:check|look|examine|inspect|read|study|count|hear|listen|see|notice|how many|watch|talk|show)\b/.test(positive))
+    allowed=allowed.filter(o=>['take','move','pose'].includes(o.kind));
   const by=limitedSense(text);
   if(by==='listen')allowed=allowed.filter(o=>o.kind==='listen'&&
       !(s.scene==='crossroads'&&o.id==='hear_bell'&&!/\b(?:bell|chimes?|toll|ring)\b/.test(positive)));

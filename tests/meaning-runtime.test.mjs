@@ -697,3 +697,36 @@ test('light verbs preserve the real method and never rewrite saved player speech
   assert.equal(touch.steps[0].method,'hand');
   assert.equal(touch.state.flags.probeValley,pole.flags.probeValley);
 });
+
+test('ground an unfamiliar reminder in previously seen subjects without new actions',()=>{
+  const here=arrive('Look behind me','Go to the forest','Go to the tower','Read the chart','Light the signal lantern');
+  const raw='Can you refresh my memory about the thing with the antlers?';
+  const context=JSON.parse(meaningTask(here,raw).messages[1].content);
+  assert.ok(context.choices.fact_tracks&&context.choices.fact_signal);
+  assert.doesNotMatch(JSON.stringify(context.choices),/ivy|deer|third moon/i);
+  const r=pretend(here,raw,'fact_tracks');
+  assert.match(r.outcome,/deer/);
+  assert.deepEqual(r.steps,[]);
+  assert.equal(resolveMeaning(wood,raw,['fact_tracks']),null);
+});
+
+test('the object of an observation can be described relative to another landmark',()=>{
+  const raw='Could I hear running water if I close my eyes by the tall grass?';
+  const task=meaningTask(valley,raw);
+  assert.ok(task);
+  const context=JSON.parse(task.messages[1].content);
+  assert.deepEqual(Object.keys(context.choices).sort(),['hear_reeds','hear_water']);
+  const r=pretend(valley,raw,'hear_water');
+  assert.equal(r.steps[0].target,'valley.water');
+  assert.equal(resolveMeaning(valley,raw,['hear_water','hear_reeds']),null);
+  assert.equal(resolveMeaning(valley,raw,['study_reeds']),null);
+  assert.ok(!r.state.flags.reedsInspected);
+});
+
+test('the requested new total must agree with the actual change',()=>{
+  const s=arrive('Go to the valley','Inspect the reeds','Take the bowl','Take one crown');
+  const raw='Bring that to two in my purse. Fish out another coin, please.';
+  const r=pretend(s,raw,'pocket_1');
+  assert.equal(r.state.gold,14);
+  assert.equal(r.state.flags.crownsTaken,2);
+});
