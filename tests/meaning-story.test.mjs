@@ -599,3 +599,39 @@ test('an announced trade needs a real performance, the right audience and a sepa
     'I trade him a story in exchange for cash and cross.'+plot
   ])assert.equal(storyOption(bridge,raw),null,raw);
 });
+
+test('a personal episode offered directly or referenced as the means of crossing can earn passage',()=>{
+  const before=applyAction(newGame(),'Go to the bridge').state;
+  for(const [raw,cross] of [
+    ['I present the guard an anecdote of how I caught a storm in a bucket. We stride over thanks to that.',true],
+    ['I offer a story about when we stole the moon to the ogre for passage. Then we cross.',true],
+    ['I deliver my funniest tale about the time I taught a goose to dance to Gorren. I cross using it.',true],
+    ['I tell the guard a story of the time I ran a mile in one shoe. I walk over using that story.',true],
+    ['I offer the guard an anecdote about the time I forged a comet for passage.',false]
+  ]){
+    const task=meaningTask(before,raw);
+    assert.ok(task,raw);
+    const choice=task.decode({finishReason:'stop',text:'{"acts":["tell_story"]}'});
+    assert.deepEqual(choice,['tell_story'],raw);
+    const turn=resolveMeaning(before,raw,choice);
+    assert.ok(turn,raw);
+    assert.equal(turn.state.scene,cross?'fortress':'bridge');
+    assert.equal(turn.state.gold,before.gold);
+    assert.equal(turn.state.flags.ogre,'charmed');
+    assert.deepEqual(turn.steps.map(step=>step.capability),cross?['tell_story','move']:['tell_story']);
+  }
+});
+
+test('a journey cannot turn an ordinary gift, testimony or additional orders into a narrated fare',()=>{
+  const finish='. We step across thanks to that.';
+  for(const raw of [
+    'I offer him the map','I give the guard a short story','I tell him how I found a pearl',
+    'I give Mara my tale of how I grew a diamond','I offer the ogre a tale about when I was allowed through',
+    'I offer the guard a legend about when I paid','I give him a tale of how I told him a story',
+    'I deliver a story about when we swam to shore and inspect the pulley to the guard',
+    'I give him a tale of when I found a mouse and three crowns'
+  ])assert.equal(storyOption(bridge,raw+finish),null,raw);
+  const story='I offer the guard a story about how I lost a race';
+  assert.equal(storyOption(bridge,story+'. I cross using that if the wind dies.'),null);
+  assert.equal(storyOption(bridge,story+'. I cross using that and take his money.'),null);
+});

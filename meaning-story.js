@@ -19,13 +19,12 @@ const event=new RegExp(subject.source+past.source);
 // offer of the story as fare before treating it as a way past the guard.
 const fareDeclaration=/(?:[,.;!]|(?<=['"”])) (?:(?:this|that|it)(?:'s| is| counts as)|(?:here|there)(?:'s| is)|take (?:that|this|it) as) (?:my |our |the )?(?:payment|toll|fare|fee)(?:, (?:gorren|friend|sir|ogre|guard|tollkeeper))?$/;
 const asFare=/ (?:for (?:safe )?passage|instead of (?:paying|coins|crowns|money)|as (?:the |my |our )?(?:payment|toll|fare|fee))$/;
-const pastAction=new RegExp('^(?:once )?'+past.source);
 function personalEpisode(content){
   const first=/^(?:about |of )?(?:how |the time |when )(?:i|we) (.+)$/.exec(content);
-  if(!first||/\b(?:paid|owed|promised|swore|claimed|already|gorren|ogre|bridge|crossing|debt|fare|toll|crowns?|coins?)\b/.test(content))return false;
+  if(!first||/\b(?:paid|owed|promised|swore|claimed|already|told|shared|offered|gave him|went across|gorren|ogre|bridge|crossing|crossed|passage|permission|allowed|accepted|debt|fare|toll|crowns?|coins?)\b/.test(content))return false;
   // Every additional predicate must still belong to the narrated past.
   const parts=first[1].split(/, (?:and )?| and /);
-  return parts.every(part=>pastAction.test(part)&&/^[a-z '-]+$/.test(part)&&!(/\b(?:i|we)\b/.test(part)));
+  return parts.every(part=>pastAction.test(part)&&/^[a-z '-]+$/.test(part)&&!(/\b(?:i|we)\b/.test(part)))&&plot(content,true);
 }
 
 const fareIntro=/^(?:(?:as|for) (?:(?:my|our|the) )?(?:fare|fee|toll|payment|passage|crossing)|instead of (?:coins|crowns|paying|money))[:,]? /;
@@ -42,6 +41,7 @@ function presentsTale(intro){
   return spokenFare.test(noun)||named.exec(noun)?.[0]===noun;
 }
 const predicate='(?:'+past.source+'|(?:was|were|had|did|became|began|blew|bought|burnt|dug|fed|fled|forgot|froze|heard|knew|left|lit|put|read|rose|said|sent|set|shone|showed|spoke|slept|spent|spun|stood|told|taught|thought|threw|woke|wrote)\\b)';
+const pastAction=new RegExp('^(?:once )?'+predicate);
 const narrated=new RegExp(subject.source+predicate);
 const continued=new RegExp('^'+predicate);
 const pastPerfect=/\b[a-z]+(?:'d| had) (?:already |once |finally )?(?:[a-z]{3,}en|[a-z]{2,}wn|become|begun|done|gone|run|sung|swum)\b/;
@@ -185,7 +185,7 @@ function trailingQuote(clause){
   return /^(.+?)[.!:;,] ['‘](.+)'$/.exec(clause)||
     /^([^"“”]+?)[.!:;,] “([^"“”]+)”$/.exec(clause)||/^([^"“”]+?)[.!:;,] "([^"“”]+)"$/.exec(clause);
 }
-function tellsStory(clause){
+function tellsStory(clause,usedForTravel=false){
   // A closing declaration frames the whole narrative, even when the
   // traveler has just finished quoting it. It cannot supply the story.
   const declared=fareDeclaration.test(clause);
@@ -215,7 +215,17 @@ function tellsStory(clause){
   const [intro,...body]=clause.replace(fareIntro,'').replace(asFare,'').split(/[.!:;] /);
   if(body.length&&presentsTale(intro))return body.every(line=>plot(line));
   const match=telling.exec(intro);
-  if(!match)return false;
+  // A story can be the object of an offer when the traveler narrates
+  // the episode inside the same sentence. A generic gift or memory
+  // alone cannot be exchanged for passage.
+  if(!match){
+    if(body.length||!(offer||usedForTravel))return false;
+    const delivery=perform.exec(intro)||trade.exec(intro);
+    if(!delivery||!(delivery[1]||recipient.test(delivery[2])))return false;
+    const tale=delivery[2].replace(recipient,''),title=named.exec(tale);
+    if(!title)return false;
+    return personalEpisode(tale.slice(title[0].length).trim());
+  }
   // A third-person synopsis can include several actions in the past.
   // Personal testimony still goes through the stricter checks below.
   if(offer&&episode.test(match[3])&&!/\b(?:i|we|me|my|our|us)\b/.test(match[3]))
@@ -227,7 +237,10 @@ function tellsStory(clause){
   if(title&&body.length&&/^(?:i know|i remember|i've got|i've ever heard)$/.test(content))return true;
   // Don't absorb conditions, personal claims, reversals or extra orders as plot.
   if(/\b(?:you|me|us|pay|payment|toll|owe|promise|if|unless|would|could|might|later|instead|but|then|not|never|cancel|actually|to mara|to her|(?:my|our) (?:debt|dues|fee|fare|wages|bill|coins?|crowns?))\b/.test(content))return false;
-  if(/\b(?:i|we)\b/.test(content))return offer&&!!(match[1]||match[2]||title)&&personalEpisode(content);
+  if(/\b(?:i|we)\b/.test(content)){
+    if(!offer)return usedForTravel&&!!title&&personalEpisode(content);
+    return !!(match[1]||match[2]||title)&&personalEpisode(content);
+  }
   if(!/^[a-z '-]+$/.test(content))return false;
   if(/\band (?:cross|go|walk|move|head|proceed|step|take|give|ask|tell|look|inspect|wait|stay)\b/.test(content))return false;
   if(title)return topic.test(content);
@@ -260,6 +273,7 @@ const destination=/(?: (?:to|towards?|into) (?:the )?(?:ashen keep|keep|fortress
 const inverted='(?:off )?'+across.source+' (?:i|we) (?:go|walk|stride|step|head)';
 const onward=/(?:onwards? (?:to|towards?)|(?:(?:i|we)(?:'ll| will)? )?(?:make for|head (?:to|for)|set (?:off|out) for|make (?:my|our) way to|(?:go|walk|proceed|continue|stride) to)) (?:the )?(?:ashen keep|keep|fortress|other side|far side)/;
 const usingTale=' (?:on the strength of|thanks to|by virtue of|using) '+taleRef.source;
+const usesStory=new RegExp(usingTale+'$');
 const actorUnclear=new RegExp('^'+onward.source+'$');
 const move='(?:(?:'+cross.source+'|'+depart.source+across.source+'|'+inverted+')'+destination.source+'|'+onward.source+')(?:'+usingTale+')?';
 const journey=new RegExp('^(?:'+acceptance+',? (?:then )?'+move+'|'+move+'(?: '+acceptance+')?)$');
@@ -308,7 +322,7 @@ export function storyOption(s,raw){
     // "A story about mice who sing and cross the bridge" describes mice.
     if(m[0]===' and '&&/\b(?:about|of|how|who|that)\b/.test(first)&&!/^(?:i|we|if|when|once|after|as soon as)\b/.test(next))continue;
     if(actorUnclear.test(next)&&!/^(?:i|we)\b/.test(next)&&!/[.!;]/.test(m[0])&&/\b(?:who|that)\b/.test(first))continue;
-    if(!tellsStory(first+speech))continue;
+    if(!tellsStory(first+speech,usesStory.test(next)))continue;
     if(crossing&&s.flags.bridgeApproach!=='west')return null;
     return option(crossing);
   }

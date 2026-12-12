@@ -7,7 +7,7 @@ import {getSceneAffordances,getSceneEntity,getActionBinding,getSceneInspection,c
 import {parseActionPlan} from './action-plan.js';
 import {createSourceClauses,classifySourceForm,isRecallQuestion,isDescriptiveContext,descriptiveContextReferences,sourceClauseContent,outsideQuotes,families,commandHead,isLocalCall,directCommand} from './action-sources.js';
 import {resolveActionReference} from './action-references.js';
-import {validateActionRequest,validatePlanActionCoverage,compileTurnConstraints,validateTurnConstraints,normalizeSourcePlacement,resolveConsumptionRequest} from './action-contracts.js';
+import {reservesFunds,validateActionRequest,validatePlanActionCoverage,compileTurnConstraints,validateTurnConstraints,normalizeSourcePlacement,resolveConsumptionRequest} from './action-contracts.js';
 import {bindActionSources} from './request-scope.js';
 import {MAX_REQUEST,pledged,objective,regionalMemory} from './campaign.js';
 import {phrasing,sightLine} from './action-phrasing.js';
@@ -1280,6 +1280,8 @@ export function applyActionPlan(previous,input,proposal,options={}){
   // External proposals must also preserve limits such as a fleeting
   // glance and every independent posture in a recognized expression.
   if(plan.mode==='attempt'){
+    if(reservesFunds(raw)&&plan.steps.some(step=>step.capability==='pay'||step.capability==='take'&&step.target==='valley.coins'))
+      return decline('Your money stays where it is. Nothing has changed hands.');
     const {entities}=getSceneAffordances(initial);
     const reading=methodAnalogy(raw,entities);
     const gesture=!reading&&gestureSubject(raw,entities);

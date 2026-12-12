@@ -122,3 +122,13 @@ test('a proposed coin transfer needs permission in its own source clause',()=>{
  assert.equal(paid.state.gold,12);
  assert.equal(paid.state.flags.crownsTaken,3);
 });
+
+test('a reservation in another clause still bars a financial plan',()=>{
+ const s=['go to the valley','inspect the reeds','take the bowl','go to the road','go to the bridge'].reduce((s,t)=>applyAction(s,t).state,newGame());
+ for(const [capability,target,text] of [
+   ['pay','bridge.ogre','Pay the ogre three crowns. All my money stays put.'],
+   ['take','valley.coins','Pocket the three crowns, but keep all the coins untouched.']]){
+   const result=applyActionPlan(s,text,plan(capability,target));
+   assert.deepEqual(material(result.state),material(s));
+ }
+});

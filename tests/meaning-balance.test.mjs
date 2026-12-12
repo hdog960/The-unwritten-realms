@@ -187,6 +187,45 @@ test('an allocation binds the purse separately from the amount left on site',()=
   assert.deepEqual(seen,before);
 });
 
+test('a later claim of a declared share collects only the player’s allocation once',()=>{
+  const before=structuredClone(seen);
+  for(const [text,count] of [
+    ['My cut is one crown, two for the next pilgrim passing this way. I pocket mine.',1],
+    ['A pair for me. Leave the other one in the dish. Then I put my cut into my wallet.',2],
+    ['One crown for the next visitor to come by, two are mine. I claim my portion.',2],
+    ['One for myself, two for whoever comes along next. I simply take my share.',1],
+    ['A couple of coins are mine. I collect my cut.',2]
+  ]){
+    assert.equal(directAllocation(seen,text),count,text);
+    const choices=JSON.parse(meaningTask(seen,text).messages.at(-1).content).choices;
+    assert.deepEqual(Object.keys(choices),['pocket_'+count],text);
+    const r=resolveMeaning(seen,text,['pocket_'+count]);
+    assert.equal(r.state.gold,seen.gold+count);
+    assert.equal(r.state.flags.crownsTaken,count);
+    assert.equal(r.state.flags.bowlTaken,false);
+    assert.equal(r.steps.length,1);
+    assert.equal(resolveMeaning(seen,text,['pocket_'+(3-count)]),null);
+  }
+  assert.deepEqual(seen,before);
+});
+
+test('a share cannot be guessed, transferred to someone else, collected twice or inferred from a different action',()=>{
+  const carried=play(one,'Take the bowl');
+  assert.equal(directAllocation(carried,'One for me and one for whoever comes by. I pocket my cut.'),null);
+  for(const text of [
+    'Pocket my share.', 'Half for me, half for whoever comes along. I claim mine.',
+    'Two for me. One for someone else. I slip my share into her wallet.',
+    'Two for me, two for a stranger. I take my part.', 'One for me, one for the next wanderer. I collect mine.',
+    'Pocket my portion. Two for me, one for the next pilgrim.',
+    'Two for me, one for the next visitor. I may collect my share.',
+    'A pair for me. I collect my cut then leave.', 'One for me. I pocket my share. I collect it again.',
+    'One for me, two for someone else. Pocket my half.', 'Two for me, one for the guard. I collect mine.'
+  ])assert.equal(directAllocation(seen,text),null,text);
+  const observe='I wonder how fast a coin would sink. Try the current with one finger. My money remains untouched.';
+  for(const parser of [directAllocation,additionalCoins,discoveryTransfer])
+    assert.equal(parser(carried,observe),null);
+});
+
 test('an initial count check constrains the source and leaves the transfer amount to the order',()=>{
   const packed=play(one,'Take the bowl');
   const other=play(packed,'Go to the chapel','Take the silver moon charm');

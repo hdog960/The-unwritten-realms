@@ -1,3 +1,4 @@
+import {reservesFunds} from './action-contracts.js';
 import {itemOptions} from './item-options.js';
 import {getSceneAffordances} from './world-affordances.js';
 import {inventoryDefinition} from './inventory-catalog.js';
@@ -143,6 +144,7 @@ export function resolveMeaning(s,raw,acts){
     }
     if(report.balance)lines.push('You have '+state.gold+' spendable '+(state.gold===1?'crown':'crowns')+' in your purse.');
   }
+  if(reservesFunds(raw)&&(state.gold!==s.gold||state.flags.crownsTaken!==s.flags.crownsTaken))return null;
   const outcome=lines.join('\n\n');
   if(!outcome||outcome.length>4096)return null;
   const origin=loadGame(s);

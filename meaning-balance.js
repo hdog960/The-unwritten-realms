@@ -114,7 +114,10 @@ const contents=new RegExp('^'+vessel+"(?:'s (?:contents|coins|crowns|money|chang
 const toSelf=/ (?:(?:go(?:es)? )?(?:straight |right )?(?:for|to|into|in) (?:my|our|the) (?:coin |money )?(?:purse|pouch|wallet|pockets?)|for (?:me|myself|us|ourselves))$/;
 const assign=/ (?:can|will|shall|should) (?:go|move|be (?:put|tucked|slipped|dropped|moved|transferred)) (?=(?:straight |right )?(?:in|into|to) (?:my|our) )/;
 const nested=new RegExp(' (?:(?:still |currently )?(?:left|remaining|sitting|lying|resting|rolling|rattling|jingling|clinking|bouncing|knocking)(?: around| about)? )?(?:(?:inside|within|in|from|out of) (?:it|there|'+vessel+')|inside|within)$');
-const nextVisitor=/ for (?:(?:someone|somebody|anyone) else|whoever (?:comes|passes) (?:by|next)|the next (?:lucky |passing |weary )?(?:travell?er|person|visitor|wanderer|passerby|soul|finder|adventurer))$/;
+const passing='(?:by|along|this way|through(?: here)?|past(?: here)?)';
+const arrival='(?:(?:coming|going|passing|walking|wading|wandering)|(?:who |that )?(?:comes|goes|passes|walks|wades|wanders)|to (?:come|go|pass|walk|wade|wander)) '+passing;
+const visitor='the next (?:lucky |passing |weary |poor )?(?:travell?er|person|visitor|wanderer|passerby|soul|finder|adventurer|stranger|pilgrim|fool|explorer)';
+const nextVisitor=new RegExp(' for (?:(?:someone|somebody|anyone) else|whoever (?:(?:comes|passes) next|'+arrival+'(?: next)?)|'+visitor+'(?: '+arrival+')?)$');
 const unmoved=/ (?:(?:can |will )?(?:stay|remain)s?|staying|remaining) (?:put|in place|inside|in there|inside it|where (?:it is|they are))$/;
 const stays=new RegExp(' (?:(?:can |will )?(?:stays?|remains?|sits?|staying|remaining|sitting) )?(?:there|behind|in place|untouched|where (?:it is|they are)|(?:in|inside|within) '+vessel+')$');
 const setAside=new RegExp('^(?:'+vessel+' (?:stays|remains) (?:put|there|here|in place|where it is)|(?:leave|leaving) '+vessel+' (?:behind|alone|untouched|there|here|where it is))$');
@@ -219,6 +222,25 @@ function pocketAmount(s,part,left,reserve,checked){
   return /^(?:empty|drain) /.test(transfer)&&n!==left?null:n;
 }
 
+// A later instruction to collect "my share" refers back to one explicitly
+// assigned amount. It is never a second pickup or an assumed equal split.
+function claimsShare(part){
+  const order=part.replace(/^(?:then )?(?:i(?:'ll| will)? )?(?:just |only |simply )?/,'');
+  const name=/^(?:my (?:own )?(?:share|cut|portion|part)|mine)$/;
+  if(purse.test(order)){
+    const move=order.replace(purse,'');
+    return transferVerb.test(move)&&name.test(move.replace(transferVerb,''));
+  }
+  const claim=/^(?:pocket|take|collect|claim|keep|stash|stow|pick up) (?:just |only )?/;
+  return claim.test(order)&&name.test(order.replace(claim,''));
+}
+function declaredAmount(part){
+  const before=/^my (?:share|cut|portion|part)(?: is|'s| will be) /;
+  const after=/ (?:for (?:me|myself|my (?:share|cut|portion|part))|(?:is |are )?mine|go(?:es)? to me)$/;
+  const amount=part.replace(before,'').replace(after,'');
+  return amount!==part&&counted.test(amount)?amount:null;
+}
+
 export function directAllocation(s,raw){
   if(typeof raw!=='string'||!raw||raw.length>MAX_REQUEST||/["“”\x60]/.test(raw))return null;
   const f=s?.flags;
@@ -254,7 +276,12 @@ export function directAllocation(s,raw){
       if(!reserve)return null;
       continue;
     }
-    if(creditPart!==null)return null;
+    if(creditPart!==null){
+      const share=declaredAmount(creditPart);
+      if(!share||!claimsShare(part))return null;
+      creditPart='pocket '+share;
+      continue;
+    }
     creditPart=part;
   }
   if(!creditPart)return null;

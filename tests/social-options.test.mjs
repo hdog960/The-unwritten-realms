@@ -748,6 +748,42 @@ test('repeat supply choices distinguish asking again from inspecting available s
   assert.match(option(supplied,'ask_rope').label,/without requesting/i);
 });
 
+test('a tentative motive and an actual greeting can lead to one request for local guidance',()=>{
+  const arrived=play(newGame(),'Go to the valley','Inspect the reeds','Take two coins','Return to the road',
+    'Go to Thornwood','Go to camp');
+  for(const text of [
+    'I could use some guidance. I say good evening to the cook and ask her what lies nearby.',
+    'With a friendly smile, I greet the person stirring the soup. Then I ask for directions.',
+    'I say hi to whoever’s looking after that pot and ask what there is to see around here.',
+    'I introduce myself to the hunter and ask for local information.',
+    'Could find some local advice at camp. I hail the cartographer, then ask about the local paths.'
+  ]){
+    assert.ok(wantsDirections(text),text);
+    const task=meaningTask(arrived,text);
+    assert.deepEqual(Object.keys(JSON.parse(task.messages[1].content).choices),['meet_mara'],text);
+    const result=resolveMeaning(arrived,text,['meet_mara']);
+    assert.ok(result,text);
+    assert.match(result.outcome,/keep.*chapel.*tower/i);
+    assert.deepEqual(result.steps.map(step=>step.capability),['talk']);
+    assert.deepEqual(result.state.inventory,[...arrived.inventory,'Charcoal star map']);
+    assert.equal(result.state.gold,arrived.gold);
+    assert.equal(result.state.scene,'camp');
+    assert.deepEqual(result.state.memory.commitments,arrived.memory.commitments);
+    const again=resolveMeaning(result.state,text,['ask_map']);
+    assert.ok(again,text);
+    assert.deepEqual(again.steps,[]);
+    assert.deepEqual(again.state.inventory,result.state.inventory);
+  }
+  for(const text of [
+    'I could use some local information.', 'Maybe I say hello to the cook and ask for directions.',
+    'I tell the cook I said hello and asked for directions.',
+    'I say hello to the guard and ask about this area.', 'I greet the cook and ask him about the area.',
+    'I say hi to her and ask for directions and a coat.', 'I hail Mara and ask for local advice and stew.',
+    'I say howdy to the cook and ask for directions, then I head for the tower.',
+    'I say hello to the cook and ask about the local paths. I promise to help.'
+  ])assert.equal(wantsDirections(text),false,text);
+});
+
 test('a greeting and prior interest are context for an addressed conversation',()=>{
   for(const raw of [
     'Good day, hunter! The stars make me curious. I start a conversation with her about the local landmarks.',

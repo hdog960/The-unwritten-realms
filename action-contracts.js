@@ -340,6 +340,16 @@ export function normalizeSourcePlacement(state,sourceText,steps){
   return {steps:normalized,reductions};
 }
 
+// A restriction applies across the whole turn, even when a different
+// source clause contains a number or describes an imagined use of money.
+export function reservesFunds(raw){
+  const text=clean(unquoted(raw)).replace(/\s+/g,' ');
+  const funds='(?:(?:all|every) )?(?:(?:the|my|our|these|those|that|this) )?(?:loose |old |hard earned |last |spending )?(?:coins?|crowns?|cash|money|change|pennies|gold|funds|purse|savings|balance)';
+  const still='(?:right |exactly |completely |entirely )?(?:put|untouched|unmoved|intact|unspent|alone|as (?:it is|they are|is)|in place|where (?:it|they) (?:is|are|was|were|lie|lies|sit|sits|belong|belongs))';
+  return new RegExp('(?:^|[.?!,;:] |\\b(?:but|and|while|with|so|meanwhile|that said) )'+funds+' (?:must |shall |should |will |are to |is to )?(?:stay(?:s|ing)?|remain(?:s|ing)?) '+still+'\\b').test(text)||
+    new RegExp('\\b(?:leave|leaving|keep|keeping) '+funds+' '+still+'\\b').test(text);
+}
+
 export function validateActionRequest(state,sourceText,plan,{discourseReferences}={}){
   if(typeof sourceText!=='string'||!sourceText.trim()||!plan||!Array.isArray(plan.steps))return denied('A complete player request and action plan are required.');
   if(plan.mode!=='attempt')return ['question','statement','conditional','cancel','clarify'].includes(plan.mode)&&!plan.steps.length?

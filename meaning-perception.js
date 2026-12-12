@@ -13,7 +13,12 @@ const noSight=/\b(?:eyes? (?:are |stay |remain |tight |firmly )?(?:closed|shut|f
 export function perceptionMenu(text,available){
   // "if I close my eyes" describes the means of listening now. Any
   // condition on an external event still needs the conditional resolver.
-  const t=text.replace(new RegExp('(?:if (?:i|we) )?'+noSight.source,'g'),' ').trim();
+  const t=text.replace(new RegExp('(?:if (?:i|we) )?'+noSight.source,'g'),' ').trim()
+    // A standing restriction on equipment is not a request to inspect
+    // or use that equipment. Only peel it from an actual sense question.
+    .replace(/^(?:sh+h*|hush|quiet|silence)[.!,;]+ /,'')
+    .replace(/^(?:(?:my|the|our|that) )?(?:stick|rod|staff|branch|pole|hands?|fingers?|feet|boots?) (?:stay|stays|remain|remains) (?:dry|out of it|on shore|put|unused|stowed|out of the water)[.!,;]+ (?=(?:what|where|how|can|is|do|which|who)\b)/,'')
+    .replace(/^before (?:i|we) (?:go )?(?:introduc(?:e|ing) (?:myself|ourselves)|say(?:ing)? (?:hello|hi)|talk(?:ing)?|speak(?:ing)?|eat(?:ing)?|ask(?:ing)?|head(?:ing)? out), (?=(?:what|where|how|can|is|do|which|who)\b)/,'');
   // An auditory question can give only the character of the sound.
   // Do not make the item deliberately left alone into its target.
   if(noises.test(t)&&sourceQuery.test(t)&&!scent.test(t)){

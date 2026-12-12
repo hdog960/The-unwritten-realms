@@ -36,7 +36,7 @@ const future=/(?:i|we)(?:'d|'ll| would| will| should| shall)\b(?! (?:been|got|se
 const remembered=new RegExp('\\b'+actor.source+'(?:(?:'+words.source+') (?:that )?'+future.source+'|(?:agree|sign up|volunteer|undertake|swear|vow|commit myself|commit ourselves)\\b)');
 // An exchange can be recalled from the player's side without naming
 // its terms. The other person's part and a prospective price are distinct.
-const exchange=/\b(?:(?:what|which) (?:favou?r|service) did (?:i|we) (?:take on|accept|undertake|agree to|sign up for)|(?:what|which) (?:favou?r|service) (?:(?:do|did) )?(?:i|we) (?:still )?owe|(?:my|our) (?:side|end|part|half|share) (?:of|in) (?:that|this|the|our) (?:arrangement|agreement|deal|bargain|exchange|pact)|(?:i|we) (?:still )?owe (?:her|him|mara|gorren|the (?:hunter|cook|ogre|guard)) (?:one(?=[.?!,;:]|$)|a favou?r)|(?:was i|were we|am i|are we|(?:do|did) (?:i|we) (?:have|need)) to do (?:for (?:her|him|mara|gorren) )?in (?:return|exchange))\b/;
+const exchange=/\b(?:(?:what|which) (?:favou?r|service) did (?:i|we) (?:take on|accept|undertake|agree to|sign up for)|(?:what|which) (?:favou?r|service) (?:(?:do|did) )?(?:i|we) (?:still )?owe|(?:my|our) (?:side|end|part|half|share) (?:(?:of|in) (?:that|this|the|our) (?:arrangement|agreement|deal|bargain|exchange|pact)|(?:of things )?with (?:her|him|mara|gorren|the (?:hunter|cook|ogre|guard)))|(?:i|we) (?:still )?owe (?:her|him|mara|gorren|the (?:hunter|cook|ogre|guard)) (?:one(?=[.?!,;:]|$)|a favou?r)|(?:was i|were we|am i|are we|(?:do|did) (?:i|we) (?:have|need)) to do (?:for (?:her|him|mara|gorren) )?in (?:return|exchange))\b/;
 const task=new RegExp(obligation.source+'|'+remembered.source+'|'+exchange.source);
 const otherSpeaker=/\b(?:mara|gorren|hunter|cook|ogre|guard|she|he|they) (?:just |already |actually )?(?:agree[ds]?|say|said|tell|told|swear|swore|promise[ds]?|pledge[ds]?|vow(?:ed)?|commit(?:ted)?|undertook|signed up|volunteered)\b/;
 const unrelated=/["“”\x60]|\b(?:if|unless|suppose|pretend|imagine|withdraw|renounce|ignore|break my|break our|what would|i'll now|then|and (?:i|we|go|take|tell|pay|walk|light|ask|read|inspect|show|head|make)|(?:her|his|their) (?:word|promises?|pledges?|oath|vow))\b/;
@@ -48,7 +48,7 @@ const work=/\b(?:job|task|assignment|errand|duty|responsibility|mission|chore|wo
 const position=/\b(?:(?:that|the|this) )?(first|second|third|last|final|latter|former)(?: (?:bit|part|one|item|thing|point))?\b/;
 const latest=/\b(?:latest|last|most recent|newest|just (?:made|accepted|took on|agreed|signed up|promised))\b/;
 const speculation=/\b(?:maybe|perhaps|hypothetical\w*|might|could i|should i|would i|would we|could we|should we|planning|possible|available|(?:new|another|next|potential|prospective) (?:job|task|errand|assignment|mission|duty|chore)|apply for|looking for|look for|sign me up|hire|wages?|earn|reward|salary|hypothetically)\b/;
-const extraAct=/(?:^|[;.,?!] |\b(?:and|also|plus|while) )(?:(?:please|now|just|i|we|i'll|we'll|let's) )*(?:get|ask|show|hand|give|lend|pass|take|walk|head|set off|leave|go|light|inspect|study|look|bring|pay|settle|finish|complete|pick|accept|request|send|read|check|borrow|tell (?!me\b))\b/;
+const extraAct=/(?:^|[;.,?!] |\b(?:and|also|plus|while) )(?:(?:please|now|just|i|we|i'll|we'll|let's) )*(?:get|ask|show|hand|give|lend|pass|take|walk|head|set off|leave|go|light|inspect|study|look|bring|pay|settle|finish|complete|pick|accept|request|send|read|check|verify|confirm|make sure|borrow|tell (?!me\b))\b/;
 const otherSubject=/\b(?:map|rope|branch|pouch|gear|supply|supplies|inventory|coil|cord|pack|drawing|sketch|water|altar|charm|throne|vault|sluice|chapel|bellrace|reeds?|bowl|deer|bootprints?|tracks?|hoist|brake|ravine)\b/;
 const quest=part=>work.test(part)||task.test(part);
 // Match the subject of the actual question. A pledge in a preamble or
@@ -91,7 +91,9 @@ function recallSubject(text){
 const received=/(?:(?:i|we)(?:'ve| have)? (?:(?:already|still|just|now) )?(?:got|received|have|carry|picked up|was given|were given)|(?:she|he|mara|gorren|the hunter|the ogre) (?:gave|handed|lent) (?:me|us))/;
 const holding=/(?:(?:a|the|this|that|my|our|her|his|some) )?(?:(?:star|charcoal|sturdy|wooden|spare|old|clay|cracked) )*(?:map|chart|sketch|drawing|rope|coil|cord|gear|supplies|branch|bowl|charm|pouch|crowns|coins)(?: of (?:rope|cord))?/;
 const possession=new RegExp('^(?:(?:hang on|hold on|wait|so|okay|right|well|now)[,.! ]+)?'+received.source+' '+holding.source+'(?: and '+holding.source+')?(?:[,.;!—]+ *| +)(?:(?:and|but|so) )?');
+const review=/^(?:please )?(?:run|walk|talk|take|guide) (?:me|us) (?:back )?(?:through|over) (?=(?:my|our|what|which|the (?:job|task|promise|pledge))\b)/;
 function dutyText(text){
+  text=text.replace(review,'remind me of ');
   const match=possession.exec(text);
   if(!match)return text;
   const rest=text.slice(match[0].length);
@@ -134,14 +136,17 @@ const paper=/(?:(?:the|this|that|my|our|her|mara's|the hunter's) )?(?:charcoal )
 const destination=/(?:it|that|there|where (?:i|we) (?:have|need|am supposed|are supposed) to go|(?:(?:that|the|this|our|my) )?(?:starwatch(?: tower)?|tower|destination|location|place|spot|site|landmark)(?: (?:in question|involved|for (?:it|that)|i need to reach|we need to reach))?)/;
 const shows=new RegExp('^(?:does|did) '+paper.source+' (?:also |actually |even )?(?:show|cover|include|mark|indicate|depict|plot|label|point out) '+destination.source+'$');
 const markedOn=new RegExp('^(?:is|was) '+destination.source+' (?:(?:shown|marked|charted|drawn|indicated|included|plotted|labelled|labeled) )?(?:on|in) '+paper.source+'$');
-const carriedGift=new RegExp('^(?:do (?:i|we) (?:still )?(?:have|carry)|have (?:i|we) (?:still )?got|did (?:she|mara|the hunter) (?:hand|give|lend) (?:me|us)) '+supply.source+'$');
+const carriedGift=/(?:do (?:i|we) (?:still )?(?:have|carry)|have (?:i|we) (?:still )?got|did (?:she|mara|the hunter) (?:hand|give|lend) (?:me|us))/;
+const checkHeld=/(?:check|verify|confirm|make sure) (?:(?:that|whether) )?(?:(?:i|we)(?:'ve| have)? (?:still )?got|(?:i|we) (?:still )?(?:have|carry)|(?:i'm|i am|we're|we are) (?:still )?carrying)/;
+const heldQuestion=new RegExp('^(?:'+carriedGift.source+'|'+checkHeld.source+') '+supply.source+
+  '(?: (?:that )?(?:she|mara|the hunter|the cook) '+handed.source+')?$');
 function giftQuestion(text){
-  const boundary=/(?:[.!?;,—] *(?:(?:and|plus|also) )?| (?:and|plus) )(?=(?:does|did|do|have|is|was)\b)/g;
+  const boundary=/(?:[.!?;,—] *(?:(?:and|plus|also) )?| (?:and|plus) )(?=(?:does|did|do|have|is|was|check|verify|confirm|make sure)\b)/g;
   const split=[...text.matchAll(boundary)].at(-1);
   if(!split)return null;
   const question=text.slice(split.index+split[0].length).replace(/[?.!]$/,'');
   const coverage=shows.test(question)||markedOn.test(question);
-  if(!coverage&&!carriedGift.test(question))return null;
+  if(!coverage&&!heldQuestion.test(question))return null;
   const item=coverage||!/\b(?:rope|cord|line|coil)\b/.test(question)?mapName:ropeName;
   return {main:text.slice(0,split.index).trim(),item,coverage};
 }
@@ -153,7 +158,7 @@ function includeGift(s,option,related){
   const label=coverage?'confirm the destination on the map':'confirm I carry the '+item.toLowerCase();
   const detail=coverage?'Yes. The charcoal map Mara gave you marks '+BIBLE.locations.tower.name.replace(/^The /,'the ')+'.':
     'Mara gave you a '+item.toLowerCase()+'. You still carry it.';
-  return {...option,label:'Recall my promise to Mara, its status and '+label,answer:option.answer+' '+detail};
+  return {...option,verifiedGift:item,label:'Recall my promise to Mara, its status and '+label,answer:option.answer+' '+detail};
 }
 
 export function recallPledge(s,raw){

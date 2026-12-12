@@ -99,11 +99,11 @@ export function conversationOpener(s,raw){
 // to the local speaker. Wondering about a route or seeing a landmark alone
 // is not a conversation. Leave multi-action orders to the normal interpreter.
 const guidance=words(
-  /directions?|bearings|orient(?:ation|ate)?|landmarks?|surroundings|lay of the land|layout of (?:this|the) (?:place|area|region|valley)/,
+  /local (?:knowledge|information|advice|guidance|geography)|directions?|bearings|orient(?:ation|ate)?|landmarks?|surroundings|lay of the land|layout of (?:this|the) (?:place|area|region|valley)/,
   /(?:find|make|know|learn|lose|lost|show|get|work out) (?:me |us )?(?:my |our |his |her |their |the )?way (?:around|about|through|out|back)/,
   /(?:point|steer|guide) (?:me|us) (?:the |in |towards? |to )|(?:where|which way) (?:am i|are we|to (?:go|head)|should (?:i|we)|do (?:i|we) go|from here|next)/,
   /(?:get|navigate|travel|move) (?:around|about) (?:here|the area|this place|these parts|locally)|(?:where|which way) (?:(?:do|does) )?(?:these|those|the|that) (?:roads?|paths?|trails?) (?:go|lead)s?/,
-  /(?:what(?:'s| is| lies| places are| else is| can i find)|where to look) (?:out |worth seeing )?(?:nearby|around|close by|in (?:this|the) (?:area|region|neighborhood|neighbourhood|vicinity))/,
+  /(?:what(?:'s| is| lies| places are| else is| can i find| there is to see| there is| sites are| we can find)|where to look) (?:out |worth seeing )?(?:nearby|around|close by|in (?:this|the) (?:area|region|neighborhood|neighbourhood|vicinity))/,
   /(?:about|describe|explain|show me) (?:these parts|the area|the region|these lands|this place|the local paths|the nearby roads|the local sights|the neighborhood|the neighbourhood)/,
   /(?:i'm|i am|we're|we are) (?:a bit |pretty |quite |completely )?(?:lost|turned around|new here|new to (?:these parts|the area)|disoriented)/);
 const address=words(woman,/her|the (?:person|local|stranger|one|travell?er|soup maker|camp cook|map maker)|whoever(?:'s| is) (?:cooking|tending|stirring)/);
@@ -119,12 +119,29 @@ const interest=/^(?:(?:the|that|this|those|these|your) (?:[a-z-]+ ){0,5}(?:has|h
 const dialogueLead=text=>salutation.test(text)||
   interest.test(text)&&!refusal.test(text)&&!extraAct.test(text)&&
     !/\b(?:ask|go|follow|walk|run|move|pay|promise|if|then|show|him|gorren|ogre)\b/.test(text);
+// A tentative reason for seeking local guidance can precede a definite
+// greeting. Require both a present address and a question in that case.
+const orientationMotive=/^(?:(?:i|we) )?(?:(?:might|could|may|hope to|want to|should be able to) (?:get|find|learn|pick up|use|gather)|(?:i'm |we're )?(?:hoping|looking) (?:for|to get)) (?:some |a little |a bit of )?(?:local (?:knowledge|information|advice|guidance|directions)|directions|guidance|advice about (?:the area|these parts))(?: here| around here| at (?:(?:this|the) )?camp)?$/;
+const hail='(?:(?:say|call|call out|offer) (?:hello|hi|howdy|greetings|good (?:morning|afternoon|day|evening)) to|greet|hail|introduce (?:myself|ourselves|us) to|chat with)';
+const thenAsk=new RegExp("^(?:(?:i|we)(?:'ll| will)? |please |let me |let's )?(?:politely |warmly |first )?"+
+  hail+' '+host+'(?: with '+courtesy+')?(?:,? (?:and |and then |then )|[.!;] (?:then )?)(?:i |we )?(?:politely )?'+
+  '(?:ask|inquire|enquire)(?: '+host+')? (?=what|where|which|how|for |about |to (?:describe|explain|tell|show|point|help) )');
 function conversationRequest(text){
   const parts=text.split(/[.!;]+ +/);
-  while(parts.length>1&&dialogueLead(parts[0]))parts.shift();
-  return parts.join('. ')
+  while(parts.length>1&&(dialogueLead(parts[0])||orientationMotive.test(parts[0])||greetingGesture.test(parts[0])))parts.shift();
+  let request=parts.join('. ')
     .replace(/\b(?:strike up|start|begin|have|make|open) (?:a |some )?(?:quick |little |brief |friendly |short )?(?:(?:chat|talk|conversation|word) with|small talk with)\b/,'chat with')
     .replace(/\b(?:finding|making|learning|figuring out|get(?:ting)? to know) (my|our|the) way\b/,'find $1 way');
+  const comma=request.indexOf(', ');
+  if(comma>0&&(greetingGesture.test(request.slice(0,comma))||orientationMotive.test(request.slice(0,comma))))
+    request=request.slice(comma+2).replace(/^so /,'');
+  const intro=thenAsk.exec(request);
+  if(!intro)return request;
+  const question=request.slice(intro[0].length);
+  // Only collapse a single request. Additional topics or purchases must
+  // not disappear when the two speech acts share one listener.
+  if(/\b(?:and|or|also|plus|along with|food|stew|meal|soup|clothes|cloak|equipment|money|crowns?|coins?|debt|favour|favor)\b/.test(question.split(/[.!?;]/,1)[0]))return '';
+  return 'ask her '+question;
 }
 export function wantsDirections(raw){
   if(typeof raw==='string'&&raw.length<=800){

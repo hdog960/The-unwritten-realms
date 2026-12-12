@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyAction,loadGame,newGame} from '../game.js';
 import {resolveMeaning} from '../meaning-runtime.js';
-import {meaningTask} from '../meaning-task.js';
+import {mayInterpret,meaningTask} from '../meaning-task.js';
 import {objective,pledged} from '../campaign.js';
 import {localPledge,recallPledge} from '../meaning-pledge.js';
 
@@ -536,6 +536,50 @@ test('a follow-up about the map uses the promised destination and the verified g
   assert.match(answer.answer,/kept your word.*map.*Starwatch Tower/);
   const rope=resolveMeaning(assigned,'Remind me of my side of the deal. Do I still have the coil of rope?',['recall_signal']);
   assert.match(rope.outcome,/still stands.*hemp rope.*still carry/);
+});
+
+test('a review of my obligation can include a read-only check of a specific gift',()=>{
+  const s=play(camp,'Ask Mara for rope','I promise Mara I will light the signal at the tower.');
+  for(const [raw,item] of [
+    ["Run me through my end of things with the hunter again, and check I've still got that coil she gave me.",'hemp rope'],
+    ["Walk us through our part of the bargain with Mara. Confirm we're still carrying the hemp rope.",'hemp rope'],
+    ['What was our part with the hunter? Do we still carry the coil she lent us?','hemp rope'],
+    ['Take me through what I promised the cook and make sure I still have my map.','charcoal star map'],
+    ['Remind me of my end of the deal with Mara, and verify that I still have the chart she gave me.','charcoal star map']
+  ]){
+    assert.ok(mayInterpret(s,raw,applyAction(s,raw)),raw);
+    const menu=JSON.parse(meaningTask(s,raw).messages[1].content).choices;
+    assert.deepEqual(Object.keys(menu),['recall_signal'],raw);
+    assert.ok(menu.recall_signal.includes(item),raw);
+    const result=resolveMeaning(s,raw,['recall_signal']);
+    assert.match(result.outcome,/promised Mara.*signal lantern.*still stands/);
+    assert.ok(result.outcome.endsWith('Mara gave you a '+item+'. You still carry it.'),raw);
+    assert.equal(result.outcome.split('Mara gave you').length,2);
+    assert.deepEqual(result.steps,[]);
+    assert.deepEqual(result.state.memory,s.memory);
+    assert.deepEqual(result.state.inventory,s.inventory);
+    assert.deepEqual(result.state.flags,s.flags);
+    assert.equal(result.state.scene,s.scene);
+    assert.equal(resolveMeaning(s,raw,['request_rope']),null);
+  }
+});
+
+test('a review cannot substitute for a new act, another speaker or an unverified possession',()=>{
+  const check='Walk me through my side of things with Mara and confirm I still have the rope.';
+  const noGift=play(camp,'I promise Mara to light the signal lantern');
+  const noProof=structuredClone(assigned);
+  noProof.memory.events=noProof.memory.events.filter(e=>!e.changes.some(c=>c.field==='flags.ropeGiven'));
+  const missing=structuredClone(assigned);
+  missing.inventory=missing.inventory.filter(item=>item!=='Hemp rope');
+  for(const state of [camp,noGift,noProof,missing])assert.equal(recallPledge(state,check),null);
+  for(const raw of [
+    'Walk me through her side of things with Mara and confirm I still have the rope.',
+    'Remind me of my duty to the hunter. Confirm she has my coil.',
+    'Run me through my end with the cook and check the knot in the rope.',
+    'Run me through my end with her and check I have the rope Gorren gave me.',
+    'Walk me through my part of the deal with the hunter and ask for a second length of rope.',
+    check+' Light the lantern.'
+  ])assert.equal(recallPledge(assigned,raw),null,raw);
 });
 
 test('ambiguous references, unverified gifts and unrelated questions do not receive a combined answer',()=>{

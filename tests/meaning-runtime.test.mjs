@@ -1197,3 +1197,41 @@ test('the object of give or hear can denote attention, signaling or reading',()=
   assert.equal(resolveMeaning(star,"Let's not give the keep a light yet.",['light_lantern']),null);
   assert.equal(resolveMeaning(star,"Would giving them my lantern count?",['light_lantern']),null);
 });
+
+test('a count on a hand test cannot transfer money from the focused bowl',()=>{
+  const s=arrive('go to Thornwood','take the branch','go to the road','go to the valley','inspect the reeds','take one crown','take the bowl');
+  for(const raw of ['Curious where a dropped penny would drift. Test the pull with one pinkie, all my cash stays put.',
+    'Gauge the flow using two fingers. My coins remain untouched.']){
+    const r=pretend(s,raw,'touch_water');
+    assert.equal(r.steps.length,1);
+    assert.equal(r.steps[0].method,'hand');
+    assert.equal(r.state.gold,13);
+    assert.equal(r.state.flags.crownsTaken,1);
+    for(const act of ['pocket_1','pocket_2'])assert.equal(resolveMeaning(s,raw,[act]),null);
+    assert.equal(coinCount(s,raw.toLowerCase()),null);
+  }
+  for(const raw of ['Take both coins. My cash stays put.', 'Pocket one old crown but leave all the money untouched.']){
+    for(const act of ['pocket_1','pocket_2'])assert.equal(resolveMeaning(s,raw,[act]),null);
+  }
+});
+
+test('a dry tool or a future meeting frames a present sensory request without adding an action',()=>{
+  const s=arrive('go to Thornwood','take the branch','go to the road','go to the valley','go to the chapel');
+  const r=pretend(s,"Shh. Stick stays dry. Where's that gulping noise coming from?",'hear_water');
+  assert.equal(r.steps.length,1);
+  assert.match(r.outcome,/underneath the altar/i);
+  const here=arrive('go to Thornwood','go to camp');
+  const text="Before I go introducing myself, what's that smell wafting out of the pot?";
+  const smell=pretend(here,text,'smell_camp');
+  assert.match(smell.outcome,/onion/i);
+  assert.equal(smell.state.flags.hunterMap,false);
+  assert.equal(resolveMeaning(here,text,['smell_camp','view_pot']),null);
+});
+
+test('past compensation can motivate a trip without opening another conversation',()=>{
+  const s=arrive('go to the bridge','pay the ogre three crowns');
+  const r=pretend(s,"He's had his cut. On to the keep before he gets any more ideas.",'go_fortress');
+  assert.equal(r.steps.length,1);
+  assert.equal(r.state.scene,'fortress');
+  assert.equal(r.state.gold,9);
+});

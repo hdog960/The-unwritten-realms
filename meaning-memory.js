@@ -146,6 +146,8 @@ export function transactionContext(s,options){
 // A mention of gear in conversation, or an object brought to camp, is
 // not evidence of a gift. A commitment can be a second, related subject.
 export function giftsAtCamp(s,text,commitment){
+  // A specific possession check already includes the verified gift.
+  if(commitment?.verifiedGift)return null;
   if(!s.visited.includes('camp')&&s.scene!=='camp')return null;
   if(!/\b(?:what|which|remind|recall|remember|list|recap)\b/.test(text)||
     !/\b(?:mara|her|she|hunter|camp|cook|woman)\b/.test(text)||

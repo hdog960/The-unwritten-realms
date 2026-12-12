@@ -192,6 +192,9 @@ function decisionScope(text){
 // property, for instance. Keep any other clauses and negations in scope.
 // Directions of travel can also be expressed by the source of a clue.
 function indirectObjects(text){
+  // "Test the pull with one finger" describes a method. Neither
+  // pull nor one is a request to withdraw a coin mentioned elsewhere.
+  text=text.replace(/\b(?:feel|test|check|sample|gauge|judge|measure) (?:the |this |that |its )?(?:tug|pull|draw|drift|flow|current|temperature) (?:with|using) ((?:(?:one|my|a|two|our|bare|single|just|only) ){0,4}(?:fingers?|hands?|pinkie|pinky|thumbs?|palms?|fingertips?|knuckles?))\b/g,'touch the current with $1');
   return text
     .replace(/\b(?:head|go|walk|hike|move|travel|proceed|stride|run) (?:in )?(?:whichever|whatever|the) (?:way|direction) (?:that |which )?([^.;,?!]{1,54}?) (?:comes|came|is coming|is drifting|drifts|wafts|leads|is rising) from\b/g,'head toward $1')
     .replace(/\b(?:head|go|walk|hike|move|travel|proceed|stride|run) (?:in )?(?:whichever|whatever|the) (?:way|direction) (?=(?:the|that|those|these|this) )/g,'head toward ')
@@ -236,7 +239,8 @@ export function activeText(text){
     .replace(/\b(?:out of (?:sight|view)|hard to spot)\b/g,'hidden')
     .replace(/^(?:no (?:deal|deal yet|business|bargain|payment|trade|money|crossing|exchange|negotiations|transactions)(?: (?:yet|for now|today))?|not (?:paying|buying|trading|crossing)(?: yet)?)[.!;] (?=(?:(?:i|we)(?:'ll| will)? )?(?:lean|peer|study|look|inspect|examine|scan|glance|peek|check|watch|listen|move closer|take a look|read)\b)(?!.*\b(?:pay|give|take (?!a look)|buy|hand|cross|spend)\b)/,'')
     // Separate past compensation from an instruction to move now.
-    .replace(/^(?:(?:okay|right|fine|well|all right|good)[,!.]? )?(?:he|she|they|the [a-z]+|gorren)(?:'s|'ve| has| have)? (?:already |just )?(?:got|had|received|taken) (?:his|her|their|the) (?:share|cut|money|dues?|fare|toll|payment|fee|price)[.!;] (?=(?:now |then )?(?:i|we|let's|head|cross|go|move|walk|make|continue|proceed)\b)/,'')
+    .replace(/^(?:(?:okay|right|fine|well|all right|good)[,!.]? )?(?:he|she|they|the [a-z]+|gorren)(?:'s|'ve| has| have)? (?:already |just )?(?:got|had|received|taken) (?:his|her|their|the) (?:share|cut|money|dues?|fare|toll|payment|fee|price)[.!;] (?=(?:now |then )?(?:i|we|let's|head|cross|go|move|walk|make|continue|proceed|on to|onward|onwards|off to|over to)\b)/,'')
+    .replace(/^(?:on|onward|onwards|off|over) to (?=(?:the |that |this )?(?:keep|castle|fortress|tower|camp|forest|road|bridge|valley|chapel|woods|bell|smoke|mist|woods|starwatch|thornwood)\b)/,'head to ')
     .replace(/\b(?:make|making|keep|keeping|render|rendering) (?:myself|ourselves|us|me) (?:scarce|hard to (?:spot|see)|out of sight|invisible|unseen)\b/g,'hide')
     .replace(/(?<!\b(?:your|her|their|his|its|the|keep|close|shut|keep my|keep our) )\b(?:my |our )?(?:eyes|gaze|sights) (?:fixed |firmly |locked |trained |focused )?on (?!(?:the |my |our )?(?:road|way|path|trail|ground|feet|front|horizon)\b)/g,'look at ')
     .replace(/\bdown (?:goes|comes|sinks|go) ((?:my |our |the |this |that )?(?:[a-z-]+ ){0,2}(?:stick|branch|staff|limb|bough|timber|twig|wand|pole|rod|cane|finger\w*|hand))\b/g,'lower $1')

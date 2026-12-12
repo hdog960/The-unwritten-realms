@@ -174,6 +174,9 @@ const parked=/\b(?:aside|under (?:\w+ )?arm|on (?:the )?(?:bank|shore)|behind my
 const transfer=/\b(?:in|into|for|to) (?:my|our|the) (?:(?:money |coin )?(?:pouch|purse|bag|pack|pockets?|satchel|wallet))\b/;
 const giveOrder=/\b(?:go(?:es)?|come(?:s)?|belong(?:s)?|straight|right|end(?:s)? up) (?:in|into|to|with)\b/;
 export function coinCount(s,text){
+  // Counts attached to a physical method, pace or duration cannot
+  // authorize a transfer from the current object of attention.
+  if(/\b(?:one|two|three|1|2|3|a single|both) (?:bare |quick |little |big |wet |dry )?(?:fingers?|pinkie|pinky|thumbs?|knuckles?|palms?|hands?|feet|foot|eyes?|ears?|steps?|paces?|seconds?|minutes?|heartbeats?|moments?|taps?|glances?|tries|times?)\b/.test(text))return null;
   // Totals are calculated from the event ledger by directAllocation.
   // An unresolved total must never become an additional withdrawal.
   if(/\b(?:make (?:it|that)|bring (?:it|that|(?:my|our|the) (?:total|tally)) (?:up )?to|altogether|in total|in all|all told|overall|(?:my|the|our) (?:total|tally))\b/.test(text))return null;
@@ -416,7 +419,7 @@ export function introRequest(s,text){
     /\b(?:introduce (?:myself|us|ourselves)|say (?:hello|hi)|start (?:talking|a conversation)|greet|strike up (?:a|some) (?:conversation|chat))\b/.test(text)&&
     /\b(?:ask|see|find out|check) (?:her |mara |the [a-z]+ )?(?:if |whether |to |for )/.test(text)&&
     /\b(?:draw|sketch|directions|map|geography|orientation|find (?:my|our) way|show (?:me|us) (?:the|a) way)\b/.test(text)&&
-    !/["“”'](?:said|asked|told)\b|["“”\x60]|\b(?:would i|might|should i|unless|later|when|instead|say i|where is|without|never|don't|not|won't|can't|pay|promise|offer|show her|give her|take|rope|coil|cord|stew|smell|light|beacon|leave|go to|walk|head for|return|if i|if we|if not)\b/.test(text);
+    !/["“”'](?:said|asked|told)\b|["“”\x60]|\b(?:would i|might|should i|unless|later|when|instead|say i|where is|without|never|don't|not|won't|can't|pay|promise|offer|show her|give her|take|rope|coil|cord|stew|food|soup|meal|provisions|rations|supplies|gift|money|coins|smell|light|beacon|leave|go to|walk|head for|return|if i|if we|if not)\b/.test(text);
 }
 function inspectionOfFind(s,text,entities){
   if(!/\b(?:find|discovery|keepsake|one|thing|prize|treasure|souvenir|trinket|object|trophy|item|what i|what we)\b/.test(text)||
@@ -492,7 +495,7 @@ export function meaningOptions(s,raw){
   const conflict=routeConflict(s,text,entities),hints=memoryHints(s,text);
   if(crossingOrder(s,raw))return [{id:'pay_cross',kind:'fare',fare:true,cross:true,ops:[],
     label:'Pay the full toll to Gorren now, then cross into the keep'}];
-  const choices=[...localOptions(s,entities,text),...senseOptions(s,entities),...itemOptions(s,entities,raw,hints),...socialOptions(s,entities,raw)];
+  const choices=[...localOptions(s,entities,text),...senseOptions(s,entities),...itemOptions(s,entities,manualTest(text)?text:raw,hints),...socialOptions(s,entities,raw)];
   let allowed=choices.filter(o=>(!conflict||o.kind!=='move')&&permission(s,o,text,positive,hints));
   allowed=openSubjects(text,choices,allowed,conflict);
   // Offer every visible, unowned object for a clear indirect pickup
