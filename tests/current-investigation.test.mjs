@@ -111,3 +111,25 @@ test('an actual journey follows the current without losing actions or awarding c
   assert.deepEqual(arrived.inventory,before.inventory);
   assert.equal(arrived.journal.filter(line=>/current runs beneath/i.test(line)).length,1);
 });
+
+test('a colloquial current check stays a surface observation and keeps the exact tool',()=>{
+  const s=atWater();
+  for(const raw of ['I dip the tip of my branch into the water here to feel for a current.',
+    'I trail my fingers in the stream here to check for any pull.',
+    'I put the end of the stick in the water to see which way the water is moving.',
+    'I dip a hand in the reeds here and feel for movement.']){
+    const r=applyAction(s,raw);
+    assert.equal(r.steps?.[0].capability,'probe',raw);
+    assert.equal(r.steps[0].item,/branch|stick/.test(raw)?'inventory.sturdy_branch':undefined);
+    assert.match(r.outcome,/toward|direction of/);
+    assert.ok(!r.state.flags.probeValley&&!r.state.flags.probeReeds&&!r.state.flags.reedsInspected);
+    assert.equal(r.state.gold,s.gold);
+    assert.deepEqual(r.state.inventory,s.inventory);
+  }
+  for(const raw of ['I put my branch into the water here and feel for a current and grab the bowl.',
+    'I dip the tip of her branch into the water here to feel for a current.',
+    'I dip the tip of my branch into the water here to feel for a creature.',
+    'I dip my hand in the water here after I move to the chapel.',
+    'If I feel a current, I dip the stick in the water here.'])assert.equal(parse(s,raw),null,raw);
+  assert.equal(parse(s,'I probe the bottom of the stream with my branch.').depth,true);
+});

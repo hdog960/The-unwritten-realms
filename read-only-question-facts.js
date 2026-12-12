@@ -1,3 +1,4 @@
+import {observedFacts} from './sensory-evidence.js';
 // Facts for unresolved information requests are captured before the next
 // ordered source runs. A model may select these authored strings, never write
 // a world effect, new fact, or a replacement for another part of the turn.
@@ -57,6 +58,7 @@ export function readOnlyQuestionFacts(state,raw){
       'Your guard is raised and you are ready to react. Preparing did not initiate an attack or equip a weapon.'):
     'Your guard is lowered; no defensive preparation is currently recorded.');
   add('scene.current','Your current public surroundings',catalog.description);
+  facts.push(...observedFacts(state,entities));
   for(const entity of entities){
     if(['self','scene','context','environment'].includes(entity.kind))continue;
     add('public.'+entity.id,entity.label+' — current public facts',entity.inspection||entity.description);

@@ -5,7 +5,8 @@ import {chromium} from 'playwright';
 import {createPCHost} from '../pc-host/server.mjs';
 import {LOCAL_BASELINE} from '../pc-host/providers.mjs';
 const found={name:LOCAL_BASELINE.modelId,digest:LOCAL_BASELINE.digest,details:{quantization_level:LOCAL_BASELINE.quantization}};
-let calls=0;
+const passage='The reeds bow toward the chapel and streaks of foam drift toward the chapel.';
+let calls=0,proseCalls=0;
 const root=fileURLToPath(new URL('../dist/',import.meta.url));
 const host=createPCHost({root,port:0,pinBaseline:true,fetchImpl:async(url,init={})=>{
   const endpoint=new URL(url).pathname;
@@ -13,6 +14,12 @@ const host=createPCHost({root,port:0,pinBaseline:true,fetchImpl:async(url,init={
   if(endpoint==='/api/version')return Response.json({version:LOCAL_BASELINE.ollamaVersion});
   assert.equal(endpoint,'/api/chat');
   const body=JSON.parse(init.body);
+  if(body.format.properties.passage){
+    assert.match(body.messages.at(-1).content,/threads of foam/);
+    calls++;
+    const text=++proseCalls===1?passage:passage+' A secret gate opens.';
+    return Response.json({done:true,done_reason:'stop',model:found.name,message:{role:'assistant',content:JSON.stringify({passage:text})}});
+  }
   assert.ok(body.format.properties.detail_ids);
   const packet=JSON.parse(body.messages.at(-1).content);
   const motif=packet.motifs[0];
@@ -83,6 +90,29 @@ try{
   await p.locator('#undo-last').tap();
   assert.deepEqual(await save(),before);
   await p.locator('[data-panel="ai"]').tap();
+  // Independent prose verification happens in the actual phone app.
+  // A fabricated third event is withheld without undoing the observation.
+  for(const accepted of [true,false]){
+    await p.locator('#action').fill('Watch the current.');
+    await p.locator('#submit').tap();
+    await p.waitForFunction(()=>!document.querySelector('#submit').disabled);
+    const read=await save(),last=read.history.at(-1);
+    assert.match(last.canonical,/threads of foam/i);
+    assert.equal(last.text,accepted?passage:last.canonical);
+    assert.match(await p.locator('#turn-source').innerText(),accepted?/Wrote scene prose/:/Draft declined/);
+    assert.equal(read.turn,before.turn+1);
+    assert.equal(read.memory.events.at(-1).outcome,last.canonical);
+    assert.equal(read.gold,before.gold);
+    assert.doesNotMatch(JSON.stringify(read),/secret gate/);
+    await p.reload();await connected();
+    assert.deepEqual(await save(),read);
+    assert.equal(await p.locator('#story .entry.narrator').last().innerText(),last.text);
+    await p.locator('[data-panel="journal"]').tap();
+    await p.locator('#undo-last').tap();
+    assert.deepEqual(await save(),before);
+    await p.locator('[data-panel="ai"]').tap();
+  }
+  assert.equal(proseCalls,2);
   await p.locator('#pc-disconnect').tap();
   await play('Pick up the bowl and examine it',/drawing/,false);
   assert.deepEqual(errors,[]);

@@ -435,6 +435,11 @@ function answerStateQuestion(s,t){
 }
 function answerQuestion(s,t){
  const unquoted=outsideQuotes(t);
+ if(s.scene==='chapel'&&/^(?:(?:is there|do i see|can i see) (?:a |any )?(?:bell )?rope (?:hanging )?(?:on|from|attached to|under) (?:the |that )?(?:chapel )?bell|does (?:the |that )?bell have (?:a |any )?rope)\??$/.test(unquoted))
+   return 'No rope hangs from the chapel bell. You can see the bell above the water, out of reach.';
+ if((s.scene==='valley'||s.flags.bowlTaken)&&s.flags.reedsInspected&&
+    /^(?:(?:do|would) (?:the )?(?:coins|crowns) in (?:the |my )?bowl count (?:as|towards?|in) (?:what i can spend|my (?:balance|money|funds|spending money)|spendable (?:money|funds))|(?:are|can i spend) (?:the )?(?:coins|crowns) in (?:the |my )?bowl(?: (?:spendable|included in my (?:funds|balance)))?)\??$/.test(unquoted))
+   return 'You have '+s.gold+' spendable crowns in your purse. '+(remaining(s.flags)?'The '+crowns(remaining(s.flags))+' in the bowl '+(remaining(s.flags)===1?'is':'are')+' separate. Pocket '+(remaining(s.flags)===1?'it':'them')+' first.':'The bowl is empty.');
  const contentQuestion=/^(?:what(?: is|'s|s) (?:inside|in)(?: (?:the |my )?(?:cracked )?(?:clay )?(bowl|container|it))?|what does (?:the |my )?(?:cracked )?(?:clay )?(bowl|container|it) (?:contain|hold)|how many (?:crowns?|coins?) (?:are )?(?:left )?(?:inside|in) (it))[?.!]*$/.exec(unquoted);
  const subject=contentQuestion?.slice(1).find(Boolean);
  if(contentQuestion&&(s.scene==='valley'||s.flags.bowlTaken)&&s.flags.reedsInspected&&
@@ -521,7 +526,7 @@ const DIALOGUE_TOPICS={
   {terms:/\b(tower|alignment|stars?|chart)\b/,reply:()=>"Mara says, 'The tower has the alignment. A silver charm from the chapel and that knowledge can help you understand the machine beneath the keep.'"},
   {terms:/\b(stew|soup|food|pot|hungry)\b/,reply:s=>s.flags.stewUsed?"Mara glances at the pot. 'It’s empty now. You’re welcome to stay by the fire.'":"Mara gestures toward the pot. 'There is stew if you want a bowl.' You have asked about it; you have not eaten or recovered health."},
   {terms:/\b(keep|fortress|machine|beacon)\b/,reply:()=>"Mara says, 'The keep has been empty for a century. Its windows have begun to glow again. The chapel’s charm and the tower’s alignment can help you understand the machine beneath it.'"},
-  {terms:/\b(map|directions|routes?)\b/,reply:s=>s.flags.hunterMap?"Mara points out the keep, chapel and tower on the charcoal map she gave you. Asking does not create another copy.":"Mara has a charcoal map showing the keep, chapel and tower. She can introduce you to those landmarks; this question has not transferred the map."}
+  {terms:/\b(map|directions|routes?)\b/,reply:s=>s.flags.hunterMap?"“You’ve got it.” Mara touches three charcoal marks on your map in turn. “The keep, the chapel, the tower. Keep it out of the rain.”":"Mara has a charcoal map showing the keep, chapel and tower. She can introduce you to those landmarks; this question has not transferred the map."}
  ],
  ogre:[
   {terms:/\b(toll|crowns?|coins?|pay(?:ment|ing)?|cross|passage|story|stories)\b/,reply:s=>s.flags.ogre==='waived'?"Gorren grins. ‘A BARGAIN IS A BARGAIN. GO THROUGH.’ The toll remains waived.":s.flags.ogre==='paid'?"Gorren taps the crowns he already accepted. 'PAID. YOU CAN PASS.' No further payment is taken.":s.flags.ogre==='charmed'?"Gorren chuckles at the story you told. 'YOU CAN PASS.' He asks for no coins.":"Gorren grips his club. 'THREE SHINY CROWNS OR GOOD STORY.' Talking about the toll does not pay it."},
@@ -1154,9 +1159,18 @@ function genericStep(s,step,justPickedUp=false){
     if(entity.kind!=='cover')return null;
     s.flags.posture='crouched';s.flags.coverId=entity.id;
     if(s.scene==='crossroads')return 'You crouch under the dripping boughs. Through a gap in the leaves you can see the road, but the ferns hide the ground beyond it.';
-    return 'You crouch behind '+entity.label.toLowerCase()+'. '+entity.description+
-      ' You can look past its edge, listen, or stand again. Your attention remains on '+
-      (context.entities.find(e=>e.id===context.focus)?.label.toLowerCase()||'your surroundings')+'.';
+    const shelter={
+      valley:'You crouch behind the reeds. The stalks break up your outline, but every shift of your weight sets them whispering.',
+      bridge:'You crouch behind the remaining stone parapet. It comes up to your eyes here. A little farther along, the stonework breaks off.',
+      forest:'You crouch between the pines. From this angle the trunks cut the uphill trail into narrow strips.',
+      chapel:'You crouch behind a pew. Cold water laps against the wood just below your knees.',
+      camp:'You crouch behind the trees at the edge of camp. Firelight spills through the gaps between the trunks.',
+      tower:'You crouch beside the tower stair. The stone screens you from one side of the steps.',
+      sluice:'You crouch behind the stone pier. Water races past its foot.',
+      fortress:'You crouch beside the throne. Its high back cuts off your view of half the room.',
+      vault:'You crouch behind the stone rings. Through the open centers you can still see the pool.'
+    };
+    return shelter[s.scene]||'You crouch behind the nearest cover, keeping low.';
   }
   if(step.capability==='stand'){
     s.flags.posture='standing';s.flags.coverId=null;
@@ -1164,19 +1178,26 @@ function genericStep(s,step,justPickedUp=false){
   }
   if(step.capability==='crouch'||step.capability==='lie_down'){
     s.flags.posture=step.capability==='crouch'?'crouched':'prone';
-    return (step.capability==='crouch'?'You lower yourself into a crouch.':'You lie flat at your current position.')+
-      (cover?' You stay beside '+cover.label.toLowerCase()+'.':' This changes your posture; it does not establish that anyone has lost sight of you.')+' '+context.description;
+    const position=step.capability==='crouch'?'You lower yourself into a crouch.':'You lie flat at your current position.';
+    if(cover)return position+' You stay in cover.';
+    if(s.scene==='valley'&&step.capability==='crouch')return 'You crouch until your eyes are level with the lower leaves of the reeds.';
+    return position;
   }
   if(step.capability==='listen'){
     if(target==='crossroads.noise')return (s.flags.noiseInvestigated?
-      'You listen toward the ferns where the deer departed. No further branch snap or new creature is established there.':
+      'You listen toward the ferns where the deer disappeared. Rain patters on the leaves. No second snap follows.':
       'You hold still and listen toward the branch snap behind you. Its source remains unseen; the sound alone does not tell you what made it.')+' '+
       context.entities.find(item=>item.id==='crossroads.bell').description;
     const environment=context.entities.find(e=>e.kind==='environment');
     return 'You pause to listen'+(cover?' from your cover':'')+'. '+(entity.kind==='sound'?entity.description:environment?.description||context.description);
   }
   if(step.capability==='observe'||step.capability==='peek'){
-    const prefix=step.capability==='peek'?(cover?'You ease your head past the edge of your cover without leaving it. ':'You angle your head for a careful look from your current position. '):'You take a careful look. ';
+    if(target==='valley.reeds'&&step.capability==='peek'){
+      const start=cover?'You peek out through a gap in your cover. ':'You take a quick peek from where you stand. ';
+      return start+(s.flags.reedsInspected?'The stems sway together. You see no creature moving among them.':
+        'A few stems stir out of time with the rest. You can’t see what moved them. The waterline is hidden from this angle.');
+    }
+    const prefix=step.capability==='peek'?(cover?'You ease your head past the edge of your cover without leaving it. ':'You steal a quick look without moving closer. '):'You take a careful look. ';
     if(target==='crossroads.noise'){
       const discovered=s.flags.noiseInvestigated;
       s.flags.noiseInvestigated=true;
@@ -1589,7 +1610,7 @@ function phrasedTurn(s,raw,reading){
     const [capability,target]=op.split(' ');
     return {capability,target};
   });
-  const regional=steps.length===1&&['request','take'].includes(steps[0].capability)&&['valley.coins','camp.mara'].includes(steps[0].target);
+  const regional=steps.length===1&&['request camp.mara','take valley.coins','search valley.reeds','show camp.mara','show bridge.ogre'].includes(operations[0]);
   const r=regional?applyAction(s,command,{literal:true}):applyActionPlan(s,command,{mode:'attempt',steps});
   if(!r||r.freeform||r.recordedClarification||r.planRejected||!r.steps?.length||r.steps.length>steps.length)return null;
   if(r.steps.some((done,i)=>done.capability!==steps[i].capability||(done.resolvedTarget||done.target)!==steps[i].target))return null;
@@ -1600,7 +1621,7 @@ function phrasedTurn(s,raw,reading){
   state.memory=structuredClone(s.memory);
   const performed=r.steps.map(step=>({...step,source:raw}));
   const event=recordWorldEvent(state,materialSnapshot(s),intent,raw,r.outcome,{
-    resolvedAction,steps:performed,referenceTrail:r.event?.referenceTrail,interpretationSource:'grounded phrasing'});
+    resolvedAction,steps:performed,referenceTrail:r.event?.referenceTrail,interpretationSource:steps[0].capability==='show'?'regional rule':'grounded phrasing'});
   state.history.at(-2).text=raw;
   return {state,action:raw,outcome:r.outcome,previousScene:s.scene,freeform:false,intent,event,
     resolvedAction,steps:performed,executedSteps:performed.length};

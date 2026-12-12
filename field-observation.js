@@ -22,11 +22,12 @@ function checkBehind(text){
 const hearingOnly=/(?:(?:with )?(?:my )?eyes (?:closed|shut)|keep(?:ing)? my eyes (?:closed|shut)|(?:close|shut) my eyes|without (?:looking|opening my eyes)|by ear(?: alone)?|listening only)/;
 const beforeHearing=new RegExp('^'+hearingOnly.source+'(?:[,.;]? (?:and |while )?(?:i )?)');
 const afterHearing=new RegExp('(?:[,.;]? (?:and |while )?(?:i )?)'+hearingOnly.source+'$');
+const heldBreath=/^hold(?:ing)? (?:my|our) breath(?:,? (?:and|to|while|as) |, )(?:i |we )?/;
 const sourceOfSnap=/^(?:(?:what|who) (?:made (?:the |that )?(?:noise|sound|crack|snap)|snapped (?:the |that )?branch|moved)|the source of (?:the|that) (?:noise|sound|crack|snap))(?: behind (?:me|us))?$/;
 
 function hearingTarget(text,scene,flags,positioned){
   const hearing=text.replace(beforeHearing,'').replace(afterHearing,'');
-  const request=hearing.replace(/^(?:pause|stop|wait|hold still|stay still|stand still)(?: here| quietly)? (?:and |to |while )/,'')
+  const request=hearing.replace(heldBreath,'').replace(/^(?:pause|stop|wait|hold still|stay still|stand still)(?: here| quietly)? (?:and |to |while )/,'')
     .replace(/ (?:again|once more|carefully|closely)$/,'');
   const purpose=/^(?:hear|listen to (?:identify|find out|figure out|hear)|strain (?:my ears )?to hear) (.+)$/.exec(request);
   if(scene==='crossroads'&&purpose&&sourceOfSnap.test(purpose[1]))return 'crossroads.noise';
@@ -46,14 +47,15 @@ function hearingTarget(text,scene,flags,positioned){
   return /^(?:(?:approaching )?footsteps|steps|movement|rustling|sounds?|noise|(?:branch )?(?:snap|crack|snapping|snapping sound)|(?:what|whatever) snapped (?:the|that) branch)(?: (?:from )?behind (?:me|us))?$/.test(sound)?'crossroads.noise':null;
 }
 
-function listen(flags,target,covered){
+function listen(flags,target,covered,breath){
   const bell=currentBellState(flags);
   if(target==='vault.environment'){
     const local='You pause to listen. Water moves beyond the walls of the vault. ';
     return local+(bell==='silent'?'You hear no bell here.':bell==='tolling'?
       'A distant bell tolls again, faint through the stone.':'You cannot tell from here whether the bell is ringing.');
   }
-  const start=covered?'You listen from cover. ':'You hold still and listen. ';
+  const start=breath?'You hold your breath and listen'+(covered?' from cover. ':'. '):
+    covered?'You listen from cover. ':'You hold still and listen. ';
   const road=target==='crossroads.bell'?'':'Rain taps the leaves behind you. You hear no clear footsteps or second snap. '+
     (flags.noiseInvestigated?'':'The sound alone cannot tell you what broke the branch. ');
   const valley=bell==='tolling'?'The bell sounds three times from the valley.':bell==='silent'?
@@ -63,6 +65,15 @@ function listen(flags,target,covered){
 }
 
 function lookForSource(text,flags){
+  // A question can name the subject of a separate, explicit look. Require
+  // both parts in full so asking alone never grants a sighting.
+  const question=/^([^?]+)\? (.+)$/.exec(text);
+  if(question){
+    if(!sourceOfSnap.test(question[1]))return false;
+    const act=command(question[2]);
+    return /^(?:look|glance|peer|peek) (?:behind (?:me|us)|back|(?:back )?over my shoulder)$/.test(act)||
+      /^(?:turn(?: around| my head)?|pivot|crane my neck) (?:to|and) (?:(?:get|take) a (?:good |better |closer |careful )?)?look(?: back| behind (?:me|us)| over my shoulder)?$/.test(act);
+  }
   const followup=/[.,;] (?:is (?:it|the deer) still (?:there|here|behind me)|(?:can|do) i still see (?:it|the deer))\??$/;
   if(followup.test(text)&&(!flags.noiseInvestigated||flags.focusId!=='crossroads.noise'))return false;
   const look=text.replace(followup,'').replace(/ (?:again|once more|a second time)$/,'');
@@ -146,7 +157,7 @@ export function resolveFieldObservation(s,raw,entities){
       'You crouch low '+(cover.label.startsWith('Cover ')?cover.label.slice(6):'behind the '+cover.label.toLowerCase())+'.');
   }
   if(hearing){
-    add('listen',target,listen(flags,target,hide||covered));
+    add('listen',target,listen(flags,target,hide||covered,heldBreath.test(text)));
   }else if(wait){
     const start=hide||covered?'You wait in cover, watching through a gap. ':'You wait and watch. ';
     add('wait',target,start+(noise?sighting(flags):watch.description+' Nothing new comes into view.'));

@@ -77,3 +77,30 @@ test('a route needs a current unambiguous visible move binding and never implies
   assert.equal(blocked.gold,12);
   assert.equal(blocked.flags.ogre,'guarding');
 });
+
+test('a conversational lead still identifies a single adjacent place and preserves original words',()=>{
+  let s=newGame();
+  for(const [raw,destination] of [
+    ["Let's head down into the misty valley.",'valley'],
+    ["Let's go back to Hollow Road.",'crossroads'],
+    ['On to the Broken Bridge.','bridge'],
+    ['Back to the crossroads!','crossroads'],
+    ['Let’s make our way into Thornwood.','forest'],
+    ['Let us walk uphill towards Starwatch.','tower'],
+    ['Onward to the woods.','forest']
+  ]){
+    const r=applyAction(s,raw);
+    assert.equal(r.state.scene,destination,raw);
+    assert.equal(r.steps.length,1);
+    assert.equal(r.steps[0].target,'route.'+destination);
+    assert.equal(r.state.turn,s.turn+1);
+    assert.equal(r.state.history.at(-2).text,raw);
+    assert.equal(r.state.gold,s.gold);
+    s=loadGame(JSON.stringify(r.state));
+  }
+  for(const raw of ["Let's not go back to Hollow Road.","Let's go to the forest tomorrow.",
+    'On to the bridge or the valley', 'Off to the bell', 'On to the Broken Bridge and pay the toll',
+    'Onward to the forest, unless it rains', 'Back to where I was', 'I tell her “On to the bridge!”',
+    "Let's head up into the misty valley.",'Let us go to the forest?', 'On to the Moon Vault.'])
+    assert.equal(resolve(newGame(),raw),null,raw);
+});

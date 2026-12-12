@@ -29,6 +29,26 @@ test('listening to the branch snap never identifies its source, even with repeat
   }
 });
 
+test('holding a breath supports listening, then an explicit look can answer a question about the sound',()=>{
+  for(const [hearing,look] of [
+    ['I hold my breath and listen for another crack behind me.', 'What made that noise? I turn around to get a good look.'],
+    ['Holding my breath, I listen for another snap.', 'Who snapped the branch? I look back over my shoulder.'],
+    ['I hold my breath while listening for footsteps.', 'What made the sound behind me? I pivot to take a closer look.']
+  ]){
+    const initial=newGame(),heard=play(initial,hearing);
+    assert.deepEqual(steps(heard),[['listen','crossroads.noise']],hearing);
+    assert.match(heard.outcome,/hold your breath.*listen/i);
+    assert.doesNotMatch(heard.outcome,/deer|antler/i);
+    assert.deepEqual(heard.state.flags,initial.flags);
+    const sight=play(heard.state,look);
+    assert.deepEqual(steps(sight),[['observe','crossroads.noise']],look);
+    assert.match(sight.outcome,/deer.*branch/i);
+    assert.equal(sight.state.scene,'crossroads');
+    assert.equal(sight.state.flags.noiseInvestigated,true);
+    assert.match(play(sight.state,look).outcome,/deer.*gone/i);
+  }
+});
+
 test('lowering the body and using cover are distinct preparations for listening',()=>{
   for(const [input,cover] of [
     ['I hunker down and listen for footsteps. I keep my eyes shut.',false],
@@ -73,6 +93,10 @@ test('uncertain acts, missing targets, conflicting senses and extra clauses neve
   const state=newGame(),before=structuredClone(state);
   const {entities}=getSceneAffordances(state);
   for(const input of ['I might crouch and listen.', 'I say "I listen for the noise."',
+    'I hold my breath and listen for footsteps, then leave.', 'I hold my breath and listen for a dragon.',
+    'What made that noise?', 'What made that noise? I might look behind me.',
+    'What made that noise? I turn around to get a good look and follow it.',
+    'What made that noise? I turn to look at the bell.', 'Who rang the bell? I look behind me.',
     'I hunker down and listen for Mara.', 'I hide behind a wagon and listen for footsteps.',
     'I crouch and listen for footsteps, then go left.', 'I stand still and listen for the noise?',
     'I crane my neck to see what made that crack without looking.',

@@ -14,7 +14,7 @@ function implement(words){
 }
 
 function site(words,entities){
-  const name=words.replace(article,'');
+  const name=words.replace(article,'').replace(/ here$/,'');
   const candidates=entities.filter(e=>e.visible&&e.kind==='object'&&Object.hasOwn(BIBLE.soundings,e.id));
   // A locality restriction is part of the target. Never fall back to some
   // other body of water merely because the specified one isn't present.
@@ -22,7 +22,7 @@ function site(words,entities){
   const local=candidates.filter(e=>{
     if(reeds.test(name))return e.id==='valley.reeds';
     if(e.id==='valley.reeds')return false;
-    if(/^(?:depths?|bottom|water|pool|current|water here|flow|flow of (?:the )?water)$/.test(name))return true;
+    if(/^(?:depths?|bottom|water|pool|current|flow|flow of (?:the )?water)$/.test(name))return true;
     if(e.id==='vault.pool')return name==='black pool';
     if(e.id==='valley.water')return /^(?:stream|shallow water|valley water|water in the valley|water beside the chapel)$/.test(name);
     if(e.id==='chapel.water')return /^(?:floodwater|flooded steps|chapel water|water (?:near|beside|by|in|under|at) the (?:pews|altar|chapel|steps))$/.test(name);
@@ -47,7 +47,7 @@ function inquiry(request){
   // Exact complements express what the traveler hopes to learn. A separate
   // action, conditional, extra tool or conflicting location never fits.
   const descent=/^(?:how deep (?:it|the water|the pool) (?:is|goes)|(?:the )?depth|(?:the )?bottom|(?:whether|if) (?:it|the tip) (?:touches|reaches|hits) (?:the )?bottom)$/;
-  const drift=/^(?:(?:the )?(?:flow|pull|current|direction of the current)|(?:which way|where) (?:it|the water|the current) (?:runs|flows|goes|pulls))$/;
+  const drift=/^(?:(?:a |any |the )?(?:flow|pull|current|movement)|(?:the )?direction of the (?:water|current|flow)|(?:which way|where) (?:it|the water|the current) (?:runs|flows|goes|pulls|is flowing|is moving))$/;
   if(descent.test(request))return 'depth';
   if(drift.test(request))return 'flow';
   return null;

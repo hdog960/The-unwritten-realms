@@ -22,12 +22,16 @@ function name(text){
 const interiors=new Set(['valley','chapel','sluice','fortress','vault']);
 const extra={
   crossroads:['road fork','fork in the road'],camp:["hunter's camp","mara's camp"],
-  forest:['thorn wood'],tower:['starwatch'],
+  forest:['thorn wood'],tower:['starwatch'],valley:['misty valley','mist shrouded valley','foggy valley'],
   fortress:['ruined fortress'],chapel:['half sunken chapel','flooded chapel']
 };
 function destinationPhrase(text,scene){
-  const direct=/^(enter(?: into)?|approach|visit|return to|double back to|turn back to) (.+)$/.exec(text);
-  if(direct)return {place:name(direct[2])};
+  // Short destination calls still need an explicit place. No direction
+  // alone, cue or free remainder after that place implies a destination.
+  const call=/^(?:on|onwards?|off|back) (?:to|into|towards?) (.+)$/.exec(text);
+  if(call)return {place:name(call[1])};
+  const direct=/^(?:enter(?: into)?|approach|visit|return to|double back to|turn back to) (.+)$/.exec(text);
+  if(direct)return {place:name(direct[1])};
   // A bare climb could just be movement on a pine or a slope. Admit a
   // destination-free return only from a chamber with one stair exit.
   if(/^climb (?:back )?up$/.test(text)&&scene==='vault')return {slope:'up'};
@@ -46,7 +50,7 @@ function destinationPhrase(text,scene){
 export function localRoute(state,raw,entities){
   if(typeof raw!=='string'||!Array.isArray(entities))return null;
   const text=raw.toLowerCase().trim().replace(/[’‘]/g,"'").replace(/\s+/g,' ').replace(/[.!]$/,'')
-    .replace(/^please /,'').replace(/^(?:i|we)(?:'ll| will| want to| try to| choose to| decide to| would like to)? /,'');
+    .replace(/^please /,'').replace(/^(?:let's|let us|(?:i|we)(?:'ll| will| want to| try to| choose to| decide to| would like to)?) /,'');
   const parsed=destinationPhrase(text,state.scene);
   if(!parsed||['smoke','mist','tracks','bell','bells','there'].includes(parsed.place))return null;
   const exits=knownExits(state);

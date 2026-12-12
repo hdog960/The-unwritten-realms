@@ -53,6 +53,17 @@ const scent=/^(?:(?:sniff|smell|scent)(?: at)?(?: (?:the )?(?:air|air around me|
 const airQuestion=/^(?:what (?:can|do) i smell(?: here| nearby| in the air)?|what does (?:it|the air) smell like(?: here)?|(?:do|can) i smell anything(?: here)?)\??$/;
 const age=new RegExp('^(?:(?:how (?:old|fresh|recent) are (?:the |these |those )?(?:they|'+nouns+')|(?:are|do) (?:the |these |those )?(?:they|'+nouns+') (?:look |seem )?(?:fresh|recent)|can i tell how (?:fresh|old) (?:the |those |these )?(?:they|'+nouns+') are))\\??$');
 
+// Only earned, local evidence is eligible for the PC's read-only answer
+// picker. Key by the authored outcome, never by wording in display history.
+export function observedFacts(state,entities){
+  const witnessed=new Set(state.memory.events.filter(event=>event.interpretationSource==='sensory observation'&&event.scene===state.scene).map(event=>event.outcome));
+  return Object.entries(scenes).flatMap(([key,entry])=>{
+    if(!witnessed.has(entry.canonical)||!entities.some(e=>e.visible&&e.id===entry.target))return [];
+    if(key==='supper'&&state.flags.stewUsed||key==='embers'&&!state.flags.stewUsed||key==='hoof'&&!state.flags.noiseInvestigated)return [];
+    return [{id:'witness.'+key,label:'What you observed here',text:entry.canonical}];
+  });
+}
+
 function identify(s,head){
   const {scene,flags}=s;
   const sniff=scent.test(head)||airQuestion.test(head);
@@ -92,7 +103,7 @@ export function resolveSensoryEvidence(s,raw,entities){
   }
   if(!key||!visible(scenes[key].target))return null;
   const {target,canonical:outcome}=scenes[key];
-  const question=airQuestion.test(head)||head.endsWith('?');
+  const question=airQuestion.test(head)||head.endsWith('?')||/^what does /.test(head);
   if(!question)s.flags.focusId=target;
   return {target,outcome,question,repeat:known(key)};
 }
