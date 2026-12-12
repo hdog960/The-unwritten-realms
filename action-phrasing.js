@@ -33,6 +33,14 @@ export function phrasing(s,raw,entities){
   const travel=attention(s,raw.toLowerCase().replace(/’/g,"'").replace(/[.!]+$/,''),entities)||localRoute(s,raw,entities);
   if(travel&&travel.command.toLowerCase()!==raw.toLowerCase().replace(/[.!]$/,''))return form(travel.command,'move '+travel.target);
 
+  // Admit specific material acts when the exact tool, item or goal is
+  // unambiguous. They still go through the same ownership and ending checks.
+  if(s.scene==='forest'&&visible('forest.branch')&&/^(?:take|pick up|gather|collect) (?:the |that )?(?:(?:straight|ash|fallen|sturdy) ){1,3}(?:branch|stick)$/.test(text))
+    return form('Take the branch','take forest.branch');
+  if(s.scene==='chapel'&&visible('chapel.charm')&&/^(?:take|pick up|lift|remove) (?:the |that )?(?:silver )?(?:moon )?charm (?:from|out of) (?:the )?(?:open )?(?:silver )?(?:reliquary|case)$/.test(text))
+    return form('Take the silver moon charm','take chapel.charm');
+  if(s.scene==='vault'&&visible('vault.beacon')&&/^restore (?:the )?(?:moon )?beacon$/.test(text))
+    return form('Restore the beacon','restore vault.beacon');
   // Look closely, look briefly, or examine then acquire. A local named
   // object is required even for the second act's pronoun.
   const survey=/^give (?:the |that )?(.+?) a (?:quick |good )?(?:once[- ]over|close look)(?:,? (?:and|then|and then) (?:pick it up|take it|grab it))?$/.exec(text);

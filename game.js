@@ -1648,6 +1648,12 @@ export function applyAction(previous,input,options={}){
         if(result)return result;
       }
     }
+    // A request for an already-issued map is a dialogue turn. Preserve
+    // ownership and never interpret it as reading someone else's charts.
+    if(s.scene==='camp'&&s.flags.hunterMap&&/^ask (?:mara|the hunter|her) for (?:a |the |my )?(?:charcoal )?map$/.test(directCommand(raw))){
+      const reply=applyLegacyAction(s,raw);
+      return {...reply,intent:{...reply.intent,kind:'region'}};
+    }
     const reply=answerConversation(s,raw);
     if(reply){
       const {outcome,actor,topic}=reply;
