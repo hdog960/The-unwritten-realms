@@ -1,0 +1,12 @@
+{
+  "recordedUTC": "2026-12-10T21:13:36.580244+00:00",
+  "reason": "Execution turn interrupted externally; write_stdin on session 59878 returned Unknown process id on recovery.",
+  "completedCasesRetained": [
+    "R01-original-arrival"
+  ],
+  "interruptedCaseWithoutRecoveredResponse": "R02-retest-arrival",
+  "evidence": "Original runtime log records the first chat HTTP200, then task 95 begins processing the 899-token next prompt; no second completion or response is present.",
+  "originalReportSHA256": "677627c55d0bd13b4389b4a23887f938f76a7fac5a46d26a881e5d91513900f6",
+  "originalRuntimeLogSHA256": "10a5cc8cea5de89b3ae0adbd6a39944c1d257f3796d8bb70a6515320c8c8ebe3",
+  "resumeRule": "Do not rerun R01. Keep identical frozen plan, reviewer source, host source, runtime, model digest and settings. Resume only R02\u2013R06 into a new output file; no quality-driven rerolls."
+}

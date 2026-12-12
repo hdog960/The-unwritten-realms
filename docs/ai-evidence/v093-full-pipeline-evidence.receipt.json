@@ -1,0 +1,13 @@
+{
+  "createdUTC": "2026-12-11T19:54:44.245708+00:00",
+  "archive": "v093-full-pipeline-evidence.zip",
+  "bytes": 4987921,
+  "sha256": "b14fb69d8072d1ad03b32c24bb937afc2ef1dd0fde985b4798dedb6764c8fa33",
+  "members": 350,
+  "allMembersReadBackVerified": true,
+  "manifestSHA256": "124df2d9a38daafb0ec064bbe4345316b474423630bdd16c7aff37632c9f76bf",
+  "frozenRuntimeCommit": "e82a141138e1e1ed6e27553ccc07ac4612dc5b01",
+  "originalAssessment": "27/28; K02:2 partial answer remains preserved",
+  "finalAssessment": "28/28 known regressions complete; zero fresh turns",
+  "scope": "Bounded private MSI playtest; no production, full DM or physical Safari qualification"
+}

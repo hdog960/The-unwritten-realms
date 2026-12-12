@@ -1,0 +1,114 @@
+{
+  "recordedUTC": "2026-12-10T23:59:54.287236+00:00",
+  "runStatus": "interrupted-after-hard-infrastructure-failure",
+  "originalReportUnmodified": true,
+  "harnessExitCode": 130,
+  "reason": "Root-directed stop after repeated Ollama runner /tokenize HTTP500 errors and Playwright submit-click timeout; no manual restart, retry, reroll or substitute plan.",
+  "sourceCommitAfter": "0da6b086e0a0d33d31bd8a4a8bffeeb3c19c9efa",
+  "workingTreeAfter": "",
+  "sourceSnapshotAfter": {
+    "action-contracts.js": "877a1dee4eafff5afb65b8568cc0ad6876d35ff3a77eec048179655deae5bf16",
+    "action-plan.js": "fca852253228b6a3f623688141f4014d452531d2e56f967d2777339734387c87",
+    "action-runtime.js": "800ccab7e3105aac810d3dca05ee0532243e8c238956e96d5928ec47bdaa055e",
+    "ai-attempt.js": "195263fca06d3c95aa50e8acfd7e21ad33e3abac2083625e53bd7a0e2043a81c",
+    "ai-benchmark.js": "f3ebf727b044f2c237a0a0def2027846c84a55b2c350f35484e7fa1166f53749",
+    "ai-lab.css": "714fb822dce6d1d932864491c50973d0976cdf5efe0ca0f5d286ff1cbed151de",
+    "ai-lab.html": "92e3539b6398213c3dc3c9623fe36b0117b3be8476ee15c6c595e329395bca6b",
+    "ai-lab.js": "508b1a147c2fb2fbcd9c2c422d95401f04db7f045ae4573d43bdd3c4d967398f",
+    "ai-safety.js": "56f10720ddb763d99dd55021bdbc165178a5e642ff6cd5ed37fc605d841f7430",
+    "ai-worker.js": "1340410a6d54fc5fbd5d10c6f05471af4e9c8cfbd5800af9820e5524a4c1a823",
+    "app.js": "41235ee290ca808ff8c0718466e1f3daceddcf6841f059f9bbd5091455d20bed",
+    "dm-context.js": "598b157f4ac6eb406bfea6becffcd3f6888ca3c9345ffc099807ef16920196a3",
+    "dm-grounding.js": "c017caf562b08d6087ac23ece1ea6adb1357afde9a80cdb9c10725b14beeeef8",
+    "dm-review.js": "402eedc02be6f03bd087db0700569ecd011ebfdde6fb5243464e592bad80685a",
+    "docs/ai-evidence/holistic-action-evaluation.json": "02a459515bf3f39a6d9a3d7f2f079b66f8bc3edf5551590efdcd4c4e586dc0be",
+    "docs/ai-evidence/run-holistic-browser.mjs": "2dac374671a0c06b2c25a52dedf6b9808a03733d00d339754887e13dbdbc3418",
+    "game.js": "e6bceb021eeac6a1c5b9fa39d5556ab9bf028573a7dcbc31a398e01e66fbd8d5",
+    "index.html": "5689ef6d7e9a7c75b40df4a028226c1aab12e8ad4182af58bbabf0f589718a5a",
+    "mobile-llm.js": "9c44a9b04e9bb8cdc2883f95e79a354ea2ce9f137c60757654cd89d54db2538e",
+    "narration.js": "8a4421f4041c0a8fbd7e82dc00ff7ea96479210265e76eff3484142ed8d6fa9e",
+    "package.json": "07f4df941135c4536fc4404ca5909ae773a8b1e2c1b65eb93d4c9c0d202579d3",
+    "pc-client.js": "1f1ae3ca2eecba130fc817688bc11b8bc5057a798e5c649b25201f23d55a83e2",
+    "pc-host/server.mjs": "7dc6865bd03c8c64d2f9e660451b9e4374e32023b02de4e9a5b6f99a70cb1aeb",
+    "request-scope.js": "ed22648f156c8796144c1213f6e52dcba1475d0f297c5e6df4f42fabbf300148",
+    "save-store.js": "27c595f903835af9d0f4100e7ce2396ce1e687d5506add96eab0dfdb67d10847",
+    "scripts/build-site.mjs": "7ee70edb1e63b2322bbfc45b4c95243df6437228232191a4d94414a228b93f79",
+    "sw.js": "52e0e5a122637800a1147498f7bf22fe9d4476da7cbe54fcbeeffa4aa25d64e7",
+    "world-affordances.js": "9540781b99e85ea063432b211db6657d24c80c2545d191cd32d358bf3c1d22fa",
+    "world-memory.js": "e14085ff43f87e0176c37f950dda0c0f62791b32d27bdead75daafc157995135"
+  },
+  "sourceUnchanged": true,
+  "changedSourceFiles": [],
+  "artifacts": {
+    "holistic-browser-v082-20261210.json": {
+      "path": "/workspace/scratch/3b19de806018/ai_work/holistic-browser-v082-20261210.json",
+      "bytes": 515618,
+      "sha256": "bcfd86b06a0c0a4634ceec8abee5d2ed451a577d52c8941dd41ff3f268f24bf3"
+    },
+    "holistic-browser-v082-20261210.log": {
+      "path": "/workspace/scratch/3b19de806018/ai_work/holistic-browser-v082-20261210.log",
+      "bytes": 503,
+      "sha256": "94860bdfe36fb22a5131bd5ac898cc164257fbfad445472e1a3b60218ddf2f3a"
+    },
+    "ollama-experiment-1796946574014994238.log": {
+      "path": "/workspace/scratch/3b19de806018/ai_work/ollama-experiment-1796946574014994238.log",
+      "bytes": 61942,
+      "sha256": "c431cd24a46110dac21a73a235474cc070679ebd726e951205b404cf5edacd11"
+    }
+  },
+  "snapshotDirectory": "/workspace/scratch/3b19de806018/ai_work/holistic-browser-v082-20261210.source",
+  "nativeCalls": 10,
+  "bridgeResponses": 9,
+  "stagesSubmittedOnce": [
+    "H01:1",
+    "H02:1",
+    "H03:1",
+    "H04:1",
+    "H05:1",
+    "H05:2"
+  ],
+  "completedStages": [
+    "H01:1",
+    "H02:1",
+    "H03:1",
+    "H04:1",
+    "H05:1"
+  ],
+  "erroredStages": [
+    {
+      "key": "H05:2",
+      "error": "locator.click: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for locator('#submit')\u001b[22m\n\u001b[2m    - locator resolved to <button id=\"submit\" type=\"submit\" class=\"primary\">Take action \u2192</button>\u001b[22m\n\u001b[2m  - attempting click action\u001b[22m\n\u001b[2m    - waiting for element to be visible, enabled and stable\u001b[22m\n\u001b[2m    - element is visible, enabled and stable\u001b[22m\n\u001b[2m    - scrolling into view if needed\u001b[22m\n\u001b[2m    - done scrolling\u001b[22m\n\u001b[2m    - performing click action\u001b[22m\n\n    at /workspace/scratch/3b19de806018/ai_work/repo/docs/ai-evidence/run-holistic-browser.mjs:324:41"
+    }
+  ],
+  "nativeFailures": [
+    {
+      "sequence": 9,
+      "turnKey": "H05:1",
+      "kind": "narration-review",
+      "status": 500,
+      "rawResponse": "{\"error\":\"Post \\\"http://127.0.0.1:39229/tokenize\\\": readfrom tcp 127.0.0.1:48988-\\u003e127.0.0.1:39229: write tcp 127.0.0.1:48988-\\u003e127.0.0.1:39229: write: broken pipe\"}",
+      "latencyMs": 44859,
+      "error": null
+    },
+    {
+      "sequence": 10,
+      "turnKey": "H05:2",
+      "kind": "action-plan",
+      "status": 500,
+      "rawResponse": "{\"error\":\"Post \\\"http://127.0.0.1:39229/tokenize\\\": write tcp 127.0.0.1:45964-\\u003e127.0.0.1:39229: use of closed network connection\"}",
+      "latencyMs": 17219,
+      "error": null
+    }
+  ],
+  "publishedAIProse": 0,
+  "canonicalFallbackStages": [
+    "H01:1",
+    "H04:1",
+    "H05:1"
+  ],
+  "modelQualified": false,
+  "reviewerQualified": false,
+  "inferenceStopped": true,
+  "sessionTermination": "exec session77426 Ctrl-C, returned exit130; no running command sessions afterwards; host memory usage fell from8768MB to726MB",
+  "notClaimed": "The exit cause of the local runner is not proven. Memory pressure is suspected but no OOM-kill log was captured. No throughput or VRAM conclusions about the user Windows GPU."
+}

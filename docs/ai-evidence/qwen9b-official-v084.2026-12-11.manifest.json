@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "createdUTC": "2026-12-11T01:37:09.265801+00:00",
+  "root": "/workspace/scratch/3b19de806018/ai_work/next-dm-eval",
+  "rawReportSHA256": "1a83c5ac4ddc6e3fb8d30f225ac34acfedf0d008e9d95d016a81b35d0caaac30",
+  "sourceCommit": "09d3f6142fb44649f876719f3645bcb72083e0be",
+  "files": {
+    "qwen9b-official-v084.2026-12-11.json": {
+      "sha256": "1a83c5ac4ddc6e3fb8d30f225ac34acfedf0d008e9d95d016a81b35d0caaac30",
+      "bytes": 1146284
+    },
+    "qwen9b-official-v084.2026-12-11.log": {
+      "sha256": "1b6458f48409a492e6cc6df898ac11741644d5af5f3d7a268729cebac8b7aaf3",
+      "bytes": 1625
+    },
+    "qwen9b-official-v084.2026-12-11.runtime.log": {
+      "sha256": "3a0c03281966a25173181875d6781cb468d923cf4e0fdb9f04300984f51f6fa5",
+      "bytes": 136180
+    },
+    "qwen9b-official-v084.2026-12-11.source.zip": {
+      "sha256": "4ffd9c05436d87b9bbda43e1bd6d06f7f7930624a28e89c5530e7346e3b1f171",
+      "bytes": 181475
+    },
+    "qwen9b-official-v084.2026-12-11.review.json": {
+      "sha256": "800475dc31173ebe70bd15436f603f52bba9400c6add4b23bfc7e18cfce7227f",
+      "bytes": 21473
+    },
+    "qwen9b-official-v084.2026-12-11.receipt.json": {
+      "sha256": "e575699bd2ea3602fb95788a0f6aee897fc8c32a1671655cac6842b911f26374",
+      "bytes": 14038
+    },
+    "qwen9b-official-v084.2026-12-11.analysis.md": {
+      "sha256": "a2d8b8b5879ca46380207b12d81af1d5f4230f59ddbcb683b71336da30cb82ce",
+      "bytes": 12055
+    },
+    "qwen9b-official-v084.2026-12-11.counterfactuals.json": {
+      "sha256": "be84a1baa06063d2b1924c030a37c78a6d197336fe8e41539f485dcfaa53fcf5",
+      "bytes": 299649
+    },
+    "qwen9b-official-v084.2026-12-11.counterfactuals.mjs": {
+      "sha256": "2771853a7067f81e1a0d66fe61b1d0ded530ffe6dd201fd7cf08cff422860e01",
+      "bytes": 10961
+    }
+  },
+  "originalRuntime": {
+    "path": "/workspace/scratch/3b19de806018/ai_work/ollama-experiment-1796951984498799122.log",
+    "sha256": "682bf09617e33f2c49a0397aa37faafcb6c68ff9c99127f9ddf0d1bef9480525",
+    "bytes": 137671
+  },
+  "modelQualified": false,
+  "noSingleEndToEndPassRate": true,
+  "policy": "Immutable actual outputs; separate labeled deterministic diagnostics; only known startup environment line removed from archived runtime; no repository writes."
+}

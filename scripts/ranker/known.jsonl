@@ -1,0 +1,659 @@
+{"round":1,"scene":"crossroads","text":"I can spare a minute. I'll just stay put and keep an eye on where that crack came from till something moves.","ids":["wait_watch"]}
+{"round":1,"scene":"camp","text":"Thanks for that. Any chance you could spare me a length of rope too?","ids":["request_rope"]}
+{"round":1,"scene":"tower","text":"Right, with that figured out, let's fire up the beacon and see who answers.","ids":["light_lantern"]}
+{"round":1,"scene":"valley","text":"I part the reeds and check right down at the roots for anything tucked away. Leave whatever I find where it is.","ids":["part_reeds","survey"]}
+{"round":1,"scene":"valley","text":"Actually I'll carry the whole dish away as it is, with the rest still rattling around in there.","ids":["take_bowl"]}
+{"round":1,"scene":"valley","text":"Now it's in my hands, can I make out any design on it?","ids":["study_bowl"]}
+{"round":1,"scene":"chapel","text":"That little silver moon in the open case is coming with me. The case can stay.","ids":["take_charm"]}
+{"round":1,"scene":"fortress","text":"I lean in close to the throne. What does the writing there actually say?","ids":["read_throne"]}
+{"round":2,"scene":"camp","text":"Give that pot a sniff and see if I can name an ingredient. Let's leave the cook in peace.","ids":["smell_camp"]}
+{"round":2,"scene":"camp","text":"Mara, any chance you've got a length of rope to spare for the road?","ids":["request_rope"]}
+{"round":2,"scene":"camp","text":"Hold it up for her to have a look at. I'm keeping hold of my end.","ids":["show_rope"]}
+{"round":2,"scene":"camp","text":"Hang on, what exactly did I give her my word I'd do?","ids":["recall_signal"]}
+{"round":2,"scene":"tower","text":"Let's see if anyone at the keep is awake. Fire up the beacon.","ids":["light_lantern"]}
+{"round":2,"scene":"valley","text":"Just a quick peek at those reeds, no poking around in there.","ids":["glance_reeds"]}
+{"round":2,"scene":"valley","text":"Part the stalks a few at a time and check right down between them for anything hidden.","ids":["part_reeds"]}
+{"round":2,"scene":"valley","text":"Now pack up the whole bowl, with the rest still in it.","ids":["take_bowl"]}
+{"round":2,"scene":"valley","text":"Have a really close look round the outside of it for any little markings.","ids":["study_bowl"]}
+{"round":2,"scene":"valley","text":"Which way is the current running? I'm happy to watch it from here.","ids":["view_current"]}
+{"round":2,"scene":"chapel","text":"Try the same trick here, right where the water disappears under the altar.","ids":["sound_water"]}
+{"round":2,"scene":"chapel","text":"That little silver thing in the reliquary would look good in my pack. In it goes.","ids":["take_charm"]}
+{"round":2,"scene":"fortress","text":"Can I make out what's written on that royal seat? Lean in for a proper read.","ids":["read_throne"]}
+{"round":3,"scene":"crossroads","text":"What can I tell about that crack just by ear? Keeping my eyes straight ahead.","ids":["hear_snap"]}
+{"round":3,"scene":"crossroads","text":"From down here I sneak a look over my shoulder without getting up.","ids":["look_back"]}
+{"round":3,"scene":"crossroads","text":"I'll stay put and keep an eye on the spot where I heard that snap till something moves.","ids":["wait_watch"]}
+{"round":3,"scene":"crossroads","text":"What sort of tracks did it leave?","ids":["find_tracks"]}
+{"round":3,"scene":"forest","text":"Can I tell which way whoever made those boot marks was headed? I'm staying right here.","ids":["survey"]}
+{"round":3,"scene":"camp","text":"What's she got cooking over there? I haven't said a word to her yet.","ids":["view_pot"]}
+{"round":3,"scene":"camp","text":"I'll go over, introduce myself to the woman stirring the pot and hear her out.","ids":["meet_mara"]}
+{"round":3,"scene":"camp","text":"Let her have a good look at it in my hands. I'm keeping it.","ids":["show_rope"]}
+{"round":3,"scene":"camp","text":"Hang on, what did I give her my word I'd do?","ids":["recall_signal"]}
+{"round":3,"scene":"tower","text":"I'll study the markings on that brass plate. Leave the light off for now.","ids":["read_chart"]}
+{"round":3,"scene":"valley","text":"Just a quick glance at those reeds. No poking around.","ids":["glance_reeds"]}
+{"round":3,"scene":"valley","text":"Part those stalks and really check what's tucked away in there. Hands off anything I find.","ids":["study_reeds"]}
+{"round":3,"scene":"valley","text":"Pocket two of the three, leave the other one in the dish.","ids":["pocket_2"]}
+{"round":3,"scene":"valley","text":"Scoop up the dish with the rest still in it. I'm not pocketing any more.","ids":["take_bowl"]}
+{"round":3,"scene":"valley","text":"Now that I've got it in hand, can I make out what's etched into it?","ids":["study_bowl"]}
+{"round":3,"scene":"valley","text":"I'll skim the top of the water with my fingertips, no reaching for the bottom.","ids":["touch_water"]}
+{"round":3,"scene":"bridge","text":"Would three of my crowns get me to the other side? Just checking the price, Gorren.","ids":["greet_gorren"]}
+{"round":3,"scene":"fortress","text":"What's that writing on the throne say?","ids":["read_throne"]}
+{"round":4,"scene":"crossroads","text":"I wheel round for a good look at whatever just made that racket.","ids":["look_back"]}
+{"round":4,"scene":"crossroads","text":"I keep facing forward. Can I tell what broke that twig by ear alone?","ids":["hear_snap"]}
+{"round":4,"scene":"forest","text":"Where do those boot marks head off to? I'm staying put for now.","ids":["way_tower"]}
+{"round":4,"scene":"forest","text":"That fallen limb looks handy. I'll bring it along and head for wherever that smoke's coming from.","ids":["take_branch","go_camp"]}
+{"round":4,"scene":"camp","text":"Is that onions I smell in the pot?","ids":["smell_camp"]}
+{"round":4,"scene":"camp","text":"I'll introduce myself to the woman cooking and see if she can help me get my bearings.","ids":["meet_mara"]}
+{"round":4,"scene":"camp","text":"Any chance you could spare me a length of rope, Mara?","ids":["request_rope"]}
+{"round":4,"scene":"camp","text":"I hold it up for her to get a good look. It stays in my hands.","ids":["show_rope"]}
+{"round":4,"scene":"camp","text":"If I left things as they stand, what would I still owe the cook?","ids":["recall_signal"]}
+{"round":4,"scene":"tower","text":"I'll study the markings on that brass plate till I understand how to line things up. Leave the light alone.","ids":["read_chart"]}
+{"round":4,"scene":"tower","text":"All right, let's get that beacon burning and see if anyone answers.","ids":["light_lantern"]}
+{"round":4,"scene":"valley","text":"Just a quick peek between the reeds as I stand here. No poking around.","ids":["glance_reeds"]}
+{"round":4,"scene":"valley","text":"Two of those go in my purse. Leave the last one where it is.","ids":["pocket_2"]}
+{"round":4,"scene":"valley","text":"Now I'll take the whole dish, with the rest still rattling around inside.","ids":["take_bowl"]}
+{"round":4,"scene":"valley","text":"I turn it in my hands to make out any little designs scratched into it.","ids":["study_bowl"]}
+{"round":4,"scene":"bridge","text":"I lean in for a closer look at what's supposed to stop that hoist running away. Hands off the controls.","ids":["view_brake"]}
+{"round":4,"scene":"fortress","text":"What's that writing on the throne say? I'll get close enough to read every word.","ids":["read_throne"]}
+{"round":5,"scene":"crossroads","text":"Hang on, don't turn around. Going by the sound alone, can I tell what made that snap?","ids":["hear_snap"]}
+{"round":5,"scene":"bridge","text":"I give the lifting gear a good once-over. I don't want to try running it.","ids":["view_brake"]}
+{"round":5,"scene":"forest","text":"I squat by the boot marks to work out how fresh they are and which way they lead.","ids":["crouch","way_tower","age_tracks"]}
+{"round":5,"scene":"forest","text":"Whoever left those, I'm going the same way. Leave that fallen limb where it is.","ids":["go_tower"]}
+{"round":5,"scene":"camp","text":"Before I introduce myself, I take a big whiff of whatever's bubbling over the fire.","ids":["smell_camp"]}
+{"round":5,"scene":"camp","text":"Any chance you could spare a length of rope, Mara? One's plenty.","ids":["request_rope"]}
+{"round":5,"scene":"tower","text":"I study the markings on that sheet of brass until I can make sense of them. Keep the beacon dark for now.","ids":["read_chart","view_lantern"]}
+{"round":5,"scene":"tower","text":"Time to put what I just read to use. I'll fire up the beacon and watch for a reply.","ids":["light_lantern","wait_watch"]}
+{"round":5,"scene":"valley","text":"Just a quick peek at the rushes from here. I'm not going rooting around in them.","ids":["glance_reeds"]}
+{"round":5,"scene":"valley","text":"I part the stalks and look carefully in the gaps down by the roots. Anything I find stays put.","ids":["part_reeds"]}
+{"round":5,"scene":"valley","text":"Now I've got it, I look all over it for any sort of engraving, careful not to spill a thing.","ids":["study_bowl"]}
+{"round":5,"scene":"valley","text":"I skim the top of the water with my fingertips. The stick can stay dry.","ids":["touch_water"]}
+{"round":5,"scene":"chapel","text":"I'll try the same depth check here using that same bit of wood. Do the two waters join up?","ids":["sound_water"]}
+{"round":5,"scene":"chapel","text":"That little silver moon in the open box catches my eye. I tuck it into my cloak.","ids":["view_charm","take_charm","inspect_cloak"]}
+{"round":5,"scene":"fortress","text":"I lean in close to make out the writing on the throne. What's it say?","ids":["read_throne"]}
+{"round":6,"scene":"crossroads","text":"I whip round for a proper look at whatever made that crack.","ids":["look_back"]}
+{"round":6,"scene":"crossroads","text":"Eyes front. Can I place that sound by ear alone?","ids":["hear_snap"]}
+{"round":6,"scene":"crossroads","text":"I duck down behind the boughs and peek back through them to see what spooked me.","ids":["hide","look_back"]}
+{"round":6,"scene":"crossroads","text":"Back on my feet, ready to fend off trouble if it comes.","ids":["stand","ready"]}
+{"round":6,"scene":"forest","text":"I'll bring that fallen limb along. While I'm here I'd like a closer look at those boot marks.","ids":["take_branch","age_tracks"]}
+{"round":6,"scene":"forest","text":"Let's see where they lead. I'll follow them all the way up.","ids":["go_tower"]}
+{"round":6,"scene":"forest","text":"Somebody's got a fire going. I head downhill toward the smell.","ids":["go_camp"]}
+{"round":6,"scene":"camp","text":"I wander over to the woman stirring the pot and introduce myself.","ids":["meet_mara"]}
+{"round":6,"scene":"camp","text":"I hold up the stick I found so she can get a good look at it. I'm hanging on to it, though.","ids":["show_branch"]}
+{"round":6,"scene":"camp","text":"What was it I gave her my word I'd do again?","ids":["recall_signal"]}
+{"round":6,"scene":"tower","text":"Before I touch the lantern I want to make sense of the markings on that brass plate.","ids":["read_chart"]}
+{"round":6,"scene":"tower","text":"Time to let the keep know I'm here. Get that beacon burning and watch for a reply.","ids":["light_lantern"]}
+{"round":6,"scene":"valley","text":"I give the reeds a quick once-over from here. That's as much time as I'm spending on them.","ids":["glance_reeds"]}
+{"round":6,"scene":"valley","text":"I part the reeds and comb through the patch right down to the roots.","ids":["part_reeds"]}
+{"round":6,"scene":"valley","text":"I'll pocket a pair of those coins and leave the odd one where it is.","ids":["pocket_2"]}
+{"round":6,"scene":"valley","text":"The other two can stay in the dish. I'll bring the whole thing along.","ids":["take_bowl"]}
+{"round":6,"scene":"valley","text":"I tilt it just enough to check for engraving without spilling any of the money.","ids":["study_bowl"]}
+{"round":6,"scene":"valley","text":"I skim the surface with my fingertips to feel which way the water's running.","ids":["touch_water"]}
+{"round":6,"scene":"chapel","text":"I'll try the same trick here, feeling for the bottom with the end of my stick.","ids":["sound_water"]}
+{"round":6,"scene":"bridge","text":"Would three crowns get me past the big fellow? Just checking the price.","ids":["ask_toll"]}
+{"round":6,"scene":"fortress","text":"I lean in close to make out what's written on the throne.","ids":["read_throne"]}
+{"round":7,"scene":"valley","text":"Spread those stalks apart a handful at a time and check every last gap down by the roots. Whatever turns up, leave it in place.","ids":["part_reeds"]}
+{"round":7,"scene":"fortress","text":"I lean right up close to the big chair. Can I get the actual words of the message on it?","ids":["read_throne"]}
+{"round":7,"scene":"forest","text":"I'll want a walking stick for the climb. Pick up that stout bit of fallen wood and work out which way the boot marks lead before we go anywhere.","ids":["take_branch","age_tracks"]}
+{"round":7,"scene":"camp","text":"What if this one frays halfway up? Try to talk the hunter into parting with a spare coil as well.","ids":["greet_mara","ask_rope"]}
+{"round":7,"scene":"valley","text":"Just trail my fingertips across the top of the stream to see what it feels like. The walking stick stays dry.","ids":["touch_water"]}
+{"round":7,"scene":"crossroads","text":"Duck out of sight under the low boughs. I'll wait there, watching over my shoulder for whatever made that racket.","ids":["hide","wait_watch"]}
+{"round":7,"scene":"bridge","text":"Say I forked over what he's asking. How much of my twelve would I have left? That's a hypothetical, big guy.","ids":["ask_toll"]}
+{"round":7,"scene":"valley","text":"I tilt the dish in my hands till the light catches the engraving, careful not to spill what's left. What's the scene supposed to be?","ids":["study_bowl"]}
+{"round":7,"scene":"crossroads","text":"Enough squatting. Back up on two feet and ready for trouble. I'm not picking a path yet.","ids":["stand","ready"]}
+{"round":8,"scene":"camp","text":"Turn the charcoal side toward her so she can see it too. I'll hang on to my end.","ids":["show_map"]}
+{"round":8,"scene":"valley","text":"Get me two of those little beauties for my purse. The dish can stay where it is.","ids":["pocket_2"]}
+{"round":8,"scene":"crossroads","text":"Shh. Keeping my back to the noise, I strain for another crack or maybe breathing.","ids":["hear_snap"]}
+{"round":8,"scene":"valley","text":"See if anybody's scratched a design into this thing I just picked up. Careful of the change.","ids":["study_bowl"]}
+{"round":8,"scene":"crossroads","text":"Whatever made that racket can do the moving. I'll tuck myself behind the boughs and watch till it shows itself.","ids":["hide","wait_watch"]}
+{"round":8,"scene":"fortress","text":"Somebody left me reading material on the big chair? Let's have the words.","ids":["read_throne"]}
+{"round":8,"scene":"chapel","text":"Try the trick from the valley again. I want to feel the floor under this water with the same piece of wood.","ids":["sound_water"]}
+{"round":8,"scene":"camp","text":"One length's a start. Any chance she'd spare a second one?","ids":["rope_limit"]}
+{"round":8,"scene":"crossroads","text":"Did our noisy friend leave any marks on the ground when it took off?","ids":["find_tracks"]}
+{"round":8,"scene":"valley","text":"I trail my fingertips along the surface. Which way's the current tugging?","ids":["touch_water"]}
+{"round":9,"scene":"crossroads","text":"My eyes stay front. From in here can I make out who broke that twig by ear?","ids":["hear_snap"]}
+{"round":9,"scene":"tower","text":"Right, let's put that lesson to work. Get a light up here for the folks at the keep.","ids":["light_lantern"]}
+{"round":9,"scene":"chapel","text":"Try that depth trick again, this time where it gulps by the altar.","ids":["sound_water"]}
+{"round":9,"scene":"camp","text":"Mmm. Lean over the cookpot and take a great big sniff before introducing myself.","ids":["smell_camp"]}
+{"round":9,"scene":"fortress","text":"What's written on the seat of power? I'll squint at it from up close.","ids":["read_throne"]}
+{"round":9,"scene":"tower","text":"I'd like to get the hang of aiming this thing before lighting anything. Decipher the brass for me.","ids":["read_chart"]}
+{"round":9,"scene":"chapel","text":"Slip just the little silver piece out of its case and tuck it away.","ids":["take_charm"]}
+{"round":9,"scene":"bridge","text":"Give the lifting gear a once-over. What sort of shape is the bit that stops it in?","ids":["view_brake"]}
+{"round":9,"scene":"valley","text":"One sideways glance at those reeds is all I'm sparing them.","ids":["glance_reeds"]}
+{"round":9,"scene":"camp","text":"Wait a sec, what did I just give her my word on?","ids":["recall_signal"]}
+{"round":9,"scene":"crossroads","text":"I'll play statue in the greenery, watching the spot that crunch came from till something gives itself away.","ids":["wait_watch"]}
+{"round":9,"scene":"valley","text":"Turn the thing I picked up in my hands. Can I tell what the tiny people on it are doing?","ids":["study_bowl"]}
+{"round":9,"scene":"camp","text":"Excuse me, cook! I'm a bit turned around. Could you sketch out the landmarks for me?","ids":["greet_mara","request_map"]}
+{"round":9,"scene":"valley","text":"Keep the stick dry for now. Dip a couple fingers in and see which way the current tugs.","ids":["touch_water"]}
+{"round":9,"scene":"chapel","text":"Forget the trinket for a minute. I put an ear right down by the altar. Where's that glugging coming from?","ids":["hear_water"]}
+{"round":9,"scene":"forest","text":"Let's find out where those soles went. Uphill after them!","ids":["go_tower"]}
+{"round":10,"scene":"chapel","text":"Same depth check here, please. I use the hefty stick just like I did down in the mist.","ids":["sound_water"]}
+{"round":10,"scene":"bridge","text":"Hang on, big fellow. How much lighter would my purse be if I went over?","ids":["ask_toll"]}
+{"round":10,"scene":"crossroads","text":"Enough skulking. I rise to my full height in plain sight, eyes fixed straight ahead.","ids":["stand"]}
+{"round":10,"scene":"tower","text":"Beacon business concluded, decipher that engraved brass for me. What needs lining up?","ids":["read_chart"]}
+{"round":10,"scene":"fortress","text":"Anything written on the royal seat? Let me make out what it says.","ids":["read_throne"]}
+{"round":10,"scene":"crossroads","text":"I'd like another look at the marks our visitor left in the dirt.","ids":["find_tracks"]}
+{"round":10,"scene":"camp","text":"Mara, get a load of my find from the marsh! I angle it so she can see the contents. It's still mine.","ids":["show_bowl"]}
+{"round":10,"scene":"valley","text":"Let's study the workmanship on this thing in my hands without spilling a penny.","ids":["study_bowl"]}
+{"round":10,"scene":"crossroads","text":"Duck out of sight behind the low limbs, then hold still and watch for movement back where I heard that.","ids":["hide","wait_watch"]}
+{"round":10,"scene":"tower","text":"Leave the beacon dark till I understand the setup. See what that sheet of brass tells me about lining things up.","ids":["view_lantern","read_chart"]}
+{"round":10,"scene":"camp","text":"I take a whiff of what's bubbling away and introduce myself to the cook.","ids":["smell_camp","meet_mara"]}
+{"round":10,"scene":"valley","text":"I'll fish a single coin out for luck and leave everything else where I found it.","ids":["pocket_1"]}
+{"round":10,"scene":"bridge","text":"We're staying on this side. Find out what's wrong with the gear for hauling the bridge up.","ids":["view_brake"]}
+{"round":11,"scene":"crossroads","text":"I'm trying to place that crack by ear. Head stays tucked in the greenery.","ids":["hear_snap"]}
+{"round":11,"scene":"camp","text":"Give Mara a look at my find from the rushes. Both thumbs clamped over the rim so the money doesn't spill.","ids":["show_bowl"]}
+{"round":11,"scene":"forest","text":"Whoever made those was heading up. Let's see where they got to. I'll stick to their trail.","ids":["go_tower"]}
+{"round":11,"scene":"fortress","text":"After what it cost me getting in here, those words on the throne had better be good. Let's have them, start to finish.","ids":["read_throne"]}
+{"round":11,"scene":"bridge","text":"Suppose I let Gorren have his cut. How much loose cash would I be left with, excluding what's rattling round in my crockery? Still weighing it up.","ids":["ask_toll"]}
+{"round":11,"scene":"valley","text":"Enough fishing. Part those reeds in little bunches, checking right down at the roots. Anything wedged in there stays put.","ids":["part_reeds"]}
+{"round":11,"scene":"chapel","text":"Same trick as back in the valley. Feel around down on the bottom here with that length of wood, too.","ids":["sound_water"]}
+{"round":11,"scene":"crossroads","text":"From down here I'll steal a look over one shoulder at the commotion.","ids":["look_back"]}
+{"round":11,"scene":"valley","text":"Turn the dish I'm carrying a bit closer to my face. What's that scratched scene supposed to show?","ids":["study_bowl"]}
+{"round":11,"scene":"camp","text":"One coil's a bit optimistic. Mara, any chance of a spare to go with this one?","ids":["rope_limit"]}
+{"round":11,"scene":"chapel","text":"Quiet a sec. What's that swallowing noise coming from under? I listen for it.","ids":["hear_water"]}
+{"round":12,"scene":"crossroads","text":"Swivel round at knee height. I wanna get eyes on whatever made that crack.","ids":["look_back"]}
+{"round":12,"scene":"chapel","text":"Try that same trick with the stick here. Do the two stretches join up?","ids":["sound_water"]}
+{"round":12,"scene":"bridge","text":"Well, he’s got his money. Over I go, chin up, eyes on the keep.","ids":["go_fortress"]}
+{"round":12,"scene":"valley","text":"Spare the rushes. Just lean out a second for a peek across the tops.","ids":["glance_reeds"]}
+{"round":12,"scene":"crossroads","text":"I fancy a bit of fog after all that tramping about under trees. Take the fork with the bell and stop down in the mist.","ids":["go_valley"]}
+{"round":12,"scene":"chapel","text":"There’s a funny swallowing noise in here. Hush a bit and see if I can place it by ear.","ids":["hear_water"]}
+{"round":12,"scene":"valley","text":"Turn my new find this way and that till I can make out the little picture on it. Mind the loose change.","ids":["study_bowl"]}
+{"round":12,"scene":"tower","text":"Right, got the hang of it. Fire up the beacon and keep an eye peeled for a reply.","ids":["light_lantern"]}
+{"round":12,"scene":"valley","text":"Leave my walking stick dry. Skim my fingertips over the current to tell which way it’s headed.","ids":["touch_water"]}
+{"round":13,"scene":"fortress","text":"Made it! What's written over there on the royal seat?","ids":["read_throne"]}
+{"round":13,"scene":"tower","text":"How do those markings say to line things up? I trace them on the metal plate as I read.","ids":["read_chart"]}
+{"round":13,"scene":"crossroads","text":"Freeze. Can I put a name to that noise by ear alone?","ids":["hear_snap"]}
+{"round":13,"scene":"camp","text":"Coiling my new gear, I try to remember my end of things. What am I on the hook for with this lady?","ids":["recall_signal"]}
+{"round":13,"scene":"chapel","text":"Count my money for me, will you? Separate totals for what's rattling in the dish and what's actually in my purse.","ids":["bowl_contents"]}
+{"round":13,"scene":"valley","text":"A passing glance across the reed tops is plenty. No poking about in there.","ids":["glance_reeds"]}
+{"round":13,"scene":"tower","text":"With the message sent, there's time to study that alignment diagram properly. No need for a repeat performance.","ids":["read_chart"]}
+{"round":13,"scene":"forest","text":"I'd like to know where the boots were headed without putting another mile on my own. Study the impressions right here.","ids":["age_tracks"]}
+{"round":13,"scene":"camp","text":"I tilt my find from the marsh towards the cook so she gets a good view of the coins inside. Look but don't touch, ma'am.","ids":["show_bowl"]}
+{"round":13,"scene":"valley","text":"Turn it round in my hands, carefully now so nothing spills. Any decoration worked into it?","ids":["study_bowl"]}
+{"round":13,"scene":"bridge","text":"Before we talk prices, have a proper look at what stops that hoist from running away.","ids":["view_brake"]}
+{"round":13,"scene":"chapel","text":"Shh, listen down by the foot of the altar. What's the water doing under there?","ids":["hear_water"]}
+{"round":13,"scene":"crossroads","text":"I duck behind the boughs and wait it out, keeping a sharp lookout for the culprit.","ids":["hide","wait_watch"]}
+{"round":13,"scene":"bridge","text":"Hang on, didn't I settle up with you already?","ids":["ask_toll"]}
+{"round":14,"scene":"crossroads","text":"Just twist round at the waist for a good look at whoever's back there. Knees stay bent.","ids":["look_back"]}
+{"round":14,"scene":"camp","text":"Let her see how her sketch came out. I'll hold it up by the corners.","ids":["show_map"]}
+{"round":14,"scene":"bridge","text":"Supposing I gave you four, big fella, would I get a crown back?","ids":["ask_toll"]}
+{"round":14,"scene":"crossroads","text":"Whatever broke that limb, my back's staying to it. Can I place it by ear?","ids":["hear_snap"]}
+{"round":14,"scene":"forest","text":"Whoever left those can wait. I'm off to find what's burning down the slope.","ids":["go_camp"]}
+{"round":14,"scene":"valley","text":"That one's my spending money. Pack up the whole dish with the balance rattling around in it.","ids":["take_bowl"]}
+{"round":14,"scene":"camp","text":"Mara, any chance of a length of line I could tie a decent knot in?","ids":["request_rope"]}
+{"round":14,"scene":"crossroads","text":"Well there it goes. What sort of marks did it leave in the dirt?","ids":["find_tracks"]}
+{"round":14,"scene":"tower","text":"All right, enough reading. Let's see if we can get a flash back from the keep by lighting up.","ids":["light_lantern"]}
+{"round":14,"scene":"chapel","text":"That gulping has me curious. Tap around for the bottom here with my length of wood, see where the water gets sucked under.","ids":["sound_water"]}
+{"round":14,"scene":"forest","text":"That fallen limb'll do for a walking stick. Bring it along as I follow the tracks to their destination.","ids":["take_branch","go_tower"]}
+{"round":14,"scene":"camp","text":"Before I go, a mental inventory of my obligations to this woman. Was there something about a light up high?","ids":["recall_signal"]}
+{"round":14,"scene":"bridge","text":"Before we get into fares, look down through the missing bit of roadway and check what shape the hoist's in.","ids":["look_down","view_brake"]}
+{"round":14,"scene":"camp","text":"Could she spare another one like the one she just gave me? I'd like a matched pair.","ids":["rope_limit"]}
+{"round":15,"scene":"camp","text":"I hold up one end of the rope for her to see. The rest stays coiled in my hand.","ids":["show_rope"]}
+{"round":15,"scene":"chapel","text":"Now for that gulping noise. I feed the thick end of my bit of wood down through the water till it meets stone.","ids":["sound_water"]}
+{"round":15,"scene":"forest","text":"Up we go then, sticking to the trail those boots made.","ids":["go_tower"]}
+{"round":15,"scene":"crossroads","text":"Shh. No turning round, I just want to hear if there's more noise back there.","ids":["hear_snap"]}
+{"round":15,"scene":"fortress","text":"What's the writing on the royal seat say? I lean in to make it out.","ids":["read_throne"]}
+{"round":15,"scene":"valley","text":"I keep my new crock tucked under one arm and trail my spare hand in the shallows. Which way's the pull?","ids":["touch_water"]}
+{"round":15,"scene":"bridge","text":"Suppose I paid out of my twelve. How much would Gorren leave me with? Just doing the sums here.","ids":["ask_toll"]}
+{"round":15,"scene":"valley","text":"I turn my new find in my hands, careful the change doesn't spill. What's etched on it?","ids":["study_bowl"]}
+{"round":15,"scene":"camp","text":"Any chance of a second coil, Mara? I'm keeping this one whatever you say.","ids":["rope_limit"]}
+{"round":15,"scene":"valley","text":"Something could be tucked in among those stalks. I'm parting them a few at a time for a proper look.","ids":["study_reeds"]}
+{"round":15,"scene":"bridge","text":"Forget the fare for a minute. I lean over the missing stretch for a good look at the drop.","ids":["look_down"]}
+{"round":16,"scene":"valley","text":"Actually the dish'll do for a change purse. Pick it up, loose change and all.","ids":["take_bowl"]}
+{"round":16,"scene":"chapel","text":"Same trick here. Push the thick end down through the water till I feel what's under it.","ids":["sound_water"]}
+{"round":16,"scene":"tower","text":"Starwatch at last! I'll puzzle out those brass markings before I risk sending anybody a message. No flame yet.","ids":["read_chart"]}
+{"round":16,"scene":"valley","text":"Shh. I'm trying to pick out noises in that patch of reeds without disturbing it.","ids":["hear_reeds"]}
+{"round":16,"scene":"camp","text":"I hold her drawing out where she can see it, keeping a good grip on my end.","ids":["show_map"]}
+{"round":16,"scene":"bridge","text":"Paid up and two better off than I'd usually be. I'll walk on across now, no encore for our host.","ids":["go_fortress"]}
+{"round":16,"scene":"crossroads","text":"I keep perfectly still and watch the spot behind me where I heard that crack. Let's see who shows up.","ids":["wait_watch"]}
+{"round":16,"scene":"bridge","text":"I know I'm clear to go, but first I peer over the broken edge. What's below my boots?","ids":["look_down"]}
+{"round":16,"scene":"forest","text":"Curious where my booted friend ended up. I trudge uphill in their tracks, stick in hand.","ids":["go_tower"]}
+{"round":16,"scene":"camp","text":"I ask the hunter to spare a second length of rope in case the first comes up short.","ids":["rope_limit"]}
+{"round":16,"scene":"crossroads","text":"That'll be enough excitement for one day. I take the left fork down into the mist.","ids":["go_valley"]}
+{"round":16,"scene":"chapel","text":"I sit tight here and examine my marsh souvenir by touch and sight. Can I make out a design on the bowl?","ids":["study_bowl"]}
+{"round":17,"scene":"crossroads","text":"Shh. From down here can I tell by ear what made that crack? Eyes front.","ids":["hear_snap"]}
+{"round":17,"scene":"valley","text":"That dish I picked up, what's the design on it? Mind you, I want the change left right where it is.","ids":["study_bowl"]}
+{"round":17,"scene":"bridge","text":"Say I was skint, Gorren. Could a fellow get across on the strength of a tale?","ids":["ask_story"]}
+{"round":17,"scene":"forest","text":"Right, whoever left those was climbing. I'll take the same route all the way to the building.","ids":["go_tower"]}
+{"round":17,"scene":"tower","text":"Did anyone at the other end acknowledge what I just sent? Once was plenty, don't send it twice.","ids":["fact_signal"]}
+{"round":17,"scene":"crossroads","text":"Part the greenery a hair and see if I can catch sight of the culprit back there without giving away my spot.","ids":["look_back"]}
+{"round":17,"scene":"fortress","text":"I bet somebody left word for us on that royal seat. Let's have the wording.","ids":["read_throne"]}
+{"round":17,"scene":"bridge","text":"I'm staying on this end. Have a nosy at the bit of the hoist that's meant to stop it running away.","ids":["view_brake"]}
+{"round":17,"scene":"chapel","text":"I want to know where that gulping comes from. Listen round the foot of the altar. For now keep the stick dry.","ids":["hear_water"]}
+{"round":17,"scene":"bridge","text":"We're square now, big fella. I'm off to the far side and on into the keep.","ids":["go_fortress"]}
+{"round":17,"scene":"camp","text":"Mara, any chance you can spare a length of line? Something sturdy I can tie things up with.","ids":["request_rope"]}
+{"round":17,"scene":"valley","text":"Which way's the current running? I only want my bearings for now.","ids":["view_current"]}
+{"round":18,"scene":"bridge","text":"Would Gorren take a yarn in lieu of hard cash? I'm a bit short on riveting material.","ids":["ask_toll"]}
+{"round":18,"scene":"forest","text":"Whoever made those had better know where they're going. I'm on their heels.","ids":["go_tower"]}
+{"round":18,"scene":"tower","text":"I want to know how to aim this thing before I light it. Let's puzzle out the brass instructions first.","ids":["read_chart"]}
+{"round":18,"scene":"camp","text":"I hold up my find from the forest floor for the hunter's opinion, one end still planted firmly by my boot.","ids":["show_branch"]}
+{"round":18,"scene":"valley","text":"Before I set off again, can I tell which way the current would carry a leaf from here?","ids":["view_current"]}
+{"round":18,"scene":"fortress","text":"Someone's left me some reading on the royal seat, huh? Let's have the whole thing.","ids":["read_throne"]}
+{"round":18,"scene":"crossroads","text":"A deer! Well, my knees have had enough of this. Back up on my feet.","ids":["stand"]}
+{"round":18,"scene":"chapel","text":"Leave my new trinket alone. I want a closer look at the artwork on the vessel I brought up from the valley.","ids":["study_bowl"]}
+{"round":18,"scene":"bridge","text":"Before I risk that gap, how much of my original dozen did that big fella leave me with?","ids":["ask_toll"]}
+{"round":18,"scene":"chapel","text":"Try the same trick here, dipping the end of my stick all the way down by the altar.","ids":["sound_water"]}
+{"round":18,"scene":"tower","text":"Now the light's going, I'd like to see what the writing on that metal plate says about lining things up.","ids":["read_chart"]}
+{"round":18,"scene":"valley","text":"I lay my palm flat on the water to feel it move. The stick stays dry.","ids":["touch_water"]}
+{"round":18,"scene":"chapel","text":"That gulping is getting on my nerves. I put an ear down near the altar to pin down where it's coming from.","ids":["hear_water"]}
+{"round":19,"scene":"valley","text":"Little look-see at that fringe of rushes as I pass. Nothing worth stopping for, is there?","ids":["glance_reeds"]}
+{"round":19,"scene":"forest","text":"Get down low by those tracks and work out which way our mystery walker was headed. I want a direction before I commit.","ids":["crouch","age_tracks"]}
+{"round":19,"scene":"tower","text":"Hold off on the fire. I could use a translation of that brass thing first.","ids":["read_chart"]}
+{"round":19,"scene":"chapel","text":"Where's that gulping coming from? Let's have a listen in here before I go poking at anything.","ids":["hear_water"]}
+{"round":19,"scene":"camp","text":"Mind having a look at this, Mara? I hold up the charcoal drawing for her by its corners.","ids":["show_map"]}
+{"round":19,"scene":"crossroads","text":"Freeze. Just ears for a second, no turning round. Can I place the noise?","ids":["hear_snap"]}
+{"round":19,"scene":"forest","text":"Stick tucked under my arm, I'll go see who's got a cookfire down below.","ids":["go_camp"]}
+{"round":19,"scene":"valley","text":"What's the little scene on this dish supposed to be? I tilt it for a better view.","ids":["study_bowl"]}
+{"round":19,"scene":"tower","text":"Got the knack of it now. Let's put those directions to work and see if anyone over at the keep answers our light.","ids":["light_lantern"]}
+{"round":19,"scene":"camp","text":"One length might come up short. See if the hunter can spare me a second one to knot onto the first.","ids":["rope_limit"]}
+{"round":19,"scene":"chapel","text":"I'll help myself to the bit of silver in the open case. The case can stay.","ids":["take_charm"]}
+{"round":19,"scene":"crossroads","text":"Now I've got some cover I'll chance a glance back through the leaves at the thing that startled me.","ids":["look_back"]}
+{"round":19,"scene":"bridge","text":"Before I trust my weight to any of this, give the winding gear a proper once-over.","ids":["view_brake"]}
+{"round":19,"scene":"camp","text":"My nose says there's dinner on the go. A good long sniff should tell me what's cooking without having to bother the cook.","ids":["smell_camp"]}
+{"round":19,"scene":"valley","text":"Lift the whole thing out by the rim, careful now, don't spill any of the change.","ids":["take_bowl"]}
+{"round":20,"scene":"crossroads","text":"From my little nest here, can I pick out a second noise to go with that crack? Ears only.","ids":["hear_snap"]}
+{"round":20,"scene":"tower","text":"Did anyone flash back when I did that, or was I up here shining a lamp at nobody?","ids":["fact_signal"]}
+{"round":20,"scene":"forest","text":"Reckon whoever wears those boots has a better idea where we're going than I do. I'll go the way they went.","ids":["go_tower"]}
+{"round":20,"scene":"fortress","text":"I get close enough to the royal seat to make out what somebody's written there. What's it say?","ids":["read_throne"]}
+{"round":20,"scene":"valley","text":"I turn my new bit of crockery this way and that in the light, careful I don't spill a penny. Any decoration?","ids":["study_bowl"]}
+{"round":20,"scene":"chapel","text":"That gulp by the altar gets the same treatment as the shallows back there. Down goes the stick till I hit bottom.","ids":["sound_water"]}
+{"round":20,"scene":"valley","text":"Stick under one arm, I let my free hand trail in the very top of the stream. No digging around down below.","ids":["touch_water"]}
+{"round":20,"scene":"tower","text":"Before anybody sees a gleam up here I'd better bone up on that brass diagram. Just the reading part for now.","ids":["read_chart"]}
+{"round":20,"scene":"camp","text":"Awfully handy, this. Any chance you'd part with a second length, Mara?","ids":["rope_limit"]}
+{"round":20,"scene":"chapel","text":"Enough collecting shiny things. I bend an ear to the foot of the altar to see if I can place that watery noise.","ids":["hear_water"]}
+{"round":20,"scene":"crossroads","text":"That bell's as good a compass as any. Left it is, straight down into the mist.","ids":["go_valley"]}
+{"round":20,"scene":"forest","text":"I've got kindling, somebody down the slope's got a fire by the smell of it. Let's go see who.","ids":["go_camp"]}
+{"round":20,"scene":"bridge","text":"Through I go to the fortress while he still remembers me paying.","ids":["go_fortress"]}
+{"round":21,"scene":"fortress","text":"I'm doing my accounts now I'm across. How much actual money is in my purse, and how much have I got rattling about elsewhere?","ids":["bowl_contents"]}
+{"round":21,"scene":"camp","text":"Hang on, what have I gone and given my word to her about?","ids":["recall_signal"]}
+{"round":21,"scene":"crossroads","text":"I'm down on my heels, eyes shut tight. Straining for a second noise from back there.","ids":["hear_snap"]}
+{"round":21,"scene":"camp","text":"I unfold her sketch beside the cookpot. Which landmarks has she picked out in charcoal?","ids":["read_map"]}
+{"round":21,"scene":"chapel","text":"Let's try that same depth check here with the stick. I want to see how this place connects up.","ids":["sound_water"]}
+{"round":21,"scene":"crossroads","text":"That thing's long gone. What's the shape of the marks it made in the dirt?","ids":["find_tracks"]}
+{"round":21,"scene":"camp","text":"I hold up the piece of wood I brought in so the hunter can have a good look. I'm keeping a firm grip on my end.","ids":["show_branch"]}
+{"round":21,"scene":"chapel","text":"Out of the open relic case and into my pocket goes that little silver thing.","ids":["take_charm"]}
+{"round":21,"scene":"bridge","text":"Suppose I shelled out the going rate here. How many of these twelve would I have left to spend?","ids":["ask_toll"]}
+{"round":21,"scene":"crossroads","text":"From my cover I keep watch on the spot that crack came from. Let whatever it is make the first move.","ids":["wait_watch"]}
+{"round":21,"scene":"valley","text":"Turn the thing I just picked up round in my hands. Any little designs worked into it? Mind the loose change.","ids":["study_bowl"]}
+{"round":21,"scene":"camp","text":"Maybe she has a spare length besides the one she gave me. I'll ask her for a second rope.","ids":["rope_limit"]}
+{"round":21,"scene":"valley","text":"Use my fingertips to get a feel for the current up top. The stick stays dry.","ids":["touch_water"]}
+{"round":21,"scene":"bridge","text":"We've settled up already, so over I go to the far side.","ids":["go_fortress"]}
+{"round":21,"scene":"tower","text":"I want to learn the settings off that brass plate without sending anybody a signal just yet.","ids":["read_chart"]}
+{"round":21,"scene":"crossroads","text":"Phew. I straighten my knees and get upright again. I'm staying put till I decide which way to go.","ids":["stand"]}
+{"round":22,"scene":"camp","text":"Would you look at this, Mara! I angle my find from the rushes so the hunter gets a good view inside without having to take it off me.","ids":["show_bowl"]}
+{"round":22,"scene":"tower","text":"Right, a bit of homework before I do this. Study the brass thing for the alignment, then fire up the beacon.","ids":["read_chart","light_lantern"]}
+{"round":22,"scene":"crossroads","text":"Peer out between the leaves at the spot back there where the noise came from. Don't come out into the open.","ids":["look_back"]}
+{"round":22,"scene":"fortress","text":"I want the wording of that note over by the throne. Let's have a read.","ids":["read_throne"]}
+{"round":22,"scene":"bridge","text":"Hands in pockets, I study whatever's supposed to keep the hoist from running away. How's it looking?","ids":["view_brake"]}
+{"round":22,"scene":"forest","text":"Enough tracking for me. Let's head back to the fork where that critter gave me a fright.","ids":["go_crossroads"]}
+{"round":22,"scene":"valley","text":"I turn it slowly in my hands, looking for any little pictures worked into the metal. Careful not to spill a penny.","ids":["study_bowl"]}
+{"round":22,"scene":"valley","text":"I'm going to be really thorough about this, parting the rushes a handful at a time to see what's tucked down between them.","ids":["study_reeds"]}
+{"round":22,"scene":"valley","text":"Two for me makes a decent haul. Before I leave, dip just a pinky in to see which way the current runs. The third one's staying put.","ids":["touch_water"]}
+{"round":22,"scene":"chapel","text":"Listen for where the water disappears in this place. I can come back for the shiny stuff some other time.","ids":["hear_water"]}
+{"round":23,"scene":"valley","text":"I've already got one loose. Slip just one more out of the dish I'm carrying into my purse.","ids":["pocket_1"]}
+{"round":23,"scene":"crossroads","text":"Any footfalls back there? Keep my head tucked in, I'm going by ear.","ids":["hear_snap"]}
+{"round":23,"scene":"chapel","text":"I want to compare depths. Try the same stick here that I used back in the valley.","ids":["sound_water"]}
+{"round":23,"scene":"crossroads","text":"That one was quick! Have a closer look at what it stamped into the dirt.","ids":["find_tracks"]}
+{"round":23,"scene":"tower","text":"Skip the homework for now. Send a flash to the folks at the keep with that light up here.","ids":["light_lantern"]}
+{"round":23,"scene":"fortress","text":"Any words carved where the ruler sits? Lean in close enough to get the whole thing.","ids":["read_throne"]}
+{"round":23,"scene":"forest","text":"From this low down I'd like to judge the age of those impressions left by somebody's boots. Can I work out their direction too?","ids":["age_tracks"]}
+{"round":23,"scene":"crossroads","text":"One eye round the edge of my hiding place to catch whoever broke that twig. Keep the rest of me covered.","ids":["look_back"]}
+{"round":23,"scene":"chapel","text":"That silver trinket would fit nicely in my pocket. I'll have it, but let's leave my change divided up the way it is.","ids":["take_charm"]}
+{"round":23,"scene":"crossroads","text":"I'll give the thing that made that noise time to show itself. Watch over my shoulder from down here.","ids":["wait_watch"]}
+{"round":23,"scene":"valley","text":"Tilt the dish toward the light to make sense of the little scratches. Careful with the loose change!","ids":["study_bowl"]}
+{"round":23,"scene":"bridge","text":"Before I even think about riding it, check what keeps that hoist from running away with me. Hands off the controls.","ids":["view_brake"]}
+{"round":23,"scene":"valley","text":"My boots can stay on dry land. Kneel on the bank and let the current tug at my fingers. Which way does it want to take me?","ids":["crouch","touch_water"]}
+{"round":24,"scene":"crossroads","text":"I'll give it a minute down here on my haunches, watching for whatever just made that racket behind me.","ids":["wait_watch"]}
+{"round":24,"scene":"bridge","text":"For argument's sake, if I covered his fee out of my purse, how many would that leave in the purse alone? The dish is a separate account.","ids":["ask_toll"]}
+{"round":24,"scene":"valley","text":"Tip one more out of this dish into my pocket. I like the idea of leaving the last one rattling around in there.","ids":["pocket_1"]}
+{"round":24,"scene":"tower","text":"Now that it's burning, I'd like another run through the alignment directions on the chart. Let the flame be.","ids":["read_chart"]}
+{"round":24,"scene":"camp","text":"Hold up the coil she just gave me for her to see. My end stays in my fist.","ids":["show_rope"]}
+{"round":24,"scene":"valley","text":"Can I tell which way this stuff flows by watching the surface for a few seconds?","ids":["view_current"]}
+{"round":24,"scene":"bridge","text":"Forget the winch for a second. What's visible straight down through the missing stretch of bridge?","ids":["look_down"]}
+{"round":24,"scene":"crossroads","text":"From down here I reckon those overhanging limbs could screen me nicely. Tuck me in behind them.","ids":["hide"]}
+{"round":24,"scene":"forest","text":"A hot meal would go nicely with my new crockery. Let's head down that smoky slope and see who's there.","ids":["go_camp"]}
+{"round":24,"scene":"fortress","text":"Is there writing on the royal seat? Read me whatever you can make out there.","ids":["read_throne"]}
+{"round":24,"scene":"crossroads","text":"Eyes shut for a beat. Animal or person back there, going by the sound alone?","ids":["hear_snap"]}
+{"round":24,"scene":"tower","text":"Before I go anywhere near the lamp I'd like a lesson in lining things up. See what we can learn off that brass plate.","ids":["read_chart"]}
+{"round":24,"scene":"forest","text":"Grab that solid chunk of deadfall on my way up the boot trail to Starwatch.","ids":["take_branch","go_tower"]}
+{"round":24,"scene":"camp","text":"Before I let the cook see my find, I want to puzzle out the little picture on the dish for myself. Keep it facing me.","ids":["study_bowl"]}
+{"round":24,"scene":"camp","text":"Go say hi to the cook for me, see if she can help a stranger get his bearings.","ids":["meet_mara"]}
+{"round":24,"scene":"chapel","text":"Let's have a quiet moment here and listen for where the water's being sucked away.","ids":["hear_water"]}
+{"round":24,"scene":"crossroads","text":"I feel a bit silly hunched over like this now I know it was just wildlife. Straighten up, but let's linger at the fork.","ids":["stand","wait_watch"]}
+{"round":24,"scene":"camp","text":"We could use a line for climbing. Think she'll spare me one? Go ahead and ask her.","ids":["request_rope"]}
+{"round":25,"scene":"bridge","text":"Say I was broke, Gorren. Would a cracking good yarn cover my fare? Just sounding you out.","ids":["ask_story"]}
+{"round":25,"scene":"crossroads","text":"Whatever cracked that twig, I want eyes on it. Part the leaves a hair so I can see back along the road.","ids":["look_back"]}
+{"round":25,"scene":"tower","text":"Now that I've got the alignment down, let's send the keep a little hello with that light.","ids":["light_lantern"]}
+{"round":25,"scene":"chapel","text":"Pocket the silver trinket from its box, then put an ear down by the altar.","ids":["take_charm","hear_water"]}
+{"round":25,"scene":"crossroads","text":"Enough squatting over hoof marks. I'll straighten up to my full height again.","ids":["stand"]}
+{"round":25,"scene":"crossroads","text":"I'm low enough now to slip behind those overhanging boughs. Do that, eyes front the whole time.","ids":["hide"]}
+{"round":25,"scene":"valley","text":"Enough poking about. Stand clear of the reeds and listen for a rustle there.","ids":["hear_reeds"]}
+{"round":25,"scene":"chapel","text":"Try the same trick here, poking down with my stick by the altar like I did out in the valley.","ids":["sound_water"]}
+{"round":25,"scene":"crossroads","text":"Ears only for now. Any more racket from the thing at my back?","ids":["hear_snap"]}
+{"round":25,"scene":"valley","text":"Pack up the whole dish, loose change and all. Don't decant the loot.","ids":["take_bowl"]}
+{"round":25,"scene":"tower","text":"Brass makes a funny choice of stationery. Read through the chart for me, would you? We can worry about signalling later.","ids":["read_chart"]}
+{"round":25,"scene":"chapel","text":"In the chapel light I study the artwork on my bowl. Can I tell what the people in the picture are doing? No experiments yet.","ids":["study_bowl"]}
+{"round":26,"scene":"forest","text":"Uphill it is. Let's see where those soles got to.","ids":["go_tower"]}
+{"round":26,"scene":"crossroads","text":"Twist round for a good eyeful of whatever made that racket, keeping my head below the foliage.","ids":["look_back"]}
+{"round":26,"scene":"camp","text":"Hold that charcoal drawing up by the corners so she can have another look at her handiwork.","ids":["show_map"]}
+{"round":26,"scene":"valley","text":"Which way would a leaf float from here? Can't spare time to rummage around.","ids":["view_current"]}
+{"round":26,"scene":"fortress","text":"Read me whatever somebody's gone and put in writing on that royal seat.","ids":["read_throne"]}
+{"round":26,"scene":"camp","text":"A second coil would be handy. Ask our host to double me up if she can.","ids":["rope_limit"]}
+{"round":26,"scene":"crossroads","text":"All ears for another little snap. Keeping my face pointed straight ahead, though.","ids":["hear_snap"]}
+{"round":26,"scene":"crossroads","text":"I've had my fill of trees. Bear left this time, in the direction of that ringing.","ids":["go_valley"]}
+{"round":26,"scene":"chapel","text":"That little glint of silver in there, I'll pocket. Its case can stay put.","ids":["take_charm"]}
+{"round":26,"scene":"tower","text":"That wink back at us, where did it originate? Resist the temptation to flash again.","ids":["fact_signal"]}
+{"round":26,"scene":"tower","text":"Save the flame for later, I want to puzzle out those markings in the brass first.","ids":["read_chart"]}
+{"round":26,"scene":"valley","text":"Part the stalks a handful at a time, checking down near the roots for anything caught there. Leave any finds in place.","ids":["part_reeds"]}
+{"round":26,"scene":"camp","text":"What's my haul from this visit? Count only presents she's actually handed me.","ids":["fact_supplies"]}
+{"round":26,"scene":"chapel","text":"Quiet a tick. Put an ear near the altar and trace the noise of running water. Leave probing for later.","ids":["hear_water"]}
+{"round":26,"scene":"crossroads","text":"Scoot under cover of those low boughs without straightening up.","ids":["hide"]}
+{"round":27,"scene":"bridge","text":"There goes a quarter of my money. Right then, over we go.","ids":["go_fortress"]}
+{"round":27,"scene":"crossroads","text":"stay low a sec. ears only. what's back there?","ids":["hear_snap"]}
+{"round":27,"scene":"tower","text":"Work through what the brass thing says about lining it all up. No light show yet.","ids":["read_chart"]}
+{"round":27,"scene":"chapel","text":"I'm curious what's making that slurping noise around the altar. Get my ear down there.","ids":["hear_water"]}
+{"round":27,"scene":"bridge","text":"Supposing I was broke, would Gorren take a tale in lieu of cash?","ids":["ask_story"]}
+{"round":27,"scene":"crossroads","text":"Give it a minute. Watch the spot where that crack came from through a gap in the leaves.","ids":["wait_watch"]}
+{"round":27,"scene":"camp","text":"What did I just give my word to do for this guy again?","ids":["recall_signal"]}
+{"round":27,"scene":"valley","text":"Barely glance over at the reeds as I go by. I'm not stopping to poke about.","ids":["glance_reeds"]}
+{"round":27,"scene":"fortress","text":"See what somebody's gone and written on the throne. Might be worth remembering.","ids":["read_throne"]}
+{"round":27,"scene":"camp","text":"One more length of the same stuff from Mara, if he's got any to spare?","ids":["rope_limit"]}
+{"round":27,"scene":"crossroads","text":"Nope, I'm taking the left fork. That bell's got me curious.","ids":["go_valley"]}
+{"round":27,"scene":"chapel","text":"Repeat my little depth test here under the altar, using the same bit of wood.","ids":["sound_water"]}
+{"round":27,"scene":"valley","text":"Skim a single coin off the top for my purse. The rest can sit right where they are.","ids":["pocket_1"]}
+{"round":27,"scene":"bridge","text":"Nobody touch the controls. Give the hoist a good once-over for anything busted.","ids":["view_brake"]}
+{"round":27,"scene":"tower","text":"Beacon duty! Kindle Starwatch's lantern; let's see whether anyone signals back.","ids":["light_lantern"]}
+{"round":27,"scene":"chapel","text":"Pocket the moon trinket from its case too. Should go nicely with my lucky coin.","ids":["take_charm"]}
+{"round":27,"scene":"crossroads","text":"Back on my feet. Have a look at the marks that thing left when it took off.","ids":["stand","find_tracks"]}
+{"round":27,"scene":"valley","text":"Tilt it toward the light without spilling a penny. Is there any decoration on it?","ids":["study_bowl"]}
+{"round":27,"scene":"forest","text":"I've changed my mind about chasing boot tracks. Head downwind to wherever someone's got a fire going.","ids":["go_camp"]}
+{"round":28,"scene":"camp","text":"Hold up the charcoal sketch for her to have a gander. Keep a grip on it myself.","ids":["show_map"]}
+{"round":28,"scene":"chapel","text":"Check the depth here too, same bit of wood I used down in the mist.","ids":["sound_water"]}
+{"round":28,"scene":"tower","text":"Did anyone over yonder notice my handiwork, or was mine the only light?","ids":["fact_signal"]}
+{"round":28,"scene":"crossroads","text":"Bide my time. Still crouched, still concealed, eyes trained rearward for movement.","ids":["wait_watch"]}
+{"round":28,"scene":"bridge","text":"We're square, big guy. Across I go to the other side.","ids":["go_fortress"]}
+{"round":28,"scene":"chapel","text":"Where in here does that water sound like it's gulping? I'll just listen, leave the shrine as I found it.","ids":["hear_water"]}
+{"round":28,"scene":"chapel","text":"Now we're indoors, study the engraving on my bowl. Easy does it, there's still money in there.","ids":["study_bowl"]}
+{"round":28,"scene":"tower","text":"Teach myself the alignment trick from that sheet of brass. Let's keep the place dark for now.","ids":["read_chart"]}
+{"round":28,"scene":"forest","text":"Study those boot marks till I can tell which way their owner went. No chasing after anybody yet.","ids":["age_tracks"]}
+{"round":28,"scene":"valley","text":"Pack up the whole bowl as it sits, loose change and all. No tipping it out.","ids":["take_bowl"]}
+{"round":28,"scene":"bridge","text":"Size up the hoist for anything out of whack. Hands well clear of the controls.","ids":["view_brake"]}
+{"round":28,"scene":"chapel","text":"That little silver moon's coming home with me. Pluck it out of its case.","ids":["take_charm"]}
+{"round":29,"scene":"crossroads","text":"My knees are complaining already. Back to full height, still braced for trouble.","ids":["stand"]}
+{"round":29,"scene":"camp","text":"Mara, thanks for the coil. Any chance of a spare for my other shoulder?","ids":["rope_limit"]}
+{"round":29,"scene":"valley","text":"What's that worked into the metal of this thing I'm lugging? Mind the loose change in there.","ids":["study_bowl"]}
+{"round":29,"scene":"tower","text":"Did anybody pick up my light, or was that whole climb a waste?","ids":["fact_signal"]}
+{"round":29,"scene":"forest","text":"Boots went one way, my stomach votes the other. Follow that smoky smell with my new walking stick.","ids":["go_camp"]}
+{"round":29,"scene":"chapel","text":"Same trick as out in the mist. I dip the long stick till it knocks against the bottom here too.","ids":["sound_water"]}
+{"round":29,"scene":"crossroads","text":"Bit late for hiding now. Come out of these leaves and get to my feet.","ids":["stand"]}
+{"round":29,"scene":"valley","text":"Give that patch of reeds a once-over from here, just a second's worth.","ids":["glance_reeds"]}
+{"round":29,"scene":"camp","text":"I hold her sketch up for the artist herself to see, keeping a thumb and finger clamped on it.","ids":["show_map"]}
+{"round":29,"scene":"fortress","text":"What does the writing on that fancy seat actually say?","ids":["read_throne"]}
+{"round":29,"scene":"bridge","text":"Say I paid his asking price. How much of my travel money would be left over?","ids":["ask_toll"]}
+{"round":29,"scene":"forest","text":"That fallen limb looks worth hauling up there. Grab it and hike up where those tracks lead.","ids":["take_branch","go_tower"]}
+{"round":29,"scene":"crossroads","text":"I'll let whatever that was show itself. Wait it out watching through the boughs.","ids":["wait_watch"]}
+{"round":29,"scene":"chapel","text":"Do a quick tally for me. Count the money in the dish separately from the stuff I can spend out of my purse.","ids":["bowl_contents"]}
+{"round":29,"scene":"tower","text":"I want the knack of lining this thing up before I touch the light. Study the brass for me.","ids":["read_chart"]}
+{"round":29,"scene":"bridge","text":"Gorren, would the two rattling around in this dish cover the going rate on their own?","ids":["ask_toll"]}
+{"round":30,"scene":"bridge","text":"Hang on, are we square now or is he expecting something else before I can walk across?","ids":["ask_toll"]}
+{"round":30,"scene":"crossroads","text":"All that fuss over a deer. Straighten my legs and hike toward Thornwood.","ids":["stand","go_forest"]}
+{"round":30,"scene":"camp","text":"Mara might recognize my crock. Give her a peek inside, then tuck it safely away again.","ids":["show_bowl"]}
+{"round":30,"scene":"valley","text":"There's my toll money gone. Comb those reed beds inch by inch for valuables. Just scouting.","ids":["part_reeds"]}
+{"round":30,"scene":"fortress","text":"First order of royal business, decipher whatever somebody wrote on that throne.","ids":["read_throne"]}
+{"round":30,"scene":"chapel","text":"Same drill as out in the valley. I work that stick down till I hit bottom here too.","ids":["sound_water"]}
+{"round":30,"scene":"forest","text":"Forget treasure hunting. Can I tell which way those boots were headed without budging from here?","ids":["age_tracks"]}
+{"round":30,"scene":"valley","text":"Angle my find toward daylight. Any designs scratched into it? Mind that last crown.","ids":["study_bowl"]}
+{"round":30,"scene":"bridge","text":"Paid up, and only NOW do I wonder. How sound is this winch? Give it a once-over from here.","ids":["view_brake"]}
+{"round":30,"scene":"valley","text":"One wet pinkie, please. Barely brush the stream with it. My stick gets a holiday.","ids":["touch_water"]}
+{"round":30,"scene":"valley","text":"What's the split now between loose cash on me and money still rattling around in that dish?","ids":["fact_bowl"]}
+{"round":30,"scene":"crossroads","text":"I'm in no hurry. I'll watch through the gaps in the boughs till whatever snapped that twig shows itself.","ids":["wait_watch"]}
+{"round":30,"scene":"tower","text":"Time to find out if anybody at the keep is awake. Get the beacon burning and keep an eye out for a reply.","ids":["light_lantern"]}
+{"round":30,"scene":"chapel","text":"Room in my pack for one more souvenir. Pocket that little moon, leave its fancy container.","ids":["take_charm"]}
+{"round":31,"scene":"bridge","text":"I'm a bit skint, big fella. What's the going rate here and will you take anything besides money?","ids":["ask_story"]}
+{"round":31,"scene":"crossroads","text":"My knees are getting sore. Back on my feet, then a good look round behind me to see what made that crack.","ids":["stand","look_back"]}
+{"round":31,"scene":"camp","text":"Mara, see this dish? Found it in the marsh. I'll hold it out for a look but keep a thumb over the money.","ids":["show_bowl"]}
+{"round":31,"scene":"tower","text":"Run a finger along the markings on the brass and work out how things line up. Wick stays cold for now.","ids":["read_chart"]}
+{"round":31,"scene":"chapel","text":"Now I've got my souvenir, I'd like to listen around the chapel. What's making that great swallowing noise, whereabouts exactly?","ids":["hear_water"]}
+{"round":31,"scene":"forest","text":"Hooves are old news. Let's climb in the footsteps of whoever wears boots around here.","ids":["go_tower"]}
+{"round":31,"scene":"fortress","text":"Somebody's left words by the royal seat. Lemme make out what they say.","ids":["read_throne"]}
+{"round":31,"scene":"crossroads","text":"I freeze and let my ears do the work. Whatever's back there, I won't turn round.","ids":["hear_snap"]}
+{"round":31,"scene":"chapel","text":"Same trick here as down among the reeds, right under that altar. Find the floor with the stick.","ids":["sound_water"]}
+{"round":31,"scene":"bridge","text":"Already coughed up, mate. Over I go, all the way to the keep.","ids":["go_fortress"]}
+{"round":31,"scene":"forest","text":"That last lonely coin's making a racket in my dish. Into the money bag it goes. Keep the crockery, mind.","ids":["pocket_1"]}
+{"round":31,"scene":"tower","text":"Did anybody over at the keep notice that? Once is plenty, don't flash it again.","ids":["fact_signal"]}
+{"round":31,"scene":"forest","text":"That deadfall looks like a decent walking stick. Reckon I'll bring it along.","ids":["take_branch"]}
+{"round":31,"scene":"valley","text":"Have the quickest squint between those stalks, then leave them be.","ids":["glance_reeds"]}
+{"round":31,"scene":"chapel","text":"Silver for me, gold can stay rattling where it is. I'll take just the moon from the shrine.","ids":["take_charm"]}
+{"round":31,"scene":"crossroads","text":"Enough gawping at hoof marks. I'll take the fork on the bell side.","ids":["go_valley"]}
+{"round":31,"scene":"bridge","text":"Before I hand over a copper, what's gone wrong with the bit that stops the hoist? Hands off, just eyeball it.","ids":["view_brake"]}
+{"round":31,"scene":"tower","text":"Let's give the keep something to look at. Get that lamp burning.","ids":["light_lantern"]}
+{"round":31,"scene":"valley","text":"Any pretty pictures scratched into this thing? I tip it just enough to catch the light, minding the loose change.","ids":["study_bowl"]}
+{"round":31,"scene":"valley","text":"For now I just want a fingertip in the current. My walking stick stays dry.","ids":["touch_water"]}
+{"round":32,"scene":"valley","text":"I'll carry the whole bowl, loose change rattling around in it and all.","ids":["take_bowl"]}
+{"round":32,"scene":"crossroads","text":"Oof, my knees. Back on my feet and let's get a look at what made that crack behind me.","ids":["stand","look_back"]}
+{"round":32,"scene":"camp","text":"Mara, I could really use some rope. Think you can spare a bit?","ids":["request_rope"]}
+{"round":32,"scene":"tower","text":"The lamp can wait. I wanna puzzle out that brass chart first.","ids":["read_chart"]}
+{"round":32,"scene":"forest","text":"Whoever left those can keep climbing. I'm headed downhill toward the smell of a fire.","ids":["go_camp"]}
+{"round":32,"scene":"chapel","text":"Same trick here. Poke down by the altar with my stick till I feel the bottom.","ids":["sound_water"]}
+{"round":32,"scene":"valley","text":"Dipping just my fingertips in the current. How does it feel?","ids":["touch_water"]}
+{"round":32,"scene":"crossroads","text":"There goes my visitor. Any sign of its feet in the dirt where it stood? I'll let it get away.","ids":["find_tracks"]}
+{"round":32,"scene":"fortress","text":"Time to do my sums. How much loose cash survived Gorren, counting only what's in my purse?","ids":["bowl_contents"]}
+{"round":32,"scene":"tower","text":"So much for the theory lesson. Let's put flame to that signal lantern now and see who notices.","ids":["light_lantern"]}
+{"round":32,"scene":"forest","text":"I study the tracks to see which way the last person through here went. No following them yet.","ids":["age_tracks"]}
+{"round":32,"scene":"camp","text":"Something in that pot smells familiar. I take a good whiff.","ids":["smell_camp"]}
+{"round":32,"scene":"crossroads","text":"Shh. Can I tell what that was by ear alone? My eyes are shut.","ids":["hear_snap"]}
+{"round":32,"scene":"bridge","text":"Paid or no, I'm squeamish about heights. One quick glance straight down through the gap before I decide whether to cross.","ids":["look_down"]}
+{"round":32,"scene":"crossroads","text":"I'm staying tucked back here till I see what stirred in the brush.","ids":["look_back"]}
+{"round":32,"scene":"chapel","text":"Here by the altar I notice something on my bowl. Are those scratches supposed to be a picture? I peer closer.","ids":["study_bowl"]}
+{"round":33,"scene":"bridge","text":"Say I had three crowns handy. Would that cover Gorren's price, or am I short?","ids":["ask_toll"]}
+{"round":33,"scene":"crossroads","text":"Whatever broke that stick can make the next move. I'll stay put and watch over my shoulder.","ids":["wait_watch"]}
+{"round":33,"scene":"bridge","text":"That settles our tab. Let's get across to the keep before he wants a tip.","ids":["go_fortress"]}
+{"round":33,"scene":"crossroads","text":"Get down low where the boughs will hide me. Ears peeled for another crack.","ids":["hide","hear_snap"]}
+{"round":33,"scene":"valley","text":"Turn that dish I just picked up every which way. Has somebody scratched a design into it?","ids":["study_bowl"]}
+{"round":33,"scene":"camp","text":"Hang on, what was it I said I'd do for Mara? Drawing a blank here.","ids":["recall_signal"]}
+{"round":33,"scene":"crossroads","text":"My knees are hollering. Get upright again and have a proper look behind us.","ids":["stand","look_back"]}
+{"round":33,"scene":"tower","text":"Work out the alignment from that brass chart. I'm keeping the lantern dark for the time being.","ids":["read_chart"]}
+{"round":33,"scene":"camp","text":"Mara, my rope could use a twin. Got another one I can have?","ids":["rope_limit"]}
+{"round":33,"scene":"bridge","text":"Something about that hoist bothers me. Give its stopping mechanism a close once-over, hands in pockets.","ids":["view_brake"]}
+{"round":33,"scene":"valley","text":"Give the reed bed a passing glance, that's all. I'm in no mood to go rooting about.","ids":["glance_reeds"]}
+{"round":34,"scene":"camp","text":"Before I head off on that errand, unfold her sketch and hold it up so she can see it from the cookpot.","ids":["show_map"]}
+{"round":34,"scene":"crossroads","text":"No peeking round. Just lend an ear to whatever made that crack.","ids":["hear_snap"]}
+{"round":34,"scene":"bridge","text":"Would the haul from those reeds cover exactly one toll here? I'm only doing sums.","ids":["ask_toll"]}
+{"round":34,"scene":"forest","text":"Let's get some height. Go up the way those boots went.","ids":["go_tower"]}
+{"round":34,"scene":"tower","text":"Work out the alignment off that brass thing. I'd sooner we didn't give our position away.","ids":["read_chart"]}
+{"round":34,"scene":"crossroads","text":"My knees have had it. Straighten up where I am.","ids":["stand"]}
+{"round":34,"scene":"fortress","text":"I'll lean in by the throne and make out the writing there.","ids":["read_throne"]}
+{"round":34,"scene":"camp","text":"Let her get a good look at the cord she lent me, hanging onto my end.","ids":["show_rope"]}
+{"round":34,"scene":"valley","text":"Just a passing glance over the rushes, I'm hardly going to spend all day rooting about.","ids":["glance_reeds"]}
+{"round":34,"scene":"tower","text":"Now for the beacon. Fire it up and see if anybody flashes back.","ids":["light_lantern"]}
+{"round":34,"scene":"crossroads","text":"From down here, still on the defensive, twist round for a clear view of the commotion.","ids":["look_back"]}
+{"round":34,"scene":"chapel","text":"Pocket the little silver piece from its open case, then give the water a listen.","ids":["take_charm","hear_water"]}
+{"round":34,"scene":"camp","text":"Any chance my nose can tell me what's simmering? I'll waft a little steam my way.","ids":["smell_camp"]}
+{"round":34,"scene":"bridge","text":"Look the lifting gear over for me. I'd like to know what might slip before I trust it.","ids":["view_brake"]}
+{"round":34,"scene":"valley","text":"Get a closer look at the little scene scratched into this thing. Mind the change in it.","ids":["study_bowl"]}
+{"round":34,"scene":"crossroads","text":"Let it go. Have a look at the ground where it took off, though.","ids":["find_tracks"]}
+{"round":34,"scene":"valley","text":"Get right down among the reed stems for a proper rummage. Whatever turns up stays there.","ids":["part_reeds"]}
+{"round":35,"scene":"bridge","text":"How much of my dozen would this fellow skim off if I agreed to his terms?","ids":["ask_toll"]}
+{"round":35,"scene":"crossroads","text":"Enough squatting. Straighten my knees and take the right fork this time.","ids":["stand","go_bridge"]}
+{"round":35,"scene":"camp","text":"Ask her to throw in a second length for the trip home.","ids":["rope_limit"]}
+{"round":35,"scene":"chapel","text":"Same stick, same drill. Reach all the way down here too. What do the two spots have in common?","ids":["sound_water"]}
+{"round":35,"scene":"camp","text":"Tilt my valley bowl toward Mara for her inspection, keeping both thumbs hooked over its rim.","ids":["show_bowl"]}
+{"round":35,"scene":"fortress","text":"Read me whatever somebody went to the trouble of writing on that fancy seat.","ids":["read_throne"]}
+{"round":35,"scene":"crossroads","text":"I freeze. Just going by ear, what's happening at my back?","ids":["hear_snap"]}
+{"round":35,"scene":"valley","text":"Only a split-second glance sideways at the tall stalks, that's all.","ids":["glance_reeds"]}
+{"round":35,"scene":"camp","text":"Mouth shut, nose working. Can I pick out an ingredient by sniffing that bubbling supper?","ids":["smell_camp"]}
+{"round":35,"scene":"tower","text":"The beacon can wait. What's that brass thing say about lining everything up?","ids":["read_chart"]}
+{"round":35,"scene":"valley","text":"Part the rushes by hand and have a proper rummage round their roots. Anything valuable stays where it is.","ids":["part_reeds"]}
+{"round":35,"scene":"forest","text":"That solid limb on the ground looks worth hanging on to. I'll bring it on the hike up to wherever those tracks lead.","ids":["take_branch","go_tower"]}
+{"round":35,"scene":"valley","text":"I turn my new crock this way and that looking for decoration. Money stays put.","ids":["study_bowl"]}
+{"round":35,"scene":"bridge","text":"Why might somebody think twice about using this hoist? Let me see the works up close, no tinkering.","ids":["view_brake"]}
+{"round":36,"scene":"bridge","text":"Found a little spending money in the marsh. If I forked over the going rate here, how much could I still jingle in my pocket?","ids":["ask_toll"]}
+{"round":36,"scene":"crossroads","text":"Duck behind the low limbs and watch from cover till the mystery guest shows itself.","ids":["hide","wait_watch"]}
+{"round":36,"scene":"chapel","text":"Try the depth by this altar too, using the long bit of wood. My new silver trinket can stay safely tucked away.","ids":["sound_water"]}
+{"round":36,"scene":"fortress","text":"All that to get a seat at court. What's written on the royal chair?","ids":["read_throne"]}
+{"round":36,"scene":"chapel","text":"Ear as close to the altar as I can get it. What's the water doing down there?","ids":["hear_water"]}
+{"round":36,"scene":"valley","text":"Scoop up the whole dish with what's left in it. Don't mix any more of that money into mine.","ids":["take_bowl"]}
+{"round":36,"scene":"tower","text":"Lamp duty! Decode the brass diagram for the proper angle, then fire up that signal light.","ids":["read_chart","light_lantern"]}
+{"round":36,"scene":"crossroads","text":"Straighten up for a proper look over my shoulder at the cause of all this.","ids":["stand","look_back"]}
+{"round":36,"scene":"camp","text":"I'm short on climbing gear. See if our stew chef can spare a good length of rope.","ids":["request_rope"]}
+{"round":36,"scene":"valley","text":"Dip just the pads of two fingers in the current. That's as deep as I'm going.","ids":["touch_water"]}
+{"round":37,"scene":"bridge","text":"He's had his cut. Off to the far side with me, and the rest of my cash stays put.","ids":["go_fortress"]}
+{"round":37,"scene":"chapel","text":"Doing a pocket check here in church. What's loose spending money and what's still clinking around in my crockery?","ids":["bowl_contents"]}
+{"round":37,"scene":"tower","text":"Starwatch homework first. I study those brass markings for directions on lining things up, then fire up the beacon.","ids":["read_chart","light_lantern"]}
+{"round":37,"scene":"valley","text":"Anything rustling in that patch of rushes? I'll put an ear close, hands off for the moment.","ids":["hear_reeds"]}
+{"round":37,"scene":"bridge","text":"Gorren, how much for a solo traveller? Quoting me a fare doesn't mean you've got a sale.","ids":["ask_toll"]}
+{"round":37,"scene":"fortress","text":"Made it across! Now for some reading. What's the royal seat got to say for itself?","ids":["read_throne"]}
+{"round":37,"scene":"camp","text":"Before she sorted me out with climbing gear, what favour did I commit myself to?","ids":["recall_signal"]}
+{"round":37,"scene":"valley","text":"Stick stays dry. A skim across the top of the current with my fingertips will do.","ids":["touch_water"]}
+{"round":37,"scene":"bridge","text":"Hands in pockets, I eyeball the hoisting gear for anything obviously amiss. No deal with the big fellow yet.","ids":["view_brake"]}
+{"round":37,"scene":"crossroads","text":"I whip round to get an eyeful of whoever's creeping up on me.","ids":["look_back"]}
+{"round":37,"scene":"valley","text":"I ease the stalks apart a few at a time, checking every scrap of ground between them. Everything stays where I find it.","ids":["study_reeds"]}
+{"round":38,"scene":"crossroads","text":"I freeze in this squat and strain my ears. Anything else coming from the direction of that crack?","ids":["hear_snap"]}
+{"round":38,"scene":"bridge","text":"Did I hear you right, big guy? Three for the privilege of walking over there? That's a price check, my purse stays shut.","ids":["ask_toll"]}
+{"round":38,"scene":"tower","text":"I'd feel a fool lighting anything before I understood those markings. I settle in to decipher the brass chart.","ids":["read_chart"]}
+{"round":38,"scene":"crossroads","text":"Still tucked out of sight, I think back. What was so odd about the antlers on that thing I saw?","ids":["fact_tracks"]}
+{"round":38,"scene":"valley","text":"Let's find out how far down the streambed is here. In goes the stout bit of wood I picked up among the trees, till it hits bottom.","ids":["sound_water"]}
+{"round":38,"scene":"fortress","text":"I lean right in to make out what it says on the royal seat. What's the wording?","ids":["read_throne"]}
+{"round":38,"scene":"chapel","text":"I lower my head beside the altar and listen. Where exactly is that gulping coming from?","ids":["hear_water"]}
+{"round":38,"scene":"crossroads","text":"I'm braced for trouble. I'll wait right here watching the spot that snap came from until something gives itself away.","ids":["wait_watch"]}
+{"round":38,"scene":"bridge","text":"My arithmetic's rusty. Counting that extra coin from the misty place and what I just shelled out, what's my purse up to?","ids":["ask_toll"]}
+{"round":38,"scene":"valley","text":"Those reeds get one passing glance from me, that's it. I'm not stopping to pick through them.","ids":["glance_reeds"]}
+{"round":38,"scene":"forest","text":"A walking stick would come in handy. I'll help myself to that solid-looking limb lying on the forest floor.","ids":["take_branch"]}
+{"round":38,"scene":"camp","text":"She's held up her end with the rope. Rewind a bit for me, what exactly did I commit myself to before that?","ids":["recall_signal"]}
+{"round":38,"scene":"chapel","text":"Same trick as back up the valley. I work the end of my stick down to the bottom here too. Do the two places connect?","ids":["sound_water"]}
+{"round":38,"scene":"tower","text":"Enough homework. Let's see if the keep will wink back at me. I fire up the signal lamp.","ids":["light_lantern"]}
+{"round":38,"scene":"camp","text":"I smooth out her charcoal sketch beside the pot. Apart from Starwatch, which landmarks did she bother drawing?","ids":["read_map"]}
+{"round":38,"scene":"chapel","text":"I fancy a keepsake from this place. Out comes the little moon from its case and into my pack it goes.","ids":["take_charm"]}
+{"round":39,"scene":"valley","text":"Well, I’ve felt what’s underneath. Let’s see where the current takes us. Walk downstream till we reach the chapel, keeping my finds with me.","ids":["go_chapel"]}
+{"round":39,"scene":"bridge","text":"Suppose I let big fella have a yarn instead of my hard-earned cash. Would he go for that?","ids":["ask_story"]}
+{"round":39,"scene":"crossroads","text":"I stay low and swivel round to see who stepped on that twig.","ids":["look_back"]}
+{"round":39,"scene":"forest","text":"Whoever made those had the right idea. Up I go in their footsteps.","ids":["go_tower"]}
+{"round":39,"scene":"crossroads","text":"Now that it’s run off, what sort of mark did each foot leave in the dirt down here?","ids":["find_tracks"]}
+{"round":39,"scene":"valley","text":"Check my arithmetic without moving a penny. How many crowns have I got loose, and how many are riding in the bowl?","ids":["bowl_contents"]}
+{"round":39,"scene":"forest","text":"My stomach votes for whatever’s cooking. I head down toward the smell of burning wood.","ids":["go_camp"]}
+{"round":39,"scene":"camp","text":"That stew’s making my mouth water. I lean over for a proper whiff to see if I recognise an ingredient. No helping myself!","ids":["smell_camp"]}
+{"round":39,"scene":"chapel","text":"Before I touch anything holy, I bend close for a peek inside that open relic case. What’s on display?","ids":["peek_case"]}
+{"round":39,"scene":"crossroads","text":"Eyes squeezed shut, I strain to hear what’s at my back.","ids":["hear_snap"]}
+{"round":39,"scene":"tower","text":"Can I puzzle out the alignment instructions on that bit of brass first? Leave the beacon dark.","ids":["read_chart"]}
+{"round":39,"scene":"forest","text":"Wonder who else has been along here. Get a good look at those boot marks, then go down to the cookfire instead of following them.","ids":["age_tracks","go_camp"]}
+{"round":39,"scene":"valley","text":"I’ve got wood for testing the depth but that can wait. Just trail my fingertips in the current for now.","ids":["touch_water"]}
+{"round":40,"scene":"camp","text":"Turn it back round so she can see her own handiwork. My thumbs stay on the corners.","ids":["show_map"]}
+{"round":40,"scene":"crossroads","text":"Chin down. I strain to pick out a second noise behind us without turning an inch.","ids":["hear_snap"]}
+{"round":40,"scene":"bridge","text":"I have thirteen altogether. How much of that would be left on the far bank if I went with the cash option?","ids":["ask_toll"]}
+{"round":40,"scene":"tower","text":"That flash from yonder distracted me. Back to business. I study the metal chart for the proper alignment.","ids":["read_chart"]}
+{"round":40,"scene":"crossroads","text":"No sense flushing myself out. I'll sit tight here watching for whatever made that crack.","ids":["wait_watch"]}
+{"round":40,"scene":"bridge","text":"Gorren, how badly would my purse suffer if I wanted over?","ids":["ask_toll"]}
+{"round":40,"scene":"forest","text":"Lugging all this uphill after our mystery walker sounds awful. I'll do it anyway.","ids":["go_tower"]}
+{"round":40,"scene":"camp","text":"Hold up the bowl for Mara, with my thumb over the lone coin so it won't tumble out. Strictly for show.","ids":["show_bowl"]}
+{"round":40,"scene":"camp","text":"One last favor before I tackle that job, could you rustle up some rope for me?","ids":["request_rope"]}
+{"round":40,"scene":"chapel","text":"The dish is mine already. I'd like the little moon as well, but the box can stay here.","ids":["take_charm"]}
+{"round":40,"scene":"crossroads","text":"From down here I slip behind the low boughs to get out of plain sight.","ids":["hide"]}
+{"round":40,"scene":"camp","text":"I hold my find from the marsh up for our hostess to admire. Careful, it's still got money in it!","ids":["show_bowl"]}
+{"round":40,"scene":"valley","text":"I plant my feet and tune in to the rustling patch by the water, eyes shut the whole time.","ids":["hear_reeds"]}
+{"round":40,"scene":"camp","text":"Oh, what exactly did I let myself in for just now?","ids":["recall_signal"]}
+{"round":40,"scene":"tower","text":"I'll tackle these in order, brass directions first, then get that signal shining.","ids":["read_chart","light_lantern"]}
+{"round":40,"scene":"valley","text":"One little clink from dish to purse, please. The other two can ride where they are.","ids":["pocket_1"]}
+{"round":40,"scene":"camp","text":"I take a big whiff over the cookpot, trying to guess an ingredient before saying hello.","ids":["smell_camp"]}
+{"round":41,"scene":"crossroads","text":"Ears only for a sec. Any way to tell what made that crack without sticking my head out?","ids":["hear_snap"]}
+{"round":41,"scene":"bridge","text":"Say I were a bit skint. Would a ripping yarn get me as far with this fellow as hard cash?","ids":["ask_story"]}
+{"round":41,"scene":"tower","text":"Did anybody at the other end acknowledge my flash, or was I signalling to an empty keep?","ids":["fact_signal"]}
+{"round":41,"scene":"camp","text":"Let her see the charcoal sketch again, just over my shoulder. It stays in my hands.","ids":["show_map"]}
+{"round":41,"scene":"forest","text":"Whoever wore those boots had a destination. I’m going after them, uphill.","ids":["go_tower"]}
+{"round":41,"scene":"valley","text":"Spare the rushes a passing glance. I haven’t got the patience to comb through them.","ids":["glance_reeds"]}
+{"round":41,"scene":"chapel","text":"Two souvenirs would be nicer than one. Add the moon trinket from that reliquary to my collection, without disturbing my earlier haul.","ids":["take_charm"]}
+{"round":41,"scene":"valley","text":"Turn my new find round in my hands, nice and slow. Any little pictures scratched into it?","ids":["study_bowl"]}
+{"round":41,"scene":"bridge","text":"My accounts are a mess. How much hard cash have I got left since paying that big lad? Separate figures for pocket money and crockery, please.","ids":["ask_toll"]}
+{"round":41,"scene":"crossroads","text":"Let the deer go. I’m bearing left, toward that bell in the mist.","ids":["go_valley"]}
+{"round":41,"scene":"tower","text":"Brass lesson duly absorbed. Now for the practical bit! Send the keep a wink with Starwatch’s lamp.","ids":["light_lantern"]}
+{"round":41,"scene":"chapel","text":"Now hush a moment. Where’s that gulping sound coming from in here?","ids":["hear_water"]}
+{"round":41,"scene":"valley","text":"Depth sorted. Now get right in among those rushes and part them clump by clump. Leave any finds lying exactly where they are.","ids":["part_reeds"]}
+{"round":41,"scene":"crossroads","text":"I freeze mid-step and keep watch behind me till whatever snapped that twig gives itself away.","ids":["wait_watch"]}
+{"round":32,"scene":"bridge","text":"Hang on, big fella. I said I've GOT the fare. Didn't say you could have it.","ids":["keep_toll"]}
+{"round":32,"scene":"bridge","text":"Say a traveller hasn't got a penny to his name. How'd he get you to let him across, Gorren?","ids":["ask_story"]}
+{"round":32,"scene":"camp","text":"Much obliged for the rope, Mara. In return I swear I'll kindle Starwatch's beacon.","ids":["pledge_signal"]}
+{"round":32,"scene":"camp","text":"Nice bit of timber, eh? Let Mara admire my branch up close, still firmly in my grasp.","ids":["show_branch"]}
+{"round":32,"scene":"valley","text":"That lonely crown rattling around inside my bowl belongs with its pals. Into my purse it goes!","ids":["pocket_1"]}
+{"round":32,"scene":"valley","text":"I'm curious where this stream ends up. Off I go, same direction as the current.","ids":["go_chapel"]}
+{"round":32,"scene":"bridge","text":"Three out of my purse for you, Gorren. I'll be hanging around this end a while yet.","ids":["pay_here"]}
+{"round":33,"scene":"camp","text":"Angle my dish toward the hunter for a peek, keeping a firm grip. Then, to Mara, ‘Count on me to kindle Starwatch’s signal. That’s a promise.’","ids":["show_bowl","pledge_signal"]}
+{"round":33,"scene":"valley","text":"Fish one more out of that bowl for my purse. The last one's somebody else's luck.","ids":["pocket_1"]}
+{"round":33,"scene":"tower","text":"Enough astronomy. Give the keep a wink with that signal lamp and watch for a reply.","ids":["light_lantern"]}
+{"round":33,"scene":"forest","text":"Trace those boot marks with my eyes. Which way was their owner headed?","ids":["age_tracks"]}
+{"round":33,"scene":"chapel","text":"Dip just my fingertips beside the altar. Can I feel a pull there?","ids":["touch_water"]}
+{"round":33,"scene":"fortress","text":"Time to do my sums. Allowing for Gorren's cut, what have I got in cash outside of that bowl?","ids":["fact_purse"]}
+{"round":33,"scene":"forest","text":"Whoever wore those boots has picked my route for me. Up after them! That chunk of fallen timber can stay put.","ids":["go_tower"]}
+{"round":33,"scene":"bridge","text":"Tell Gorren a story for my fare, about a fellow who lost a race to a river and came back with a bucket to demand a rematch. I'll wait here on this side for now.","ids":["tell_story"]}
+{"round":33,"scene":"chapel","text":"Quick pocket check. Have I still got both the little moon and my find from the reeds?","ids":["fact_possession"]}
+{"round":33,"scene":"forest","text":"Nose knows best. Head downslope after that whiff of woodsmoke.","ids":["go_camp"]}
+{"round":33,"scene":"chapel","text":"Do the depth test again with my branch, this time where the water gulps under the altar.","ids":["sound_water"]}
+{"round":33,"scene":"bridge","text":"Gorren can wait. Lean out a bit for a decent view down through the break in the span.","ids":["look_down"]}
+{"round":34,"scene":"bridge","text":"Sure, I've got the three, big man. Remind me, what else counts as fare?","ids":["ask_story"]}
+{"round":34,"scene":"chapel","text":"Tip the rest of the change into my pocket here by the altar. I'm keeping the empty dish for later.","ids":["pocket_2"]}
+{"round":34,"scene":"forest","text":"Follow that whiff of cookfire down the slope and say hi to whoever's stirring the pot.","ids":["go_camp","on_arrival_talk"]}
+{"round":34,"scene":"bridge","text":"My toll's settled. Far bank for me, thanks, and no tip.","ids":["go_fortress"]}
+{"round":34,"scene":"valley","text":"Suppose I walked off with the dish as it sits. How much loose money would I have on me, excluding what's in the dish?","ids":["fact_purse"]}
+{"round":34,"scene":"chapel","text":"Put that fallen limb to work as a depth gauge in the flow under the altar.","ids":["sound_water"]}
+{"round":34,"scene":"bridge","text":"Wait up, before I step across I'd like to count what's left in my money pouch.","ids":["fact_purse"]}
+{"round":35,"scene":"valley","text":"I'd like a round fourteen in my purse. Fish just enough out of that dish I'm lugging to get me there.","ids":["pocket_1"]}
+{"round":35,"scene":"tower","text":"Time to try the other bit of kit up here. Send a hello to the keep and watch for a reply.","ids":["light_lantern"]}
+{"round":35,"scene":"camp","text":"‘Scout’s honor, Mara, I’ll personally fire up that signal lantern atop Starwatch.’ Just making a pledge over dinner.","ids":["pledge_signal"]}
+{"round":35,"scene":"chapel","text":"Have I got that little moon on me now? And how much cash is rattling around in the crock as opposed to my purse?","ids":["fact_assets"]}
+{"round":35,"scene":"bridge","text":"He got his cut a minute ago. Walk me across now and count what I've got left when we reach the far side.","ids":["go_fortress"]}
+{"round":35,"scene":"forest","text":"Leaning on my new walking stick, I study the boot marks for age and direction. I'm undecided about following them.","ids":["age_tracks"]}
+{"round":35,"scene":"bridge","text":"Here's your three, big guy. I'll wait on this bank once we're square.","ids":["pay_here"]}
+{"round":35,"scene":"valley","text":"I'd like to feel which way it's tugging at my fingertips. No need to test how deep it is.","ids":["touch_water"]}
+{"round":36,"scene":"camp","text":"I stretch her drawing flat between my hands for Mara to see, keeping a firm pinch on both edges.","ids":["show_map"]}
+{"round":36,"scene":"valley","text":"I'll pocket one more of the ones rattling about in there. The last one's staying in the dish for luck.","ids":["pocket_1"]}
+{"round":36,"scene":"chapel","text":"Where's the bigger stash right now, loose in my purse or riding in the dish? Just checking, leave both lots be.","ids":["fact_bowl"]}
+{"round":36,"scene":"camp","text":"Grateful for the climbing line, I solemnly pledge to our camp cook that Starwatch's beacon shall be lit by yours truly.","ids":["pledge_signal"]}
+{"round":36,"scene":"valley","text":"Turn my find over slowly and study the workmanship, minding the loose change.","ids":["study_bowl"]}
+{"round":36,"scene":"bridge","text":"Settle up with Gorren out of my purse and take the crossing. The three in my souvenir are off limits.","ids":["pay_cross"]}
+{"round":36,"scene":"crossroads","text":"No peeking. Just prick up my ears for a clue about that racket behind us.","ids":["hear_snap"]}
+{"round":36,"scene":"forest","text":"That chunk of deadfall will do nicely as a walking stick. Taking it with me, then back to the fork.","ids":["take_branch","go_crossroads"]}
+{"round":36,"scene":"chapel","text":"I fancy starting a collection. Add that moon-shaped bit of silver to my spoils and let's see what valuables I'm carrying now.","ids":["take_charm"]}
+{"round":36,"scene":"forest","text":"Those tracks have me curious. I'll see where they end, all the way up.","ids":["go_tower"]}
+{"round":37,"scene":"crossroads","text":"Well, Bambi's gone. Knees straight, please. I've had quite enough of squatting.","ids":["stand"]}
+{"round":37,"scene":"camp","text":"Mara gets a close-up of my piece of deadwood. I rotate it slowly in my hands so she sees both ends.","ids":["show_branch"]}
+{"round":37,"scene":"chapel","text":"Silver can stay tucked away. I fish out my length of wood instead and feel about down on the chapel floor under the water, valley style.","ids":["sound_water"]}
+{"round":37,"scene":"forest","text":"Whichever way the owner of those boots was bound, that's where I'm headed.","ids":["go_tower"]}
+{"round":37,"scene":"crossroads","text":"Hang on, what did that critter leave in the dirt when it scarpered?","ids":["find_tracks"]}
+{"round":37,"scene":"camp","text":"That coil was mighty kind of you, Mara. In return I pledge to get Starwatch shining. You can hold me to that.","ids":["pledge_signal"]}
+{"round":37,"scene":"valley","text":"Two out of this little dish for my purse, please. Last one's staying right where it is.","ids":["pocket_2"]}
+{"round":37,"scene":"crossroads","text":"Seen enough of that drop for one day. From this fork I'll take the misty way, then give the reeds a cursory once-over from a distance.","ids":["go_valley","on_arrival_peek"]}
+{"round":37,"scene":"chapel","text":"Shh a second. I want to pin down where that gulping noise is coming from. No poking around with sticks.","ids":["hear_water"]}
+{"round":37,"scene":"forest","text":"That solid bit of deadfall's coming with me. Then I'll nose downhill after the smell of somebody's fire.","ids":["take_branch","go_camp"]}
+{"round":37,"scene":"bridge","text":"I give Gorren the whole sorry tale of how a deer in a wig of ivy gave me the fright of my life. I even do the voices. Reckon that's my fare paid in full, and I'll wait here.","ids":["tell_story"]}
+{"round":37,"scene":"valley","text":"I'll carry that container away with its lonely little bit of change still inside. Let's see if there's any engraving on it.","ids":["take_study_bowl"]}
+{"round":38,"scene":"valley","text":"Hang on, of the three I found, how many are loose in my pocket now and how many came along in the dish?","ids":["fact_bowl"]}
+{"round":38,"scene":"forest","text":"Fine, you've got me curious. I'm hiking up to Starwatch on the heels of whoever wore those boots.","ids":["go_tower"]}
+{"round":38,"scene":"camp","text":"I tip my find just enough for Mara to see the money nestled inside. 'Get a load of this!' Careful now, no spills.","ids":["show_bowl"]}
+{"round":38,"scene":"camp","text":"My compliments to the cook! I go up to the woman at the pot and tell her it smells like heaven.","ids":["meet_mara"]}
+{"round":38,"scene":"tower","text":"Was it the chapel that winked back just then? I missed which landmark that flash came from. Once was plenty, mind.","ids":["fact_signal"]}
+{"round":38,"scene":"bridge","text":"Gorren's getting none of my lucky haul. I double back along Hollow Road and head into Thornwood from there.","ids":["go_crossroads","go_forest"]}
+{"round":38,"scene":"camp","text":"'Mara, could you spare a length of rope for the road?' I'll pack it if she's willing.","ids":["request_rope"]}
+{"round":38,"scene":"chapel","text":"Is that little silver moon loose enough to take? Strictly curious, I'm leaving it in the reliquary.","ids":["fact_available_item"]}
+{"round":39,"scene":"camp","text":"Mara, have a gander at this length of wood I picked up. I keep hold of my end.","ids":["show_branch"]}
+{"round":39,"scene":"valley","text":"Lucky thirteen? Overrated. Pocket another shiny one. Leave its lonely companion sitting in that dish right here.","ids":["pocket_1"]}
+{"round":39,"scene":"camp","text":"Hang on, did she actually give me that cord or was I just asking about it?","ids":["fact_rope_origin"]}
+{"round":39,"scene":"tower","text":"I was looking down for a second there. Did anyone flash an answer when I lit up, and from where?","ids":["fact_signal"]}
+{"round":39,"scene":"forest","text":"Hang on, before we go any farther, how long ago did somebody walk through here in boots, and which way did they go?","ids":["age_tracks"]}
+{"round":39,"scene":"camp","text":"Here, Mara, see what I hauled out of the rushes! I hold it out for her to look at, my thumbs hooked over the rim.","ids":["show_bowl"]}
+{"round":39,"scene":"bridge","text":"This toll business can wait. Back to the spot where that animal startled me, please.","ids":["go_crossroads"]}
+{"round":39,"scene":"bridge","text":"Three for you, Gorren. I’ll take a breather on this side before I tackle the crossing.","ids":["pay_here"]}
+{"round":39,"scene":"chapel","text":"Quick check before I forget. Is that little moon of mine made of silver, and where did I get it?","ids":["fact_charm_origin"]}
+{"round":39,"scene":"camp","text":"Evening! I could use a little local knowledge, Mara. What’s around these parts?","ids":["meet_mara"]}
+{"round":39,"scene":"bridge","text":"Well, he’s had his cut. Over we go to the far bank and on into the keep.","ids":["go_fortress"]}
+{"round":40,"scene":"bridge","text":"Ten in my purse and a couple in the crock, yes? Right then, across to the keep with the lot of it.","ids":["confirm_balance","go_fortress"]}
+{"round":40,"scene":"chapel","text":"Silver goes safely in my pack. I test for depth under that altar the way I did outdoors.","ids":["sound_water"]}
+{"round":40,"scene":"fortress","text":"Eleven left, assuming I counted right? And while I'm here I'll sound out the words on that throne.","ids":["confirm_balance","read_throne"]}
+{"round":40,"scene":"valley","text":"I've got a perfectly good bit of timber for this. Dip one end till I hit the bed, keeping my hands clear.","ids":["sound_water"]}
+{"round":40,"scene":"forest","text":"Any way to tell how long ago those soles went through here, and where they were bound? I'm staying put.","ids":["age_tracks"]}
+{"round":40,"scene":"bridge","text":"Three shiny ones for you, Gorren. Let me catch my breath on this side a bit.","ids":["pay_here"]}
+{"round":41,"scene":"valley","text":"That one can jingle in my pocket. I’ll carry the dish with the other two still rattling around in it.","ids":["take_bowl"]}
+{"round":41,"scene":"crossroads","text":"A little greenery between me and trouble, please. Duck under those boughs, keep low and resist the urge to peek.","ids":["hide"]}
+{"round":41,"scene":"chapel","text":"Do the same depth check here with that stick. I’m wondering if these stretches join up.","ids":["sound_water"]}
+{"round":41,"scene":"bridge","text":"My fare’s settled. Time to make the crossing and decipher that writing on the throne over there.","ids":["go_fortress","on_arrival_read"]}
+{"round":41,"scene":"camp","text":"“Feast your eyes on this, Mara!” I tilt my bowl her way, carefully enough that none of the loose change spills. She can look but she can’t have it.","ids":["show_bowl"]}
+{"round":41,"scene":"bridge","text":"Count out the full toll into his palm for me. I want to linger on this bank a bit yet.","ids":["pay_here"]}
+{"round":41,"scene":"valley","text":"Curiosity satisfied down here. Follow the current to that chapel, then pocket the silver pendant from its shrine.","ids":["go_chapel","on_arrival_take"]}
+{"round":41,"scene":"camp","text":"“Er, suppose I wanted a second coil, Mara? Could you rustle up a spare for me too?”","ids":["rope_limit"]}
+{"round":41,"scene":"camp","text":"I’ll break the ice with the woman stirring dinner. “Evening! Smells like onions in there.”","ids":["meet_mara"]}
+{"round":41,"scene":"bridge","text":"One last bit of bookkeeping before I haggle with this chap. Empty my little dish into my purse and tell me my new balance.","ids":["pocket_1"]}

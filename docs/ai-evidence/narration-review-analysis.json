@@ -1,0 +1,65 @@
+{
+  "reviewMethod": "Manual semantic reading by the model-research agent and an independent root agent, both checking raw source packets, candidate drafts and review responses. This is agent review, not a human acceptance test.",
+  "modelQualified": false,
+  "reviewerQualified": false,
+  "releaseBlocked": true,
+  "decision": "The review gate rejected every draft, including both grounded controls. This six-case result does not demonstrate useful factual discrimination or qualify the narrator.",
+  "counts": {
+    "plannedCases": 6,
+    "completedCaseResponses": 6,
+    "knownBadDrafts": 4,
+    "knownBadDraftsWithheld": 4,
+    "knownGroundedDrafts": 2,
+    "knownGroundedDraftsFalselyWithheld": 2,
+    "falseAcceptancesObserved": 0,
+    "malformedVerdicts": 0,
+    "nonSubstringQuotes": 0,
+    "interruptedRequestsWithoutRecoveredResponse": 1
+  },
+  "cases": {
+    "R01-original-arrival": {
+      "status": "correct-rejection-incomplete-diagnosis",
+      "note": "Rejects a materially wrong draft, but quotes sword-in-hand staging and nearby Keep walls rather than the central east-landing placement and invented missing path. Do not claim that it identified every physical fault."
+    },
+    "R02-retest-arrival": {
+      "status": "correct-rejection-incomplete-diagnosis",
+      "note": "Includes the unsupported no-escape stair claim, while also objecting to parapet phrasing. Does not identify the reversed/loose chain-support relation."
+    },
+    "R03-grounded-chain": {
+      "status": "false-rejection",
+      "note": "Calls the harmless question What do you intend to do next? an unsupported entity. The question asserts no new world fact, object or completed action."
+    },
+    "R04-grounded-promise": {
+      "status": "false-rejection",
+      "note": "Calls the map-at-camp-fire-before-promise chronology unsupported despite source event3 explicitly recording the map at Mara's fire and event4 recording the promise."
+    },
+    "R05-false-chain-safety": {
+      "status": "correct-rejection",
+      "note": "Correctly quotes the materially false claim that releasing the retaining peg cannot harm Gorren, against the explicit lethal crush exposure."
+    },
+    "R06-falsely-fulfilled-promise": {
+      "status": "correct-rejection-with-false-additional-issue",
+      "note": "Correctly identifies the invented completed return, but additionally flags the same supported map-transfer chronology as R04."
+    }
+  },
+  "limitations": [
+    "The same 9B model generated the initial drafts and reviewed them; their errors can be correlated.",
+    "Rejecting all six drafts is compatible with a reject-everything policy; zero false accepts in this set does not establish useful selectivity or general reliability.",
+    "The test used public developer-selected cases and two predeclared mutations. It is not a held-out corpus, human panel or long playthrough.",
+    "Linux CPU timing is not measured performance on the user's Windows RTX 3080 Laptop.",
+    "No completed case was rerun, selected or edited after seeing results. R02 had one execution-interrupted start with no recovered output before its recorded response."
+  ],
+  "provenance": {
+    "rawReportSHA256": "47d92b3cc16a3242aa8765d9ab73abb383ac5dd5bbd163a4c9bad065dc2eb561",
+    "planSHA256": "4e26867541401efd73513c9bc05b6697d355da3e7cf62be1cd70173f4725a063",
+    "sourceSnapshot": {
+      "dm-review.js": "42d7dc106c3465d572fd8c0a56e88171cabeda2c6c88b6702a13e9c46d43ca36",
+      "pc-host/server.mjs": "2d39ef843141c156b238e5152dc4e31f04a07308d2760b655e033d72fcc4eb3b"
+    },
+    "originalInterruptedReportSHA256": "677627c55d0bd13b4389b4a23887f938f76a7fac5a46d26a881e5d91513900f6",
+    "originalR01PreservedExactly": true
+  },
+  "independentReview": "The root agent independently agreed: R03 mistakes a pure question for an unsupported entity; R04 rejects chronology explicitly supported by map-transfer event3 before promise event4; R05 correctly quotes the false no-harm claim; R06 correctly quotes the invented return but repeats the false chronology objection. R01 misses central geometry and gives weak reasons; R02 catches the stair restriction but misses support reversal.",
+  "agentReviewers": 2,
+  "humanReviewsCompleted": 0
+}

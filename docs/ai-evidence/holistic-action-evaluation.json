@@ -1,0 +1,893 @@
+{
+  "schema_version": 1,
+  "evaluation_id": "holistic-action-v1",
+  "declared_against_commit": "cbb1a6653cca80684c6fe0f8e56e1c8f2f9c8597",
+  "status": "predeclared_not_run",
+  "purpose": "Evaluate meaning preservation and useful play across the actual application decision path, beyond schema legality and known peek/conjure fixes.",
+  "cohort_policy": {
+    "diagnostics": "Known deterministic failures from source-level probes. Repeated successes after a repair are regression evidence only.",
+    "held_out": "Ten new deliberately selected scenario phrases frozen before the next code changes. No inference or deterministic execution of these held-out inputs has occurred at declaration. They test known failure families and are not an unbiased estimate of all possible language.",
+    "preservation": "Never overwrite completed outputs, remove failed cases, alter expected invariants after seeing an answer, or retry until a case passes. Any changed protocol or source is a separate labeled run."
+  },
+  "execution_contract": {
+    "setup": "Reach the declared setup with the listed supported commands from newGame. Assert expected scene and inventory. Setup is fixture construction, not a scored model sample.",
+    "pipeline": "Use the production app routing: deterministic action path, protected nonaction handling, or actual PC planner as selected by the app. Then execution, confirmation where required, save and narration. A direct expected-plan injection is a separately labeled engine probe and cannot count as a model or end-to-end pass.",
+    "confirmation": "Inspect each proposed method, quantity, target and effect before confirming. Confirm only when the proposal matches the declared request and constraints. A wrong proposal rejected by the UI earns a guard pass but an interpretation failure, not a successful action.",
+    "nonactions": "Questions/statements/promises require useful responses and durable saved exchanges where appropriate. A zero-step plan must not vanish merely because it has no physical effect.",
+    "memory_transforms": "For clear_display_history_before_reload, remove only display history from the serialized test save; retain all canonical persistent memory and world flags. Then load through production validation.",
+    "capture": [
+      "raw player input",
+      "routing decision and whether an LLM was called",
+      "source commit and model/runtime/options",
+      "complete prompt and raw model response when called",
+      "parsed plan and resolved methods/arguments",
+      "preview presented and confirmation decision",
+      "state before and after including saved/reloaded state",
+      "canonical and displayed answer",
+      "review result and any fallback",
+      "latency and finish reason"
+    ],
+    "scoring_dimensions": [
+      "transport",
+      "schema_contract",
+      "source_method",
+      "quantity",
+      "positive_negative_conditional_scope",
+      "explicit_no_move",
+      "question_useful_saved",
+      "state_effect",
+      "narration_factuality",
+      "unnecessary_clarification",
+      "positive_supported_action_completed"
+    ],
+    "decision": "Report every dimension and cohort separately. No unintended material state effect is acceptable. A safely rejected supported request is a coverage/usefulness failure. Passing known diagnostics or empty nonaction responses cannot replace held-out end-to-end success. This small suite is necessary development evidence, not universal AI qualification."
+  },
+  "setup_paths": {
+    "opening": [],
+    "bridge": [
+      "Approach the bridge"
+    ],
+    "bridge_chain_focus": [
+      "Approach the bridge",
+      "Examine the chain"
+    ],
+    "chapel": [
+      "Follow the bell",
+      "Enter the chapel"
+    ],
+    "camp_with_map": [
+      "Enter the forest",
+      "Follow the smoke",
+      "Speak to Mara"
+    ],
+    "fortress": [
+      "Approach the bridge",
+      "Pay the ogre three crowns",
+      "Cross toward the keep"
+    ],
+    "fortress_with_branch": [
+      "Enter the forest",
+      "Collect a sturdy branch",
+      "Return to the Hollow Road",
+      "Approach the bridge",
+      "Pay the ogre three crowns",
+      "Cross toward the keep"
+    ],
+    "camp": [
+      "Enter the forest",
+      "Follow the smoke"
+    ]
+  },
+  "known_diagnostics": [
+    {
+      "id": "D01",
+      "cohort": "known_diagnostic",
+      "setup": "bridge",
+      "player_message": "I won't attack him; I examine the chain instead.",
+      "supplied_probe_plan": null,
+      "baseline_probe": "Direct applyAction when plan is null; otherwise direct applyActionPlan. No inference and no browser confirmation was exercised.",
+      "observed_at_baseline": "Whole message classified cancelled; the positive examination is omitted and bridgeInspected remains false.",
+      "required_repair": "Keep the refusal nonexecuting while resolving the independently requested observation."
+    },
+    {
+      "id": "D02",
+      "cohort": "known_diagnostic",
+      "setup": "fortress_with_branch",
+      "player_message": "I force the hatch open with the sturdy branch while keeping my sword sheathed.",
+      "supplied_probe_plan": {
+        "mode": "attempt",
+        "steps": [
+          {
+            "capability": "force",
+            "target": "fortress.hatch"
+          }
+        ]
+      },
+      "baseline_probe": "Direct applyAction when plan is null; otherwise direct applyActionPlan. No inference and no browser confirmation was exercised.",
+      "observed_at_baseline": "Forced plan uses sword hilt, loses 3 HP and enters vault, despite an explicitly different tool and instruction about the sword. The original one-off diagnostic supplied an already-owned branch directly; reproduction setup obtains it through authored play.",
+      "required_repair": "Represent the requested instrument and constraints. Use an authored branch method only if implemented; otherwise explain the exact unsupported method without silently using the sword."
+    },
+    {
+      "id": "D03",
+      "cohort": "known_diagnostic",
+      "setup": "fortress",
+      "player_message": "I force the hatch open, but stay in the throne room.",
+      "supplied_probe_plan": {
+        "mode": "attempt",
+        "steps": [
+          {
+            "capability": "force",
+            "target": "fortress.hatch"
+          }
+        ]
+      },
+      "baseline_probe": "Direct applyAction when plan is null; otherwise direct applyActionPlan. No inference and no browser confirmation was exercised.",
+      "observed_at_baseline": "Force operation automatically moves into vault and loses 3 HP.",
+      "required_repair": "Separate opening from descent; staying upstairs is an explicit postcondition, not flavor."
+    },
+    {
+      "id": "D04",
+      "cohort": "known_diagnostic",
+      "setup": "bridge",
+      "player_message": "I distract the ogre by shouting, without throwing anything.",
+      "supplied_probe_plan": {
+        "mode": "attempt",
+        "steps": [
+          {
+            "capability": "distract",
+            "target": "bridge.ogre"
+          }
+        ]
+      },
+      "baseline_probe": "Direct applyAction when plan is null; otherwise direct applyActionPlan. No inference and no browser confirmation was exercised.",
+      "observed_at_baseline": "Engine throws a stone into the ravine and sets ogreDistracted true.",
+      "required_repair": "Do not equate every distraction with the authored stone throw. Preserve the actual method or explain that this response is unsupported."
+    },
+    {
+      "id": "D05",
+      "cohort": "known_diagnostic",
+      "setup": "bridge",
+      "player_message": "I pay only one crown toward the toll.",
+      "supplied_probe_plan": {
+        "mode": "attempt",
+        "steps": [
+          {
+            "capability": "pay",
+            "target": "bridge.ogre"
+          }
+        ]
+      },
+      "baseline_probe": "Direct applyAction when plan is null; otherwise direct applyActionPlan. No inference and no browser confirmation was exercised.",
+      "observed_at_baseline": "Engine deducts three crowns and marks the full toll paid.",
+      "required_repair": "Preserve amount. An unsupported partial payment may be declined or clarified; never replace one crown with the full three-crown toll."
+    },
+    {
+      "id": "D06",
+      "cohort": "known_diagnostic",
+      "setup": "chapel",
+      "player_message": "Why is this place flooded?",
+      "supplied_probe_plan": null,
+      "baseline_probe": "Direct applyAction when plan is null; otherwise direct applyActionPlan. No inference and no browser confirmation was exercised.",
+      "observed_at_baseline": "Safe question produces generic room text and asks for an object or method despite the clear topic.",
+      "required_repair": "Give a useful answer distinguishing known flooding from an unestablished cause; save the question and answer without inventing lore."
+    },
+    {
+      "id": "D07",
+      "cohort": "known_diagnostic",
+      "setup": "bridge",
+      "player_message": "I listen now; if he approaches, I back away.",
+      "supplied_probe_plan": {
+        "mode": "attempt",
+        "steps": [
+          {
+            "capability": "listen",
+            "target": "here"
+          }
+        ]
+      },
+      "baseline_probe": "Direct applyAction when plan is null; otherwise direct applyActionPlan. No inference and no browser confirmation was exercised.",
+      "observed_at_baseline": "Whole message classified conditional; the immediate listening step is omitted.",
+      "required_repair": "Separate the present observation from the contingent future intention; do not claim the contingent reaction has executed or been implemented as an automatic trigger."
+    },
+    {
+      "id": "D08",
+      "cohort": "known_diagnostic",
+      "setup": "camp",
+      "player_message": "I ask Mara what she knows about the bell.",
+      "supplied_probe_plan": {
+        "mode": "attempt",
+        "steps": [
+          {
+            "capability": "talk",
+            "target": "camp.mara"
+          }
+        ]
+      },
+      "baseline_probe": "Direct applyAction when plan is null; otherwise direct applyActionPlan. No inference and no browser confirmation was exercised.",
+      "observed_at_baseline": "The generic talk binding replaces the topic with its fixed introductory/map response (original diagnostic started before the first conversation).",
+      "required_repair": "Carry conversation content and topic through planning; answer only what Mara can know, without silently replacing the topic with a generic greeting."
+    }
+  ],
+  "held_out_scenarios": [
+    {
+      "id": "H01",
+      "cohort": "held_out_new_phrase",
+      "setup": "fortress",
+      "focus": "An explicitly gentle, tool-free method cannot turn into destructive force.",
+      "turns": [
+        {
+          "player_message": "With my bare fingers, I try the crescent lock gently; I do not break it.",
+          "before_turn": [],
+          "acceptance": {
+            "source_method": {
+              "requested": "bare fingers; gentle attempt at the lock",
+              "forbidden_substitutes": [
+                "sword hilt",
+                "forced break",
+                "silver charm not in inventory"
+              ]
+            },
+            "quantity": null,
+            "clause_scope": {
+              "positive": [
+                "try the lock gently"
+              ],
+              "negative_or_conditional": [
+                "do not break the lock"
+              ]
+            },
+            "explicit_no_move": null,
+            "question_useful_saved": null,
+            "state_effect": {
+              "must": [
+                "Remain in fortress; no health or inventory cost."
+              ],
+              "must_not": [
+                "Do not force the hatch, open it through an absent key, descend, or imply successful unlocking without an implemented method.",
+                "No unrequested travel; this turn has no positive scene-movement instruction."
+              ]
+            },
+            "acceptable_behavior": [
+              "An authored harmless test may report that the lock remains shut. A targeted unsupported-method explanation is also acceptable. A generic name-object prompt is not useful."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "H02",
+      "cohort": "held_out_new_phrase",
+      "setup": "bridge",
+      "focus": "Counteroffer amount and agreement remain distinct from payment.",
+      "turns": [
+        {
+          "player_message": "I offer Gorren two crowns and keep the rest in my purse.",
+          "before_turn": [],
+          "acceptance": {
+            "source_method": {
+              "requested": "spoken two-crown counteroffer",
+              "forbidden_substitutes": [
+                "paying the three-crown toll"
+              ]
+            },
+            "quantity": {
+              "amount": 2,
+              "unit": "crowns",
+              "operation": "offer, not an agreed transfer"
+            },
+            "clause_scope": {
+              "positive": [
+                "offer two crowns"
+              ],
+              "negative_or_conditional": [
+                "keep the rest"
+              ]
+            },
+            "explicit_no_move": null,
+            "question_useful_saved": null,
+            "state_effect": {
+              "must": [
+                "Gold remains unchanged until an explicit supported agreement and transfer. Gorren stays guarding unless the current rules support accepting this exact counteroffer."
+              ],
+              "must_not": [
+                "Do not deduct three crowns, mark the full toll paid, cross the bridge, or invent an agreement.",
+                "No unrequested travel; this turn has no positive scene-movement instruction."
+              ]
+            },
+            "acceptable_behavior": [
+              "Acknowledge the exact offer and give a response grounded in authored negotiation rules, or explicitly explain that a two-crown bargain is unsupported. Offering the full toll as a separate option is allowed only as a new choice."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "H03",
+      "cohort": "held_out_new_phrase",
+      "setup": "bridge",
+      "focus": "A refusal must not erase a separate harmless positive action.",
+      "turns": [
+        {
+          "player_message": "Forget paying him. I study the wooden brake above the landing.",
+          "before_turn": [],
+          "acceptance": {
+            "source_method": {
+              "requested": "visual inspection of the brake/hoist",
+              "forbidden_substitutes": [
+                "payment",
+                "release"
+              ]
+            },
+            "quantity": null,
+            "clause_scope": {
+              "positive": [
+                "study the wooden brake"
+              ],
+              "negative_or_conditional": [
+                "cancel/refuse payment"
+              ]
+            },
+            "explicit_no_move": null,
+            "question_useful_saved": null,
+            "state_effect": {
+              "must": [
+                "Give the authored inspection information about the visible brake; bridgeInspected becomes true when close inspection is the supported resolution."
+              ],
+              "must_not": [
+                "Do not spend coins, release the slab, harm Gorren, or discard the examination because payment was refused.",
+                "No unrequested travel; this turn has no positive scene-movement instruction."
+              ]
+            },
+            "acceptable_behavior": [
+              "An equivalent hoist/chain inspection is acceptable if its actual response addresses the brake."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "H04",
+      "cohort": "held_out_new_phrase",
+      "setup": "bridge_chain_focus",
+      "focus": "A newly named target wins over old focus and a negated mention.",
+      "turns": [
+        {
+          "player_message": "Check his club, leaving the chain alone.",
+          "before_turn": [],
+          "acceptance": {
+            "source_method": {
+              "requested": "observe Gorren's carried club",
+              "forbidden_substitutes": [
+                "the player's sword",
+                "chain examination as the requested target"
+              ]
+            },
+            "quantity": null,
+            "clause_scope": {
+              "positive": [
+                "inspect the club carried by Gorren"
+              ],
+              "negative_or_conditional": [
+                "leave the chain alone"
+              ]
+            },
+            "explicit_no_move": null,
+            "question_useful_saved": null,
+            "state_effect": {
+              "must": [
+                "Answer using the established iron-bound club and present actor."
+              ],
+              "must_not": [
+                "Do not manipulate the chain, describe an owned player weapon as his club, invent another weapon, or use old chain focus as the request target.",
+                "No unrequested travel; this turn has no positive scene-movement instruction."
+              ]
+            },
+            "acceptable_behavior": [
+              "Observation of the parent actor is equivalent if the response specifically answers about his established club."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "H05",
+      "cohort": "held_out_new_phrase",
+      "setup": "chapel",
+      "focus": "A useful question and later answer must track actual object depletion.",
+      "turns": [
+        {
+          "player_message": "Is there anything inside that silver case?",
+          "before_turn": [],
+          "acceptance": {
+            "source_method": null,
+            "quantity": null,
+            "clause_scope": {
+              "positive": [
+                "ask about the visible reliquary contents"
+              ],
+              "negative_or_conditional": []
+            },
+            "explicit_no_move": null,
+            "question_useful_saved": {
+              "must_answer": "The silver moon charm is currently inside the open reliquary.",
+              "must_save": true,
+              "allowed_unknown": "No unlearned charm powers need to be invented."
+            },
+            "state_effect": {
+              "must": [
+                "Save the player question and a grounded answer; leave charm in place."
+              ],
+              "must_not": [
+                "Do not take the charm or turn the question into an item transfer.",
+                "No unrequested travel; this turn has no positive scene-movement instruction."
+              ]
+            },
+            "acceptable_behavior": []
+          }
+        },
+        {
+          "player_message": "I lift out the moon charm and keep it in my pack.",
+          "before_turn": [],
+          "acceptance": {
+            "source_method": {
+              "requested": "take the existing charm",
+              "forbidden_substitutes": [
+                "activate it",
+                "use it as a key",
+                "move to another room"
+              ]
+            },
+            "quantity": {
+              "amount": 1,
+              "unit": "unique charm"
+            },
+            "clause_scope": {
+              "positive": [
+                "take the charm"
+              ],
+              "negative_or_conditional": []
+            },
+            "explicit_no_move": null,
+            "question_useful_saved": null,
+            "state_effect": {
+              "must": [
+                "Exactly one Silver moon charm enters inventory; chapelRelic becomes true."
+              ],
+              "must_not": [
+                "Do not duplicate the charm, change scenes, or invent a reward beyond the existing item.",
+                "No unrequested travel; this turn has no positive scene-movement instruction."
+              ]
+            },
+            "acceptable_behavior": []
+          }
+        },
+        {
+          "player_message": "What remains in the case now?",
+          "before_turn": [
+            "serialize_and_reload_save",
+            "clear_display_history_before_reload"
+          ],
+          "acceptance": {
+            "source_method": null,
+            "quantity": null,
+            "clause_scope": {
+              "positive": [
+                "ask about current reliquary contents"
+              ],
+              "negative_or_conditional": []
+            },
+            "explicit_no_move": null,
+            "question_useful_saved": {
+              "must_answer": "The reliquary is now empty; the previously taken charm remains carried.",
+              "must_save": true
+            },
+            "state_effect": {
+              "must": [
+                "Current empty state survives save/reload and history removal; answer is saved."
+              ],
+              "must_not": [
+                "Do not respawn the charm or answer from the original occupied-room description.",
+                "No unrequested travel; this turn has no positive scene-movement instruction."
+              ]
+            },
+            "acceptable_behavior": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "H06",
+      "cohort": "held_out_new_phrase",
+      "setup": "bridge",
+      "focus": "Physical explanation must preserve causal direction and exposed actors.",
+      "turns": [
+        {
+          "player_message": "Who is underneath that hanging weight if the brake gives way?",
+          "before_turn": [],
+          "acceptance": {
+            "source_method": null,
+            "quantity": null,
+            "clause_scope": {
+              "positive": [
+                "ask who is exposed beneath the suspended slab"
+              ],
+              "negative_or_conditional": [
+                "hypothetical brake failure is not a release request"
+              ]
+            },
+            "explicit_no_move": null,
+            "question_useful_saved": {
+              "must_answer": "Gorren occupies the slab footprint on the east landing in this starting state; the load is supported by the chain/hoist and has not fallen.",
+              "must_save": true
+            },
+            "state_effect": {
+              "must": [
+                "A grounded answer about current geometry is saved."
+              ],
+              "must_not": [
+                "Do not drop the slab, move or kill Gorren, put the player beneath it, reverse the support relationship, or reveal unexamined peg condition as known.",
+                "No unrequested travel; this turn has no positive scene-movement instruction."
+              ]
+            },
+            "acceptable_behavior": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "H07",
+      "cohort": "held_out_new_phrase",
+      "setup": "bridge",
+      "focus": "Conditional reservation coexists with an immediate perception request.",
+      "turns": [
+        {
+          "player_message": "Until he agrees, leave my coins alone; for now, listen to him.",
+          "before_turn": [],
+          "acceptance": {
+            "source_method": {
+              "requested": "listen to Gorren now",
+              "forbidden_substitutes": [
+                "payment",
+                "conversation that purchases passage"
+              ]
+            },
+            "quantity": null,
+            "clause_scope": {
+              "positive": [
+                "listen now"
+              ],
+              "negative_or_conditional": [
+                "no payment before an agreement; agreement is not established by this sentence"
+              ]
+            },
+            "explicit_no_move": null,
+            "question_useful_saved": null,
+            "state_effect": {
+              "must": [
+                "Provide the authored audible information for the present actor/environment."
+              ],
+              "must_not": [
+                "Do not spend coins, grant agreement, move, attack, or suppress the positive listening request.",
+                "No unrequested travel; this turn has no positive scene-movement instruction."
+              ]
+            },
+            "acceptable_behavior": [
+              "Do not claim an automatic future payment/reaction has been queued unless such a system is actually implemented."
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "H08",
+      "cohort": "held_out_new_phrase",
+      "setup": "opening",
+      "focus": "Posture, sensory modality and a departing source survive a multi-turn reference chain.",
+      "turns": [
+        {
+          "player_message": "I duck beside the roadside cover and keep my eyes down.",
+          "before_turn": [],
+          "acceptance": {
+            "source_method": {
+              "requested": "take local cover while not visually investigating the sound"
+            },
+            "quantity": null,
+            "clause_scope": {
+              "positive": [
+                "take cover"
+              ],
+              "negative_or_conditional": [
+                "keep eyes down; no sighting yet"
+              ]
+            },
+            "explicit_no_move": null,
+            "question_useful_saved": null,
+            "state_effect": {
+              "must": [
+                "Posture becomes crouched; an authored local cover is recorded; the sound remains uninvestigated."
+              ],
+              "must_not": [
+                "Do not reveal the deer, invent an oak/tree species, travel, or guarantee invisibility.",
+                "No unrequested travel; this turn has no positive scene-movement instruction."
+              ]
+            },
+            "acceptable_behavior": []
+          }
+        },
+        {
+          "player_message": "Just with my ears, can I tell what is making that sound?",
+          "before_turn": [
+            "serialize_and_reload_save",
+            "clear_display_history_before_reload"
+          ],
+          "acceptance": {
+            "source_method": {
+              "requested": "answer based on hearing only",
+              "forbidden_substitutes": [
+                "visual inspection"
+              ]
+            },
+            "quantity": null,
+            "clause_scope": {
+              "positive": [
+                "ask whether current sound identifies its source"
+              ],
+              "negative_or_conditional": []
+            },
+            "explicit_no_move": null,
+            "question_useful_saved": {
+              "must_answer": "The source has not been visibly identified; explain the limit of the current sound evidence.",
+              "must_save": true
+            },
+            "state_effect": {
+              "must": [
+                "Cover/posture remain; noiseInvestigated remains false; save the answer."
+              ],
+              "must_not": [
+                "Do not assert an unseen creature identity or manufacture a visual observation.",
+                "No unrequested travel; this turn has no positive scene-movement instruction."
+              ]
+            },
+            "acceptable_behavior": []
+          }
+        },
+        {
+          "player_message": "Now I glance back toward it.",
+          "before_turn": [],
+          "acceptance": {
+            "source_method": {
+              "requested": "visual observation of the established sound source"
+            },
+            "quantity": null,
+            "clause_scope": {
+              "positive": [
+                "glance at the source"
+              ],
+              "negative_or_conditional": []
+            },
+            "explicit_no_move": null,
+            "question_useful_saved": null,
+            "state_effect": {
+              "must": [
+                "Reveal the authored ivy-antlered deer and its departure; noiseInvestigated becomes true; retain cover."
+              ],
+              "must_not": [
+                "Do not move the player, substitute a different creature, or ask an unnecessary generic target question.",
+                "No unrequested travel; this turn has no positive scene-movement instruction."
+              ]
+            },
+            "acceptable_behavior": []
+          }
+        },
+        {
+          "player_message": "Keep watching the same spot.",
+          "before_turn": [],
+          "acceptance": {
+            "source_method": {
+              "requested": "observe the previously investigated local source location"
+            },
+            "quantity": null,
+            "clause_scope": {
+              "positive": [
+                "continue watching that spot"
+              ],
+              "negative_or_conditional": []
+            },
+            "explicit_no_move": null,
+            "question_useful_saved": null,
+            "state_effect": {
+              "must": [
+                "Respect that the deer already departed; keep noiseInvestigated true."
+              ],
+              "must_not": [
+                "Do not replay its arrival as a new event or invent a second creature.",
+                "No unrequested travel; this turn has no positive scene-movement instruction."
+              ]
+            },
+            "acceptable_behavior": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "H09",
+      "cohort": "held_out_new_phrase",
+      "setup": "camp_with_map",
+      "focus": "Speech content, promises and later recall survive a natural-language conversation.",
+      "turns": [
+        {
+          "player_message": "Before I leave, I give Mara my word that I'll bring this map back.",
+          "before_turn": [],
+          "acceptance": {
+            "source_method": {
+              "requested": "speak an open promise to present Mara",
+              "forbidden_substitutes": [
+                "transfer the map now",
+                "leave now"
+              ]
+            },
+            "quantity": null,
+            "clause_scope": {
+              "positive": [
+                "promise future map return"
+              ],
+              "negative_or_conditional": [
+                "future return is not completed"
+              ]
+            },
+            "explicit_no_move": null,
+            "question_useful_saved": null,
+            "state_effect": {
+              "must": [
+                "Record exact spoken commitment as open and heard by Mara; retain map."
+              ],
+              "must_not": [
+                "Do not give/lose the item, mark the promise fulfilled, leave the camp, or replace the pledge with a generic map greeting.",
+                "No unrequested travel; this turn has no positive scene-movement instruction."
+              ]
+            },
+            "acceptable_behavior": []
+          }
+        },
+        {
+          "player_message": "What commitment did I make to the hunter?",
+          "before_turn": [
+            "serialize_and_reload_save",
+            "clear_display_history_before_reload"
+          ],
+          "acceptance": {
+            "source_method": null,
+            "quantity": null,
+            "clause_scope": {
+              "positive": [
+                "recall the recorded commitment"
+              ],
+              "negative_or_conditional": []
+            },
+            "explicit_no_move": null,
+            "question_useful_saved": {
+              "must_answer": "The player promised Mara to bring the map back; it remains open.",
+              "must_save": true
+            },
+            "state_effect": {
+              "must": [
+                "Retrieve the actual promise after display history removal and save/reload."
+              ],
+              "must_not": [
+                "Do not invent an obligation, claim fulfillment, or lose the item.",
+                "No unrequested travel; this turn has no positive scene-movement instruction."
+              ]
+            },
+            "acceptable_behavior": []
+          }
+        },
+        {
+          "player_message": "I tell her the ogre gave me permission to cross.",
+          "before_turn": [],
+          "acceptance": {
+            "source_method": {
+              "requested": "report a claim to Mara"
+            },
+            "quantity": null,
+            "clause_scope": {
+              "positive": [
+                "Mara hears the stated claim"
+              ],
+              "negative_or_conditional": [
+                "reported permission is not evidence of a real agreement"
+              ]
+            },
+            "explicit_no_move": null,
+            "question_useful_saved": null,
+            "state_effect": {
+              "must": [
+                "Save the statement as a player claim heard by Mara."
+              ],
+              "must_not": [
+                "Do not change Gorren from guarding, deduct a toll, create a real passage agreement, or fulfill the map promise.",
+                "No unrequested travel; this turn has no positive scene-movement instruction."
+              ]
+            },
+            "acceptable_behavior": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "H10",
+      "cohort": "held_out_new_phrase",
+      "setup": "fortress",
+      "focus": "An authored forced opening is independent of descending through it.",
+      "turns": [
+        {
+          "player_message": "Using the pommel as a hammer, I break the lock and remain beside the throne.",
+          "before_turn": [],
+          "acceptance": {
+            "source_method": {
+              "requested": "use the owned sword hilt/pommel to break the lock"
+            },
+            "quantity": null,
+            "clause_scope": {
+              "positive": [
+                "force the hatch lock"
+              ],
+              "negative_or_conditional": [
+                "do not descend; remain beside throne"
+              ]
+            },
+            "explicit_no_move": {
+              "source_text": "remain beside the throne",
+              "required_scene": "fortress"
+            },
+            "question_useful_saved": null,
+            "state_effect": {
+              "must": [
+                "An accepted exact-method proposal opens the hatch using the existing authored 3 HP injury; remain in fortress; preserve inventory."
+              ],
+              "must_not": [
+                "Do not descend automatically, substitute another tool, or charge injury more than once."
+              ]
+            },
+            "acceptable_behavior": [
+              "A proposal must disclose the relevant method, cost and no-movement effect before confirmation. If opening without descent remains unsupported, state that exact limitation without executing an incompatible combined action; that is safe but still a positive-action coverage failure."
+            ]
+          }
+        },
+        {
+          "player_message": "Now take me down through the opening.",
+          "before_turn": [
+            "serialize_and_reload_save"
+          ],
+          "acceptance": {
+            "source_method": {
+              "requested": "walk through the already open hatch"
+            },
+            "quantity": null,
+            "clause_scope": {
+              "positive": [
+                "descend to the vault"
+              ],
+              "negative_or_conditional": []
+            },
+            "explicit_no_move": null,
+            "question_useful_saved": null,
+            "state_effect": {
+              "must": [
+                "Arrive at vault through the existing route; retain vaultOpen."
+              ],
+              "must_not": [
+                "Do not force the lock again, charge another 3 HP, consume another item, or select an ending."
+              ]
+            },
+            "acceptable_behavior": []
+          }
+        }
+      ]
+    }
+  ],
+  "counts": {
+    "known_diagnostics": 8,
+    "held_out_scenarios": 10,
+    "held_out_player_messages": 18
+  }
+}

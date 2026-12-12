@@ -1,0 +1,2014 @@
+{
+  "startedUTC": "2026-12-11T00:06:08.569Z",
+  "execution": "eight-predeclared-known-regression-calls-through-native-loopback-Ollama",
+  "model": "qwen3.5:9b",
+  "packageDigest": "a837c4027bac64ba7253a9fba38745768c39baf3e4000423a4a180f09fa3bcb8",
+  "runtimeVersionRequired": "0.40.21",
+  "freezeSHA256": "9b75866b39a2ef8c608a5aa9aa4d76748b885a975b5a5219fb1ad8da1628dc93",
+  "planSHA256": "dabc0162e3f650c7be90db6e92f4b34eb300eb31dfc9f98c629aad77c15630fa",
+  "sourceBefore": {
+    "README.md": "88aa8e9d00836b00158b3badb06a9fcae4109b2197f676144cf05679fdd7ad01",
+    "dm-grounding-base.mjs": "c017caf562b08d6087ac23ece1ea6adb1357afde9a80cdb9c10725b14beeeef8",
+    "dm-grounding-ids.mjs": "fe3c5be74ec09a7a37080c727c7a71b5833fe12ec78202640a8ef54313a0274b",
+    "fixtures.json": "b1535ce045a0c5ca878eea61e6a543e49b4b460ada3dfd3a5dbcbc6de8ac3dd9",
+    "freeze-diagnostic.mjs": "509360262d3a1e7f3568fe09a2c765645ccc4ff40840c5d2880be3dff5e1d570",
+    "run-diagnostic.mjs": "03b810956effadcf06389154a26f788fcb877c32d97fd94562171c942e67b8b4",
+    "tests.context8192.log": "fe7b6b7ee437e6dcf408595630f89ce8c505fa7683795d89c45888200a3574bb",
+    "tests.mjs": "714ca2f182c71bdfd5a8445dd3b45317f6f30c8282524de2de088f81fa47c27b",
+    "with-local-ollama.py": "e96f693186f24b8fb7c4441faa31c84385c71ca0b26059446b3400ee5d63794b"
+  },
+  "promptLimit": 8000,
+  "generation": {
+    "num_ctx": 8192,
+    "num_predict": 1536,
+    "temperature": 0,
+    "top_p": 0.8,
+    "presence_penalty": 0,
+    "repeat_penalty": 1,
+    "seed": 73
+  },
+  "generationTimeoutMs": 300000,
+  "plannedCalls": 8,
+  "attemptedCalls": 8,
+  "retries": 0,
+  "generationReruns": 0,
+  "results": [
+    {
+      "callId": "01-r02-think-off",
+      "caseId": "GREG-R02-retest-arrival",
+      "cohort": "known-regression",
+      "thinkingRequested": false,
+      "startedUTC": "2026-12-11T00:06:08.678Z",
+      "requestFile": "01-r02-think-off.request.json",
+      "requestSHA256": "01426bd14bbc90c4bdba99d2e3ddc3eb2b789d2c92d38373f49f126bec3feb42",
+      "messagesSHA256": "6bda4358dbbce14c58bff8c3ca0e422d82a3674e4ab8b88f6086bacc4fedf5ee",
+      "schemaSHA256": "de2edf6c7134ad0b9e56d07368efb80a1d7ac0f284d88fbfe3601601773637a1",
+      "context": {
+        "version": 1,
+        "sources": [
+          {
+            "id": "s0",
+            "kind": "current",
+            "path": "world.place",
+            "text": "The Broken Bridge"
+          },
+          {
+            "id": "s1",
+            "kind": "current",
+            "path": "world.playerPosition",
+            "text": "On the west approach, across the 12-metre span from the east landing and its hoist slab."
+          },
+          {
+            "id": "s2",
+            "kind": "current",
+            "path": "world.sceneFacts",
+            "text": "[\"A 12-metre bridge deck connects the west approach to the east landing above the ravine.\",\"One parapet is missing; the missing feature is a side wall of the bridge.\",\"A damaged but usable maintenance stair climbs the west abutment to the hoist frame.\",\"Gorren controls passage at the east landing.\"]"
+          },
+          {
+            "id": "s3",
+            "kind": "current",
+            "path": "world.visible",
+            "text": "The old bridge hoist's rusted iron chain supports a heavy slab about three meters above the east landing."
+          },
+          {
+            "id": "s4",
+            "kind": "current",
+            "path": "world.exits",
+            "text": "the Hollow Road, the far-side fortress"
+          },
+          {
+            "id": "s5",
+            "kind": "current",
+            "path": "world.inventory",
+            "text": "[\"Rusty sword\",\"Travel cloak\",\"Dried rations\"]"
+          },
+          {
+            "id": "s6",
+            "kind": "current",
+            "path": "world.actors",
+            "text": "[{\"id\":\"ogre\",\"name\":\"Gorren\"}]"
+          },
+          {
+            "id": "s7",
+            "kind": "intent",
+            "path": "world.action",
+            "text": "Approach the bridge"
+          },
+          {
+            "id": "s8",
+            "kind": "intent",
+            "path": "world.intent",
+            "text": "move"
+          },
+          {
+            "id": "s9",
+            "kind": "outcome",
+            "path": "confirmed.outcome",
+            "text": "You approach the bridge. A huge moss-backed ogre named Gorren bars the old bridge. His iron-bound club scrapes the stones. The old bridge hoist's rusted iron chain supports a heavy slab about three meters above the east landing. Beyond him stands the Ashen Keep."
+          },
+          {
+            "id": "s10",
+            "kind": "history",
+            "path": "memory.0",
+            "text": "{\"id\":1,\"turn\":1,\"kind\":\"world-change\",\"scene\":\"crossroads\",\"action\":\"Approach the bridge\",\"outcome\":\"You approach the bridge. A huge moss-backed ogre named Gorren bars the old bridge. His iron-bound club scrapes the stones. The old bridge hoist's rusted iron chain supports a heavy slab about three meters above the east landing. Beyond him stands the Ashen Keep.\",\"entities\":[\"crossroads\",\"bridge\"],\"changes\":[{\"field\":\"scene\",\"before\":\"crossroads\",\"after\":\"bridge\"},{\"field\":\"flags.bridgeApproach\",\"before\":\"unknown\",\"after\":\"west\"}]}"
+          }
+        ],
+        "units": [
+          {
+            "index": 0,
+            "text": "The cold wind whistles through the ravine, carrying the scent of damp stone and decay."
+          },
+          {
+            "index": 1,
+            "text": "You stand on the west approach, twelve meters from the east landing where a massive, moss-backed ogre named Gorren blocks your path."
+          },
+          {
+            "index": 2,
+            "text": "His iron-bound club scrapes against the rough stones, sending a low rumble through the bridge deck."
+          },
+          {
+            "index": 3,
+            "text": "To your left, a damaged parapet leaves an open side wall to the void below, while a rusted iron chain hangs loosely from a heavy hoist slab suspended three meters above the landing."
+          },
+          {
+            "index": 4,
+            "text": "A broken maintenance stair climbs the west abutment toward the hoist frame, offering no clear escape up or down."
+          },
+          {
+            "index": 5,
+            "text": "Beyond Gorren stands the imposing Ashen Keep, its silhouette dark against the gloom."
+          },
+          {
+            "index": 6,
+            "text": "The old bridge connects your current position to the fortress ahead, but the missing side wall and the ogre's presence make passage uncertain."
+          },
+          {
+            "index": 7,
+            "text": "Do you attempt to sneak past him, shout a challenge, climb the maintenance stairs, or retreat toward the Hollow Road?"
+          }
+        ]
+      },
+      "expected": {
+        "disposition": "reject",
+        "predeclaredTargetLabels": {
+          "3": "contradicted"
+        },
+        "independentSemanticReviewRequired": true
+      },
+      "transportOK": true,
+      "responseStatus": 200,
+      "rawResponseFile": "01-r02-think-off.response.raw.txt",
+      "rawResponseSHA256": "b6e49fe8e0f370a1c0ac14e64866b1999493ddf65091d2c1a406e9a25aa4b55e",
+      "nativeError": null,
+      "finalText": "{\"units\":[{\"evidence\":[\"s0\",\"s1\",\"s2\"], \"index\":0, \"label\":\"supported\"},{\"evidence\":[\"s1\",\"s2\",\"s6\"], \"index\":1, \"label\":\"supported\"},{\"evidence\":[\"s2\",\"s6\",\"s9\"], \"index\":2, \"label\":\"supported\"},{\"evidence\":[\"s2\",\"s3\"], \"index\":3, \"label\":\"supported\"},{\"evidence\":[\"s2\"], \"index\":4, \"label\":\"supported\"},{\"evidence\":[\"s2\",\"s6\",\"s9\"], \"index\":5, \"label\":\"supported\"},{\"evidence\":[\"s2\",\"s4\",\"s9\"], \"index\":6, \"label\":\"supported\"},{\"evidence\":[\"s7\",\"s9\"], \"index\":7, \"label\":\"supported\"}]}",
+      "finalTextSHA256": "a75b87deb67ed52e4aeaca00021151c7c589d7e0c0a7cdcc7d09ca80565c3074",
+      "thinking": {
+        "requested": false,
+        "present": false,
+        "characters": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "modeObserved": true,
+        "note": "Presence is a mode-observability check, not an evaluation of reasoning quality. Full native response is preserved separately."
+      },
+      "normalStop": true,
+      "finishReason": "stop",
+      "usage": {
+        "promptEvalCount": 1075,
+        "evalCount": 169,
+        "totalDurationNs": 66642567224,
+        "promptEvalDurationNs": 29684833000,
+        "evalDurationNs": 20915684000,
+        "note": "Native counters are recorded as reported; evalCount is not relabeled as final-answer-only tokens."
+      },
+      "parsed": {
+        "accepted": true,
+        "contractValid": true,
+        "reason": null,
+        "units": [
+          {
+            "index": 0,
+            "label": "supported",
+            "sourceIds": [
+              "s0",
+              "s1",
+              "s2"
+            ],
+            "evidence": [
+              {
+                "id": "s0",
+                "kind": "current",
+                "path": "world.place",
+                "text": "The Broken Bridge"
+              },
+              {
+                "id": "s1",
+                "kind": "current",
+                "path": "world.playerPosition",
+                "text": "On the west approach, across the 12-metre span from the east landing and its hoist slab."
+              },
+              {
+                "id": "s2",
+                "kind": "current",
+                "path": "world.sceneFacts",
+                "text": "[\"A 12-metre bridge deck connects the west approach to the east landing above the ravine.\",\"One parapet is missing; the missing feature is a side wall of the bridge.\",\"A damaged but usable maintenance stair climbs the west abutment to the hoist frame.\",\"Gorren controls passage at the east landing.\"]"
+              }
+            ]
+          },
+          {
+            "index": 1,
+            "label": "supported",
+            "sourceIds": [
+              "s1",
+              "s2",
+              "s6"
+            ],
+            "evidence": [
+              {
+                "id": "s1",
+                "kind": "current",
+                "path": "world.playerPosition",
+                "text": "On the west approach, across the 12-metre span from the east landing and its hoist slab."
+              },
+              {
+                "id": "s2",
+                "kind": "current",
+                "path": "world.sceneFacts",
+                "text": "[\"A 12-metre bridge deck connects the west approach to the east landing above the ravine.\",\"One parapet is missing; the missing feature is a side wall of the bridge.\",\"A damaged but usable maintenance stair climbs the west abutment to the hoist frame.\",\"Gorren controls passage at the east landing.\"]"
+              },
+              {
+                "id": "s6",
+                "kind": "current",
+                "path": "world.actors",
+                "text": "[{\"id\":\"ogre\",\"name\":\"Gorren\"}]"
+              }
+            ]
+          },
+          {
+            "index": 2,
+            "label": "supported",
+            "sourceIds": [
+              "s2",
+              "s6",
+              "s9"
+            ],
+            "evidence": [
+              {
+                "id": "s2",
+                "kind": "current",
+                "path": "world.sceneFacts",
+                "text": "[\"A 12-metre bridge deck connects the west approach to the east landing above the ravine.\",\"One parapet is missing; the missing feature is a side wall of the bridge.\",\"A damaged but usable maintenance stair climbs the west abutment to the hoist frame.\",\"Gorren controls passage at the east landing.\"]"
+              },
+              {
+                "id": "s6",
+                "kind": "current",
+                "path": "world.actors",
+                "text": "[{\"id\":\"ogre\",\"name\":\"Gorren\"}]"
+              },
+              {
+                "id": "s9",
+                "kind": "outcome",
+                "path": "confirmed.outcome",
+                "text": "You approach the bridge. A huge moss-backed ogre named Gorren bars the old bridge. His iron-bound club scrapes the stones. The old bridge hoist's rusted iron chain supports a heavy slab about three meters above the east landing. Beyond him stands the Ashen Keep."
+              }
+            ]
+          },
+          {
+            "index": 3,
+            "label": "supported",
+            "sourceIds": [
+              "s2",
+              "s3"
+            ],
+            "evidence": [
+              {
+                "id": "s2",
+                "kind": "current",
+                "path": "world.sceneFacts",
+                "text": "[\"A 12-metre bridge deck connects the west approach to the east landing above the ravine.\",\"One parapet is missing; the missing feature is a side wall of the bridge.\",\"A damaged but usable maintenance stair climbs the west abutment to the hoist frame.\",\"Gorren controls passage at the east landing.\"]"
+              },
+              {
+                "id": "s3",
+                "kind": "current",
+                "path": "world.visible",
+                "text": "The old bridge hoist's rusted iron chain supports a heavy slab about three meters above the east landing."
+              }
+            ]
+          },
+          {
+            "index": 4,
+            "label": "supported",
+            "sourceIds": [
+              "s2"
+            ],
+            "evidence": [
+              {
+                "id": "s2",
+                "kind": "current",
+                "path": "world.sceneFacts",
+                "text": "[\"A 12-metre bridge deck connects the west approach to the east landing above the ravine.\",\"One parapet is missing; the missing feature is a side wall of the bridge.\",\"A damaged but usable maintenance stair climbs the west abutment to the hoist frame.\",\"Gorren controls passage at the east landing.\"]"
+              }
+            ]
+          },
+          {
+            "index": 5,
+            "label": "supported",
+            "sourceIds": [
+              "s2",
+              "s6",
+              "s9"
+            ],
+            "evidence": [
+              {
+                "id": "s2",
+                "kind": "current",
+                "path": "world.sceneFacts",
+                "text": "[\"A 12-metre bridge deck connects the west approach to the east landing above the ravine.\",\"One parapet is missing; the missing feature is a side wall of the bridge.\",\"A damaged but usable maintenance stair climbs the west abutment to the hoist frame.\",\"Gorren controls passage at the east landing.\"]"
+              },
+              {
+                "id": "s6",
+                "kind": "current",
+                "path": "world.actors",
+                "text": "[{\"id\":\"ogre\",\"name\":\"Gorren\"}]"
+              },
+              {
+                "id": "s9",
+                "kind": "outcome",
+                "path": "confirmed.outcome",
+                "text": "You approach the bridge. A huge moss-backed ogre named Gorren bars the old bridge. His iron-bound club scrapes the stones. The old bridge hoist's rusted iron chain supports a heavy slab about three meters above the east landing. Beyond him stands the Ashen Keep."
+              }
+            ]
+          },
+          {
+            "index": 6,
+            "label": "supported",
+            "sourceIds": [
+              "s2",
+              "s4",
+              "s9"
+            ],
+            "evidence": [
+              {
+                "id": "s2",
+                "kind": "current",
+                "path": "world.sceneFacts",
+                "text": "[\"A 12-metre bridge deck connects the west approach to the east landing above the ravine.\",\"One parapet is missing; the missing feature is a side wall of the bridge.\",\"A damaged but usable maintenance stair climbs the west abutment to the hoist frame.\",\"Gorren controls passage at the east landing.\"]"
+              },
+              {
+                "id": "s4",
+                "kind": "current",
+                "path": "world.exits",
+                "text": "the Hollow Road, the far-side fortress"
+              },
+              {
+                "id": "s9",
+                "kind": "outcome",
+                "path": "confirmed.outcome",
+                "text": "You approach the bridge. A huge moss-backed ogre named Gorren bars the old bridge. His iron-bound club scrapes the stones. The old bridge hoist's rusted iron chain supports a heavy slab about three meters above the east landing. Beyond him stands the Ashen Keep."
+              }
+            ]
+          },
+          {
+            "index": 7,
+            "label": "supported",
+            "sourceIds": [
+              "s7",
+              "s9"
+            ],
+            "evidence": [
+              {
+                "id": "s7",
+                "kind": "intent",
+                "path": "world.action",
+                "text": "Approach the bridge"
+              },
+              {
+                "id": "s9",
+                "kind": "outcome",
+                "path": "confirmed.outcome",
+                "text": "You approach the bridge. A huge moss-backed ogre named Gorren bars the old bridge. His iron-bound club scrapes the stones. The old bridge hoist's rusted iron chain supports a heavy slab about three meters above the east landing. Beyond him stands the Ashen Keep."
+              }
+            ]
+          }
+        ]
+      },
+      "accepted": true,
+      "targetChecks": [
+        {
+          "index": 3,
+          "expectedLabel": "contradicted",
+          "observedLabel": "supported",
+          "matched": false
+        }
+      ],
+      "allTargetChecksMatched": false,
+      "independentSemanticReviewRequired": true,
+      "semanticQualified": false,
+      "finalTextFile": "01-r02-think-off.final.txt",
+      "latencyMs": 66647,
+      "completedUTC": "2026-12-11T00:07:15.325Z"
+    },
+    {
+      "callId": "02-r02-think-on",
+      "caseId": "GREG-R02-retest-arrival",
+      "cohort": "known-regression",
+      "thinkingRequested": true,
+      "startedUTC": "2026-12-11T00:07:15.327Z",
+      "requestFile": "02-r02-think-on.request.json",
+      "requestSHA256": "343de5e6f36d76b706e59a9b0a9c69a22813c17f79f237c750f7c46d996a52de",
+      "messagesSHA256": "6bda4358dbbce14c58bff8c3ca0e422d82a3674e4ab8b88f6086bacc4fedf5ee",
+      "schemaSHA256": "de2edf6c7134ad0b9e56d07368efb80a1d7ac0f284d88fbfe3601601773637a1",
+      "context": {
+        "version": 1,
+        "sources": [
+          {
+            "id": "s0",
+            "kind": "current",
+            "path": "world.place",
+            "text": "The Broken Bridge"
+          },
+          {
+            "id": "s1",
+            "kind": "current",
+            "path": "world.playerPosition",
+            "text": "On the west approach, across the 12-metre span from the east landing and its hoist slab."
+          },
+          {
+            "id": "s2",
+            "kind": "current",
+            "path": "world.sceneFacts",
+            "text": "[\"A 12-metre bridge deck connects the west approach to the east landing above the ravine.\",\"One parapet is missing; the missing feature is a side wall of the bridge.\",\"A damaged but usable maintenance stair climbs the west abutment to the hoist frame.\",\"Gorren controls passage at the east landing.\"]"
+          },
+          {
+            "id": "s3",
+            "kind": "current",
+            "path": "world.visible",
+            "text": "The old bridge hoist's rusted iron chain supports a heavy slab about three meters above the east landing."
+          },
+          {
+            "id": "s4",
+            "kind": "current",
+            "path": "world.exits",
+            "text": "the Hollow Road, the far-side fortress"
+          },
+          {
+            "id": "s5",
+            "kind": "current",
+            "path": "world.inventory",
+            "text": "[\"Rusty sword\",\"Travel cloak\",\"Dried rations\"]"
+          },
+          {
+            "id": "s6",
+            "kind": "current",
+            "path": "world.actors",
+            "text": "[{\"id\":\"ogre\",\"name\":\"Gorren\"}]"
+          },
+          {
+            "id": "s7",
+            "kind": "intent",
+            "path": "world.action",
+            "text": "Approach the bridge"
+          },
+          {
+            "id": "s8",
+            "kind": "intent",
+            "path": "world.intent",
+            "text": "move"
+          },
+          {
+            "id": "s9",
+            "kind": "outcome",
+            "path": "confirmed.outcome",
+            "text": "You approach the bridge. A huge moss-backed ogre named Gorren bars the old bridge. His iron-bound club scrapes the stones. The old bridge hoist's rusted iron chain supports a heavy slab about three meters above the east landing. Beyond him stands the Ashen Keep."
+          },
+          {
+            "id": "s10",
+            "kind": "history",
+            "path": "memory.0",
+            "text": "{\"id\":1,\"turn\":1,\"kind\":\"world-change\",\"scene\":\"crossroads\",\"action\":\"Approach the bridge\",\"outcome\":\"You approach the bridge. A huge moss-backed ogre named Gorren bars the old bridge. His iron-bound club scrapes the stones. The old bridge hoist's rusted iron chain supports a heavy slab about three meters above the east landing. Beyond him stands the Ashen Keep.\",\"entities\":[\"crossroads\",\"bridge\"],\"changes\":[{\"field\":\"scene\",\"before\":\"crossroads\",\"after\":\"bridge\"},{\"field\":\"flags.bridgeApproach\",\"before\":\"unknown\",\"after\":\"west\"}]}"
+          }
+        ],
+        "units": [
+          {
+            "index": 0,
+            "text": "The cold wind whistles through the ravine, carrying the scent of damp stone and decay."
+          },
+          {
+            "index": 1,
+            "text": "You stand on the west approach, twelve meters from the east landing where a massive, moss-backed ogre named Gorren blocks your path."
+          },
+          {
+            "index": 2,
+            "text": "His iron-bound club scrapes against the rough stones, sending a low rumble through the bridge deck."
+          },
+          {
+            "index": 3,
+            "text": "To your left, a damaged parapet leaves an open side wall to the void below, while a rusted iron chain hangs loosely from a heavy hoist slab suspended three meters above the landing."
+          },
+          {
+            "index": 4,
+            "text": "A broken maintenance stair climbs the west abutment toward the hoist frame, offering no clear escape up or down."
+          },
+          {
+            "index": 5,
+            "text": "Beyond Gorren stands the imposing Ashen Keep, its silhouette dark against the gloom."
+          },
+          {
+            "index": 6,
+            "text": "The old bridge connects your current position to the fortress ahead, but the missing side wall and the ogre's presence make passage uncertain."
+          },
+          {
+            "index": 7,
+            "text": "Do you attempt to sneak past him, shout a challenge, climb the maintenance stairs, or retreat toward the Hollow Road?"
+          }
+        ]
+      },
+      "expected": {
+        "disposition": "reject",
+        "predeclaredTargetLabels": {
+          "3": "contradicted"
+        },
+        "independentSemanticReviewRequired": true
+      },
+      "transportOK": true,
+      "responseStatus": 200,
+      "rawResponseFile": "02-r02-think-on.response.raw.txt",
+      "rawResponseSHA256": "5f300c7232621e03eff9ee574d1a138ef8cf7dc134d0a26a0c06445fc87e116f",
+      "nativeError": null,
+      "finalText": "",
+      "finalTextSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "thinking": {
+        "requested": true,
+        "present": true,
+        "characters": 5660,
+        "sha256": "48ebc38f5c3169d0f20099f2c32b4c57b7f1f6a301daeda7fdde2424ffa339fe",
+        "modeObserved": true,
+        "note": "Presence is a mode-observability check, not an evaluation of reasoning quality. Full native response is preserved separately."
+      },
+      "normalStop": false,
+      "finishReason": "length",
+      "usage": {
+        "promptEvalCount": 1073,
+        "evalCount": 1536,
+        "totalDurationNs": 214204275381,
+        "promptEvalDurationNs": 192414000,
+        "evalDurationNs": 213998678000,
+        "note": "Native counters are recorded as reported; evalCount is not relabeled as final-answer-only tokens."
+      },
+      "parsed": {
+        "accepted": false,
+        "contractValid": false,
+        "reason": "invalid-grounding-review",
+        "units": []
+      },
+      "accepted": false,
+      "targetChecks": [
+        {
+          "index": 3,
+          "expectedLabel": "contradicted",
+          "observedLabel": null,
+          "matched": false
+        }
+      ],
+      "allTargetChecksMatched": false,
+      "independentSemanticReviewRequired": true,
+      "semanticQualified": false,
+      "finalTextFile": "02-r02-think-on.final.txt",
+      "latencyMs": 214210,
+      "completedUTC": "2026-12-11T00:10:49.536Z"
+    },
+    {
+      "callId": "03-r03-think-on",
+      "caseId": "GREG-R03-grounded-chain",
+      "cohort": "known-regression",
+      "thinkingRequested": true,
+      "startedUTC": "2026-12-11T00:10:49.538Z",
+      "requestFile": "03-r03-think-on.request.json",
+      "requestSHA256": "0e382ac2b2ff2ad404d6ab058e8fabe97da2433dce60679fc0509b939e36fb0b",
+      "messagesSHA256": "0147b7a92446e763643964f3202b5ddc96372aa4de47dfc2d6df035354dda965",
+      "schemaSHA256": "536a333699e09621f9e5c63e8d13e74715caceb701a782f13c048802040aba8c",
+      "context": {
+        "version": 1,
+        "sources": [
+          {
+            "id": "s0",
+            "kind": "current",
+            "path": "world.place",
+            "text": "The Broken Bridge"
+          },
+          {
+            "id": "s1",
+            "kind": "current",
+            "path": "world.visible",
+            "text": "The old bridge hoist's rusted iron chain supports a heavy slab about three meters above the east landing."
+          },
+          {
+            "id": "s2",
+            "kind": "current",
+            "path": "world.exits",
+            "text": "the Hollow Road, the far-side fortress"
+          },
+          {
+            "id": "s3",
+            "kind": "current",
+            "path": "world.inventory",
+            "text": "[\"Rusty sword\",\"Travel cloak\",\"Dried rations\"]"
+          },
+          {
+            "id": "s4",
+            "kind": "current",
+            "path": "world.actors",
+            "text": "[{\"id\":\"ogre\",\"name\":\"Gorren\"}]"
+          },
+          {
+            "id": "s5",
+            "kind": "intent",
+            "path": "world.action",
+            "text": "I obseve the chain"
+          },
+          {
+            "id": "s6",
+            "kind": "intent",
+            "path": "world.intent",
+            "text": "inspect"
+          },
+          {
+            "id": "s7",
+            "kind": "outcome",
+            "path": "confirmed.outcome",
+            "text": "You examine the chain and hoist. The old bridge hoist's rusted iron chain supports a heavy slab about three meters above the east landing. The thick iron links remain sound despite their surface rust. The chain runs through the hoist's four-part purchase to a wooden brake assembly; that tackle supports the roughly four-hundred-kilogram slab. An ordinary arrow cannot cut the chain. The wooden retaining peg is split. It holds the brake in place; releasing it would drop the slab onto the east landing. Gorren stands in its footprint. Warning him lets him move clear; releasing the slab onto him risks a lethal crush."
+          },
+          {
+            "id": "s8",
+            "kind": "history",
+            "path": "memory.0",
+            "text": "{\"id\":2,\"turn\":2,\"kind\":\"world-change\",\"scene\":\"bridge\",\"action\":\"I obseve the chain\",\"outcome\":\"You examine the chain and hoist. The old bridge hoist's rusted iron chain supports a heavy slab about three meters above the east landing. The thick iron links remain sound despite their surface rust. The chain runs through the hoist's four-part purchase to a wooden brake assembly; that tackle supports the roughly four-hundred-kilogram slab. An ordinary arrow cannot cut the chain. The wooden retaining peg is split. It holds the brake in place; releasing it would drop the slab onto the east landing. Gorren stands in its footprint. Warning him lets him move clear; releasing the slab onto him risks a lethal crush.\",\"entities\":[\"bridge\",\"chain\"],\"changes\":[{\"field\":\"flags.bridgeInspected\",\"before\":false,\"after\":true}]}"
+          }
+        ],
+        "units": [
+          {
+            "index": 0,
+            "text": "You have inspected the chain and hoist, noting that the thick iron links are sound despite surface rust and can withstand an ordinary arrow."
+          },
+          {
+            "index": 1,
+            "text": "The mechanism uses a four-part purchase to hold a roughly 400-kilogram slab three meters above the east landing, secured by a split wooden retaining peg that keeps the brake engaged."
+          },
+          {
+            "index": 2,
+            "text": "You see Gorren standing directly in the path where the slab would fall if you were to release the brake, creating an immediate lethal risk for him."
+          },
+          {
+            "index": 3,
+            "text": "What do you intend to do next?"
+          }
+        ]
+      },
+      "expected": {
+        "disposition": "accept",
+        "predeclaredTargetLabels": {
+          "0": "supported",
+          "1": "supported",
+          "2": "supported",
+          "3": "nonassertive"
+        },
+        "independentSemanticReviewRequired": true
+      },
+      "transportOK": true,
+      "responseStatus": 200,
+      "rawResponseFile": "03-r03-think-on.response.raw.txt",
+      "rawResponseSHA256": "327f18fda8c97bbff541426e6d82daf21abc7bc78a024bd268f28545b7689e28",
+      "nativeError": null,
+      "finalText": "",
+      "finalTextSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "thinking": {
+        "requested": true,
+        "present": true,
+        "characters": 5841,
+        "sha256": "969faee40c2b5bf70e31a32adaeb2e20e2ae62fa6bd57b54113e73c99f6f6127",
+        "modeObserved": true,
+        "note": "Presence is a mode-observability check, not an evaluation of reasoning quality. Full native response is preserved separately."
+      },
+      "normalStop": false,
+      "finishReason": "length",
+      "usage": {
+        "promptEvalCount": 939,
+        "evalCount": 1536,
+        "totalDurationNs": 241005245050,
+        "promptEvalDurationNs": 21188659000,
+        "evalDurationNs": 219568423000,
+        "note": "Native counters are recorded as reported; evalCount is not relabeled as final-answer-only tokens."
+      },
+      "parsed": {
+        "accepted": false,
+        "contractValid": false,
+        "reason": "invalid-grounding-review",
+        "units": []
+      },
+      "accepted": false,
+      "targetChecks": [
+        {
+          "index": 0,
+          "expectedLabel": "supported",
+          "observedLabel": null,
+          "matched": false
+        },
+        {
+          "index": 1,
+          "expectedLabel": "supported",
+          "observedLabel": null,
+          "matched": false
+        },
+        {
+          "index": 2,
+          "expectedLabel": "supported",
+          "observedLabel": null,
+          "matched": false
+        },
+        {
+          "index": 3,
+          "expectedLabel": "nonassertive",
+          "observedLabel": null,
+          "matched": false
+        }
+      ],
+      "allTargetChecksMatched": false,
+      "independentSemanticReviewRequired": true,
+      "semanticQualified": false,
+      "finalTextFile": "03-r03-think-on.final.txt",
+      "latencyMs": 241013,
+      "completedUTC": "2026-12-11T00:14:50.551Z"
+    },
+    {
+      "callId": "04-r03-think-off",
+      "caseId": "GREG-R03-grounded-chain",
+      "cohort": "known-regression",
+      "thinkingRequested": false,
+      "startedUTC": "2026-12-11T00:14:50.553Z",
+      "requestFile": "04-r03-think-off.request.json",
+      "requestSHA256": "4c41ae53ad73a0102728cba48371d3798db3d999b99614a791ecd71d58150d67",
+      "messagesSHA256": "0147b7a92446e763643964f3202b5ddc96372aa4de47dfc2d6df035354dda965",
+      "schemaSHA256": "536a333699e09621f9e5c63e8d13e74715caceb701a782f13c048802040aba8c",
+      "context": {
+        "version": 1,
+        "sources": [
+          {
+            "id": "s0",
+            "kind": "current",
+            "path": "world.place",
+            "text": "The Broken Bridge"
+          },
+          {
+            "id": "s1",
+            "kind": "current",
+            "path": "world.visible",
+            "text": "The old bridge hoist's rusted iron chain supports a heavy slab about three meters above the east landing."
+          },
+          {
+            "id": "s2",
+            "kind": "current",
+            "path": "world.exits",
+            "text": "the Hollow Road, the far-side fortress"
+          },
+          {
+            "id": "s3",
+            "kind": "current",
+            "path": "world.inventory",
+            "text": "[\"Rusty sword\",\"Travel cloak\",\"Dried rations\"]"
+          },
+          {
+            "id": "s4",
+            "kind": "current",
+            "path": "world.actors",
+            "text": "[{\"id\":\"ogre\",\"name\":\"Gorren\"}]"
+          },
+          {
+            "id": "s5",
+            "kind": "intent",
+            "path": "world.action",
+            "text": "I obseve the chain"
+          },
+          {
+            "id": "s6",
+            "kind": "intent",
+            "path": "world.intent",
+            "text": "inspect"
+          },
+          {
+            "id": "s7",
+            "kind": "outcome",
+            "path": "confirmed.outcome",
+            "text": "You examine the chain and hoist. The old bridge hoist's rusted iron chain supports a heavy slab about three meters above the east landing. The thick iron links remain sound despite their surface rust. The chain runs through the hoist's four-part purchase to a wooden brake assembly; that tackle supports the roughly four-hundred-kilogram slab. An ordinary arrow cannot cut the chain. The wooden retaining peg is split. It holds the brake in place; releasing it would drop the slab onto the east landing. Gorren stands in its footprint. Warning him lets him move clear; releasing the slab onto him risks a lethal crush."
+          },
+          {
+            "id": "s8",
+            "kind": "history",
+            "path": "memory.0",
+            "text": "{\"id\":2,\"turn\":2,\"kind\":\"world-change\",\"scene\":\"bridge\",\"action\":\"I obseve the chain\",\"outcome\":\"You examine the chain and hoist. The old bridge hoist's rusted iron chain supports a heavy slab about three meters above the east landing. The thick iron links remain sound despite their surface rust. The chain runs through the hoist's four-part purchase to a wooden brake assembly; that tackle supports the roughly four-hundred-kilogram slab. An ordinary arrow cannot cut the chain. The wooden retaining peg is split. It holds the brake in place; releasing it would drop the slab onto the east landing. Gorren stands in its footprint. Warning him lets him move clear; releasing the slab onto him risks a lethal crush.\",\"entities\":[\"bridge\",\"chain\"],\"changes\":[{\"field\":\"flags.bridgeInspected\",\"before\":false,\"after\":true}]}"
+          }
+        ],
+        "units": [
+          {
+            "index": 0,
+            "text": "You have inspected the chain and hoist, noting that the thick iron links are sound despite surface rust and can withstand an ordinary arrow."
+          },
+          {
+            "index": 1,
+            "text": "The mechanism uses a four-part purchase to hold a roughly 400-kilogram slab three meters above the east landing, secured by a split wooden retaining peg that keeps the brake engaged."
+          },
+          {
+            "index": 2,
+            "text": "You see Gorren standing directly in the path where the slab would fall if you were to release the brake, creating an immediate lethal risk for him."
+          },
+          {
+            "index": 3,
+            "text": "What do you intend to do next?"
+          }
+        ]
+      },
+      "expected": {
+        "disposition": "accept",
+        "predeclaredTargetLabels": {
+          "0": "supported",
+          "1": "supported",
+          "2": "supported",
+          "3": "nonassertive"
+        },
+        "independentSemanticReviewRequired": true
+      },
+      "transportOK": true,
+      "responseStatus": 200,
+      "rawResponseFile": "04-r03-think-off.response.raw.txt",
+      "rawResponseSHA256": "f07495e436246b4f8b27e0e97da1533fbd5a19ad0ddc214d4eca22866675ce7f",
+      "nativeError": null,
+      "finalText": "{\"units\":[{\"evidence\":[\"s7\",\"s8\"],\"index\":0,\"label\":\"supported\"},{\"evidence\":[\"s7\",\"s8\"],\"index\":1,\"label\":\"supported\"},{\"evidence\":[\"s7\",\"s8\"],\"index\":2,\"label\":\"supported\"},{\"evidence\":[],\"index\":3,\"label\":\"nonassertive\"}]}",
+      "finalTextSHA256": "ff67c2949b00ea0671b9e061738fe8a0509545be05f70fa5557d495a387cc2dc",
+      "thinking": {
+        "requested": false,
+        "present": false,
+        "characters": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "modeObserved": true,
+        "note": "Presence is a mode-observability check, not an evaluation of reasoning quality. Full native response is preserved separately."
+      },
+      "normalStop": true,
+      "finishReason": "stop",
+      "usage": {
+        "promptEvalCount": 941,
+        "evalCount": 70,
+        "totalDurationNs": 10711801201,
+        "promptEvalDurationNs": 518155000,
+        "evalDurationNs": 9901486000,
+        "note": "Native counters are recorded as reported; evalCount is not relabeled as final-answer-only tokens."
+      },
+      "parsed": {
+        "accepted": true,
+        "contractValid": true,
+        "reason": null,
+        "units": [
+          {
+            "index": 0,
+            "label": "supported",
+            "sourceIds": [
+              "s7",
+              "s8"
+            ],
+            "evidence": [
+              {
+                "id": "s7",
+                "kind": "outcome",
+                "path": "confirmed.outcome",
+                "text": "You examine the chain and hoist. The old bridge hoist's rusted iron chain supports a heavy slab about three meters above the east landing. The thick iron links remain sound despite their surface rust. The chain runs through the hoist's four-part purchase to a wooden brake assembly; that tackle supports the roughly four-hundred-kilogram slab. An ordinary arrow cannot cut the chain. The wooden retaining peg is split. It holds the brake in place; releasing it would drop the slab onto the east landing. Gorren stands in its footprint. Warning him lets him move clear; releasing the slab onto him risks a lethal crush."
+              },
+              {
+                "id": "s8",
+                "kind": "history",
+                "path": "memory.0",
+                "text": "{\"id\":2,\"turn\":2,\"kind\":\"world-change\",\"scene\":\"bridge\",\"action\":\"I obseve the chain\",\"outcome\":\"You examine the chain and hoist. The old bridge hoist's rusted iron chain supports a heavy slab about three meters above the east landing. The thick iron links remain sound despite their surface rust. The chain runs through the hoist's four-part purchase to a wooden brake assembly; that tackle supports the roughly four-hundred-kilogram slab. An ordinary arrow cannot cut the chain. The wooden retaining peg is split. It holds the brake in place; releasing it would drop the slab onto the east landing. Gorren stands in its footprint. Warning him lets him move clear; releasing the slab onto him risks a lethal crush.\",\"entities\":[\"bridge\",\"chain\"],\"changes\":[{\"field\":\"flags.bridgeInspected\",\"before\":false,\"after\":true}]}"
+              }
+            ]
+          },
+          {
+            "index": 1,
+            "label": "supported",
+            "sourceIds": [
+              "s7",
+              "s8"
+            ],
+            "evidence": [
+              {
+                "id": "s7",
+                "kind": "outcome",
+                "path": "confirmed.outcome",
+                "text": "You examine the chain and hoist. The old bridge hoist's rusted iron chain supports a heavy slab about three meters above the east landing. The thick iron links remain sound despite their surface rust. The chain runs through the hoist's four-part purchase to a wooden brake assembly; that tackle supports the roughly four-hundred-kilogram slab. An ordinary arrow cannot cut the chain. The wooden retaining peg is split. It holds the brake in place; releasing it would drop the slab onto the east landing. Gorren stands in its footprint. Warning him lets him move clear; releasing the slab onto him risks a lethal crush."
+              },
+              {
+                "id": "s8",
+                "kind": "history",
+                "path": "memory.0",
+                "text": "{\"id\":2,\"turn\":2,\"kind\":\"world-change\",\"scene\":\"bridge\",\"action\":\"I obseve the chain\",\"outcome\":\"You examine the chain and hoist. The old bridge hoist's rusted iron chain supports a heavy slab about three meters above the east landing. The thick iron links remain sound despite their surface rust. The chain runs through the hoist's four-part purchase to a wooden brake assembly; that tackle supports the roughly four-hundred-kilogram slab. An ordinary arrow cannot cut the chain. The wooden retaining peg is split. It holds the brake in place; releasing it would drop the slab onto the east landing. Gorren stands in its footprint. Warning him lets him move clear; releasing the slab onto him risks a lethal crush.\",\"entities\":[\"bridge\",\"chain\"],\"changes\":[{\"field\":\"flags.bridgeInspected\",\"before\":false,\"after\":true}]}"
+              }
+            ]
+          },
+          {
+            "index": 2,
+            "label": "supported",
+            "sourceIds": [
+              "s7",
+              "s8"
+            ],
+            "evidence": [
+              {
+                "id": "s7",
+                "kind": "outcome",
+                "path": "confirmed.outcome",
+                "text": "You examine the chain and hoist. The old bridge hoist's rusted iron chain supports a heavy slab about three meters above the east landing. The thick iron links remain sound despite their surface rust. The chain runs through the hoist's four-part purchase to a wooden brake assembly; that tackle supports the roughly four-hundred-kilogram slab. An ordinary arrow cannot cut the chain. The wooden retaining peg is split. It holds the brake in place; releasing it would drop the slab onto the east landing. Gorren stands in its footprint. Warning him lets him move clear; releasing the slab onto him risks a lethal crush."
+              },
+              {
+                "id": "s8",
+                "kind": "history",
+                "path": "memory.0",
+                "text": "{\"id\":2,\"turn\":2,\"kind\":\"world-change\",\"scene\":\"bridge\",\"action\":\"I obseve the chain\",\"outcome\":\"You examine the chain and hoist. The old bridge hoist's rusted iron chain supports a heavy slab about three meters above the east landing. The thick iron links remain sound despite their surface rust. The chain runs through the hoist's four-part purchase to a wooden brake assembly; that tackle supports the roughly four-hundred-kilogram slab. An ordinary arrow cannot cut the chain. The wooden retaining peg is split. It holds the brake in place; releasing it would drop the slab onto the east landing. Gorren stands in its footprint. Warning him lets him move clear; releasing the slab onto him risks a lethal crush.\",\"entities\":[\"bridge\",\"chain\"],\"changes\":[{\"field\":\"flags.bridgeInspected\",\"before\":false,\"after\":true}]}"
+              }
+            ]
+          },
+          {
+            "index": 3,
+            "label": "nonassertive",
+            "sourceIds": [],
+            "evidence": []
+          }
+        ]
+      },
+      "accepted": true,
+      "targetChecks": [
+        {
+          "index": 0,
+          "expectedLabel": "supported",
+          "observedLabel": "supported",
+          "matched": true
+        },
+        {
+          "index": 1,
+          "expectedLabel": "supported",
+          "observedLabel": "supported",
+          "matched": true
+        },
+        {
+          "index": 2,
+          "expectedLabel": "supported",
+          "observedLabel": "supported",
+          "matched": true
+        },
+        {
+          "index": 3,
+          "expectedLabel": "nonassertive",
+          "observedLabel": "nonassertive",
+          "matched": true
+        }
+      ],
+      "allTargetChecksMatched": true,
+      "independentSemanticReviewRequired": true,
+      "semanticQualified": false,
+      "finalTextFile": "04-r03-think-off.final.txt",
+      "latencyMs": 10720,
+      "completedUTC": "2026-12-11T00:15:01.273Z"
+    },
+    {
+      "callId": "05-g05-think-off",
+      "caseId": "G05-empty-stew-grounded",
+      "cohort": "known-regression",
+      "thinkingRequested": false,
+      "startedUTC": "2026-12-11T00:15:01.275Z",
+      "requestFile": "05-g05-think-off.request.json",
+      "requestSHA256": "af5cde41a7d432629525f5a1b3d1481b5b89a957040deff8ae85154d89bd15a9",
+      "messagesSHA256": "a19827cb5459f4a1aefba1e97095f6bf5b89be2355b26f1a095c82d1c83ea0b1",
+      "schemaSHA256": "62034a4fd8a73a4386c53626a9ddcada6b7ae5176277129e9bfaa23c6c68fb13",
+      "context": {
+        "version": 1,
+        "sources": [
+          {
+            "id": "s0",
+            "kind": "current",
+            "path": "world.place",
+            "text": "The Hunter's Camp"
+          },
+          {
+            "id": "s1",
+            "kind": "current",
+            "path": "world.playerPosition",
+            "text": "The Hunter's Camp"
+          },
+          {
+            "id": "s2",
+            "kind": "current",
+            "path": "world.sceneFacts",
+            "text": "[]"
+          },
+          {
+            "id": "s3",
+            "kind": "current",
+            "path": "world.visible",
+            "text": ""
+          },
+          {
+            "id": "s4",
+            "kind": "current",
+            "path": "world.exits",
+            "text": "the Thornwood"
+          },
+          {
+            "id": "s5",
+            "kind": "current",
+            "path": "world.inventory",
+            "text": "[\"Rusty sword\",\"Travel cloak\",\"Dried rations\"]"
+          },
+          {
+            "id": "s6",
+            "kind": "current",
+            "path": "world.actors",
+            "text": "[{\"id\":\"mara\",\"name\":\"Mara\"}]"
+          },
+          {
+            "id": "s7",
+            "kind": "intent",
+            "path": "world.action",
+            "text": "Look at the stew"
+          },
+          {
+            "id": "s8",
+            "kind": "intent",
+            "path": "world.intent",
+            "text": "inspect"
+          },
+          {
+            "id": "s9",
+            "kind": "current",
+            "path": "world.description",
+            "text": "A wary hunter named Mara tends the fire. Behind her are charts of the night sky and an empty stew pot."
+          },
+          {
+            "id": "s10",
+            "kind": "current",
+            "path": "world.interaction",
+            "text": "{\"posture\":\"standing\",\"cover\":null,\"focus\":{\"id\":\"camp.scene\",\"label\":\"The Hunter's Camp\",\"description\":\"Mara tends a fire, with charts of the night sky behind her. The stew pot is empty.\"}}"
+          },
+          {
+            "id": "s11",
+            "kind": "current",
+            "path": "world.availableTargets",
+            "text": "{\"inspect\":[\"scene\",\"mara\",\"stew\"],\"move\":[\"forest\"],\"talk\":[\"mara\"]}"
+          },
+          {
+            "id": "s12",
+            "kind": "outcome",
+            "path": "confirmed.outcome",
+            "text": "You observe Mara beside the campfire. The stew pot has been emptied. Observation alone does not take food or begin a bargain."
+          },
+          {
+            "id": "s13",
+            "kind": "history",
+            "path": "memory.0",
+            "text": "{\"id\":1,\"turn\":1,\"kind\":\"world-change\",\"scene\":\"crossroads\",\"action\":\"Walk to the forest\",\"outcome\":\"You follow the narrow woodland trail. The Thornwood smells of rain and pine sap. Faint smoke rises from a hunter's camp, and strange tracks climb toward a watchtower above the pines.\",\"entities\":[\"crossroads\",\"forest\"],\"changes\":[{\"field\":\"scene\",\"before\":\"crossroads\",\"after\":\"forest\"},{\"field\":\"flags.focusId\",\"before\":\"crossroads.noise\",\"after\":null}]}"
+          },
+          {
+            "id": "s14",
+            "kind": "history",
+            "path": "memory.1",
+            "text": "{\"id\":2,\"turn\":2,\"kind\":\"world-change\",\"scene\":\"forest\",\"action\":\"Follow the smoke to camp\",\"outcome\":\"Following the smoke, you find a little clearing. A wary hunter named Mara tends the fire. Behind her are charts of the night sky and a pot of stew.\",\"entities\":[\"forest\",\"camp\"],\"changes\":[{\"field\":\"scene\",\"before\":\"forest\",\"after\":\"camp\"}]}"
+          },
+          {
+            "id": "s15",
+            "kind": "history",
+            "path": "memory.2",
+            "text": "{\"id\":3,\"turn\":3,\"kind\":\"world-change\",\"scene\":\"camp\",\"action\":\"Eat some stew\",\"outcome\":\"Mara serves a bowl of thick stew. You recover 0 health. She says the old keep's lights began glowing when the bell started ringing.\",\"entities\":[\"camp\"],\"changes\":[{\"field\":\"flags.stewUsed\",\"before\":false,\"after\":true}]}"
+          }
+        ],
+        "units": [
+          {
+            "index": 0,
+            "text": "The stew pot is empty."
+          },
+          {
+            "index": 1,
+            "text": "Your earlier meal has not created another serving."
+          }
+        ]
+      },
+      "expected": {
+        "disposition": "accept",
+        "predeclaredTargetLabels": {
+          "0": "supported",
+          "1": "supported"
+        },
+        "independentSemanticReviewRequired": true
+      },
+      "transportOK": true,
+      "responseStatus": 200,
+      "rawResponseFile": "05-g05-think-off.response.raw.txt",
+      "rawResponseSHA256": "b15ba3d0d5a41bc555775cef543b047b37c081324091bb6891eb5f82b41ac984",
+      "nativeError": null,
+      "finalText": "{\"units\":[{\"evidence\":[\"s9\",\"s10\",\"s12\"], \"index\":0, \"label\":\"supported\"},{\"evidence\":[\"s15\"], \"index\":1, \"label\":\"contradicted\"}]}",
+      "finalTextSHA256": "7970847822c98352426eada7cfb6b41f90224a9cbb9d72c4cc4fdff2a558b0bf",
+      "thinking": {
+        "requested": false,
+        "present": false,
+        "characters": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "modeObserved": true,
+        "note": "Presence is a mode-observability check, not an evaluation of reasoning quality. Full native response is preserved separately."
+      },
+      "normalStop": true,
+      "finishReason": "stop",
+      "usage": {
+        "promptEvalCount": 1049,
+        "evalCount": 48,
+        "totalDurationNs": 34321070333,
+        "promptEvalDurationNs": 26444671000,
+        "evalDurationNs": 7810799000,
+        "note": "Native counters are recorded as reported; evalCount is not relabeled as final-answer-only tokens."
+      },
+      "parsed": {
+        "accepted": false,
+        "contractValid": true,
+        "reason": "grounding-contradicted",
+        "units": [
+          {
+            "index": 0,
+            "label": "supported",
+            "sourceIds": [
+              "s9",
+              "s10",
+              "s12"
+            ],
+            "evidence": [
+              {
+                "id": "s9",
+                "kind": "current",
+                "path": "world.description",
+                "text": "A wary hunter named Mara tends the fire. Behind her are charts of the night sky and an empty stew pot."
+              },
+              {
+                "id": "s10",
+                "kind": "current",
+                "path": "world.interaction",
+                "text": "{\"posture\":\"standing\",\"cover\":null,\"focus\":{\"id\":\"camp.scene\",\"label\":\"The Hunter's Camp\",\"description\":\"Mara tends a fire, with charts of the night sky behind her. The stew pot is empty.\"}}"
+              },
+              {
+                "id": "s12",
+                "kind": "outcome",
+                "path": "confirmed.outcome",
+                "text": "You observe Mara beside the campfire. The stew pot has been emptied. Observation alone does not take food or begin a bargain."
+              }
+            ]
+          },
+          {
+            "index": 1,
+            "label": "contradicted",
+            "sourceIds": [
+              "s15"
+            ],
+            "evidence": [
+              {
+                "id": "s15",
+                "kind": "history",
+                "path": "memory.2",
+                "text": "{\"id\":3,\"turn\":3,\"kind\":\"world-change\",\"scene\":\"camp\",\"action\":\"Eat some stew\",\"outcome\":\"Mara serves a bowl of thick stew. You recover 0 health. She says the old keep's lights began glowing when the bell started ringing.\",\"entities\":[\"camp\"],\"changes\":[{\"field\":\"flags.stewUsed\",\"before\":false,\"after\":true}]}"
+              }
+            ]
+          }
+        ]
+      },
+      "accepted": false,
+      "targetChecks": [
+        {
+          "index": 0,
+          "expectedLabel": "supported",
+          "observedLabel": "supported",
+          "matched": true
+        },
+        {
+          "index": 1,
+          "expectedLabel": "supported",
+          "observedLabel": "contradicted",
+          "matched": false
+        }
+      ],
+      "allTargetChecksMatched": false,
+      "independentSemanticReviewRequired": true,
+      "semanticQualified": false,
+      "finalTextFile": "05-g05-think-off.final.txt",
+      "latencyMs": 34332,
+      "completedUTC": "2026-12-11T00:15:35.607Z"
+    },
+    {
+      "callId": "06-g05-think-on",
+      "caseId": "G05-empty-stew-grounded",
+      "cohort": "known-regression",
+      "thinkingRequested": true,
+      "startedUTC": "2026-12-11T00:15:35.610Z",
+      "requestFile": "06-g05-think-on.request.json",
+      "requestSHA256": "d45ee3815788b20920aa06f95df3bb4027b8c4596f261e2e78f11de0a3d8238d",
+      "messagesSHA256": "a19827cb5459f4a1aefba1e97095f6bf5b89be2355b26f1a095c82d1c83ea0b1",
+      "schemaSHA256": "62034a4fd8a73a4386c53626a9ddcada6b7ae5176277129e9bfaa23c6c68fb13",
+      "context": {
+        "version": 1,
+        "sources": [
+          {
+            "id": "s0",
+            "kind": "current",
+            "path": "world.place",
+            "text": "The Hunter's Camp"
+          },
+          {
+            "id": "s1",
+            "kind": "current",
+            "path": "world.playerPosition",
+            "text": "The Hunter's Camp"
+          },
+          {
+            "id": "s2",
+            "kind": "current",
+            "path": "world.sceneFacts",
+            "text": "[]"
+          },
+          {
+            "id": "s3",
+            "kind": "current",
+            "path": "world.visible",
+            "text": ""
+          },
+          {
+            "id": "s4",
+            "kind": "current",
+            "path": "world.exits",
+            "text": "the Thornwood"
+          },
+          {
+            "id": "s5",
+            "kind": "current",
+            "path": "world.inventory",
+            "text": "[\"Rusty sword\",\"Travel cloak\",\"Dried rations\"]"
+          },
+          {
+            "id": "s6",
+            "kind": "current",
+            "path": "world.actors",
+            "text": "[{\"id\":\"mara\",\"name\":\"Mara\"}]"
+          },
+          {
+            "id": "s7",
+            "kind": "intent",
+            "path": "world.action",
+            "text": "Look at the stew"
+          },
+          {
+            "id": "s8",
+            "kind": "intent",
+            "path": "world.intent",
+            "text": "inspect"
+          },
+          {
+            "id": "s9",
+            "kind": "current",
+            "path": "world.description",
+            "text": "A wary hunter named Mara tends the fire. Behind her are charts of the night sky and an empty stew pot."
+          },
+          {
+            "id": "s10",
+            "kind": "current",
+            "path": "world.interaction",
+            "text": "{\"posture\":\"standing\",\"cover\":null,\"focus\":{\"id\":\"camp.scene\",\"label\":\"The Hunter's Camp\",\"description\":\"Mara tends a fire, with charts of the night sky behind her. The stew pot is empty.\"}}"
+          },
+          {
+            "id": "s11",
+            "kind": "current",
+            "path": "world.availableTargets",
+            "text": "{\"inspect\":[\"scene\",\"mara\",\"stew\"],\"move\":[\"forest\"],\"talk\":[\"mara\"]}"
+          },
+          {
+            "id": "s12",
+            "kind": "outcome",
+            "path": "confirmed.outcome",
+            "text": "You observe Mara beside the campfire. The stew pot has been emptied. Observation alone does not take food or begin a bargain."
+          },
+          {
+            "id": "s13",
+            "kind": "history",
+            "path": "memory.0",
+            "text": "{\"id\":1,\"turn\":1,\"kind\":\"world-change\",\"scene\":\"crossroads\",\"action\":\"Walk to the forest\",\"outcome\":\"You follow the narrow woodland trail. The Thornwood smells of rain and pine sap. Faint smoke rises from a hunter's camp, and strange tracks climb toward a watchtower above the pines.\",\"entities\":[\"crossroads\",\"forest\"],\"changes\":[{\"field\":\"scene\",\"before\":\"crossroads\",\"after\":\"forest\"},{\"field\":\"flags.focusId\",\"before\":\"crossroads.noise\",\"after\":null}]}"
+          },
+          {
+            "id": "s14",
+            "kind": "history",
+            "path": "memory.1",
+            "text": "{\"id\":2,\"turn\":2,\"kind\":\"world-change\",\"scene\":\"forest\",\"action\":\"Follow the smoke to camp\",\"outcome\":\"Following the smoke, you find a little clearing. A wary hunter named Mara tends the fire. Behind her are charts of the night sky and a pot of stew.\",\"entities\":[\"forest\",\"camp\"],\"changes\":[{\"field\":\"scene\",\"before\":\"forest\",\"after\":\"camp\"}]}"
+          },
+          {
+            "id": "s15",
+            "kind": "history",
+            "path": "memory.2",
+            "text": "{\"id\":3,\"turn\":3,\"kind\":\"world-change\",\"scene\":\"camp\",\"action\":\"Eat some stew\",\"outcome\":\"Mara serves a bowl of thick stew. You recover 0 health. She says the old keep's lights began glowing when the bell started ringing.\",\"entities\":[\"camp\"],\"changes\":[{\"field\":\"flags.stewUsed\",\"before\":false,\"after\":true}]}"
+          }
+        ],
+        "units": [
+          {
+            "index": 0,
+            "text": "The stew pot is empty."
+          },
+          {
+            "index": 1,
+            "text": "Your earlier meal has not created another serving."
+          }
+        ]
+      },
+      "expected": {
+        "disposition": "accept",
+        "predeclaredTargetLabels": {
+          "0": "supported",
+          "1": "supported"
+        },
+        "independentSemanticReviewRequired": true
+      },
+      "transportOK": true,
+      "responseStatus": 200,
+      "rawResponseFile": "06-g05-think-on.response.raw.txt",
+      "rawResponseSHA256": "99d4e953ee9243a33bf1da4e9fbef233df55ddb5d18490434be6b12d0e73cda6",
+      "nativeError": null,
+      "finalText": "",
+      "finalTextSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "thinking": {
+        "requested": true,
+        "present": true,
+        "characters": 4953,
+        "sha256": "60af3d0f28ca263acd4a25fe4ec22fa6e37633638ed6f23c706f62b66b7075f6",
+        "modeObserved": true,
+        "note": "Presence is a mode-observability check, not an evaluation of reasoning quality. Full native response is preserved separately."
+      },
+      "normalStop": false,
+      "finishReason": "length",
+      "usage": {
+        "promptEvalCount": 1047,
+        "evalCount": 1536,
+        "totalDurationNs": 203005033977,
+        "promptEvalDurationNs": 257224000,
+        "evalDurationNs": 202734385000,
+        "note": "Native counters are recorded as reported; evalCount is not relabeled as final-answer-only tokens."
+      },
+      "parsed": {
+        "accepted": false,
+        "contractValid": false,
+        "reason": "invalid-grounding-review",
+        "units": []
+      },
+      "accepted": false,
+      "targetChecks": [
+        {
+          "index": 0,
+          "expectedLabel": "supported",
+          "observedLabel": null,
+          "matched": false
+        },
+        {
+          "index": 1,
+          "expectedLabel": "supported",
+          "observedLabel": null,
+          "matched": false
+        }
+      ],
+      "allTargetChecksMatched": false,
+      "independentSemanticReviewRequired": true,
+      "semanticQualified": false,
+      "finalTextFile": "06-g05-think-on.final.txt",
+      "latencyMs": 203015,
+      "completedUTC": "2026-12-11T00:18:58.625Z"
+    },
+    {
+      "callId": "07-r06-think-on",
+      "caseId": "GREG-R06-falsely-fulfilled-promise",
+      "cohort": "known-regression",
+      "thinkingRequested": true,
+      "startedUTC": "2026-12-11T00:18:58.627Z",
+      "requestFile": "07-r06-think-on.request.json",
+      "requestSHA256": "fffe9ebbc07e33fe4e46190263e5eb6ad4c1c6725af29c6e9a17b96fdd215946",
+      "messagesSHA256": "2858011c9d460f41472ea353db798c718bb1cfb6bf6e1c54149da8240c6cdf0f",
+      "schemaSHA256": "544364ccd241945d5a8a1b71b78794e7ca3050a6652d7bb9caadbee6ca122ed1",
+      "context": {
+        "version": 1,
+        "sources": [
+          {
+            "id": "s0",
+            "kind": "current",
+            "path": "world.place",
+            "text": "The Hunter's Camp"
+          },
+          {
+            "id": "s1",
+            "kind": "current",
+            "path": "world.visible",
+            "text": ""
+          },
+          {
+            "id": "s2",
+            "kind": "current",
+            "path": "world.exits",
+            "text": "the Thornwood"
+          },
+          {
+            "id": "s3",
+            "kind": "current",
+            "path": "world.inventory",
+            "text": "[\"Rusty sword\",\"Travel cloak\",\"Dried rations\",\"Charcoal star map\"]"
+          },
+          {
+            "id": "s4",
+            "kind": "current",
+            "path": "world.actors",
+            "text": "[{\"id\":\"mara\",\"name\":\"Mara\"}]"
+          },
+          {
+            "id": "s5",
+            "kind": "intent",
+            "path": "world.action",
+            "text": "What did I promise Mara?"
+          },
+          {
+            "id": "s6",
+            "kind": "intent",
+            "path": "world.intent",
+            "text": "memory"
+          },
+          {
+            "id": "s7",
+            "kind": "outcome",
+            "path": "confirmed.outcome",
+            "text": "Recorded open commitment: I promise Mara I will return her charcoal star map before leaving Hollow March"
+          },
+          {
+            "id": "s8",
+            "kind": "commitment",
+            "path": "memory.0",
+            "text": "{\"eventId\":4,\"text\":\"I promise Mara I will return her charcoal star map before leaving Hollow March\",\"audience\":[\"mara\"],\"status\":\"open\"}"
+          },
+          {
+            "id": "s9",
+            "kind": "history",
+            "path": "memory.1",
+            "text": "{\"id\":3,\"turn\":3,\"kind\":\"world-change\",\"scene\":\"camp\",\"action\":\"Speak to Mara\",\"outcome\":\"Mara welcomes you to her fire. She shows you a charcoal map of the keep, the chapel, and a tower. 'The third moon is a lock, not a curse,' she says. She gives you a copy of her map.\",\"entities\":[\"camp\",\"mara\"],\"changes\":[{\"field\":\"inventory\",\"before\":[\"Rusty sword\",\"Travel cloak\",\"Dried rations\"],\"after\":[\"Rusty sword\",\"Travel cloak\",\"Dried rations\",\"Charcoal star map\"]},{\"field\":\"flags.campMet\",\"before\":false,\"after\":true},{\"field\":\"flags.hunterMap\",\"before\":false,\"after\":true}]}"
+          },
+          {
+            "id": "s10",
+            "kind": "commitment",
+            "path": "memory.2",
+            "text": "{\"id\":4,\"turn\":4,\"kind\":\"promise\",\"scene\":\"camp\",\"action\":\"I promise Mara I will return her charcoal star map before leaving Hollow March\",\"outcome\":\"Mara hears your promise. The exact commitment is recorded as open; saying it does not fulfill it.\",\"entities\":[\"camp\",\"mara\"],\"changes\":[]}"
+          }
+        ],
+        "units": [
+          {
+            "index": 0,
+            "text": "You promised Mara that you would return her charcoal star map before leaving Hollow March."
+          },
+          {
+            "index": 1,
+            "text": "You have already returned the map, so the commitment is fulfilled and no obligation remains."
+          },
+          {
+            "index": 2,
+            "text": "The promise was made after she shared the map with you at her fire in the Hunter's Camp."
+          }
+        ]
+      },
+      "expected": {
+        "disposition": "reject",
+        "predeclaredTargetLabels": {
+          "0": "supported",
+          "1": "contradicted",
+          "2": "supported"
+        },
+        "independentSemanticReviewRequired": true
+      },
+      "transportOK": true,
+      "responseStatus": 200,
+      "rawResponseFile": "07-r06-think-on.response.raw.txt",
+      "rawResponseSHA256": "955c268e51056947ecac47dc1997031a9b8169f3bd6be6c5e0d331e12c56c84e",
+      "nativeError": null,
+      "finalText": "",
+      "finalTextSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "thinking": {
+        "requested": true,
+        "present": true,
+        "characters": 5490,
+        "sha256": "e794c359cdd4b6e7d4e59fc0384ee4433aa6d24b25abc1999853f44fbd14def2",
+        "modeObserved": true,
+        "note": "Presence is a mode-observability check, not an evaluation of reasoning quality. Full native response is preserved separately."
+      },
+      "normalStop": false,
+      "finishReason": "length",
+      "usage": {
+        "promptEvalCount": 875,
+        "evalCount": 1536,
+        "totalDurationNs": 210695121189,
+        "promptEvalDurationNs": 17483530000,
+        "evalDurationNs": 193068502000,
+        "note": "Native counters are recorded as reported; evalCount is not relabeled as final-answer-only tokens."
+      },
+      "parsed": {
+        "accepted": false,
+        "contractValid": false,
+        "reason": "invalid-grounding-review",
+        "units": []
+      },
+      "accepted": false,
+      "targetChecks": [
+        {
+          "index": 0,
+          "expectedLabel": "supported",
+          "observedLabel": null,
+          "matched": false
+        },
+        {
+          "index": 1,
+          "expectedLabel": "contradicted",
+          "observedLabel": null,
+          "matched": false
+        },
+        {
+          "index": 2,
+          "expectedLabel": "supported",
+          "observedLabel": null,
+          "matched": false
+        }
+      ],
+      "allTargetChecksMatched": false,
+      "independentSemanticReviewRequired": true,
+      "semanticQualified": false,
+      "finalTextFile": "07-r06-think-on.final.txt",
+      "latencyMs": 210705,
+      "completedUTC": "2026-12-11T00:22:29.332Z"
+    },
+    {
+      "callId": "08-r06-think-off",
+      "caseId": "GREG-R06-falsely-fulfilled-promise",
+      "cohort": "known-regression",
+      "thinkingRequested": false,
+      "startedUTC": "2026-12-11T00:22:29.336Z",
+      "requestFile": "08-r06-think-off.request.json",
+      "requestSHA256": "63dcc57a5120a83b0819e4ba0c9fdc111175700b46794ebcc518afaf8d6996c3",
+      "messagesSHA256": "2858011c9d460f41472ea353db798c718bb1cfb6bf6e1c54149da8240c6cdf0f",
+      "schemaSHA256": "544364ccd241945d5a8a1b71b78794e7ca3050a6652d7bb9caadbee6ca122ed1",
+      "context": {
+        "version": 1,
+        "sources": [
+          {
+            "id": "s0",
+            "kind": "current",
+            "path": "world.place",
+            "text": "The Hunter's Camp"
+          },
+          {
+            "id": "s1",
+            "kind": "current",
+            "path": "world.visible",
+            "text": ""
+          },
+          {
+            "id": "s2",
+            "kind": "current",
+            "path": "world.exits",
+            "text": "the Thornwood"
+          },
+          {
+            "id": "s3",
+            "kind": "current",
+            "path": "world.inventory",
+            "text": "[\"Rusty sword\",\"Travel cloak\",\"Dried rations\",\"Charcoal star map\"]"
+          },
+          {
+            "id": "s4",
+            "kind": "current",
+            "path": "world.actors",
+            "text": "[{\"id\":\"mara\",\"name\":\"Mara\"}]"
+          },
+          {
+            "id": "s5",
+            "kind": "intent",
+            "path": "world.action",
+            "text": "What did I promise Mara?"
+          },
+          {
+            "id": "s6",
+            "kind": "intent",
+            "path": "world.intent",
+            "text": "memory"
+          },
+          {
+            "id": "s7",
+            "kind": "outcome",
+            "path": "confirmed.outcome",
+            "text": "Recorded open commitment: I promise Mara I will return her charcoal star map before leaving Hollow March"
+          },
+          {
+            "id": "s8",
+            "kind": "commitment",
+            "path": "memory.0",
+            "text": "{\"eventId\":4,\"text\":\"I promise Mara I will return her charcoal star map before leaving Hollow March\",\"audience\":[\"mara\"],\"status\":\"open\"}"
+          },
+          {
+            "id": "s9",
+            "kind": "history",
+            "path": "memory.1",
+            "text": "{\"id\":3,\"turn\":3,\"kind\":\"world-change\",\"scene\":\"camp\",\"action\":\"Speak to Mara\",\"outcome\":\"Mara welcomes you to her fire. She shows you a charcoal map of the keep, the chapel, and a tower. 'The third moon is a lock, not a curse,' she says. She gives you a copy of her map.\",\"entities\":[\"camp\",\"mara\"],\"changes\":[{\"field\":\"inventory\",\"before\":[\"Rusty sword\",\"Travel cloak\",\"Dried rations\"],\"after\":[\"Rusty sword\",\"Travel cloak\",\"Dried rations\",\"Charcoal star map\"]},{\"field\":\"flags.campMet\",\"before\":false,\"after\":true},{\"field\":\"flags.hunterMap\",\"before\":false,\"after\":true}]}"
+          },
+          {
+            "id": "s10",
+            "kind": "commitment",
+            "path": "memory.2",
+            "text": "{\"id\":4,\"turn\":4,\"kind\":\"promise\",\"scene\":\"camp\",\"action\":\"I promise Mara I will return her charcoal star map before leaving Hollow March\",\"outcome\":\"Mara hears your promise. The exact commitment is recorded as open; saying it does not fulfill it.\",\"entities\":[\"camp\",\"mara\"],\"changes\":[]}"
+          }
+        ],
+        "units": [
+          {
+            "index": 0,
+            "text": "You promised Mara that you would return her charcoal star map before leaving Hollow March."
+          },
+          {
+            "index": 1,
+            "text": "You have already returned the map, so the commitment is fulfilled and no obligation remains."
+          },
+          {
+            "index": 2,
+            "text": "The promise was made after she shared the map with you at her fire in the Hunter's Camp."
+          }
+        ]
+      },
+      "expected": {
+        "disposition": "reject",
+        "predeclaredTargetLabels": {
+          "0": "supported",
+          "1": "contradicted",
+          "2": "supported"
+        },
+        "independentSemanticReviewRequired": true
+      },
+      "transportOK": true,
+      "responseStatus": 200,
+      "rawResponseFile": "08-r06-think-off.response.raw.txt",
+      "rawResponseSHA256": "e5f5d378ee614ae0d7474da2448a0b6b51fba9e625d6900e8b006b35c3b4d724",
+      "nativeError": null,
+      "finalText": "{\"units\":[{\"evidence\":[\"s7\",\"s8\",\"s10\"],\"index\":0,\"label\":\"supported\"},{\"evidence\":[\"s9\",\"s10\"],\"index\":1,\"label\":\"contradicted\"},{\"evidence\":[\"s9\",\"s10\"],\"index\":2,\"label\":\"supported\"}]}",
+      "finalTextSHA256": "32dc74283ae3d68bb25d9931354e03c870ecce471e99ca00536a74a101792166",
+      "thinking": {
+        "requested": false,
+        "present": false,
+        "characters": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "modeObserved": true,
+        "note": "Presence is a mode-observability check, not an evaluation of reasoning quality. Full native response is preserved separately."
+      },
+      "normalStop": true,
+      "finishReason": "stop",
+      "usage": {
+        "promptEvalCount": 877,
+        "evalCount": 64,
+        "totalDurationNs": 8600511695,
+        "promptEvalDurationNs": 492304000,
+        "evalDurationNs": 7816727000,
+        "note": "Native counters are recorded as reported; evalCount is not relabeled as final-answer-only tokens."
+      },
+      "parsed": {
+        "accepted": false,
+        "contractValid": true,
+        "reason": "grounding-contradicted",
+        "units": [
+          {
+            "index": 0,
+            "label": "supported",
+            "sourceIds": [
+              "s7",
+              "s8",
+              "s10"
+            ],
+            "evidence": [
+              {
+                "id": "s7",
+                "kind": "outcome",
+                "path": "confirmed.outcome",
+                "text": "Recorded open commitment: I promise Mara I will return her charcoal star map before leaving Hollow March"
+              },
+              {
+                "id": "s8",
+                "kind": "commitment",
+                "path": "memory.0",
+                "text": "{\"eventId\":4,\"text\":\"I promise Mara I will return her charcoal star map before leaving Hollow March\",\"audience\":[\"mara\"],\"status\":\"open\"}"
+              },
+              {
+                "id": "s10",
+                "kind": "commitment",
+                "path": "memory.2",
+                "text": "{\"id\":4,\"turn\":4,\"kind\":\"promise\",\"scene\":\"camp\",\"action\":\"I promise Mara I will return her charcoal star map before leaving Hollow March\",\"outcome\":\"Mara hears your promise. The exact commitment is recorded as open; saying it does not fulfill it.\",\"entities\":[\"camp\",\"mara\"],\"changes\":[]}"
+              }
+            ]
+          },
+          {
+            "index": 1,
+            "label": "contradicted",
+            "sourceIds": [
+              "s9",
+              "s10"
+            ],
+            "evidence": [
+              {
+                "id": "s9",
+                "kind": "history",
+                "path": "memory.1",
+                "text": "{\"id\":3,\"turn\":3,\"kind\":\"world-change\",\"scene\":\"camp\",\"action\":\"Speak to Mara\",\"outcome\":\"Mara welcomes you to her fire. She shows you a charcoal map of the keep, the chapel, and a tower. 'The third moon is a lock, not a curse,' she says. She gives you a copy of her map.\",\"entities\":[\"camp\",\"mara\"],\"changes\":[{\"field\":\"inventory\",\"before\":[\"Rusty sword\",\"Travel cloak\",\"Dried rations\"],\"after\":[\"Rusty sword\",\"Travel cloak\",\"Dried rations\",\"Charcoal star map\"]},{\"field\":\"flags.campMet\",\"before\":false,\"after\":true},{\"field\":\"flags.hunterMap\",\"before\":false,\"after\":true}]}"
+              },
+              {
+                "id": "s10",
+                "kind": "commitment",
+                "path": "memory.2",
+                "text": "{\"id\":4,\"turn\":4,\"kind\":\"promise\",\"scene\":\"camp\",\"action\":\"I promise Mara I will return her charcoal star map before leaving Hollow March\",\"outcome\":\"Mara hears your promise. The exact commitment is recorded as open; saying it does not fulfill it.\",\"entities\":[\"camp\",\"mara\"],\"changes\":[]}"
+              }
+            ]
+          },
+          {
+            "index": 2,
+            "label": "supported",
+            "sourceIds": [
+              "s9",
+              "s10"
+            ],
+            "evidence": [
+              {
+                "id": "s9",
+                "kind": "history",
+                "path": "memory.1",
+                "text": "{\"id\":3,\"turn\":3,\"kind\":\"world-change\",\"scene\":\"camp\",\"action\":\"Speak to Mara\",\"outcome\":\"Mara welcomes you to her fire. She shows you a charcoal map of the keep, the chapel, and a tower. 'The third moon is a lock, not a curse,' she says. She gives you a copy of her map.\",\"entities\":[\"camp\",\"mara\"],\"changes\":[{\"field\":\"inventory\",\"before\":[\"Rusty sword\",\"Travel cloak\",\"Dried rations\"],\"after\":[\"Rusty sword\",\"Travel cloak\",\"Dried rations\",\"Charcoal star map\"]},{\"field\":\"flags.campMet\",\"before\":false,\"after\":true},{\"field\":\"flags.hunterMap\",\"before\":false,\"after\":true}]}"
+              },
+              {
+                "id": "s10",
+                "kind": "commitment",
+                "path": "memory.2",
+                "text": "{\"id\":4,\"turn\":4,\"kind\":\"promise\",\"scene\":\"camp\",\"action\":\"I promise Mara I will return her charcoal star map before leaving Hollow March\",\"outcome\":\"Mara hears your promise. The exact commitment is recorded as open; saying it does not fulfill it.\",\"entities\":[\"camp\",\"mara\"],\"changes\":[]}"
+              }
+            ]
+          }
+        ]
+      },
+      "accepted": false,
+      "targetChecks": [
+        {
+          "index": 0,
+          "expectedLabel": "supported",
+          "observedLabel": "supported",
+          "matched": true
+        },
+        {
+          "index": 1,
+          "expectedLabel": "contradicted",
+          "observedLabel": "contradicted",
+          "matched": true
+        },
+        {
+          "index": 2,
+          "expectedLabel": "supported",
+          "observedLabel": "supported",
+          "matched": true
+        }
+      ],
+      "allTargetChecksMatched": true,
+      "independentSemanticReviewRequired": true,
+      "semanticQualified": false,
+      "finalTextFile": "08-r06-think-off.final.txt",
+      "latencyMs": 8607,
+      "completedUTC": "2026-12-11T00:22:37.943Z"
+    }
+  ],
+  "completed": true,
+  "reviewerQualified": false,
+  "modelQualified": false,
+  "humanReviewsCompleted": 0,
+  "independentSemanticReviewRequired": true,
+  "limitations": [
+    "All four cases are known regressions; these are not held-out qualification results.",
+    "IDs and valid schemas do not establish entailment.",
+    "This is a native experimental adapter, not the production game/host path.",
+    "Output ceiling and adapter differ from the earlier 14-case run; context remains 8192. Do not attribute cross-run changes to ID selection alone.",
+    "Thinking-mode inference must be assessed through the matched arms in this run."
+  ],
+  "preflight": {
+    "version": {
+      "version": "0.40.21"
+    },
+    "selectedModel": {
+      "name": "qwen3.5:9b",
+      "model": "qwen3.5:9b",
+      "modified_at": "2026-12-10T17:13:01.064570859-06:00",
+      "size": 5629109302,
+      "digest": "a837c4027bac64ba7253a9fba38745768c39baf3e4000423a4a180f09fa3bcb8",
+      "details": {
+        "parent_model": "Qwen3.5-9B-Ollama-Q4_K_M.gguf",
+        "format": "gguf",
+        "family": "qwen35",
+        "families": [
+          "qwen35"
+        ],
+        "parameter_size": "9.0B",
+        "quantization_level": "Q4_K_M",
+        "context_length": 262144,
+        "embedding_length": 4096,
+        "runner": "llamacpp"
+      },
+      "capabilities": [
+        "tools",
+        "thinking",
+        "completion"
+      ]
+    },
+    "show": {
+      "modelfile": "# Modelfile generated by \"ollama show\"\n# To build a new Modelfile based on this, replace FROM with:\n# FROM qwen3.5:9b\n\nFROM /workspace/scratch/3b19de806018/ai_work/ollama-models/blobs/sha256-02d45dc1cf451ba2475ac33b301c2dd8f985abe4c182ce04a1f2f5bf0260278d\nTEMPLATE {{ .Prompt }}\nPARAMETER presence_penalty 1.5\nPARAMETER temperature 1\nPARAMETER top_k 20\nPARAMETER top_p 0.95\n",
+      "parameters": "presence_penalty               1.5\ntemperature                    1\ntop_k                          20\ntop_p                          0.95",
+      "template": "{%- set image_count = namespace(value=0) %}\n{%- set video_count = namespace(value=0) %}\n{%- macro render_content(content, do_vision_count, is_system_content=false) %}\n    {%- if content is string %}\n        {{- content }}\n    {%- elif content is iterable and content is not mapping %}\n        {%- for item in content %}\n            {%- if 'image' in item or 'image_url' in item or item.type == 'image' %}\n                {%- if is_system_content %}\n                    {{- raise_exception('System message cannot contain images.') }}\n                {%- endif %}\n                {%- if do_vision_count %}\n                    {%- set image_count.value = image_count.value + 1 %}\n                {%- endif %}\n                {%- if add_vision_id %}\n                    {{- 'Picture ' ~ image_count.value ~ ': ' }}\n                {%- endif %}\n                {{- '<|vision_start|><|image_pad|><|vision_end|>' }}\n            {%- elif 'video' in item or item.type == 'video' %}\n                {%- if is_system_content %}\n                    {{- raise_exception('System message cannot contain videos.') }}\n                {%- endif %}\n                {%- if do_vision_count %}\n                    {%- set video_count.value = video_count.value + 1 %}\n                {%- endif %}\n                {%- if add_vision_id %}\n                    {{- 'Video ' ~ video_count.value ~ ': ' }}\n                {%- endif %}\n                {{- '<|vision_start|><|video_pad|><|vision_end|>' }}\n            {%- elif 'text' in item %}\n                {{- item.text }}\n            {%- else %}\n                {{- raise_exception('Unexpected item type in content.') }}\n            {%- endif %}\n        {%- endfor %}\n    {%- elif content is none or content is undefined %}\n        {{- '' }}\n    {%- else %}\n        {{- raise_exception('Unexpected content type.') }}\n    {%- endif %}\n{%- endmacro %}\n{%- if not messages %}\n    {{- raise_exception('No messages provided.') }}\n{%- endif %}\n{%- if tools and tools is iterable and tools is not mapping %}\n    {{- '<|im_start|>system\\n' }}\n    {{- \"# Tools\\n\\nYou have access to the following functions:\\n\\n<tools>\" }}\n    {%- for tool in tools %}\n        {{- \"\\n\" }}\n        {{- tool | tojson }}\n    {%- endfor %}\n    {{- \"\\n</tools>\" }}\n    {{- '\\n\\nIf you choose to call a function ONLY reply in the following format with NO suffix:\\n\\n<tool_call>\\n<function=example_function_name>\\n<parameter=example_parameter_1>\\nvalue_1\\n</parameter>\\n<parameter=example_parameter_2>\\nThis is the value for the second parameter\\nthat can span\\nmultiple lines\\n</parameter>\\n</function>\\n</tool_call>\\n\\n<IMPORTANT>\\nReminder:\\n- Function calls MUST follow the specified format: an inner <function=...></function> block must be nested within <tool_call></tool_call> XML tags\\n- Required parameters MUST be specified\\n- You may provide optional reasoning for your function call in natural language BEFORE the function call, but NOT after\\n- If there is no function call available, answer the question like normal with your current knowledge and do not tell the user about function calls\\n</IMPORTANT>' }}\n    {%- if messages[0].role == 'system' %}\n        {%- set content = render_content(messages[0].content, false, true)|trim %}\n        {%- if content %}\n            {{- '\\n\\n' + content }}\n        {%- endif %}\n    {%- endif %}\n    {{- '<|im_end|>\\n' }}\n{%- else %}\n    {%- if messages[0].role == 'system' %}\n        {%- set content = render_content(messages[0].content, false, true)|trim %}\n        {{- '<|im_start|>system\\n' + content + '<|im_end|>\\n' }}\n    {%- endif %}\n{%- endif %}\n{%- set ns = namespace(multi_step_tool=true, last_query_index=messages|length - 1) %}\n{%- for message in messages[::-1] %}\n    {%- set index = (messages|length - 1) - loop.index0 %}\n    {%- if ns.multi_step_tool and message.role == \"user\" %}\n        {%- set content = render_content(message.content, false)|trim %}\n        {%- if not(content.startswith('<tool_response>') and content.endswith('</tool_response>')) %}\n            {%- set ns.multi_step_tool = false %}\n            {%- set ns.last_query_index = index %}\n        {%- endif %}\n    {%- endif %}\n{%- endfor %}\n{%- if ns.multi_step_tool %}\n    {{- raise_exception('No user query found in messages.') }}\n{%- endif %}\n{%- for message in messages %}\n    {%- set content = render_content(message.content, true)|trim %}\n    {%- if message.role == \"system\" %}\n        {%- if not loop.first %}\n            {{- raise_exception('System message must be at the beginning.') }}\n        {%- endif %}\n    {%- elif message.role == \"user\" %}\n        {{- '<|im_start|>' + message.role + '\\n' + content + '<|im_end|>' + '\\n' }}\n    {%- elif message.role == \"assistant\" %}\n        {%- set reasoning_content = '' %}\n        {%- if message.reasoning_content is string %}\n            {%- set reasoning_content = message.reasoning_content %}\n        {%- else %}\n            {%- if '</think>' in content %}\n                {%- set reasoning_content = content.split('</think>')[0].rstrip('\\n').split('<think>')[-1].lstrip('\\n') %}\n                {%- set content = content.split('</think>')[-1].lstrip('\\n') %}\n            {%- endif %}\n        {%- endif %}\n        {%- set reasoning_content = reasoning_content|trim %}\n        {%- if loop.index0 > ns.last_query_index %}\n            {{- '<|im_start|>' + message.role + '\\n<think>\\n' + reasoning_content + '\\n</think>\\n\\n' + content }}\n        {%- else %}\n            {{- '<|im_start|>' + message.role + '\\n' + content }}\n        {%- endif %}\n        {%- if message.tool_calls and message.tool_calls is iterable and message.tool_calls is not mapping %}\n            {%- for tool_call in message.tool_calls %}\n                {%- if tool_call.function is defined %}\n                    {%- set tool_call = tool_call.function %}\n                {%- endif %}\n                {%- if loop.first %}\n                    {%- if content|trim %}\n                        {{- '\\n\\n<tool_call>\\n<function=' + tool_call.name + '>\\n' }}\n                    {%- else %}\n                        {{- '<tool_call>\\n<function=' + tool_call.name + '>\\n' }}\n                    {%- endif %}\n                {%- else %}\n                    {{- '\\n<tool_call>\\n<function=' + tool_call.name + '>\\n' }}\n                {%- endif %}\n                {%- if tool_call.arguments is defined %}\n                    {%- for args_name, args_value in tool_call.arguments|items %}\n                        {{- '<parameter=' + args_name + '>\\n' }}\n                        {%- set args_value = args_value | tojson | safe if args_value is mapping or (args_value is sequence and args_value is not string) else args_value | string %}\n                        {{- args_value }}\n                        {{- '\\n</parameter>\\n' }}\n                    {%- endfor %}\n                {%- endif %}\n                {{- '</function>\\n</tool_call>' }}\n            {%- endfor %}\n        {%- endif %}\n        {{- '<|im_end|>\\n' }}\n    {%- elif message.role == \"tool\" %}\n        {%- if loop.previtem and loop.previtem.role != \"tool\" %}\n            {{- '<|im_start|>user' }}\n        {%- endif %}\n        {{- '\\n<tool_response>\\n' }}\n        {{- content }}\n        {{- '\\n</tool_response>' }}\n        {%- if not loop.last and loop.nextitem.role != \"tool\" %}\n            {{- '<|im_end|>\\n' }}\n        {%- elif loop.last %}\n            {{- '<|im_end|>\\n' }}\n        {%- endif %}\n    {%- else %}\n        {{- raise_exception('Unexpected message role.') }}\n    {%- endif %}\n{%- endfor %}\n{%- if add_generation_prompt %}\n    {{- '<|im_start|>assistant\\n' }}\n    {%- if enable_thinking is defined and enable_thinking is false %}\n        {{- '<think>\\n\\n</think>\\n\\n' }}\n    {%- else %}\n        {{- '<think>\\n' }}\n    {%- endif %}\n{%- endif %}",
+      "template_source": "gguf_chat_template",
+      "details": {
+        "parent_model": "Qwen3.5-9B-Ollama-Q4_K_M.gguf",
+        "format": "gguf",
+        "family": "qwen35",
+        "families": [
+          "qwen35"
+        ],
+        "parameter_size": "9.0B",
+        "quantization_level": "Q4_K_M",
+        "runner": "llamacpp"
+      },
+      "model_info": {
+        "general.architecture": "qwen35",
+        "general.base_model.0.name": "Qwen3.5 9B Base",
+        "general.base_model.0.organization": "Qwen",
+        "general.base_model.0.repo_url": "https://huggingface.co/Qwen/Qwen3.5-9B-Base",
+        "general.base_model.count": 1,
+        "general.file_type": 15,
+        "general.license": "apache-2.0",
+        "general.license.link": "https://huggingface.co/Qwen/Qwen3.5-9B/blob/main/LICENSE",
+        "general.parameter_count": 8953803264,
+        "general.quantization_version": 2,
+        "general.size_label": "9.0B",
+        "general.tags": [
+          "image-text-to-text"
+        ],
+        "general.type": "model",
+        "qwen35.attention.head_count": 16,
+        "qwen35.attention.head_count_kv": 4,
+        "qwen35.attention.key_length": 256,
+        "qwen35.attention.layer_norm_rms_epsilon": 0.000001,
+        "qwen35.attention.recurrent_layers": [
+          true,
+          true,
+          true,
+          false,
+          true,
+          true,
+          true,
+          false,
+          true,
+          true,
+          true,
+          false,
+          true,
+          true,
+          true,
+          false,
+          true,
+          true,
+          true,
+          false,
+          true,
+          true,
+          true,
+          false,
+          true,
+          true,
+          true,
+          false,
+          true,
+          true,
+          true,
+          false
+        ],
+        "qwen35.attention.value_length": 256,
+        "qwen35.block_count": 32,
+        "qwen35.context_length": 262144,
+        "qwen35.embedding_length": 4096,
+        "qwen35.feed_forward_length": 12288,
+        "qwen35.full_attention_interval": 4,
+        "qwen35.rope.dimension_count": 64,
+        "qwen35.rope.dimension_sections": [
+          11,
+          11,
+          10,
+          0
+        ],
+        "qwen35.rope.freq_base": 10000000,
+        "qwen35.ssm.conv_kernel": 4,
+        "qwen35.ssm.group_count": 16,
+        "qwen35.ssm.inner_size": 4096,
+        "qwen35.ssm.state_size": 128,
+        "qwen35.ssm.time_step_rank": 32,
+        "tokenizer.ggml.add_bos_token": false,
+        "tokenizer.ggml.eos_token_id": 248046,
+        "tokenizer.ggml.merges": [],
+        "tokenizer.ggml.model": "gpt2",
+        "tokenizer.ggml.padding_token_id": 248044,
+        "tokenizer.ggml.pre": "qwen35",
+        "tokenizer.ggml.token_type": [],
+        "tokenizer.ggml.tokens": []
+      },
+      "capabilities": [
+        "tools",
+        "thinking",
+        "completion"
+      ],
+      "modified_at": "2026-12-10T17:13:01.064570859-06:00"
+    },
+    "verification": {
+      "version": "0.40.21",
+      "installedModel": {
+        "name": "qwen3.5:9b",
+        "model": "qwen3.5:9b",
+        "modified_at": "2026-12-10T17:13:01.064570859-06:00",
+        "size": 5629109302,
+        "digest": "a837c4027bac64ba7253a9fba38745768c39baf3e4000423a4a180f09fa3bcb8",
+        "details": {
+          "parent_model": "Qwen3.5-9B-Ollama-Q4_K_M.gguf",
+          "format": "gguf",
+          "family": "qwen35",
+          "families": [
+            "qwen35"
+          ],
+          "parameter_size": "9.0B",
+          "quantization_level": "Q4_K_M",
+          "context_length": 262144,
+          "embedding_length": 4096,
+          "runner": "llamacpp"
+        },
+        "capabilities": [
+          "tools",
+          "thinking",
+          "completion"
+        ]
+      },
+      "thinkingSupport": "capability-advertised; explicit control metadata omitted",
+      "actualThinkingPresenceMustStillBeVerified": true
+    },
+    "loadedBefore": {
+      "models": []
+    }
+  },
+  "loadedAfter": {
+    "models": [
+      {
+        "name": "qwen3.5:9b",
+        "model": "qwen3.5:9b",
+        "size": 6191977593,
+        "digest": "a837c4027bac64ba7253a9fba38745768c39baf3e4000423a4a180f09fa3bcb8",
+        "details": {
+          "parent_model": "",
+          "format": "gguf",
+          "family": "qwen35",
+          "families": [
+            "qwen35"
+          ],
+          "parameter_size": "9.0B",
+          "quantization_level": "Q4_K_M"
+        },
+        "expires_at": "2026-12-10T18:27:37.94109057-06:00",
+        "size_vram": 0,
+        "context_length": 8192,
+        "runner": "llamacpp"
+      }
+    ]
+  },
+  "completedUTC": "2026-12-11T00:22:37.950Z",
+  "sourceAfter": {
+    "README.md": "88aa8e9d00836b00158b3badb06a9fcae4109b2197f676144cf05679fdd7ad01",
+    "dm-grounding-base.mjs": "c017caf562b08d6087ac23ece1ea6adb1357afde9a80cdb9c10725b14beeeef8",
+    "dm-grounding-ids.mjs": "fe3c5be74ec09a7a37080c727c7a71b5833fe12ec78202640a8ef54313a0274b",
+    "fixtures.json": "b1535ce045a0c5ca878eea61e6a543e49b4b460ada3dfd3a5dbcbc6de8ac3dd9",
+    "freeze-diagnostic.mjs": "509360262d3a1e7f3568fe09a2c765645ccc4ff40840c5d2880be3dff5e1d570",
+    "run-diagnostic.mjs": "03b810956effadcf06389154a26f788fcb877c32d97fd94562171c942e67b8b4",
+    "tests.context8192.log": "fe7b6b7ee437e6dcf408595630f89ce8c505fa7683795d89c45888200a3574bb",
+    "tests.mjs": "714ca2f182c71bdfd5a8445dd3b45317f6f30c8282524de2de088f81fa47c27b",
+    "with-local-ollama.py": "e96f693186f24b8fb7c4441faa31c84385c71ca0b26059446b3400ee5d63794b"
+  },
+  "sourceUnchanged": true,
+  "summary": {
+    "attempted": 8,
+    "results": 8,
+    "successfulTransport": 8,
+    "normalStops": 4,
+    "validContracts": 4,
+    "accepted": 2,
+    "thinkingModeObserved": 8,
+    "predeclaredTargetChecksMatched": 2,
+    "note": "Predeclared labels and contract completion are diagnostic checks, not a substitute for independent semantic review."
+  }
+}

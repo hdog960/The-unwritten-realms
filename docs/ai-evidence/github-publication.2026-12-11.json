@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "version": "0.8.6",
+  "preparedUTC": "2026-12-11T03:29:05.351Z",
+  "repository": "hdog960/The-unwritten-realms",
+  "branch": "v071-narration-recovery",
+  "baselineCommit": "2237224d4a543efe12d46a16bb28426247168eaa",
+  "productionMainUnchanged": "2116f597b45cfefe7c7caa986e686dd9891cedb4",
+  "method": "Connected GitHub Git-data API; the scratch checkout had no HTTPS push credentials.",
+  "commitIdentityNote": "The API creates new commit metadata. Published commit IDs therefore differ from the local source checkpoints retained in native reports. Each published implementation tree was verified identical to the corresponding local Git tree. No source, report, original failure or test result was rewritten.",
+  "implementationCheckpoints": [
+    {
+      "localCommit": "9df749fa8f7201d7b095423fc5313cb3d0d7db54",
+      "publishedCommit": "8bc20109497f807c6d55320b55b6934e9860ca69",
+      "localParent": "2237224d4a543efe12d46a16bb28426247168eaa",
+      "publishedParent": "2237224d4a543efe12d46a16bb28426247168eaa",
+      "tree": "b388f742dcd0ff7dd6f45ab2f8762687e95bef83",
+      "message": "Resolve ordered speech, actions and present constraints in v0.8.6"
+    },
+    {
+      "localCommit": "7ec9269792f0d0759857cf15d3cda8c77a8920b2",
+      "publishedCommit": "420c20de0b64efa9b8e2b310f4cc476b47d8eb98",
+      "localParent": "9df749fa8f7201d7b095423fc5313cb3d0d7db54",
+      "publishedParent": "8bc20109497f807c6d55320b55b6934e9860ca69",
+      "tree": "59bd299cdc66cccdfadafdaacf04c269036d35ce",
+      "message": "Fix present commitment idioms and canonical balance answers"
+    },
+    {
+      "localCommit": "6d2a707f920f30453d60adfe92ee42ea363950b0",
+      "publishedCommit": "2ca4a84eaa5c2bbfcd8a5f5b73fad34c5383fffc",
+      "localParent": "7ec9269792f0d0759857cf15d3cda8c77a8920b2",
+      "publishedParent": "420c20de0b64efa9b8e2b310f4cc476b47d8eb98",
+      "tree": "3ed3598e4065d08dd63c1ae9b2c25d3c4e3e1f6a",
+      "message": "Enforce retained money across ordered actions and preserve GPU findings"
+    }
+  ],
+  "finalApplicationVerification": {
+    "localCheckpoint": "6d2a707f920f30453d60adfe92ee42ea363950b0",
+    "publishedCheckpoint": "2ca4a84eaa5c2bbfcd8a5f5b73fad34c5383fffc",
+    "identicalGitTree": "3ed3598e4065d08dd63c1ae9b2c25d3c4e3e1f6a",
+    "receipt": "v086-final-application-checks.2026-12-11.json",
+    "receiptSHA256": "4696b4d5daf223653f2dc370aa90c9fae211982aa5e4aa4d4d2abef2876550d3",
+    "runtimeSourceSHA256": "43b07ca07c0c0d0ae57399470eb511947b3eb07472fce565a588017bacc821e9",
+    "verifiedApplicationAndTestFiles": 77,
+    "nodeTests": {
+      "passed": 635,
+      "failed": 0
+    },
+    "mobileChromiumProductionAppAndPCHost": "PASS with explicit model doubles",
+    "nativeInferenceAfterFinalRetentionRepair": 0,
+    "finalGuardValidation": "Deterministic replay of the exact preserved native unwanted-payment output, including preview and synthetic confirmed execution; the original failure remains unchanged."
+  },
+  "nativeEvaluationCheckpoints": [
+    {
+      "stage": "Original v0.8.6 MSI cohort",
+      "localCheckpoint": "9df749fa8f7201d7b095423fc5313cb3d0d7db54",
+      "publishedCheckpoint": "8bc20109497f807c6d55320b55b6934e9860ca69",
+      "identicalGitTree": "b388f742dcd0ff7dd6f45ab2f8762687e95bef83",
+      "nativePlannerCalls": 18,
+      "analysis": "msi-v086-gpu-originals.2026-12-11.analysis.md"
+    },
+    {
+      "stage": "Separately frozen known-regression followup",
+      "localCheckpoint": "7ec9269792f0d0759857cf15d3cda8c77a8920b2",
+      "publishedCheckpoint": "420c20de0b64efa9b8e2b310f4cc476b47d8eb98",
+      "identicalGitTree": "59bd299cdc66cccdfadafdaacf04c269036d35ce",
+      "nativePlannerCalls": 18,
+      "analysis": "msi-v086-gpu-followup.2026-12-11.analysis.md"
+    }
+  ],
+  "documentationOnlyPublicationFiles": [
+    "docs/ai-evidence/github-publication.2026-12-11.json",
+    "docs/ai-evidence/README.md"
+  ],
+  "refUpdate": {
+    "expectedPriorCommit": "2237224d4a543efe12d46a16bb28426247168eaa",
+    "force": false
+  },
+  "qualification": {
+    "modelQualified": false,
+    "narrationEvaluatedInTheseCohorts": false,
+    "physicalIPhoneQualified": false,
+    "productionPromotion": "Held pending demonstrated semantic, narration and device quality."
+  },
+  "ciNote": "Check the exact published PR head and its GitHub Actions run. This receipt records local validation and tree equivalence; it does not predeclare remote CI success."
+}

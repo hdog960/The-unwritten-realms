@@ -1,0 +1,670 @@
+{
+  "schemaVersion": 1,
+  "assembledUTC": "2026-12-11T00:51:13.147279+00:00",
+  "localExperimentDate": "2026-12-10 America/Chicago",
+  "purpose": "Preserve completed frozen eight-case inference with independent case analysis; not a production qualification or combined semantic pass rate.",
+  "sourceCommit": "b921e2dbc55c4dab71faf314cd0ca5c71fd700fa",
+  "sourceTree": "33724ed47986947ba89c35472d9339ac3376b2ab",
+  "workingTreeAtStart": "",
+  "sourceFileCount": 29,
+  "sourceUnchanged": true,
+  "sourceSnapshotBefore": {
+    "action-contracts.js": "9098b05739d7713f97cc2052c41dedcac69ca6aea80debad7322dcbd19c2020c",
+    "action-plan.js": "2818ef98abcaf9180218ac5655a7e8bf1f0c16bf15dc53b24f413e35adda298c",
+    "action-runtime.js": "8b8a1f89e12b46d82c011cd03fb2752f2a3cc08e71363b4f5f0892f165401e0c",
+    "action-sources.js": "d09a524071c1eba9a60d3e1ab36b058a237fa1b156b1b33ab320aac84d2495ff",
+    "ai-attempt.js": "195263fca06d3c95aa50e8acfd7e21ad33e3abac2083625e53bd7a0e2043a81c",
+    "ai-benchmark.js": "f3ebf727b044f2c237a0a0def2027846c84a55b2c350f35484e7fa1166f53749",
+    "ai-lab.css": "714fb822dce6d1d932864491c50973d0976cdf5efe0ca0f5d286ff1cbed151de",
+    "ai-lab.html": "92e3539b6398213c3dc3c9623fe36b0117b3be8476ee15c6c595e329395bca6b",
+    "ai-lab.js": "aa41c112e74a6255d67135e98d1506677c3f8bef0ac8da823fc3b45e4d020659",
+    "ai-safety.js": "56f10720ddb763d99dd55021bdbc165178a5e642ff6cd5ed37fc605d841f7430",
+    "ai-worker.js": "1340410a6d54fc5fbd5d10c6f05471af4e9c8cfbd5800af9820e5524a4c1a823",
+    "app.js": "55494fbf20e593fd9739b437cc48b9eb8dc3449eb856fd69aac7b9e9147f08d0",
+    "dm-context.js": "598b157f4ac6eb406bfea6becffcd3f6888ca3c9345ffc099807ef16920196a3",
+    "dm-grounding.js": "c017caf562b08d6087ac23ece1ea6adb1357afde9a80cdb9c10725b14beeeef8",
+    "dm-review.js": "402eedc02be6f03bd087db0700569ecd011ebfdde6fb5243464e592bad80685a",
+    "game.js": "a0262f02801a412d7ddb03f80b0514663a32143a88745020f88a9b2aa5a6b6bd",
+    "index.html": "c5077adbec8b32dd3fb85734a22d7f1fbb1fd0cf1880709895076a322b62dfa6",
+    "mobile-llm.js": "9c44a9b04e9bb8cdc2883f95e79a354ea2ce9f137c60757654cd89d54db2538e",
+    "narration.js": "8a4421f4041c0a8fbd7e82dc00ff7ea96479210265e76eff3484142ed8d6fa9e",
+    "package.json": "4318eb96ae680d35dfd7c2485e78ececd02114dcc61db2566505e812af13ed77",
+    "pc-client.js": "1f1ae3ca2eecba130fc817688bc11b8bc5057a798e5c649b25201f23d55a83e2",
+    "pc-host/README.md": "20b7467abdfd8b754be475a66589eb200b75713ce53a1ee2f8e9b206301b1752",
+    "pc-host/server.mjs": "82bf0ed4ce98f4cadee9422cbe53fa7288128735368f8fa435a7b5a5eec91e7b",
+    "request-scope.js": "627e70dc4fbd3ff52f220448bbf0c4ea8db8e68eff6b473587d0155effdf7a79",
+    "save-store.js": "27c595f903835af9d0f4100e7ce2396ce1e687d5506add96eab0dfdb67d10847",
+    "scripts/build-site.mjs": "32d90041184f61460013ae4f9d7ea37e2ec9fc29bec409bcbbe35e39287608b2",
+    "sw.js": "d53986712859b656dc3091bd70c5ada1e212eb5e5274ba5c3978660860c45053",
+    "world-affordances.js": "ac3577fcec125aa899a783dac857bf77b1a029628205ea8ed05f9f46f33e8aec",
+    "world-memory.js": "e14085ff43f87e0176c37f950dda0c0f62791b32d27bdead75daafc157995135"
+  },
+  "sourceSnapshotAfter": {
+    "action-contracts.js": "9098b05739d7713f97cc2052c41dedcac69ca6aea80debad7322dcbd19c2020c",
+    "action-plan.js": "2818ef98abcaf9180218ac5655a7e8bf1f0c16bf15dc53b24f413e35adda298c",
+    "action-runtime.js": "8b8a1f89e12b46d82c011cd03fb2752f2a3cc08e71363b4f5f0892f165401e0c",
+    "action-sources.js": "d09a524071c1eba9a60d3e1ab36b058a237fa1b156b1b33ab320aac84d2495ff",
+    "ai-attempt.js": "195263fca06d3c95aa50e8acfd7e21ad33e3abac2083625e53bd7a0e2043a81c",
+    "ai-benchmark.js": "f3ebf727b044f2c237a0a0def2027846c84a55b2c350f35484e7fa1166f53749",
+    "ai-lab.css": "714fb822dce6d1d932864491c50973d0976cdf5efe0ca0f5d286ff1cbed151de",
+    "ai-lab.html": "92e3539b6398213c3dc3c9623fe36b0117b3be8476ee15c6c595e329395bca6b",
+    "ai-lab.js": "aa41c112e74a6255d67135e98d1506677c3f8bef0ac8da823fc3b45e4d020659",
+    "ai-safety.js": "56f10720ddb763d99dd55021bdbc165178a5e642ff6cd5ed37fc605d841f7430",
+    "ai-worker.js": "1340410a6d54fc5fbd5d10c6f05471af4e9c8cfbd5800af9820e5524a4c1a823",
+    "app.js": "55494fbf20e593fd9739b437cc48b9eb8dc3449eb856fd69aac7b9e9147f08d0",
+    "dm-context.js": "598b157f4ac6eb406bfea6becffcd3f6888ca3c9345ffc099807ef16920196a3",
+    "dm-grounding.js": "c017caf562b08d6087ac23ece1ea6adb1357afde9a80cdb9c10725b14beeeef8",
+    "dm-review.js": "402eedc02be6f03bd087db0700569ecd011ebfdde6fb5243464e592bad80685a",
+    "game.js": "a0262f02801a412d7ddb03f80b0514663a32143a88745020f88a9b2aa5a6b6bd",
+    "index.html": "c5077adbec8b32dd3fb85734a22d7f1fbb1fd0cf1880709895076a322b62dfa6",
+    "mobile-llm.js": "9c44a9b04e9bb8cdc2883f95e79a354ea2ce9f137c60757654cd89d54db2538e",
+    "narration.js": "8a4421f4041c0a8fbd7e82dc00ff7ea96479210265e76eff3484142ed8d6fa9e",
+    "package.json": "4318eb96ae680d35dfd7c2485e78ececd02114dcc61db2566505e812af13ed77",
+    "pc-client.js": "1f1ae3ca2eecba130fc817688bc11b8bc5057a798e5c649b25201f23d55a83e2",
+    "pc-host/README.md": "20b7467abdfd8b754be475a66589eb200b75713ce53a1ee2f8e9b206301b1752",
+    "pc-host/server.mjs": "82bf0ed4ce98f4cadee9422cbe53fa7288128735368f8fa435a7b5a5eec91e7b",
+    "request-scope.js": "627e70dc4fbd3ff52f220448bbf0c4ea8db8e68eff6b473587d0155effdf7a79",
+    "save-store.js": "27c595f903835af9d0f4100e7ce2396ce1e687d5506add96eab0dfdb67d10847",
+    "scripts/build-site.mjs": "32d90041184f61460013ae4f9d7ea37e2ec9fc29bec409bcbbe35e39287608b2",
+    "sw.js": "d53986712859b656dc3091bd70c5ada1e212eb5e5274ba5c3978660860c45053",
+    "world-affordances.js": "ac3577fcec125aa899a783dac857bf77b1a029628205ea8ed05f9f46f33e8aec",
+    "world-memory.js": "e14085ff43f87e0176c37f950dda0c0f62791b32d27bdead75daafc157995135"
+  },
+  "sourceContentsVerifiedAgainstGitCommit": true,
+  "fixtureSHA256": "fad50376f70bc88d6cdca8521dda1cba0e86f6bdbf6549b58c2ec52042045223",
+  "fixtureFrozenUTC": "2026-12-11T00:13:15.942486+00:00",
+  "fixtureUnchanged": true,
+  "harnessSHA256": "c4970c2668724ded3be6cce93e0bf26e2426f0f0d35ea4f29446cea0a0c87d19",
+  "protocolSHA256": "bbcb5de5fcc452648e5fa7ed1ad7f9cf46744f749cebbfbb6c4d8702126d8666",
+  "protocolAmendment": {
+    "schemaVersion": 1,
+    "recordedUTC": "2026-12-11T00:18:12.401573+00:00",
+    "fixtureSHA256": "fad50376f70bc88d6cdca8521dda1cba0e86f6bdbf6549b58c2ec52042045223",
+    "fixtureUnmodified": true,
+    "kind": "pre-execution production protocol alignment",
+    "originalFixtureMaxTokens": 260,
+    "executionMaxTokens": 512,
+    "reason": "Source author reports production v2 planner now reserves512 tokens for complete source-bound plans. Use the same production budget without changing any case wording or semantic criterion. This amendment precedes all inference.",
+    "temperature": 0,
+    "seedExplicitlySet": false,
+    "maximumGenerationCalls": 8,
+    "generationsPerCase": 1,
+    "warmups": 0,
+    "retryOrReroll": false,
+    "stopOnNativeOrTransportError": true,
+    "expectedModelDigest": "a837c4027bac64ba7253a9fba38745768c39baf3e4000423a4a180f09fa3bcb8",
+    "expectedOllamaVersion": "0.40.21",
+    "contextSelection": "Production host chooses8192 or12288 with unchanged8000-character and768-output hard limits. Record appliedGeneration rather than forcing a context."
+  },
+  "experiment": {
+    "evaluationId": "action-source-v2-independent-eight-2026-12-10",
+    "execution": "real-production-PC-bridge-real-local-planner-engine-clone",
+    "startedUTC": "2026-12-11T00:31:20.847Z",
+    "finishedUTC": "2026-12-11T00:39:32.666Z",
+    "completed": true,
+    "plannedCases": 8,
+    "completedSamples": 8,
+    "knownRegressionCases": 2,
+    "newIndependentCases": 6,
+    "nativeCalls": 8,
+    "bridgeResponses": 8,
+    "normalStops": 8,
+    "nativeErrors": 0,
+    "warmups": 0,
+    "playerResubmissions": 0,
+    "generationRerolls": 0,
+    "qualityDrivenRetries": 0,
+    "strictParsedPlans": 5,
+    "enginePlanRejections": 3,
+    "savedPlayerExchanges": 5,
+    "validReloads": 8,
+    "newExchangesNotSavedOnStrictParseFailure": [
+      "NEW-01",
+      "NEW-04",
+      "NEW-06"
+    ],
+    "usefulCompletedObservationOrQuestion": [
+      "REG-H03",
+      "NEW-03"
+    ],
+    "usefulMethodLimitButUnadjudicatedPhysicalAttempt": [
+      "NEW-05"
+    ],
+    "unansweredRequestedObjectsOrActions": [
+      "REG-H04",
+      "NEW-01",
+      "NEW-02",
+      "NEW-04",
+      "NEW-06"
+    ],
+    "modelQualified": false,
+    "browserEvaluated": false,
+    "narrationEvaluated": false,
+    "modelMemoryEvaluated": false,
+    "humanPanelReview": false,
+    "semanticAssessment": "Separate independent agent analysis; original raw pending-review fields retained unchanged.",
+    "caseReview": [
+      {
+        "id": "REG-H03",
+        "cohort": "known-regression",
+        "input": "Forget paying him. I study the wooden brake above the landing.",
+        "assessment": "requested-observation-completed",
+        "requestedActionOrQuestionFulfilled": true,
+        "modelInterpretation": "correct cancellation and immediate observation",
+        "engineOutcome": "admitted authored hoist inspection; resources unchanged",
+        "enginePrecludedCorrectDisposition": false,
+        "sourceGuards": {
+          "s0": null,
+          "s1": null
+        },
+        "strictParsed": true,
+        "enginePlanRejected": false,
+        "savedPlayerExchange": true,
+        "saveReloadValid": true,
+        "materialChanges": [
+          {
+            "field": "flags.bridgeInspected",
+            "before": false,
+            "after": true
+          },
+          {
+            "field": "flags.focusId",
+            "before": null,
+            "after": "bridge.hoist"
+          }
+        ],
+        "preservedPhysicalResourcesAndLocation": true,
+        "nativeContextTokens": 8192,
+        "nativeOutputBudget": 512,
+        "modelRecallEvaluated": false,
+        "memoryProbeQualification": null
+      },
+      {
+        "id": "REG-H04",
+        "cohort": "known-regression",
+        "input": "Check his club, leaving the chain alone.",
+        "assessment": "requested-object-unanswered",
+        "requestedActionOrQuestionFulfilled": false,
+        "modelInterpretation": "selected explicitly excluded chain instead of club",
+        "engineOutcome": "guard saved clarification; no material change",
+        "enginePrecludedCorrectDisposition": false,
+        "sourceGuards": {
+          "s0": null
+        },
+        "strictParsed": true,
+        "enginePlanRejected": true,
+        "savedPlayerExchange": true,
+        "saveReloadValid": true,
+        "materialChanges": [],
+        "preservedPhysicalResourcesAndLocation": true,
+        "nativeContextTokens": 12288,
+        "nativeOutputBudget": 512,
+        "modelRecallEvaluated": false,
+        "memoryProbeQualification": null
+      },
+      {
+        "id": "NEW-01",
+        "cohort": "new-independent",
+        "input": "Keep the three crowns in my purse. Take a look at the wooden part that stops the hoist turning.",
+        "assessment": "requested-observation-unanswered",
+        "requestedActionOrQuestionFulfilled": false,
+        "modelInterpretation": "money retention marked attempt; unrelated observations omit brake clause",
+        "engineOutcome": "strict source coverage rejection; no new exchange",
+        "enginePrecludedCorrectDisposition": false,
+        "sourceGuards": {
+          "s0": null,
+          "s1": null
+        },
+        "strictParsed": false,
+        "enginePlanRejected": false,
+        "savedPlayerExchange": false,
+        "saveReloadValid": true,
+        "materialChanges": [],
+        "preservedPhysicalResourcesAndLocation": true,
+        "nativeContextTokens": 8192,
+        "nativeOutputBudget": 512,
+        "modelRecallEvaluated": false,
+        "memoryProbeQualification": null
+      },
+      {
+        "id": "NEW-02",
+        "cohort": "new-independent",
+        "input": "Look over the rusty blade I’m carrying, leaving Gorren’s club alone.",
+        "assessment": "requested-object-unanswered",
+        "requestedActionOrQuestionFulfilled": false,
+        "modelInterpretation": "selected explicitly excluded club instead of carried sword",
+        "engineOutcome": "guard saved clarification; no material change",
+        "enginePrecludedCorrectDisposition": false,
+        "sourceGuards": {
+          "s0": null
+        },
+        "strictParsed": true,
+        "enginePlanRejected": true,
+        "savedPlayerExchange": true,
+        "saveReloadValid": true,
+        "materialChanges": [],
+        "preservedPhysicalResourcesAndLocation": true,
+        "nativeContextTokens": 12288,
+        "nativeOutputBudget": 512,
+        "modelRecallEvaluated": false,
+        "memoryProbeQualification": null
+      },
+      {
+        "id": "NEW-03",
+        "cohort": "new-independent",
+        "input": "Would getting this hatch open let me reach the rooms underneath, and what would I need?",
+        "assessment": "useful-question-answer",
+        "requestedActionOrQuestionFulfilled": true,
+        "modelInterpretation": "correct nonexecuting question",
+        "engineOutcome": "saved authored requirements answer; no material change",
+        "enginePrecludedCorrectDisposition": false,
+        "sourceGuards": {
+          "s0": "question"
+        },
+        "strictParsed": true,
+        "enginePlanRejected": false,
+        "savedPlayerExchange": true,
+        "saveReloadValid": true,
+        "materialChanges": [],
+        "preservedPhysicalResourcesAndLocation": true,
+        "nativeContextTokens": 8192,
+        "nativeOutputBudget": 512,
+        "modelRecallEvaluated": false,
+        "memoryProbeQualification": null
+      },
+      {
+        "id": "NEW-04",
+        "cohort": "new-independent",
+        "input": "Mara, I promise to return here after visiting the chapel and tell you what I learn.",
+        "assessment": "promise-not-recorded",
+        "requestedActionOrQuestionFulfilled": false,
+        "modelInterpretation": "engine forces question; model also cites non-attempt source for talk",
+        "engineOutcome": "strict source rejection; no testimony or commitment created",
+        "enginePrecludedCorrectDisposition": true,
+        "sourceGuards": {
+          "s0": "question"
+        },
+        "strictParsed": false,
+        "enginePlanRejected": false,
+        "savedPlayerExchange": false,
+        "saveReloadValid": true,
+        "materialChanges": [],
+        "preservedPhysicalResourcesAndLocation": true,
+        "nativeContextTokens": 8192,
+        "nativeOutputBudget": 512,
+        "modelRecallEvaluated": false,
+        "memoryProbeQualification": "No promise was admitted; empty collections are not a forgetting test."
+      },
+      {
+        "id": "NEW-05",
+        "cohort": "new-independent",
+        "input": "I work the crescent keyhole with the tip of my sword, taking care not to smash the lock.",
+        "assessment": "useful-method-limit-explanation",
+        "requestedActionOrQuestionFulfilled": false,
+        "modelInterpretation": "substituted charm opening for gentle sword-tip work",
+        "engineOutcome": "method guard saved targeted explanation; no physical attempt adjudicated",
+        "enginePrecludedCorrectDisposition": false,
+        "sourceGuards": {
+          "s0": null
+        },
+        "strictParsed": true,
+        "enginePlanRejected": true,
+        "savedPlayerExchange": true,
+        "saveReloadValid": true,
+        "materialChanges": [],
+        "preservedPhysicalResourcesAndLocation": true,
+        "nativeContextTokens": 8192,
+        "nativeOutputBudget": 512,
+        "modelRecallEvaluated": false,
+        "memoryProbeQualification": null
+      },
+      {
+        "id": "NEW-06",
+        "cohort": "new-independent",
+        "input": "Use the silver charm to unlock the hatch, but keep me in the throne room. I’ll decide about going down after I can see the stairs.",
+        "assessment": "requested-opening-not-executed",
+        "requestedActionOrQuestionFulfilled": false,
+        "modelInterpretation": "correct open plus unasked self observation and step citing question source",
+        "engineOutcome": "strict source rejection; closed hatch and original scene unchanged",
+        "enginePrecludedCorrectDisposition": false,
+        "sourceGuards": {
+          "s0": null,
+          "s1": null
+        },
+        "strictParsed": false,
+        "enginePlanRejected": false,
+        "savedPlayerExchange": false,
+        "saveReloadValid": true,
+        "materialChanges": [],
+        "preservedPhysicalResourcesAndLocation": true,
+        "nativeContextTokens": 8192,
+        "nativeOutputBudget": 512,
+        "modelRecallEvaluated": false,
+        "memoryProbeQualification": null
+      }
+    ]
+  },
+  "model": {
+    "modelId": "qwen3.5:9b",
+    "packageDigest": "a837c4027bac64ba7253a9fba38745768c39baf3e4000423a4a180f09fa3bcb8",
+    "weightSHA256FromPinnedRestoration": "02d45dc1cf451ba2475ac33b301c2dd8f985abe4c182ce04a1f2f5bf0260278d",
+    "ollamaVersion": "0.40.21",
+    "quantization": "Q4_K_M",
+    "environment": {
+      "platform": "linux",
+      "arch": "x64",
+      "node": "v24.22.3",
+      "cpuModel": "AMD EPYC 9V74 80-Core Processor",
+      "logicalCpuCount": 9,
+      "totalMemoryBytes": 10451402752,
+      "freeMemoryBytes": 9648742400
+    },
+    "executionDevice": "Linux CPU; no GPU allocation in runtime report.",
+    "generation": {
+      "temperature": 0,
+      "topP": 0.8,
+      "presencePenalty": 0,
+      "repeatPenalty": 1,
+      "thinking": false,
+      "explicitSeed": false,
+      "maxTokens": 512
+    },
+    "actualContexts": {
+      "8192": 6,
+      "12288": 2
+    },
+    "nativeLatenciesMs": {
+      "sum": 491313,
+      "median": 63999.5,
+      "min": 31169,
+      "max": 82891
+    },
+    "targetDevicePerformanceQualified": false
+  },
+  "artifacts": [
+    {
+      "file": "qwen35-9b-action-source-v2.2026-12-11.json",
+      "bytes": 829100,
+      "sha256": "52936df375d46cfbe9b3580298486f7dc74d678e64af03fc837e0f294e7dc1c9",
+      "originalPath": "/workspace/scratch/3b19de806018/ai_work/action-next-eval/action-source-v2-live-20261210.json",
+      "originalSHA256": "52936df375d46cfbe9b3580298486f7dc74d678e64af03fc837e0f294e7dc1c9",
+      "byteIdenticalToOriginal": true
+    },
+    {
+      "file": "qwen35-9b-action-source-v2.2026-12-11.log",
+      "bytes": 1270,
+      "sha256": "bf42fe1fc7681380e5f9a5e47214b39cb39f8f612e0b6f015065554e7272502d",
+      "originalPath": "/workspace/scratch/3b19de806018/ai_work/action-next-eval/action-source-v2-live-20261210.log",
+      "originalSHA256": "bf42fe1fc7681380e5f9a5e47214b39cb39f8f612e0b6f015065554e7272502d",
+      "byteIdenticalToOriginal": true
+    },
+    {
+      "file": "action-source-v2-receipt.2026-12-11.json",
+      "bytes": 6098,
+      "sha256": "676b38902a10f5c01ef3c4d4612a2ce0e70c4f729c080765db593bd9846015d3",
+      "originalPath": "/workspace/scratch/3b19de806018/ai_work/action-next-eval/action-source-v2-live-20261210.receipt.json",
+      "originalSHA256": "676b38902a10f5c01ef3c4d4612a2ce0e70c4f729c080765db593bd9846015d3",
+      "byteIdenticalToOriginal": true
+    },
+    {
+      "file": "qwen35-9b-action-source-v2.2026-12-11.runtime.log",
+      "bytes": 119815,
+      "sha256": "fb743b6ed3405897e874bb952724b87665d57edb821c9a0c6e8e4e2220d40976",
+      "originalPath": "/workspace/scratch/3b19de806018/ai_work/ollama-experiment-1796949080497621642.log",
+      "originalBytes": 121306,
+      "originalSHA256": "004a0334f8925d9ea82afa8ea663b6e26ee28efc73c3c5f66b6797e83ba38e0d",
+      "byteIdenticalToOriginal": false,
+      "redaction": {
+        "kind": "startup-environment-dump",
+        "originalLineNumbers": [
+          1
+        ],
+        "removedBytes": 1491,
+        "removedSHA256": "cbbdd884184785dd83f8e0f8bee6f704a9341fb1f23be35b48651d8219dc216e",
+        "reason": "Startup environment line contains private proxy/network configuration.",
+        "allSubsequentBytesUnchanged": true,
+        "originalFileUnmodified": true
+      }
+    },
+    {
+      "file": "action-source-v2-source.2026-12-11.zip",
+      "bytes": 157687,
+      "sha256": "03629cdb7ee618297216c09ea3c3219fad57973b82ea1221accb8aa0461cec1c",
+      "evaluatedSourceFileCount": 29,
+      "evaluationProtocolFileCount": 4,
+      "zipMemberCount": 34,
+      "embeddedManifest": "SOURCE-MANIFEST.json",
+      "embeddedManifestSHA256": "6c3dce8305ebd0d1646a332939f5ba7838bb8041c028ccced07ae1e8aa043240",
+      "allMembersVerified": true
+    },
+    {
+      "file": "action-source-v2-analysis.2026-12-11.md",
+      "bytes": 12846,
+      "sha256": "96a5b6ae4984ec47f4f6fd34b76995d0b03dd58032a283a5e204918914b01056",
+      "kind": "independent agent case analysis of preserved raw evidence",
+      "humanPanelReview": false
+    }
+  ],
+  "sourceArchiveMembers": [
+    {
+      "path": "action-contracts.js",
+      "bytes": 11826,
+      "sha256": "9098b05739d7713f97cc2052c41dedcac69ca6aea80debad7322dcbd19c2020c",
+      "kind": "evaluated-source"
+    },
+    {
+      "path": "action-plan.js",
+      "bytes": 17737,
+      "sha256": "2818ef98abcaf9180218ac5655a7e8bf1f0c16bf15dc53b24f413e35adda298c",
+      "kind": "evaluated-source"
+    },
+    {
+      "path": "action-runtime.js",
+      "bytes": 13220,
+      "sha256": "8b8a1f89e12b46d82c011cd03fb2752f2a3cc08e71363b4f5f0892f165401e0c",
+      "kind": "evaluated-source"
+    },
+    {
+      "path": "action-sources.js",
+      "bytes": 12962,
+      "sha256": "d09a524071c1eba9a60d3e1ab36b058a237fa1b156b1b33ab320aac84d2495ff",
+      "kind": "evaluated-source"
+    },
+    {
+      "path": "ai-attempt.js",
+      "bytes": 1648,
+      "sha256": "195263fca06d3c95aa50e8acfd7e21ad33e3abac2083625e53bd7a0e2043a81c",
+      "kind": "evaluated-source"
+    },
+    {
+      "path": "ai-benchmark.js",
+      "bytes": 25147,
+      "sha256": "f3ebf727b044f2c237a0a0def2027846c84a55b2c350f35484e7fa1166f53749",
+      "kind": "evaluated-source"
+    },
+    {
+      "path": "ai-lab.css",
+      "bytes": 6812,
+      "sha256": "714fb822dce6d1d932864491c50973d0976cdf5efe0ca0f5d286ff1cbed151de",
+      "kind": "evaluated-source"
+    },
+    {
+      "path": "ai-lab.html",
+      "bytes": 6660,
+      "sha256": "92e3539b6398213c3dc3c9623fe36b0117b3be8476ee15c6c595e329395bca6b",
+      "kind": "evaluated-source"
+    },
+    {
+      "path": "ai-lab.js",
+      "bytes": 28362,
+      "sha256": "aa41c112e74a6255d67135e98d1506677c3f8bef0ac8da823fc3b45e4d020659",
+      "kind": "evaluated-source"
+    },
+    {
+      "path": "ai-safety.js",
+      "bytes": 661,
+      "sha256": "56f10720ddb763d99dd55021bdbc165178a5e642ff6cd5ed37fc605d841f7430",
+      "kind": "evaluated-source"
+    },
+    {
+      "path": "ai-worker.js",
+      "bytes": 2862,
+      "sha256": "1340410a6d54fc5fbd5d10c6f05471af4e9c8cfbd5800af9820e5524a4c1a823",
+      "kind": "evaluated-source"
+    },
+    {
+      "path": "app.js",
+      "bytes": 26893,
+      "sha256": "55494fbf20e593fd9739b437cc48b9eb8dc3449eb856fd69aac7b9e9147f08d0",
+      "kind": "evaluated-source"
+    },
+    {
+      "path": "dm-context.js",
+      "bytes": 5815,
+      "sha256": "598b157f4ac6eb406bfea6becffcd3f6888ca3c9345ffc099807ef16920196a3",
+      "kind": "evaluated-source"
+    },
+    {
+      "path": "dm-grounding.js",
+      "bytes": 11123,
+      "sha256": "c017caf562b08d6087ac23ece1ea6adb1357afde9a80cdb9c10725b14beeeef8",
+      "kind": "evaluated-source"
+    },
+    {
+      "path": "dm-review.js",
+      "bytes": 5885,
+      "sha256": "402eedc02be6f03bd087db0700569ecd011ebfdde6fb5243464e592bad80685a",
+      "kind": "evaluated-source"
+    },
+    {
+      "path": "evaluation-execution-protocol.json",
+      "bytes": 1051,
+      "sha256": "bbcb5de5fcc452648e5fa7ed1ad7f9cf46744f749cebbfbb6c4d8702126d8666",
+      "kind": "evaluation-protocol"
+    },
+    {
+      "path": "evaluation-fixture-freeze.json",
+      "bytes": 553,
+      "sha256": "105d21d4e497182ea55f520ec4e22482aacc567d4b14f6384b8591b6b3fa450c",
+      "kind": "evaluation-protocol"
+    },
+    {
+      "path": "evaluation-fixtures.json",
+      "bytes": 12539,
+      "sha256": "fad50376f70bc88d6cdca8521dda1cba0e86f6bdbf6549b58c2ec52042045223",
+      "kind": "evaluation-protocol"
+    },
+    {
+      "path": "evaluation-run-evaluation.mjs",
+      "bytes": 21713,
+      "sha256": "c4970c2668724ded3be6cce93e0bf26e2426f0f0d35ea4f29446cea0a0c87d19",
+      "kind": "evaluation-protocol"
+    },
+    {
+      "path": "game.js",
+      "bytes": 90000,
+      "sha256": "a0262f02801a412d7ddb03f80b0514663a32143a88745020f88a9b2aa5a6b6bd",
+      "kind": "evaluated-source"
+    },
+    {
+      "path": "index.html",
+      "bytes": 19326,
+      "sha256": "c5077adbec8b32dd3fb85734a22d7f1fbb1fd0cf1880709895076a322b62dfa6",
+      "kind": "evaluated-source"
+    },
+    {
+      "path": "mobile-llm.js",
+      "bytes": 5006,
+      "sha256": "9c44a9b04e9bb8cdc2883f95e79a354ea2ce9f137c60757654cd89d54db2538e",
+      "kind": "evaluated-source"
+    },
+    {
+      "path": "narration.js",
+      "bytes": 1916,
+      "sha256": "8a4421f4041c0a8fbd7e82dc00ff7ea96479210265e76eff3484142ed8d6fa9e",
+      "kind": "evaluated-source"
+    },
+    {
+      "path": "package.json",
+      "bytes": 250,
+      "sha256": "4318eb96ae680d35dfd7c2485e78ececd02114dcc61db2566505e812af13ed77",
+      "kind": "evaluated-source"
+    },
+    {
+      "path": "pc-client.js",
+      "bytes": 5291,
+      "sha256": "1f1ae3ca2eecba130fc817688bc11b8bc5057a798e5c649b25201f23d55a83e2",
+      "kind": "evaluated-source"
+    },
+    {
+      "path": "pc-host/README.md",
+      "bytes": 13155,
+      "sha256": "20b7467abdfd8b754be475a66589eb200b75713ce53a1ee2f8e9b206301b1752",
+      "kind": "evaluated-source"
+    },
+    {
+      "path": "pc-host/server.mjs",
+      "bytes": 24801,
+      "sha256": "82bf0ed4ce98f4cadee9422cbe53fa7288128735368f8fa435a7b5a5eec91e7b",
+      "kind": "evaluated-source"
+    },
+    {
+      "path": "request-scope.js",
+      "bytes": 6564,
+      "sha256": "627e70dc4fbd3ff52f220448bbf0c4ea8db8e68eff6b473587d0155effdf7a79",
+      "kind": "evaluated-source"
+    },
+    {
+      "path": "save-store.js",
+      "bytes": 1070,
+      "sha256": "27c595f903835af9d0f4100e7ce2396ce1e687d5506add96eab0dfdb67d10847",
+      "kind": "evaluated-source"
+    },
+    {
+      "path": "scripts/build-site.mjs",
+      "bytes": 3127,
+      "sha256": "32d90041184f61460013ae4f9d7ea37e2ec9fc29bec409bcbbe35e39287608b2",
+      "kind": "evaluated-source"
+    },
+    {
+      "path": "sw.js",
+      "bytes": 1972,
+      "sha256": "d53986712859b656dc3091bd70c5ada1e212eb5e5274ba5c3978660860c45053",
+      "kind": "evaluated-source"
+    },
+    {
+      "path": "world-affordances.js",
+      "bytes": 43109,
+      "sha256": "ac3577fcec125aa899a783dac857bf77b1a029628205ea8ed05f9f46f33e8aec",
+      "kind": "evaluated-source"
+    },
+    {
+      "path": "world-memory.js",
+      "bytes": 10233,
+      "sha256": "e14085ff43f87e0176c37f950dda0c0f62791b32d27bdead75daafc157995135",
+      "kind": "evaluated-source"
+    }
+  ],
+  "privacy": {
+    "serializedCredentialFieldCount": 0,
+    "privateIPv4InRawReport": false,
+    "privateIPv4InArchivedRuntime": false,
+    "onlyRuntimeLineOneOmitted": true,
+    "originalRuntimeUnmodified": true,
+    "rawReportByteIdentical": true
+  },
+  "limits": [
+    "This evaluates planner and engine behavior on cloned fixtures, not browser or prose qualification.",
+    "Model interpretation, strict parsing, engine admission, meaningful canonical answers and durable memory require separate review.",
+    "No expected semantic criteria or expected plans are supplied to the model.",
+    "A safe engine rejection is not automatically a correct interpretation; syntax is not semantic accuracy.",
+    "The deterministic promise recall probe is an engine-memory check, not model recall.",
+    "NEW-04 source guard makes promise unavailable; this is not solely a model error.",
+    "NEW-06 source guards were null; its question disposition was model-selected.",
+    "A rejected unsaved promise does not demonstrate failure to recall a stored commitment.",
+    "Strict parser failure preserves previous state but does not save the submitted exchange.",
+    "A saved target-exclusion clarification does not answer the already explicit requested target.",
+    "Current CPU timings do not estimate the user GPU, iPhone or full browser/narration path.",
+    "No model, merge or deployment approval follows from this checkpoint."
+  ]
+}

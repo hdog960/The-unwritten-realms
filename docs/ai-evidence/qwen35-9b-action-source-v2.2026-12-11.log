@@ -1,0 +1,28 @@
+Pinned local Ollama ready; runtime log /workspace/scratch/3b19de806018/ai_work/ollama-experiment-1796949080497621642.log
+REG-H03: applied-on-sandbox-clone; saved exchange=true; 79861ms
+REG-H04: applied-on-sandbox-clone; saved exchange=true; 79446ms
+NEW-01: not-applied-strict-plan-rejection; saved exchange=false; 82908ms
+NEW-02: applied-on-sandbox-clone; saved exchange=true; 75145ms
+NEW-03: applied-on-sandbox-clone; saved exchange=true; 51432ms
+NEW-04: not-applied-strict-plan-rejection; saved exchange=false; 31188ms
+NEW-05: applied-on-sandbox-clone; saved exchange=true; 38619ms
+NEW-06: not-applied-strict-plan-rejection; saved exchange=false; 52911ms
+{
+  "execution": "real-production-PC-bridge-real-local-planner-engine-clone",
+  "plannedCases": 8,
+  "knownRegressions": 2,
+  "newCases": 6,
+  "attemptedCases": 8,
+  "completedSamples": 8,
+  "nativeCalls": 8,
+  "bridgeResponses": 8,
+  "normalStops": 8,
+  "nativeErrors": 0,
+  "strictParsedPlans": 5,
+  "enginePlanRejections": 3,
+  "savedPlayerExchanges": 5,
+  "unattemptedCases": [],
+  "completed": true,
+  "modelQualified": false,
+  "note": "No automatic semantic pass rate. Test doubles are not inference evidence. Guard outcomes, model meaning, useful answers and durable memory require independent review."
+}

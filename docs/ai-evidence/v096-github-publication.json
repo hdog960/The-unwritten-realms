@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "repository": "hdog960/The-unwritten-realms",
+  "branch": "v071-narration-recovery",
+  "pullRequest": 11,
+  "originalPublishedHead": "5ed358f541b7c494e370c45bae4e4bc35f32c58d",
+  "commitMetadataNote": "GitHub connector assigns commit metadata, so published commit IDs differ. Both runtime trees were checked identical to the local evaluated originals.",
+  "runtimeCommits": [
+    {
+      "originalCommit": "5d9f340a959dc0f8a31055f08466e480259955fb",
+      "publishedCommit": "793bd7c1e2fa2fa7ec2dd2ab50af7b510a94196e",
+      "tree": "a55000cab1ca5cae45b522751799ed35ef341c55",
+      "treeVerified": true,
+      "sourceSHA256": "4459e600bf8bd8e8ce9460941147ced2e12eecb6781c6255d4acb12191f6fbbd",
+      "installationHeld": true
+    },
+    {
+      "originalCommit": "75eab67173f21d189b82e723983c8773ecf2dfd7",
+      "publishedCommit": "fa9c25130ec69648e6f76241f58bbf61c1b571a6",
+      "tree": "af40b20cd6acfe781f7f1c7117839df925f79da6",
+      "treeVerified": true,
+      "sourceSHA256": "6aac69f9e72d0943e57aa0a98aca5c86c7899e8659fc99df4a7adf3df91ffa11",
+      "installationHeld": true
+    }
+  ],
+  "runtimePublicationCheckpoint": "fa9c25130ec69648e6f76241f58bbf61c1b571a6",
+  "branchUpdateVerified": true,
+  "verifiedPullRequest": {
+    "number": 11,
+    "title": "v0.9.6: improve investigation; hold deployment for extra AI actions",
+    "url": "https://github.com/hdog960/The-unwritten-realms/pull/11",
+    "head": "85635b78a48f163899644a1d322e31566e6986c9",
+    "base": "2116f597b45cfefe7c7caa986e686dd9891cedb4",
+    "state": "open",
+    "merged": false
+  },
+  "status": "Both runtime candidates and the complete held-installation evidence are published and PR metadata verified at the evidence checkpoint; this receipt is the following documentation checkpoint. Neither candidate is approved for private installation.",
+  "productionPromoted": false,
+  "privateInstallationPerformed": false,
+  "correctedIndependentReviewSHA256": "2211dd0854ae09b822ba008e491c100b7e54329c097bf365d42992d910e5d9ca",
+  "evidenceArchiveSHA256": "ae408ab0654861b98c2c19a91de89456a34294e70d107a11b6d481bdd68476b9",
+  "evidenceArchiveMembers": 192,
+  "evidenceArchiveInstallationDisposition": "held",
+  "activePrivateVersion": "0.9.5",
+  "liveContinuity": {
+    "observedUTC": "2026-12-11T23:17:03.7821407Z",
+    "receipt": "continuity/v096-live-host-continuity.json",
+    "receiptSHA256": "3a0dc3e9ad395d43fd6360500cb58355854c1df10f4f85b96ab3805ae6691d76",
+    "pid": 10784,
+    "port": 8793,
+    "fileCount": 42
+  },
+  "githubChecksURL": "https://github.com/hdog960/The-unwritten-realms/pull/11/checks",
+  "githubCISuccessClaimed": false,
+  "observedRuntimeWorkflow": {
+    "id": 48896040897,
+    "runNumber": 73,
+    "status": "queued",
+    "conclusion": null,
+    "source": "fetch_commit_workflow_runs for published corrected runtime; later results are not inferred"
+  },
+  "scope": "Publication is a development checkpoint, not deployment, production promotion, unrestricted DM qualification, or physical Safari qualification.",
+  "evidenceCommit": {
+    "originalCommit": "1c51397e7f76600318f4433ff9053d1c36c407b5",
+    "publishedCommit": "85635b78a48f163899644a1d322e31566e6986c9",
+    "tree": "aa2078ea1c82f13e53184812b9de3517bb2d62fc",
+    "treeVerified": true
+  },
+  "evidencePublicationCheckpoint": "85635b78a48f163899644a1d322e31566e6986c9",
+  "prUpdateVerified": true,
+  "verifiedUTC": "2026-12-11T23:20:54Z"
+}

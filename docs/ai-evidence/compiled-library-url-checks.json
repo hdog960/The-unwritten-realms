@@ -1,0 +1,44 @@
+[
+  {
+    "name": "SmolLM2-360M-Instruct-q4f16_1",
+    "url": "https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/web-llm-models/v0_2_87/base/SmolLM2-360M-Instruct-q4f16_1_cs1k-webgpu.wasm",
+    "status": 200,
+    "contentLength": "6612452"
+  },
+  {
+    "name": "Qwen3-1.7B-q4f16_1",
+    "url": "https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/web-llm-models/v0_2_87/base/Qwen3-1.7B-q4f16_1_cs1k-webgpu.wasm",
+    "status": 200,
+    "contentLength": "6589747"
+  },
+  {
+    "name": "Qwen3.5-0.8B-q4f16_1",
+    "url": "https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/web-llm-models/v0_2_87/base/Qwen3.5-0.8B-q4f16_1_cs1k-webgpu.wasm",
+    "status": 200,
+    "contentLength": "7358915"
+  },
+  {
+    "name": "Qwen3.5-2B-q4f16_1",
+    "url": "https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/web-llm-models/v0_2_87/base/Qwen3.5-2B-q4f16_1_cs1k-webgpu.wasm",
+    "status": 200,
+    "contentLength": "7376211"
+  },
+  {
+    "name": "LFM2.5-1.2B-Instruct-q4f16_1",
+    "url": "https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/web-llm-models/v0_2_87/base/LFM2.5-1.2B-Instruct-q4f16_1_cs1k-webgpu.wasm",
+    "status": 200,
+    "contentLength": "6091235"
+  },
+  {
+    "name": "Qwen3.5-4B-q4f16_1",
+    "url": "https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/web-llm-models/v0_2_87/base/Qwen3.5-4B-q4f16_1_cs1k-webgpu.wasm",
+    "status": 200,
+    "contentLength": "7671593"
+  },
+  {
+    "name": "Qwen3.5-9B-q4f16_1",
+    "url": "https://raw.githubusercontent.com/mlc-ai/binary-mlc-llm-libs/main/web-llm-models/v0_2_87/base/Qwen3.5-9B-q4f16_1_cs1k-webgpu.wasm",
+    "status": 200,
+    "contentLength": "7693529"
+  }
+]

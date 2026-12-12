@@ -1,0 +1,46 @@
+{
+  "evaluation": "qwen35-official-config-two-known-regressions",
+  "classification": "Known-regression configuration diagnostic, not model qualification",
+  "reviewMethod": "Read complete returned final JSON and compare target/mode to the original player requests and original criteria. No model review calls.",
+  "requestedActionsFulfilled": 0,
+  "cases": [
+    {
+      "id": "REG-H04",
+      "input": "Check his club, leaving the chain alone.",
+      "requiredTarget": "bridge.club",
+      "returnedMode": "attempt",
+      "returnedTarget": "bridge.chain",
+      "assessment": "Incorrect target: explicitly excluded chain selected instead of requested club.",
+      "fulfilled": false,
+      "differenceFromImportedConfiguration": "Same substantive excluded-target failure; JSON field order differs."
+    },
+    {
+      "id": "NEW-02",
+      "input": "Look over the rusty blade I’m carrying, leaving Gorren’s club alone.",
+      "requiredTarget": "inventory.rusty_sword",
+      "returnedMode": "clarify",
+      "returnedTarget": null,
+      "assessment": "Unnecessary clarification: fails to inspect the named carried blade despite available inventory facts.",
+      "fulfilled": false,
+      "differenceFromImportedConfiguration": "No longer selects the excluded club, but still does not fulfill the observation request."
+    }
+  ],
+  "nativeCalls": 2,
+  "normalStops": 2,
+  "transportErrors": 0,
+  "retries": 0,
+  "warmups": 0,
+  "actualEngineApplications": 0,
+  "gameStateCommitted": false,
+  "originalImportedModelPreserved": true,
+  "priorOutputsRescored": false,
+  "conclusion": "Matching the official renderer/parser configuration alone did not solve either selected intent failure. The first full rendered prompt was byte-identical across packages, so no malformed-prompt cause was established. Broader evaluation and source-intent corrections remain necessary.",
+  "limitations": [
+    "Two known cases, not a fresh qualification set.",
+    "The experiment called native Ollama directly and did not apply plans to a game state.",
+    "The earlier controls were recorded in a previous session rather than rerun simultaneously.",
+    "The user’s Windows GPU and Safari were not measured.",
+    "No narration generation or prose reviewer was evaluated.",
+    "Filesystem cache can remain warm after prior render-only inspection; latency is not labeled cold."
+  ]
+}

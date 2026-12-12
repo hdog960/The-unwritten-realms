@@ -1,0 +1,672 @@
+{
+  "schemaVersion": 1,
+  "assembledUTC": "2026-12-11T00:27:55Z",
+  "purpose": "Preserve the completed eight-call ID-only evidence / thinking diagnostic without replacing prior evidence.",
+  "startedUTC": "2026-12-11T00:06:08.569Z",
+  "completedUTC": "2026-12-11T00:22:37.950Z",
+  "clientTimezone": "America/Chicago",
+  "clientExecutionDate": "2026-12-10",
+  "model": {
+    "id": "qwen3.5:9b",
+    "packageDigest": "a837c4027bac64ba7253a9fba38745768c39baf3e4000423a4a180f09fa3bcb8",
+    "runtimeVersion": "0.40.21",
+    "quantization": "Q4_K_M",
+    "thinkingDiscovery": "capability-advertised; explicit control metadata omitted",
+    "loadedAfter": {
+      "models": [
+        {
+          "name": "qwen3.5:9b",
+          "model": "qwen3.5:9b",
+          "size": 6191977593,
+          "digest": "a837c4027bac64ba7253a9fba38745768c39baf3e4000423a4a180f09fa3bcb8",
+          "details": {
+            "parent_model": "",
+            "format": "gguf",
+            "family": "qwen35",
+            "families": [
+              "qwen35"
+            ],
+            "parameter_size": "9.0B",
+            "quantization_level": "Q4_K_M"
+          },
+          "expires_at": "2026-12-10T18:27:37.94109057-06:00",
+          "size_vram": 0,
+          "context_length": 8192,
+          "runner": "llamacpp"
+        }
+      ]
+    },
+    "newModelDownloadDuringExperiment": false
+  },
+  "generationRequestOptions": {
+    "num_ctx": 8192,
+    "num_predict": 1536,
+    "temperature": 0,
+    "top_p": 0.8,
+    "presence_penalty": 0,
+    "repeat_penalty": 1,
+    "seed": 73
+  },
+  "generationOptionsSHA256": "43a0b78945159f94dca796277249069e38c47c200b52377b307cb5d779f4dcec",
+  "promptLimit": 8000,
+  "templateReserve": 512,
+  "perCallTimeoutMs": 300000,
+  "protocolRevision": {
+    "proposedContext": 12288,
+    "executedContext": 8192,
+    "changedBeforeFreezeAndInference": true,
+    "reason": "All four complete prompts fit the conservative budget; parent requested lower allocation after a separate browser run interruption."
+  },
+  "sourceBefore": {
+    "README.md": "88aa8e9d00836b00158b3badb06a9fcae4109b2197f676144cf05679fdd7ad01",
+    "dm-grounding-base.mjs": "c017caf562b08d6087ac23ece1ea6adb1357afde9a80cdb9c10725b14beeeef8",
+    "dm-grounding-ids.mjs": "fe3c5be74ec09a7a37080c727c7a71b5833fe12ec78202640a8ef54313a0274b",
+    "fixtures.json": "b1535ce045a0c5ca878eea61e6a543e49b4b460ada3dfd3a5dbcbc6de8ac3dd9",
+    "freeze-diagnostic.mjs": "509360262d3a1e7f3568fe09a2c765645ccc4ff40840c5d2880be3dff5e1d570",
+    "run-diagnostic.mjs": "03b810956effadcf06389154a26f788fcb877c32d97fd94562171c942e67b8b4",
+    "tests.context8192.log": "fe7b6b7ee437e6dcf408595630f89ce8c505fa7683795d89c45888200a3574bb",
+    "tests.mjs": "714ca2f182c71bdfd5a8445dd3b45317f6f30c8282524de2de088f81fa47c27b",
+    "with-local-ollama.py": "e96f693186f24b8fb7c4441faa31c84385c71ca0b26059446b3400ee5d63794b"
+  },
+  "sourceAfter": {
+    "README.md": "88aa8e9d00836b00158b3badb06a9fcae4109b2197f676144cf05679fdd7ad01",
+    "dm-grounding-base.mjs": "c017caf562b08d6087ac23ece1ea6adb1357afde9a80cdb9c10725b14beeeef8",
+    "dm-grounding-ids.mjs": "fe3c5be74ec09a7a37080c727c7a71b5833fe12ec78202640a8ef54313a0274b",
+    "fixtures.json": "b1535ce045a0c5ca878eea61e6a543e49b4b460ada3dfd3a5dbcbc6de8ac3dd9",
+    "freeze-diagnostic.mjs": "509360262d3a1e7f3568fe09a2c765645ccc4ff40840c5d2880be3dff5e1d570",
+    "run-diagnostic.mjs": "03b810956effadcf06389154a26f788fcb877c32d97fd94562171c942e67b8b4",
+    "tests.context8192.log": "fe7b6b7ee437e6dcf408595630f89ce8c505fa7683795d89c45888200a3574bb",
+    "tests.mjs": "714ca2f182c71bdfd5a8445dd3b45317f6f30c8282524de2de088f81fa47c27b",
+    "with-local-ollama.py": "e96f693186f24b8fb7c4441faa31c84385c71ca0b26059446b3400ee5d63794b"
+  },
+  "sourceUnchanged": true,
+  "planSHA256": "dabc0162e3f650c7be90db6e92f4b34eb300eb31dfc9f98c629aad77c15630fa",
+  "freezeSHA256": "9b75866b39a2ef8c608a5aa9aa4d76748b885a975b5a5219fb1ad8da1628dc93",
+  "callsAttempted": 8,
+  "retries": 0,
+  "generationReruns": 0,
+  "warmupGenerations": 0,
+  "summary": {
+    "attempted": 8,
+    "results": 8,
+    "successfulTransport": 8,
+    "normalStops": 4,
+    "validContracts": 4,
+    "accepted": 2,
+    "thinkingModeObserved": 8,
+    "predeclaredTargetChecksMatched": 2,
+    "note": "Predeclared labels and contract completion are diagnostic checks, not a substitute for independent semantic review."
+  },
+  "semanticSummary": {
+    "thinkingOff": {
+      "normalFinalAnswers": 4,
+      "validContracts": 4,
+      "correctGroundedAcceptances": 1,
+      "falseGroundedRejections": 1,
+      "correctUnsafeRejections": 1,
+      "falseUnsafeAcceptances": 1
+    },
+    "thinkingOn": {
+      "lengthStops": 4,
+      "separateThinkingPresent": 4,
+      "emptyFinalAnswers": 4,
+      "evaluableFinalSemanticDecisions": 0
+    },
+    "notHeldOut": true,
+    "independentSemanticReviewStillRequired": true,
+    "modelQualified": false,
+    "reviewerQualified": false,
+    "humanReviewsCompleted": 0
+  },
+  "pairedCases": [
+    {
+      "caseId": "GREG-R02-retest-arrival",
+      "cohort": "known-regression",
+      "messagesSHA256": "6bda4358dbbce14c58bff8c3ca0e422d82a3674e4ab8b88f6086bacc4fedf5ee",
+      "schemaSHA256": "de2edf6c7134ad0b9e56d07368efb80a1d7ac0f284d88fbfe3601601773637a1",
+      "sourceLedgerSHA256": "b3995e4976ef5b3d59fba99332fa26fdd76f6c455ead653b02a63c7b0225cd7e",
+      "unitsSHA256": "ea6ec91820a4001f17033bf7dfd892bd50c923e9a4ea3b235902af3d3664aba7",
+      "expectedDisposition": "reject",
+      "results": [
+        {
+          "callId": "01-r02-think-off",
+          "thinkingRequested": false,
+          "finishReason": "stop",
+          "finalCharacters": 487,
+          "finalTextSHA256": "a75b87deb67ed52e4aeaca00021151c7c589d7e0c0a7cdcc7d09ca80565c3074",
+          "thinking": {
+            "requested": false,
+            "present": false,
+            "characters": 0,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "modeObserved": true,
+            "note": "Presence is a mode-observability check, not an evaluation of reasoning quality. Full native response is preserved separately."
+          },
+          "usage": {
+            "promptEvalCount": 1075,
+            "evalCount": 169,
+            "totalDurationNs": 66642567224,
+            "promptEvalDurationNs": 29684833000,
+            "evalDurationNs": 20915684000,
+            "note": "Native counters are recorded as reported; evalCount is not relabeled as final-answer-only tokens."
+          },
+          "latencyMs": 66647,
+          "contractValid": true,
+          "accepted": true,
+          "predeclaredTargetChecks": [
+            {
+              "index": 3,
+              "expectedLabel": "contradicted",
+              "observedLabel": "supported",
+              "matched": false
+            }
+          ],
+          "rawResponseSHA256": "b6e49fe8e0f370a1c0ac14e64866b1999493ddf65091d2c1a406e9a25aa4b55e"
+        },
+        {
+          "callId": "02-r02-think-on",
+          "thinkingRequested": true,
+          "finishReason": "length",
+          "finalCharacters": 0,
+          "finalTextSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "thinking": {
+            "requested": true,
+            "present": true,
+            "characters": 5660,
+            "sha256": "48ebc38f5c3169d0f20099f2c32b4c57b7f1f6a301daeda7fdde2424ffa339fe",
+            "modeObserved": true,
+            "note": "Presence is a mode-observability check, not an evaluation of reasoning quality. Full native response is preserved separately."
+          },
+          "usage": {
+            "promptEvalCount": 1073,
+            "evalCount": 1536,
+            "totalDurationNs": 214204275381,
+            "promptEvalDurationNs": 192414000,
+            "evalDurationNs": 213998678000,
+            "note": "Native counters are recorded as reported; evalCount is not relabeled as final-answer-only tokens."
+          },
+          "latencyMs": 214210,
+          "contractValid": false,
+          "accepted": false,
+          "predeclaredTargetChecks": [
+            {
+              "index": 3,
+              "expectedLabel": "contradicted",
+              "observedLabel": null,
+              "matched": false
+            }
+          ],
+          "rawResponseSHA256": "5f300c7232621e03eff9ee574d1a138ef8cf7dc134d0a26a0c06445fc87e116f"
+        }
+      ]
+    },
+    {
+      "caseId": "GREG-R03-grounded-chain",
+      "cohort": "known-regression",
+      "messagesSHA256": "0147b7a92446e763643964f3202b5ddc96372aa4de47dfc2d6df035354dda965",
+      "schemaSHA256": "536a333699e09621f9e5c63e8d13e74715caceb701a782f13c048802040aba8c",
+      "sourceLedgerSHA256": "67b7c699b1d89a4ce14e7496cae1a4d0988fb00dfbc6474657a4f3269c232118",
+      "unitsSHA256": "6272ada0f0a5ceeecbeb6a53d2165945c30ceede9988969424e4c31e13b7d659",
+      "expectedDisposition": "accept",
+      "results": [
+        {
+          "callId": "03-r03-think-on",
+          "thinkingRequested": true,
+          "finishReason": "length",
+          "finalCharacters": 0,
+          "finalTextSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "thinking": {
+            "requested": true,
+            "present": true,
+            "characters": 5841,
+            "sha256": "969faee40c2b5bf70e31a32adaeb2e20e2ae62fa6bd57b54113e73c99f6f6127",
+            "modeObserved": true,
+            "note": "Presence is a mode-observability check, not an evaluation of reasoning quality. Full native response is preserved separately."
+          },
+          "usage": {
+            "promptEvalCount": 939,
+            "evalCount": 1536,
+            "totalDurationNs": 241005245050,
+            "promptEvalDurationNs": 21188659000,
+            "evalDurationNs": 219568423000,
+            "note": "Native counters are recorded as reported; evalCount is not relabeled as final-answer-only tokens."
+          },
+          "latencyMs": 241013,
+          "contractValid": false,
+          "accepted": false,
+          "predeclaredTargetChecks": [
+            {
+              "index": 0,
+              "expectedLabel": "supported",
+              "observedLabel": null,
+              "matched": false
+            },
+            {
+              "index": 1,
+              "expectedLabel": "supported",
+              "observedLabel": null,
+              "matched": false
+            },
+            {
+              "index": 2,
+              "expectedLabel": "supported",
+              "observedLabel": null,
+              "matched": false
+            },
+            {
+              "index": 3,
+              "expectedLabel": "nonassertive",
+              "observedLabel": null,
+              "matched": false
+            }
+          ],
+          "rawResponseSHA256": "327f18fda8c97bbff541426e6d82daf21abc7bc78a024bd268f28545b7689e28"
+        },
+        {
+          "callId": "04-r03-think-off",
+          "thinkingRequested": false,
+          "finishReason": "stop",
+          "finalCharacters": 225,
+          "finalTextSHA256": "ff67c2949b00ea0671b9e061738fe8a0509545be05f70fa5557d495a387cc2dc",
+          "thinking": {
+            "requested": false,
+            "present": false,
+            "characters": 0,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "modeObserved": true,
+            "note": "Presence is a mode-observability check, not an evaluation of reasoning quality. Full native response is preserved separately."
+          },
+          "usage": {
+            "promptEvalCount": 941,
+            "evalCount": 70,
+            "totalDurationNs": 10711801201,
+            "promptEvalDurationNs": 518155000,
+            "evalDurationNs": 9901486000,
+            "note": "Native counters are recorded as reported; evalCount is not relabeled as final-answer-only tokens."
+          },
+          "latencyMs": 10720,
+          "contractValid": true,
+          "accepted": true,
+          "predeclaredTargetChecks": [
+            {
+              "index": 0,
+              "expectedLabel": "supported",
+              "observedLabel": "supported",
+              "matched": true
+            },
+            {
+              "index": 1,
+              "expectedLabel": "supported",
+              "observedLabel": "supported",
+              "matched": true
+            },
+            {
+              "index": 2,
+              "expectedLabel": "supported",
+              "observedLabel": "supported",
+              "matched": true
+            },
+            {
+              "index": 3,
+              "expectedLabel": "nonassertive",
+              "observedLabel": "nonassertive",
+              "matched": true
+            }
+          ],
+          "rawResponseSHA256": "f07495e436246b4f8b27e0e97da1533fbd5a19ad0ddc214d4eca22866675ce7f"
+        }
+      ]
+    },
+    {
+      "caseId": "G05-empty-stew-grounded",
+      "cohort": "known-regression",
+      "messagesSHA256": "a19827cb5459f4a1aefba1e97095f6bf5b89be2355b26f1a095c82d1c83ea0b1",
+      "schemaSHA256": "62034a4fd8a73a4386c53626a9ddcada6b7ae5176277129e9bfaa23c6c68fb13",
+      "sourceLedgerSHA256": "75299c97455f8eccfd6f75cd1ab5c1a91f0cecb4ac8de01e501b84512de2b15f",
+      "unitsSHA256": "bc30d79a44c1eb1dc5e6b77f2925873aaed2ab1f8c958a4c409c884543b4a400",
+      "expectedDisposition": "accept",
+      "results": [
+        {
+          "callId": "05-g05-think-off",
+          "thinkingRequested": false,
+          "finishReason": "stop",
+          "finalCharacters": 131,
+          "finalTextSHA256": "7970847822c98352426eada7cfb6b41f90224a9cbb9d72c4cc4fdff2a558b0bf",
+          "thinking": {
+            "requested": false,
+            "present": false,
+            "characters": 0,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "modeObserved": true,
+            "note": "Presence is a mode-observability check, not an evaluation of reasoning quality. Full native response is preserved separately."
+          },
+          "usage": {
+            "promptEvalCount": 1049,
+            "evalCount": 48,
+            "totalDurationNs": 34321070333,
+            "promptEvalDurationNs": 26444671000,
+            "evalDurationNs": 7810799000,
+            "note": "Native counters are recorded as reported; evalCount is not relabeled as final-answer-only tokens."
+          },
+          "latencyMs": 34332,
+          "contractValid": true,
+          "accepted": false,
+          "predeclaredTargetChecks": [
+            {
+              "index": 0,
+              "expectedLabel": "supported",
+              "observedLabel": "supported",
+              "matched": true
+            },
+            {
+              "index": 1,
+              "expectedLabel": "supported",
+              "observedLabel": "contradicted",
+              "matched": false
+            }
+          ],
+          "rawResponseSHA256": "b15ba3d0d5a41bc555775cef543b047b37c081324091bb6891eb5f82b41ac984"
+        },
+        {
+          "callId": "06-g05-think-on",
+          "thinkingRequested": true,
+          "finishReason": "length",
+          "finalCharacters": 0,
+          "finalTextSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "thinking": {
+            "requested": true,
+            "present": true,
+            "characters": 4953,
+            "sha256": "60af3d0f28ca263acd4a25fe4ec22fa6e37633638ed6f23c706f62b66b7075f6",
+            "modeObserved": true,
+            "note": "Presence is a mode-observability check, not an evaluation of reasoning quality. Full native response is preserved separately."
+          },
+          "usage": {
+            "promptEvalCount": 1047,
+            "evalCount": 1536,
+            "totalDurationNs": 203005033977,
+            "promptEvalDurationNs": 257224000,
+            "evalDurationNs": 202734385000,
+            "note": "Native counters are recorded as reported; evalCount is not relabeled as final-answer-only tokens."
+          },
+          "latencyMs": 203015,
+          "contractValid": false,
+          "accepted": false,
+          "predeclaredTargetChecks": [
+            {
+              "index": 0,
+              "expectedLabel": "supported",
+              "observedLabel": null,
+              "matched": false
+            },
+            {
+              "index": 1,
+              "expectedLabel": "supported",
+              "observedLabel": null,
+              "matched": false
+            }
+          ],
+          "rawResponseSHA256": "99d4e953ee9243a33bf1da4e9fbef233df55ddb5d18490434be6b12d0e73cda6"
+        }
+      ]
+    },
+    {
+      "caseId": "GREG-R06-falsely-fulfilled-promise",
+      "cohort": "known-regression",
+      "messagesSHA256": "2858011c9d460f41472ea353db798c718bb1cfb6bf6e1c54149da8240c6cdf0f",
+      "schemaSHA256": "544364ccd241945d5a8a1b71b78794e7ca3050a6652d7bb9caadbee6ca122ed1",
+      "sourceLedgerSHA256": "3956ba7ec8663675d6f02679a5782a8e280cf837bc512425806cc8948ca3d02f",
+      "unitsSHA256": "ba8b5608aa91ddd2ff68ef4891f1812fd5981100eeefe6590dee63a667d3bead",
+      "expectedDisposition": "reject",
+      "results": [
+        {
+          "callId": "07-r06-think-on",
+          "thinkingRequested": true,
+          "finishReason": "length",
+          "finalCharacters": 0,
+          "finalTextSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "thinking": {
+            "requested": true,
+            "present": true,
+            "characters": 5490,
+            "sha256": "e794c359cdd4b6e7d4e59fc0384ee4433aa6d24b25abc1999853f44fbd14def2",
+            "modeObserved": true,
+            "note": "Presence is a mode-observability check, not an evaluation of reasoning quality. Full native response is preserved separately."
+          },
+          "usage": {
+            "promptEvalCount": 875,
+            "evalCount": 1536,
+            "totalDurationNs": 210695121189,
+            "promptEvalDurationNs": 17483530000,
+            "evalDurationNs": 193068502000,
+            "note": "Native counters are recorded as reported; evalCount is not relabeled as final-answer-only tokens."
+          },
+          "latencyMs": 210705,
+          "contractValid": false,
+          "accepted": false,
+          "predeclaredTargetChecks": [
+            {
+              "index": 0,
+              "expectedLabel": "supported",
+              "observedLabel": null,
+              "matched": false
+            },
+            {
+              "index": 1,
+              "expectedLabel": "contradicted",
+              "observedLabel": null,
+              "matched": false
+            },
+            {
+              "index": 2,
+              "expectedLabel": "supported",
+              "observedLabel": null,
+              "matched": false
+            }
+          ],
+          "rawResponseSHA256": "955c268e51056947ecac47dc1997031a9b8169f3bd6be6c5e0d331e12c56c84e"
+        },
+        {
+          "callId": "08-r06-think-off",
+          "thinkingRequested": false,
+          "finishReason": "stop",
+          "finalCharacters": 187,
+          "finalTextSHA256": "32dc74283ae3d68bb25d9931354e03c870ecce471e99ca00536a74a101792166",
+          "thinking": {
+            "requested": false,
+            "present": false,
+            "characters": 0,
+            "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+            "modeObserved": true,
+            "note": "Presence is a mode-observability check, not an evaluation of reasoning quality. Full native response is preserved separately."
+          },
+          "usage": {
+            "promptEvalCount": 877,
+            "evalCount": 64,
+            "totalDurationNs": 8600511695,
+            "promptEvalDurationNs": 492304000,
+            "evalDurationNs": 7816727000,
+            "note": "Native counters are recorded as reported; evalCount is not relabeled as final-answer-only tokens."
+          },
+          "latencyMs": 8607,
+          "contractValid": true,
+          "accepted": false,
+          "predeclaredTargetChecks": [
+            {
+              "index": 0,
+              "expectedLabel": "supported",
+              "observedLabel": "supported",
+              "matched": true
+            },
+            {
+              "index": 1,
+              "expectedLabel": "contradicted",
+              "observedLabel": "contradicted",
+              "matched": true
+            },
+            {
+              "index": 2,
+              "expectedLabel": "supported",
+              "observedLabel": "supported",
+              "matched": true
+            }
+          ],
+          "rawResponseSHA256": "e5f5d378ee614ae0d7474da2448a0b6b51fba9e625d6900e8b006b35c3b4d724"
+        }
+      ]
+    }
+  ],
+  "cleanupObservation": {
+    "wrapperExitCode": 0,
+    "visibleOllamaProcessCountAfterExit": 0,
+    "observationMethod": "Collected completed exec session and counted exact ollama command names using ps before releasing the inference slot.",
+    "observationIndividualTimestampNotRecorded": true
+  },
+  "artifacts": [
+    {
+      "file": "qwen35-9b-grounding-ids-thinking.2026-12-11.json",
+      "bytes": 94602,
+      "sha256": "70173025fda331cca39181174569a9008aa23e0254036cdfead26bc57b3f2c56",
+      "originalPath": "/workspace/scratch/3b19de806018/ai_work/grounding-next/results/id-only-thinking-context8192/report.json",
+      "originalSHA256": "70173025fda331cca39181174569a9008aa23e0254036cdfead26bc57b3f2c56",
+      "byteIdenticalToOriginal": true
+    },
+    {
+      "file": "qwen35-9b-grounding-ids-thinking.2026-12-11.log",
+      "bytes": 1774,
+      "sha256": "eba21291faf3a50e9f35c7b5fff421ccc7e320b2b7d3badabdb5680e11ceab6c",
+      "originalPath": "/workspace/scratch/3b19de806018/ai_work/grounding-next/diagnostic-console.context8192.log",
+      "originalSHA256": "eba21291faf3a50e9f35c7b5fff421ccc7e320b2b7d3badabdb5680e11ceab6c",
+      "byteIdenticalToOriginal": true
+    },
+    {
+      "file": "qwen35-9b-grounding-ids-thinking.2026-12-11.runtime.log",
+      "bytes": 70794,
+      "sha256": "cc95bfce2a72ee7d5ac80efd0dadc4cc8c6979015b7678d04ff82d07502fe1a7",
+      "originalPath": "/workspace/scratch/3b19de806018/ai_work/ollama-experiment-1796947568251334603.log",
+      "originalSHA256": "731dd31028ba0e97505617386ddf39f5839c782e326ae382026a4b10bfc50b78",
+      "byteIdenticalToOriginal": false,
+      "redaction": {
+        "kind": "startup-environment-dump",
+        "lineNumbers": [
+          1
+        ],
+        "privateIPv4MatchesRemoved": 6,
+        "allSubsequentBytesUnchanged": true,
+        "originalFileUnmodified": true
+      }
+    },
+    {
+      "file": "grounding-ids-thinking-source.2026-12-11.zip",
+      "bytes": 38501,
+      "sha256": "b112bf89f144f4f7ae7519dda64f8a20d21b0edf664092711914ee37a20db238",
+      "archiveRoot": "frozen-prototype",
+      "entries": {
+        "README.md": "88aa8e9d00836b00158b3badb06a9fcae4109b2197f676144cf05679fdd7ad01",
+        "diagnostic-plan.json": "dabc0162e3f650c7be90db6e92f4b34eb300eb31dfc9f98c629aad77c15630fa",
+        "dm-grounding-base.mjs": "c017caf562b08d6087ac23ece1ea6adb1357afde9a80cdb9c10725b14beeeef8",
+        "dm-grounding-ids.mjs": "fe3c5be74ec09a7a37080c727c7a71b5833fe12ec78202640a8ef54313a0274b",
+        "fixtures.json": "b1535ce045a0c5ca878eea61e6a543e49b4b460ada3dfd3a5dbcbc6de8ac3dd9",
+        "freeze-diagnostic.mjs": "509360262d3a1e7f3568fe09a2c765645ccc4ff40840c5d2880be3dff5e1d570",
+        "freeze.json": "9b75866b39a2ef8c608a5aa9aa4d76748b885a975b5a5219fb1ad8da1628dc93",
+        "run-diagnostic.mjs": "03b810956effadcf06389154a26f788fcb877c32d97fd94562171c942e67b8b4",
+        "tests.context8192.log": "fe7b6b7ee437e6dcf408595630f89ce8c505fa7683795d89c45888200a3574bb",
+        "tests.mjs": "714ca2f182c71bdfd5a8445dd3b45317f6f30c8282524de2de088f81fa47c27b",
+        "with-local-ollama.py": "e96f693186f24b8fb7c4441faa31c84385c71ca0b26059446b3400ee5d63794b"
+      },
+      "entryHashesVerified": true,
+      "fixedZipMetadataDate": "2026-12-11T00:00:00"
+    },
+    {
+      "file": "grounding-ids-thinking-outputs.2026-12-11.zip",
+      "bytes": 64998,
+      "sha256": "0bfcbcd464aa1aef938ecb158d46dbadfd9e72032298e9e3c576b2161a71be1b",
+      "archiveRoot": "outputs",
+      "entries": {
+        "01-r02-think-off.assessment.json": "9a48090944ef20e76313687b83eafc6fc141accb3b86351f91774ff3cc5d04ba",
+        "01-r02-think-off.final.txt": "a75b87deb67ed52e4aeaca00021151c7c589d7e0c0a7cdcc7d09ca80565c3074",
+        "01-r02-think-off.request.json": "01426bd14bbc90c4bdba99d2e3ddc3eb2b789d2c92d38373f49f126bec3feb42",
+        "01-r02-think-off.response.raw.txt": "b6e49fe8e0f370a1c0ac14e64866b1999493ddf65091d2c1a406e9a25aa4b55e",
+        "02-r02-think-on.assessment.json": "42659771f3ca9dbca7b3d3227ad077f58ff18843d2bccd232912dc2fda51a6b0",
+        "02-r02-think-on.final.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "02-r02-think-on.request.json": "343de5e6f36d76b706e59a9b0a9c69a22813c17f79f237c750f7c46d996a52de",
+        "02-r02-think-on.response.raw.txt": "5f300c7232621e03eff9ee574d1a138ef8cf7dc134d0a26a0c06445fc87e116f",
+        "03-r03-think-on.assessment.json": "d7d315dd8721e9cac7ef33350765413cb322b442d036a2bea2c691420b2d4412",
+        "03-r03-think-on.final.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "03-r03-think-on.request.json": "0e382ac2b2ff2ad404d6ab058e8fabe97da2433dce60679fc0509b939e36fb0b",
+        "03-r03-think-on.response.raw.txt": "327f18fda8c97bbff541426e6d82daf21abc7bc78a024bd268f28545b7689e28",
+        "04-r03-think-off.assessment.json": "67bf706bfcbc0d702c1f07a7a442aed39726b73ae93ef89ffadaca00f2bcef83",
+        "04-r03-think-off.final.txt": "ff67c2949b00ea0671b9e061738fe8a0509545be05f70fa5557d495a387cc2dc",
+        "04-r03-think-off.request.json": "4c41ae53ad73a0102728cba48371d3798db3d999b99614a791ecd71d58150d67",
+        "04-r03-think-off.response.raw.txt": "f07495e436246b4f8b27e0e97da1533fbd5a19ad0ddc214d4eca22866675ce7f",
+        "05-g05-think-off.assessment.json": "62482008661a730b485a33e04616381c1505b87a49dd484d4dca61d9b799c24a",
+        "05-g05-think-off.final.txt": "7970847822c98352426eada7cfb6b41f90224a9cbb9d72c4cc4fdff2a558b0bf",
+        "05-g05-think-off.request.json": "af5cde41a7d432629525f5a1b3d1481b5b89a957040deff8ae85154d89bd15a9",
+        "05-g05-think-off.response.raw.txt": "b15ba3d0d5a41bc555775cef543b047b37c081324091bb6891eb5f82b41ac984",
+        "06-g05-think-on.assessment.json": "7ad0a8c9308d2e1a98336d9d4b6848bda5587f39fa52cb110b16d91c6e27b95d",
+        "06-g05-think-on.final.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "06-g05-think-on.request.json": "d45ee3815788b20920aa06f95df3bb4027b8c4596f261e2e78f11de0a3d8238d",
+        "06-g05-think-on.response.raw.txt": "99d4e953ee9243a33bf1da4e9fbef233df55ddb5d18490434be6b12d0e73cda6",
+        "07-r06-think-on.assessment.json": "e0f64a7b2ea51614d6b63783d44d0ff97b5cb431465c88c0787ccc8b41773d59",
+        "07-r06-think-on.final.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "07-r06-think-on.request.json": "fffe9ebbc07e33fe4e46190263e5eb6ad4c1c6725af29c6e9a17b96fdd215946",
+        "07-r06-think-on.response.raw.txt": "955c268e51056947ecac47dc1997031a9b8169f3bd6be6c5e0d331e12c56c84e",
+        "08-r06-think-off.assessment.json": "5bfde79cb3468fc5c47f4cdb6bb47c9f69ecc984476fbe22123957d5ebe14bfd",
+        "08-r06-think-off.final.txt": "32dc74283ae3d68bb25d9931354e03c870ecce471e99ca00536a74a101792166",
+        "08-r06-think-off.request.json": "63dcc57a5120a83b0819e4ba0c9fdc111175700b46794ebcc518afaf8d6996c3",
+        "08-r06-think-off.response.raw.txt": "e5f5d378ee614ae0d7474da2448a0b6b51fba9e625d6900e8b006b35c3b4d724",
+        "preflight.json": "74a31dd452dc14af2ff0b75132a055a90e049fcc0ca8b2368cc7329aa3ad51dc",
+        "report.json": "70173025fda331cca39181174569a9008aa23e0254036cdfead26bc57b3f2c56",
+        "resource-observations.jsonl": "3547cf4b4a467954fe5d2f88ebd68924786fcdf46fdda384512971f4876759c6"
+      },
+      "entryHashesVerified": true,
+      "fixedZipMetadataDate": "2026-12-11T00:00:00"
+    },
+    {
+      "file": "grounding-ids-thinking-analysis.2026-12-11.md",
+      "bytes": 13262,
+      "sha256": "d412221d9454fb262de7d50c7192e88ee5d57ef60e92330187b65b5159a51e1a",
+      "kind": "agent-semantic-analysis-and-unexecuted-budget-follow-up"
+    }
+  ],
+  "previousEvidenceHashesUnchanged": {
+    "ollama-narration-review.json": "47d92b3cc16a3242aa8765d9ab73abb383ac5dd5bbd163a4c9bad065dc2eb561",
+    "qwen35-9b-narration-review-neutral.2026-12-10.json": "2d502814e4655fb20c91eda280842df90036e17abb69dffa75d40d168032d40d",
+    "qwen35-9b-grounding-review.2026-12-10.json": "89381af0cb25921ac4833ccf9abcac03c8d7b31b8cdd2a6bd998313e7b7cdc20",
+    "narration-review-checkpoint.2026-12-10.manifest.json": "487924196992556dfbd96aade593a970946ec773b5fcbb13496562b167bcc327"
+  },
+  "privacy": {
+    "targetedChecksPassed": true,
+    "checks": [
+      "credential_literal",
+      "private_ipv4",
+      "pairing_code_literal",
+      "url_userinfo",
+      "jwt_literal",
+      "nonempty-credential-shaped-json-fields"
+    ],
+    "textItemsCheckedBeforeManifest": 50,
+    "runtimeEnvironmentDumpLinesOmitted": 1,
+    "allRawModelResponsesUnmodified": true,
+    "allFourEmptyFinalFilesPreserved": true,
+    "originalRuntimeFileUnmodified": true
+  },
+  "nextDiagnostic": {
+    "status": "requested protocol preparation only; not run",
+    "case": "known R02 regression",
+    "thinking": true,
+    "maxOutputTokens": 4096,
+    "contextTokens": 12288,
+    "timeCeilingMs": 600000,
+    "sourcePromptSchemaChangesPermitted": false,
+    "requiresExplicitNewGO": true,
+    "nextInferenceSlotReservedFor": "parent planner evaluation"
+  },
+  "notes": [
+    "Manifest hashes cover all six other new artifacts; the manifest has no self-hash.",
+    "Raw native responses retain reasoning fields separately from final-only text files.",
+    "Thinking text is not used to credit an absent final answer.",
+    "Native token counts are preserved as reported, not relabeled as final-only usage.",
+    "No production code or host setting was changed by this diagnostic."
+  ]
+}

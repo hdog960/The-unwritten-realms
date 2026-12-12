@@ -1,0 +1,121 @@
+{
+  "verifiedUTC": "2026-12-11T01:09:44.121288+00:00",
+  "runtime": {
+    "version": "0.40.21"
+  },
+  "newModel": {
+    "name": "gemma4:12b-official-text",
+    "model": "gemma4:12b-official-text",
+    "modified_at": "2026-12-10T19:08:22.174248052-06:00",
+    "size": 7381394107,
+    "digest": "966fa243e633fabe67102ff3d00f78173f515840337e8282bef041bb571e5c63",
+    "details": {
+      "parent_model": "language.gguf",
+      "format": "gguf",
+      "family": "gemma4",
+      "families": [
+        "gemma4"
+      ],
+      "parameter_size": "11.9B",
+      "quantization_level": "Q4_K_M",
+      "context_length": 262144,
+      "embedding_length": 3840,
+      "runner": "llamacpp"
+    },
+    "capabilities": [
+      "completion",
+      "tools",
+      "thinking"
+    ]
+  },
+  "existingModelsPreserved": {
+    "qwen3.5:9b": "a837c4027bac64ba7253a9fba38745768c39baf3e4000423a4a180f09fa3bcb8",
+    "qwen3.5:9b-official-text": "10a121fb723f41ee43cba402ed84c95c2fbdc9255e1bfe282f794aa38b3da3ac"
+  },
+  "languageFileVerifiedFullSha256": "bb722270d54346adc198f213851dbe0207e87c3ecf2a0aff4d92262726215391",
+  "officialConfigByteIdentical": false,
+  "onlyConfigChange": {
+    "removedDraftDescriptor": {
+      "model_format": "gguf",
+      "architecture": "gemma4-assistant"
+    }
+  },
+  "configEqualsOfficialWithoutDraftDescriptorByteForByte": true,
+  "preservedOfficialLayers": [
+    {
+      "kind": "model",
+      "digest": "sha256:bb722270d54346adc198f213851dbe0207e87c3ecf2a0aff4d92262726215391",
+      "bytes": 7381383680
+    },
+    {
+      "kind": "template",
+      "digest": "sha256:b507b9c2f6ca642bffcd06665ea7c91f235fd32daeefdf875a0f938db05fb315",
+      "bytes": 13
+    },
+    {
+      "kind": "params",
+      "digest": "sha256:2365fbb6d97bf654fdda0353b7505baa2254c662122cff0f153e4b47e6220ded",
+      "bytes": 64
+    },
+    {
+      "kind": "license",
+      "digest": "sha256:0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+      "bytes": 10174
+    }
+  ],
+  "omittedLayers": [
+    "projector",
+    "draft"
+  ],
+  "allOfficialParameterValuesPreserved": true,
+  "futureTrialRequiredOverride": {
+    "draft_num_predict": 0
+  },
+  "storedRenderer": "gemma4",
+  "effectiveRenderer": "gemma4-large",
+  "parser": "gemma4",
+  "requires": "0.30.9",
+  "rendererResolution": {
+    "source": "https://github.com/ollama/ollama/blob/v0.40.21/server/renderer_resolution.go",
+    "gitBlobSha1": "53f87355a7689a5627a23c8e0696f2945a49852f",
+    "bytes": 2242,
+    "sha256": "d86864240d854d3955f7b575fbb0a7b34f27abafa5c2daa98083538cf9f6c789",
+    "effectiveGemma12BRenderer": "gemma4-large",
+    "reason": "Both official and local derivative names contain 12b, which the pinned runtime checks before parameter count."
+  },
+  "thinking": {
+    "values": [
+      false,
+      true
+    ],
+    "default": true
+  },
+  "capabilities": [
+    "completion",
+    "tools",
+    "thinking"
+  ],
+  "templateSource": "renderer_parser",
+  "loadedAtReadOnlyInspection": {
+    "models": []
+  },
+  "nativeGenerations": 0,
+  "modelLoads": 0,
+  "createRequests": 1,
+  "additionalInspection": "Four read-only metadata requests: version, tags, show, ps. No re-registration.",
+  "initialVerificationFailure": {
+    "artifact": "registration.log",
+    "source": "register-12b-metadata.initial.py",
+    "assertion": "Expected show.renderer == gemma4; actual show.renderer == gemma4-large.",
+    "resolution": "Official stored gemma4 renderer resolves by the 12b model name in pinned source. No package mutation was required.",
+    "createSucceededBeforeAssertion": true,
+    "earlierChecksPassedBeforeAssertion": [
+      "old model digests preserved",
+      "loaded models empty before and after create",
+      "full config bytes excluding draft descriptor",
+      "all official retained layer hashes"
+    ],
+    "rawCreateResponseNotCaptured": true
+  },
+  "noModelLoadOrNativeCompatibilityClaim": true
+}

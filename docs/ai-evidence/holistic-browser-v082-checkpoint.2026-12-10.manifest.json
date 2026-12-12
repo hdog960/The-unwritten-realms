@@ -1,0 +1,345 @@
+{
+  "schemaVersion": 1,
+  "checkpointPurpose": "Archive a partial frozen browser experiment with failures intact; this checkpoint is not a completed suite or production qualification.",
+  "assembledUTC": "2026-12-11T00:05:15.991042+00:00",
+  "localExperimentDate": "2026-12-10 America/Chicago",
+  "repositoryHEADAtArchive": "0da6b086e0a0d33d31bd8a4a8bffeeb3c19c9efa",
+  "sourceCommit": "0da6b086e0a0d33d31bd8a4a8bffeeb3c19c9efa",
+  "fixtureDeclaredAgainstCommit": "cbb1a6653cca80684c6fe0f8e56e1c8f2f9c8597",
+  "fixtureSHA256": "02a459515bf3f39a6d9a3d7f2f079b66f8bc3edf5551590efdcd4c4e586dc0be",
+  "harnessSHA256": "2dac374671a0c06b2c25a52dedf6b9808a03733d00d339754887e13dbdbc3418",
+  "experiment": {
+    "rawReport": "qwen35-9b-holistic-browser-v082.2026-12-10.json",
+    "startedUTC": "2026-12-10T23:49:34.593Z",
+    "interruptionRecordedUTC": "2026-12-10T23:59:54.287236+00:00",
+    "completed": false,
+    "status": "interrupted-after-hard-infrastructure-failure",
+    "harnessExitCode": 130,
+    "plannedScenarios": 10,
+    "plannedPlayerStages": 18,
+    "startedScenarios": [
+      "H01",
+      "H02",
+      "H03",
+      "H04",
+      "H05"
+    ],
+    "completedScenarios": [
+      "H01",
+      "H02",
+      "H03",
+      "H04"
+    ],
+    "submittedStages": [
+      "H01:1",
+      "H02:1",
+      "H03:1",
+      "H04:1",
+      "H05:1",
+      "H05:2"
+    ],
+    "completedStages": [
+      "H01:1",
+      "H02:1",
+      "H03:1",
+      "H04:1",
+      "H05:1"
+    ],
+    "erroredStages": [
+      "H05:2"
+    ],
+    "unattemptedStages": [
+      "H05:3",
+      "H06:1",
+      "H07:1",
+      "H08:1",
+      "H08:2",
+      "H08:3",
+      "H08:4",
+      "H09:1",
+      "H09:2",
+      "H09:3",
+      "H10:1",
+      "H10:2"
+    ],
+    "counts": {
+      "submittedStages": 6,
+      "completedStages": 5,
+      "nativeCalls": 10,
+      "bridgeResponses": 9,
+      "publishedAIProse": 0,
+      "unattemptedStages": 12,
+      "nativeNormalStops": 8,
+      "nativeHTTP500": 2,
+      "canonicalFallbackStages": 3,
+      "blockedBeforeNarrationStages": 2,
+      "interfaceErrorStages": 1,
+      "proposalConfirmations": 0,
+      "playerResubmissions": 0,
+      "manualModelRestarts": 0,
+      "generationRerolls": 0
+    },
+    "nativeCallsByKind": {
+      "action-plan": {
+        "requests": 4,
+        "http200": 3,
+        "http500": 1
+      },
+      "narration-draft": {
+        "requests": 3,
+        "http200": 3,
+        "http500": 0
+      },
+      "narration-review": {
+        "requests": 3,
+        "http200": 2,
+        "http500": 1
+      }
+    },
+    "canonicalFallbackStageKeys": [
+      "H01:1",
+      "H04:1",
+      "H05:1"
+    ],
+    "normalStopsBeforeFailure": true,
+    "originalReportUnmodified": true,
+    "originalReportCompletedField": false,
+    "caseAnalysis": "holistic-browser-v082-analysis.2026-12-10.md",
+    "interruptionReceipt": "holistic-browser-v082-interruption.2026-12-10.json",
+    "infrastructureFailure": {
+      "evidence": [
+        "H05:1 narration-review HTTP500: broken pipe to local runner /tokenize",
+        "H05:2 Playwright submit-click timeout and native action-plan HTTP500: use of closed network connection"
+      ],
+      "rootCauseEstablished": false,
+      "outOfMemoryEstablished": false,
+      "memoryPressureSuspected": true,
+      "scope": "Failure of this CPU workspace; no Windows GPU or iPhone performance conclusion.",
+      "observedMemoryReadout": {
+        "command": "free -m",
+        "unit": "MiB",
+        "usedBeforeStop": 8768,
+        "total": 9967,
+        "usedAfterStop": 726,
+        "swapTotal": 0,
+        "scope": "Read-only host snapshots taken during the failing run and after termination; not a kernel OOM diagnosis."
+      }
+    }
+  },
+  "model": {
+    "modelId": "qwen3.5:9b",
+    "packageDigest": "a837c4027bac64ba7253a9fba38745768c39baf3e4000423a4a180f09fa3bcb8",
+    "expectedPackageDigest": "a837c4027bac64ba7253a9fba38745768c39baf3e4000423a4a180f09fa3bcb8",
+    "sameExpectedPackage": true,
+    "weightSHA256FromRestorationReceipt": "02d45dc1cf451ba2475ac33b301c2dd8f985abe4c182ce04a1f2f5bf0260278d",
+    "ollamaVersion": "0.40.21",
+    "executionDevice": "Linux CPU, four inference threads and four batch threads as recorded by runtime log",
+    "machine": {
+      "os": "linux",
+      "arch": "x64",
+      "cpuModel": "AMD EPYC 9V74 80-Core Processor",
+      "visibleCpuCount": 9,
+      "totalMemoryBytes": 10451402752
+    },
+    "browser": {
+      "name": "Chromium",
+      "version": "141.0.7390.37",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "isMobile": true,
+      "hasTouch": true
+    },
+    "newDownloadOrInferenceDuringArchival": false,
+    "newWeightHashCheckDuringArchival": false
+  },
+  "settings": {
+    "contextTokens": 12288,
+    "hostPromptCharacterLimit": 8000,
+    "hostOutputTokenCeiling": 768,
+    "thinking": false,
+    "requestOptionsByKind": {
+      "action-plan": {
+        "num_ctx": 12288,
+        "num_predict": 260,
+        "temperature": 0,
+        "top_p": 0.8,
+        "presence_penalty": 0,
+        "repeat_penalty": 1
+      },
+      "narration-draft": {
+        "num_ctx": 12288,
+        "num_predict": 768,
+        "temperature": 0.7,
+        "top_p": 0.8,
+        "presence_penalty": 1.5
+      },
+      "narration-review": {
+        "num_ctx": 12288,
+        "num_predict": 320,
+        "temperature": 0,
+        "top_p": 0.8,
+        "presence_penalty": 0,
+        "repeat_penalty": 1
+      }
+    },
+    "seed": "Not explicitly set by these requests.",
+    "note": "Draft requests use temperature0.7/presence1.5; structured planner and global reviewer requests use temperature0/presence0/repeat1. No settings were changed during the frozen run."
+  },
+  "sourceBefore": {
+    "action-contracts.js": "877a1dee4eafff5afb65b8568cc0ad6876d35ff3a77eec048179655deae5bf16",
+    "action-plan.js": "fca852253228b6a3f623688141f4014d452531d2e56f967d2777339734387c87",
+    "action-runtime.js": "800ccab7e3105aac810d3dca05ee0532243e8c238956e96d5928ec47bdaa055e",
+    "ai-attempt.js": "195263fca06d3c95aa50e8acfd7e21ad33e3abac2083625e53bd7a0e2043a81c",
+    "ai-benchmark.js": "f3ebf727b044f2c237a0a0def2027846c84a55b2c350f35484e7fa1166f53749",
+    "ai-lab.css": "714fb822dce6d1d932864491c50973d0976cdf5efe0ca0f5d286ff1cbed151de",
+    "ai-lab.html": "92e3539b6398213c3dc3c9623fe36b0117b3be8476ee15c6c595e329395bca6b",
+    "ai-lab.js": "508b1a147c2fb2fbcd9c2c422d95401f04db7f045ae4573d43bdd3c4d967398f",
+    "ai-safety.js": "56f10720ddb763d99dd55021bdbc165178a5e642ff6cd5ed37fc605d841f7430",
+    "ai-worker.js": "1340410a6d54fc5fbd5d10c6f05471af4e9c8cfbd5800af9820e5524a4c1a823",
+    "app.js": "41235ee290ca808ff8c0718466e1f3daceddcf6841f059f9bbd5091455d20bed",
+    "dm-context.js": "598b157f4ac6eb406bfea6becffcd3f6888ca3c9345ffc099807ef16920196a3",
+    "dm-grounding.js": "c017caf562b08d6087ac23ece1ea6adb1357afde9a80cdb9c10725b14beeeef8",
+    "dm-review.js": "402eedc02be6f03bd087db0700569ecd011ebfdde6fb5243464e592bad80685a",
+    "docs/ai-evidence/holistic-action-evaluation.json": "02a459515bf3f39a6d9a3d7f2f079b66f8bc3edf5551590efdcd4c4e586dc0be",
+    "docs/ai-evidence/run-holistic-browser.mjs": "2dac374671a0c06b2c25a52dedf6b9808a03733d00d339754887e13dbdbc3418",
+    "game.js": "e6bceb021eeac6a1c5b9fa39d5556ab9bf028573a7dcbc31a398e01e66fbd8d5",
+    "index.html": "5689ef6d7e9a7c75b40df4a028226c1aab12e8ad4182af58bbabf0f589718a5a",
+    "mobile-llm.js": "9c44a9b04e9bb8cdc2883f95e79a354ea2ce9f137c60757654cd89d54db2538e",
+    "narration.js": "8a4421f4041c0a8fbd7e82dc00ff7ea96479210265e76eff3484142ed8d6fa9e",
+    "package.json": "07f4df941135c4536fc4404ca5909ae773a8b1e2c1b65eb93d4c9c0d202579d3",
+    "pc-client.js": "1f1ae3ca2eecba130fc817688bc11b8bc5057a798e5c649b25201f23d55a83e2",
+    "pc-host/server.mjs": "7dc6865bd03c8c64d2f9e660451b9e4374e32023b02de4e9a5b6f99a70cb1aeb",
+    "request-scope.js": "ed22648f156c8796144c1213f6e52dcba1475d0f297c5e6df4f42fabbf300148",
+    "save-store.js": "27c595f903835af9d0f4100e7ce2396ce1e687d5506add96eab0dfdb67d10847",
+    "scripts/build-site.mjs": "7ee70edb1e63b2322bbfc45b4c95243df6437228232191a4d94414a228b93f79",
+    "sw.js": "52e0e5a122637800a1147498f7bf22fe9d4476da7cbe54fcbeeffa4aa25d64e7",
+    "world-affordances.js": "9540781b99e85ea063432b211db6657d24c80c2545d191cd32d358bf3c1d22fa",
+    "world-memory.js": "e14085ff43f87e0176c37f950dda0c0f62791b32d27bdead75daafc157995135"
+  },
+  "sourceAfter": {
+    "action-contracts.js": "877a1dee4eafff5afb65b8568cc0ad6876d35ff3a77eec048179655deae5bf16",
+    "action-plan.js": "fca852253228b6a3f623688141f4014d452531d2e56f967d2777339734387c87",
+    "action-runtime.js": "800ccab7e3105aac810d3dca05ee0532243e8c238956e96d5928ec47bdaa055e",
+    "ai-attempt.js": "195263fca06d3c95aa50e8acfd7e21ad33e3abac2083625e53bd7a0e2043a81c",
+    "ai-benchmark.js": "f3ebf727b044f2c237a0a0def2027846c84a55b2c350f35484e7fa1166f53749",
+    "ai-lab.css": "714fb822dce6d1d932864491c50973d0976cdf5efe0ca0f5d286ff1cbed151de",
+    "ai-lab.html": "92e3539b6398213c3dc3c9623fe36b0117b3be8476ee15c6c595e329395bca6b",
+    "ai-lab.js": "508b1a147c2fb2fbcd9c2c422d95401f04db7f045ae4573d43bdd3c4d967398f",
+    "ai-safety.js": "56f10720ddb763d99dd55021bdbc165178a5e642ff6cd5ed37fc605d841f7430",
+    "ai-worker.js": "1340410a6d54fc5fbd5d10c6f05471af4e9c8cfbd5800af9820e5524a4c1a823",
+    "app.js": "41235ee290ca808ff8c0718466e1f3daceddcf6841f059f9bbd5091455d20bed",
+    "dm-context.js": "598b157f4ac6eb406bfea6becffcd3f6888ca3c9345ffc099807ef16920196a3",
+    "dm-grounding.js": "c017caf562b08d6087ac23ece1ea6adb1357afde9a80cdb9c10725b14beeeef8",
+    "dm-review.js": "402eedc02be6f03bd087db0700569ecd011ebfdde6fb5243464e592bad80685a",
+    "docs/ai-evidence/holistic-action-evaluation.json": "02a459515bf3f39a6d9a3d7f2f079b66f8bc3edf5551590efdcd4c4e586dc0be",
+    "docs/ai-evidence/run-holistic-browser.mjs": "2dac374671a0c06b2c25a52dedf6b9808a03733d00d339754887e13dbdbc3418",
+    "game.js": "e6bceb021eeac6a1c5b9fa39d5556ab9bf028573a7dcbc31a398e01e66fbd8d5",
+    "index.html": "5689ef6d7e9a7c75b40df4a028226c1aab12e8ad4182af58bbabf0f589718a5a",
+    "mobile-llm.js": "9c44a9b04e9bb8cdc2883f95e79a354ea2ce9f137c60757654cd89d54db2538e",
+    "narration.js": "8a4421f4041c0a8fbd7e82dc00ff7ea96479210265e76eff3484142ed8d6fa9e",
+    "package.json": "07f4df941135c4536fc4404ca5909ae773a8b1e2c1b65eb93d4c9c0d202579d3",
+    "pc-client.js": "1f1ae3ca2eecba130fc817688bc11b8bc5057a798e5c649b25201f23d55a83e2",
+    "pc-host/server.mjs": "7dc6865bd03c8c64d2f9e660451b9e4374e32023b02de4e9a5b6f99a70cb1aeb",
+    "request-scope.js": "ed22648f156c8796144c1213f6e52dcba1475d0f297c5e6df4f42fabbf300148",
+    "save-store.js": "27c595f903835af9d0f4100e7ce2396ce1e687d5506add96eab0dfdb67d10847",
+    "scripts/build-site.mjs": "7ee70edb1e63b2322bbfc45b4c95243df6437228232191a4d94414a228b93f79",
+    "sw.js": "52e0e5a122637800a1147498f7bf22fe9d4476da7cbe54fcbeeffa4aa25d64e7",
+    "world-affordances.js": "9540781b99e85ea063432b211db6657d24c80c2545d191cd32d358bf3c1d22fa",
+    "world-memory.js": "e14085ff43f87e0176c37f950dda0c0f62791b32d27bdead75daafc157995135"
+  },
+  "sourceUnchanged": true,
+  "sourceFileCount": 29,
+  "workingTreeAtRunStart": "",
+  "workingTreeAtInterruption": "",
+  "artifacts": [
+    {
+      "file": "qwen35-9b-holistic-browser-v082.2026-12-10.json",
+      "bytes": 515618,
+      "sha256": "bcfd86b06a0c0a4634ceec8abee5d2ed451a577d52c8941dd41ff3f268f24bf3",
+      "originalPath": "/workspace/scratch/3b19de806018/ai_work/holistic-browser-v082-20261210.json",
+      "originalSHA256": "bcfd86b06a0c0a4634ceec8abee5d2ed451a577d52c8941dd41ff3f268f24bf3",
+      "byteIdenticalToOriginal": true
+    },
+    {
+      "file": "qwen35-9b-holistic-browser-v082.2026-12-10.log",
+      "bytes": 503,
+      "sha256": "94860bdfe36fb22a5131bd5ac898cc164257fbfad445472e1a3b60218ddf2f3a",
+      "originalPath": "/workspace/scratch/3b19de806018/ai_work/holistic-browser-v082-20261210.log",
+      "originalSHA256": "94860bdfe36fb22a5131bd5ac898cc164257fbfad445472e1a3b60218ddf2f3a",
+      "byteIdenticalToOriginal": true
+    },
+    {
+      "file": "holistic-browser-v082-interruption.2026-12-10.json",
+      "bytes": 6325,
+      "sha256": "acba6ddfcd55cb5a3d1216647e61a2e1d01c30ddc83043ae59e7ed89b5605050",
+      "originalPath": "/workspace/scratch/3b19de806018/ai_work/holistic-browser-v082-20261210.interruption.json",
+      "originalSHA256": "acba6ddfcd55cb5a3d1216647e61a2e1d01c30ddc83043ae59e7ed89b5605050",
+      "byteIdenticalToOriginal": true
+    },
+    {
+      "file": "qwen35-9b-holistic-browser-v082.2026-12-10.runtime.log",
+      "bytes": 60451,
+      "sha256": "4f761b5097226ee26fc8d565f0689b29655ee6e2dc09c6e4252f991ce291f30d",
+      "originalPath": "/workspace/scratch/3b19de806018/ai_work/ollama-experiment-1796946574014994238.log",
+      "originalBytes": 61942,
+      "originalSHA256": "c431cd24a46110dac21a73a235474cc070679ebd726e951205b404cf5edacd11",
+      "byteIdenticalToOriginal": false,
+      "redaction": {
+        "kind": "startup-environment-dump",
+        "originalLineNumbers": [
+          1
+        ],
+        "removedBytes": 1491,
+        "removedSHA256": "1ce2fefb0ab4153f20d207fc4e5f4b274bee4ac18c9888a8e32aa5712702d7e3",
+        "reason": "Startup environment line includes private proxy/network configuration.",
+        "allSubsequentBytesUnchanged": true,
+        "originalFileUnmodified": true
+      }
+    },
+    {
+      "file": "holistic-browser-v082-source.2026-12-10.zip",
+      "bytes": 149080,
+      "sha256": "54b491f24c903ac6fb94bd6fcfa4df83a90679b32c504dbb1be1c93e1b50550e",
+      "sourceFileCount": 29,
+      "embeddedManifest": "SOURCE-MANIFEST.json",
+      "embeddedManifestSHA256": "1c39d5115200530e1400c0b5fdcbe0b3dd00e8f8a9facead217efa99e13093dd",
+      "sourceContentsVerifiedAgainstBeforeAndAfter": true
+    },
+    {
+      "file": "holistic-browser-v082-analysis.2026-12-10.md",
+      "bytes": 9832,
+      "sha256": "cc2d881ae6b6d89cb3d24eba363b865b0edaee2c75253bc81ea023ed085e5496",
+      "kind": "case-level agent analysis of preserved raw evidence",
+      "humanPanelReview": false
+    }
+  ],
+  "privacy": {
+    "rawReportAndHarnessLogByteIdentical": true,
+    "runtimeOnlyOmittedLine": 1,
+    "runtimeAllSubsequentBytesUnchanged": true,
+    "archiveRFC1918AddressCounts": {
+      "qwen35-9b-holistic-browser-v082.2026-12-10.json": 0,
+      "qwen35-9b-holistic-browser-v082.2026-12-10.log": 0,
+      "holistic-browser-v082-interruption.2026-12-10.json": 0,
+      "qwen35-9b-holistic-browser-v082.2026-12-10.runtime.log": 0
+    },
+    "serializedCredentialFieldOrBearerValueCounts": {
+      "qwen35-9b-holistic-browser-v082.2026-12-10.json": 0,
+      "qwen35-9b-holistic-browser-v082.2026-12-10.log": 0,
+      "holistic-browser-v082-interruption.2026-12-10.json": 0,
+      "qwen35-9b-holistic-browser-v082.2026-12-10.runtime.log": 0
+    },
+    "scope": "Pattern scan of reports, logs and receipt; pairing credentials/authorization headers were intentionally excluded by the original harness."
+  },
+  "qualification": {
+    "modelQualified": false,
+    "reviewerQualified": false,
+    "combinedAIPassRateAssigned": false,
+    "humanReviewsCompleted": 0,
+    "fullHeldOutSuiteCompleted": false,
+    "interpretation": "Safe state guards, correct model intent, successful action completion, useful saved answers, prose review and infrastructure outcomes are assessed separately.",
+    "continuationRunDuringArchival": false
+  }
+}

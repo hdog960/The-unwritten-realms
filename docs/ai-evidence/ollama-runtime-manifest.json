@@ -1,0 +1,198 @@
+{
+  "release": "v0.40.21",
+  "url": "https://github.com/ollama/ollama/releases/download/v0.40.21/ollama-linux-amd64.tar.zst",
+  "bytes": 1678084821,
+  "sha256": "cd138f8e33433ad7d5c227859e7dc04f6333e69fb1ad1729da5d972602064d7b",
+  "expectedDigest": "sha256:cd138f8e33433ad7d5c227859e7dc04f6333e69fb1ad1729da5d972602064d7b",
+  "verified": true,
+  "extractedCPUFiles": [
+    {
+      "file": "bin/ollama",
+      "bytes": 45325904
+    },
+    {
+      "file": "lib/ollama/CPP_HTTPLIB_LICENSE",
+      "bytes": 1075
+    },
+    {
+      "file": "lib/ollama/DLPACK_LICENSE",
+      "bytes": 11345
+    },
+    {
+      "file": "lib/ollama/FMT_LICENSE",
+      "bytes": 1431
+    },
+    {
+      "file": "lib/ollama/GO_LICENSE",
+      "bytes": 137370
+    },
+    {
+      "file": "lib/ollama/LLAMA_CPP_LICENSE",
+      "bytes": 1078
+    },
+    {
+      "file": "lib/ollama/LLAMA_CPP_VENDORS_LICENSE",
+      "bytes": 7257
+    },
+    {
+      "file": "lib/ollama/MLX_C_LICENSE",
+      "bytes": 1067
+    },
+    {
+      "file": "lib/ollama/MLX_LICENSE",
+      "bytes": 1066
+    },
+    {
+      "file": "lib/ollama/PICOJSON_LICENSE",
+      "bytes": 1414
+    },
+    {
+      "file": "lib/ollama/XGRAMMAR_LICENSE",
+      "bytes": 11357
+    },
+    {
+      "file": "lib/ollama/XGRAMMAR_NOTICE",
+      "bytes": 54
+    },
+    {
+      "file": "lib/ollama/libggml-base.so",
+      "symlink": "libggml-base.so.1"
+    },
+    {
+      "file": "lib/ollama/libggml-base.so.1",
+      "symlink": "libggml-base.so.1.1.1"
+    },
+    {
+      "file": "lib/ollama/libggml-base.so.1.1.1",
+      "bytes": 862160
+    },
+    {
+      "file": "lib/ollama/libggml-cpu-alderlake.so",
+      "bytes": 1354088
+    },
+    {
+      "file": "lib/ollama/libggml-cpu-cannonlake.so",
+      "bytes": 1542504
+    },
+    {
+      "file": "lib/ollama/libggml-cpu-cascadelake.so",
+      "bytes": 1554792
+    },
+    {
+      "file": "lib/ollama/libggml-cpu-cooperlake.so",
+      "bytes": 1550696
+    },
+    {
+      "file": "lib/ollama/libggml-cpu-haswell.so",
+      "bytes": 1358184
+    },
+    {
+      "file": "lib/ollama/libggml-cpu-icelake.so",
+      "bytes": 1554792
+    },
+    {
+      "file": "lib/ollama/libggml-cpu-ivybridge.so",
+      "bytes": 1280456
+    },
+    {
+      "file": "lib/ollama/libggml-cpu-piledriver.so",
+      "bytes": 1276360
+    },
+    {
+      "file": "lib/ollama/libggml-cpu-sandybridge.so",
+      "bytes": 1259976
+    },
+    {
+      "file": "lib/ollama/libggml-cpu-sapphirerapids.so",
+      "bytes": 1804960
+    },
+    {
+      "file": "lib/ollama/libggml-cpu-skylakex.so",
+      "bytes": 1542504
+    },
+    {
+      "file": "lib/ollama/libggml-cpu-sse42.so",
+      "bytes": 956904
+    },
+    {
+      "file": "lib/ollama/libggml-cpu-x64.so",
+      "bytes": 956936
+    },
+    {
+      "file": "lib/ollama/libggml-cpu-zen4.so",
+      "bytes": 1550696
+    },
+    {
+      "file": "lib/ollama/libggml.so",
+      "symlink": "libggml.so.1"
+    },
+    {
+      "file": "lib/ollama/libggml.so.1",
+      "symlink": "libggml.so.1.1.1"
+    },
+    {
+      "file": "lib/ollama/libggml.so.1.1.1",
+      "bytes": 220784
+    },
+    {
+      "file": "lib/ollama/libgomp.so.1",
+      "symlink": "libgomp.so.1.0.0"
+    },
+    {
+      "file": "lib/ollama/libgomp.so.1.0.0",
+      "bytes": 235072
+    },
+    {
+      "file": "lib/ollama/libllama-common.so",
+      "symlink": "libllama-common.so.1"
+    },
+    {
+      "file": "lib/ollama/libllama-common.so.1",
+      "symlink": "libllama-common.so.1.1.0"
+    },
+    {
+      "file": "lib/ollama/libllama-common.so.1.1.0",
+      "bytes": 5275480
+    },
+    {
+      "file": "lib/ollama/libllama-quantize-impl.so",
+      "bytes": 93264
+    },
+    {
+      "file": "lib/ollama/libllama-server-impl.so",
+      "bytes": 3757648
+    },
+    {
+      "file": "lib/ollama/libllama.so",
+      "symlink": "libllama.so.1"
+    },
+    {
+      "file": "lib/ollama/libllama.so.1",
+      "symlink": "libllama.so.1.1.0"
+    },
+    {
+      "file": "lib/ollama/libllama.so.1.1.0",
+      "bytes": 5286672
+    },
+    {
+      "file": "lib/ollama/libmtmd.so",
+      "symlink": "libmtmd.so.1"
+    },
+    {
+      "file": "lib/ollama/libmtmd.so.1",
+      "symlink": "libmtmd.so.1.1.0"
+    },
+    {
+      "file": "lib/ollama/libmtmd.so.1.1.0",
+      "bytes": 2579872
+    },
+    {
+      "file": "lib/ollama/llama-quantize",
+      "bytes": 15096
+    },
+    {
+      "file": "lib/ollama/llama-server",
+      "bytes": 15096
+    }
+  ]
+}

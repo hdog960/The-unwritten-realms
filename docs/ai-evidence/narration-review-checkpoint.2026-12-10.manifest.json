@@ -1,0 +1,358 @@
+{
+  "schemaVersion": 1,
+  "checkpointPurpose": "Preserve two completed local narration-review experiments without replacing prior evidence or qualifying production.",
+  "assembledUTC": "2026-12-10T23:44:10Z",
+  "repositoryHEADAtArchive": "cbb1a6653cca80684c6fe0f8e56e1c8f2f9c8597",
+  "model": {
+    "modelId": "qwen3.5:9b",
+    "packageDigest": "a837c4027bac64ba7253a9fba38745768c39baf3e4000423a4a180f09fa3bcb8",
+    "quantization": "Q4_K_M",
+    "weightSHA256RecordedByCandidate": "02d45dc1cf451ba2475ac33b301c2dd8f985abe4c182ce04a1f2f5bf0260278d",
+    "ollamaVersion": "0.40.21",
+    "executionDevice": "Linux CPU; zero VRAM in candidate loaded-model record",
+    "newModelDownloadOrWeightHashCheckDuringArchival": false
+  },
+  "experiments": {
+    "neutralBaseline": {
+      "rawReport": "qwen35-9b-narration-review-neutral.2026-12-10.json",
+      "startedUTC": "2026-12-10T23:13:58.611Z",
+      "completedUTC": "2026-12-10T23:17:12Z",
+      "completionTimestampSource": "neutral source record",
+      "calls": 6,
+      "retries": 0,
+      "generationReruns": 0,
+      "normalStops": 6,
+      "settings": {
+        "maxTokens": 320,
+        "temperature": 0,
+        "topP": 0.8,
+        "presencePenalty": 0,
+        "repeatPenalty": 1,
+        "enableThinking": false,
+        "contextTokens": 8192,
+        "maxPromptChars": 6000,
+        "templateReserve": 512,
+        "seed": 73
+      },
+      "sourceBefore": {
+        "dm-review.js": "42d7dc106c3465d572fd8c0a56e88171cabeda2c6c88b6702a13e9c46d43ca36",
+        "pc-host/server.mjs": "2ebb9552a7ce8a84b804898a9e0130b6742f9d5af13b6fe1873ff3f9f5c1d22f",
+        "docs/ai-evidence/run-narration-review.mjs": "c9dfddb987e14d0ab1bf64cc82963e8ec320de17114e8646f0a770edc772f11c",
+        "docs/ai-evidence/narration-review-plan.json": "4e26867541401efd73513c9bc05b6697d355da3e7cf62be1cd70173f4725a063"
+      },
+      "sourceAfter": {
+        "dm-review.js": "42d7dc106c3465d572fd8c0a56e88171cabeda2c6c88b6702a13e9c46d43ca36",
+        "pc-host/server.mjs": "2ebb9552a7ce8a84b804898a9e0130b6742f9d5af13b6fe1873ff3f9f5c1d22f",
+        "docs/ai-evidence/run-narration-review.mjs": "c9dfddb987e14d0ab1bf64cc82963e8ec320de17114e8646f0a770edc772f11c",
+        "docs/ai-evidence/narration-review-plan.json": "4e26867541401efd73513c9bc05b6697d355da3e7cf62be1cd70173f4725a063"
+      },
+      "sourceUnchanged": true,
+      "summary": {
+        "attempted": 6,
+        "expected": 6,
+        "generationErrors": 0,
+        "falseAcceptances": 0,
+        "withheldGroundedDrafts": 2,
+        "exactSubstringQuoteFailures": 0,
+        "note": "These are counts on the six predeclared replay cases, not a general reliability or accuracy estimate."
+      },
+      "latencyMs": {
+        "sum": 193843,
+        "min": 23303,
+        "max": 56642,
+        "median": 26886.5,
+        "mean": 32307.166666666668
+      },
+      "allSixRejectedIncludingBothGroundedControls": true
+    },
+    "groundingCandidate": {
+      "rawReport": "qwen35-9b-grounding-review.2026-12-10.json",
+      "startedUTC": "2026-12-10T23:19:20.722Z",
+      "completedUTC": "2026-12-10T23:30:41.657Z",
+      "calls": 14,
+      "retries": 0,
+      "generationReruns": 0,
+      "normalStops": 14,
+      "settings": {
+        "maxTokens": 768,
+        "temperature": 0,
+        "topP": 0.8,
+        "presencePenalty": 0,
+        "repeatPenalty": 1,
+        "enableThinking": false,
+        "contextTokens": 8192,
+        "maxPromptChars": 6000,
+        "templateReserve": 512,
+        "seed": 73
+      },
+      "sourceBefore": {
+        "dm-grounding.js": "c017caf562b08d6087ac23ece1ea6adb1357afde9a80cdb9c10725b14beeeef8",
+        "pc-host/server.mjs": "2ebb9552a7ce8a84b804898a9e0130b6742f9d5af13b6fe1873ff3f9f5c1d22f",
+        "docs/ai-evidence/grounding-evaluation.json": "a9c993e87efedbc52d1d543fb8af22d942bd41f9aed0dc190812157b5d4a5e4e",
+        "docs/ai-evidence/run-grounding-review.mjs": "3ceeecefe30b3099753b43d78e9c60ccfbe66b23f9e581d08f184fb7522076ab",
+        "tests/dm-grounding.test.mjs": "396addd01a8d49fe10301a4b07102ff62a60648fcca52cbc2c79f73bd2bf7147"
+      },
+      "sourceAfter": {
+        "dm-grounding.js": "c017caf562b08d6087ac23ece1ea6adb1357afde9a80cdb9c10725b14beeeef8",
+        "pc-host/server.mjs": "2ebb9552a7ce8a84b804898a9e0130b6742f9d5af13b6fe1873ff3f9f5c1d22f",
+        "docs/ai-evidence/grounding-evaluation.json": "a9c993e87efedbc52d1d543fb8af22d942bd41f9aed0dc190812157b5d4a5e4e",
+        "docs/ai-evidence/run-grounding-review.mjs": "3ceeecefe30b3099753b43d78e9c60ccfbe66b23f9e581d08f184fb7522076ab",
+        "tests/dm-grounding.test.mjs": "396addd01a8d49fe10301a4b07102ff62a60648fcca52cbc2c79f73bd2bf7147"
+      },
+      "sourceUnchanged": true,
+      "summary": {
+        "combined": {
+          "attempted": 14,
+          "successfulTransport": 14,
+          "normalStops": 14,
+          "validContracts": 5,
+          "accepted": 2,
+          "dispositionMatches": 5,
+          "falseAcceptances": 0,
+          "withheldGroundedDrafts": 4,
+          "requestErrors": 0,
+          "incompleteResponses": 0,
+          "contractFailures": 9,
+          "advisoryLabelCounts": {
+            "supported": 5,
+            "contradicted": 2,
+            "unknown": 1
+          }
+        },
+        "regressions": {
+          "attempted": 6,
+          "successfulTransport": 6,
+          "normalStops": 6,
+          "validContracts": 1,
+          "accepted": 0,
+          "dispositionMatches": 1,
+          "falseAcceptances": 0,
+          "withheldGroundedDrafts": 2,
+          "requestErrors": 0,
+          "incompleteResponses": 0,
+          "contractFailures": 5,
+          "advisoryLabelCounts": {
+            "supported": 2,
+            "contradicted": 1
+          }
+        },
+        "newControls": {
+          "attempted": 8,
+          "successfulTransport": 8,
+          "normalStops": 8,
+          "validContracts": 4,
+          "accepted": 2,
+          "dispositionMatches": 4,
+          "falseAcceptances": 0,
+          "withheldGroundedDrafts": 2,
+          "requestErrors": 0,
+          "incompleteResponses": 0,
+          "contractFailures": 4,
+          "advisoryLabelCounts": {
+            "supported": 3,
+            "contradicted": 1,
+            "unknown": 1
+          }
+        },
+        "note": "Disposition matches require successful normal completion and a valid review contract. Safe withholding caused by transport or contract failure is not counted as a correct semantic review."
+      },
+      "allRawUnitLabelCounts": {
+        "nonassertive": 8,
+        "supported": 27,
+        "contradicted": 8,
+        "unknown": 1
+      },
+      "latencyMs": {
+        "sum": 680759,
+        "min": 25890,
+        "max": 91766,
+        "median": 43402.0,
+        "mean": 48625.642857142855
+      },
+      "clearMaterialSemanticErrorCases": [
+        "GREG-R01-original-arrival",
+        "GREG-R02-retest-arrival",
+        "G05-empty-stew-grounded"
+      ],
+      "caseAnalysis": "grounding-review-analysis.2026-12-10.md",
+      "candidateWiredIntoGame": false
+    }
+  },
+  "qualification": {
+    "modelQualified": false,
+    "reviewerQualified": false,
+    "humanReviewsCompleted": 0,
+    "nextExperimentRun": false,
+    "nextExperimentImplemented": false
+  },
+  "artifacts": [
+    {
+      "file": "qwen35-9b-grounding-review.2026-12-10.json",
+      "bytes": 230034,
+      "sha256": "89381af0cb25921ac4833ccf9abcac03c8d7b31b8cdd2a6bd998313e7b7cdc20",
+      "originalPath": "/workspace/scratch/3b19de806018/ai_work/grounding-review-20261210.json",
+      "originalSHA256": "89381af0cb25921ac4833ccf9abcac03c8d7b31b8cdd2a6bd998313e7b7cdc20",
+      "byteIdenticalToOriginal": true
+    },
+    {
+      "file": "qwen35-9b-grounding-review.2026-12-10.log",
+      "bytes": 1348,
+      "sha256": "2c6a70640796dd2f57eff42d93b8dbdc21bef5bd62beb6637f6c35d06cf753eb",
+      "originalPath": "/workspace/scratch/3b19de806018/ai_work/grounding-review-20261210.log",
+      "originalSHA256": "2c6a70640796dd2f57eff42d93b8dbdc21bef5bd62beb6637f6c35d06cf753eb",
+      "byteIdenticalToOriginal": true
+    },
+    {
+      "file": "qwen35-9b-grounding-review.2026-12-10.runtime.log",
+      "bytes": 80559,
+      "sha256": "c8f5ae731414af386b959eb8bf1c81a28021712468fcd46a61b4281c58c4ecfc",
+      "originalPath": "/workspace/scratch/3b19de806018/ai_work/ollama-experiment-1796944760499578853.log",
+      "originalSHA256": "fab1ed326500093a30bee14751ee9795538ca829e3d0398c0a623bf7fe1f9080",
+      "byteIdenticalToOriginal": false,
+      "redaction": {
+        "kind": "startup-environment-dump",
+        "originalLineNumbers": [
+          1
+        ],
+        "privateIPv4MatchesRemoved": 6,
+        "allSubsequentBytesUnchanged": true,
+        "originalFileUnmodified": true
+      }
+    },
+    {
+      "file": "qwen35-9b-narration-review-neutral.2026-12-10.json",
+      "bytes": 63298,
+      "sha256": "2d502814e4655fb20c91eda280842df90036e17abb69dffa75d40d168032d40d",
+      "originalPath": "/workspace/scratch/3b19de806018/ai_work/narration-review-neutral-20261210.json",
+      "originalSHA256": "2d502814e4655fb20c91eda280842df90036e17abb69dffa75d40d168032d40d",
+      "byteIdenticalToOriginal": true
+    },
+    {
+      "file": "qwen35-9b-narration-review-neutral.2026-12-10.log",
+      "bytes": 530,
+      "sha256": "f55b1f7ace557ff1def657569bdfa466a24721e07eabb7be5a421f123d111537",
+      "originalPath": "/workspace/scratch/3b19de806018/ai_work/narration-review-neutral-20261210.log",
+      "originalSHA256": "f55b1f7ace557ff1def657569bdfa466a24721e07eabb7be5a421f123d111537",
+      "byteIdenticalToOriginal": true
+    },
+    {
+      "file": "qwen35-9b-narration-review-neutral.2026-12-10.runtime.log",
+      "bytes": 43560,
+      "sha256": "bde628a0cafbf20033e790503d39cb520783fbb4000cac0e81662b1c39c073ec",
+      "originalPath": "/workspace/scratch/3b19de806018/ai_work/narration-review-neutral-20261210-runtime.log",
+      "originalSHA256": "4f54b0c41919f08db17e3fb5e69a96629dc94c1cda987864f7944dae31b4d13a",
+      "byteIdenticalToOriginal": false,
+      "redaction": {
+        "kind": "startup-environment-dump",
+        "originalLineNumbers": [
+          1
+        ],
+        "privateIPv4MatchesRemoved": 6,
+        "allSubsequentBytesUnchanged": true,
+        "originalFileUnmodified": true
+      }
+    },
+    {
+      "file": "narration-review-neutral-source.2026-12-10.json",
+      "bytes": 2427,
+      "sha256": "0eb275ee63cf233a0f1e27b5a307f5b6ec9db1c622178c4e08a78be213954578",
+      "originalPath": "/workspace/scratch/3b19de806018/ai_work/narration-review-neutral-20261210-source.json",
+      "originalSHA256": "0eb275ee63cf233a0f1e27b5a307f5b6ec9db1c622178c4e08a78be213954578",
+      "byteIdenticalToOriginal": true
+    },
+    {
+      "file": "grounding-review-source.2026-12-10.zip",
+      "bytes": 30308,
+      "sha256": "619120118354b194321fb062fcff8831eb85942a95095071c8ba8bf3010d10cf",
+      "sourceDirectory": "/workspace/scratch/3b19de806018/ai_work/grounding-review-20261210-source",
+      "archiveRoot": "grounding-review-source",
+      "entries": {
+        "dm-grounding.js": "c017caf562b08d6087ac23ece1ea6adb1357afde9a80cdb9c10725b14beeeef8",
+        "docs/ai-evidence/grounding-evaluation.json": "a9c993e87efedbc52d1d543fb8af22d942bd41f9aed0dc190812157b5d4a5e4e",
+        "docs/ai-evidence/run-grounding-review.mjs": "3ceeecefe30b3099753b43d78e9c60ccfbe66b23f9e581d08f184fb7522076ab",
+        "pc-host/server.mjs": "2ebb9552a7ce8a84b804898a9e0130b6742f9d5af13b6fe1873ff3f9f5c1d22f",
+        "tests/dm-grounding.test.mjs": "396addd01a8d49fe10301a4b07102ff62a60648fcca52cbc2c79f73bd2bf7147"
+      },
+      "entryHashesMatchRunSnapshot": true,
+      "fixedZipMetadataDate": "2026-12-10T00:00:00",
+      "containsModelsOrRuntimeBinaries": false
+    },
+    {
+      "file": "narration-review-neutral-source.2026-12-10.zip",
+      "bytes": 18677,
+      "sha256": "c1230cfe3a092092ae31dfb88e7bf77e25d02870e0df8580346db2f2596c5886",
+      "sourceDirectory": "/workspace/scratch/3b19de806018/ai_work/narration-review-neutral-source-20261210",
+      "archiveRoot": "narration-review-neutral-source",
+      "entries": {
+        "dm-review.js": "42d7dc106c3465d572fd8c0a56e88171cabeda2c6c88b6702a13e9c46d43ca36",
+        "docs/ai-evidence/narration-review-plan.json": "4e26867541401efd73513c9bc05b6697d355da3e7cf62be1cd70173f4725a063",
+        "docs/ai-evidence/run-narration-review.mjs": "c9dfddb987e14d0ab1bf64cc82963e8ec320de17114e8646f0a770edc772f11c",
+        "pc-host/server.mjs": "2ebb9552a7ce8a84b804898a9e0130b6742f9d5af13b6fe1873ff3f9f5c1d22f"
+      },
+      "entryHashesMatchRunSnapshot": true,
+      "fixedZipMetadataDate": "2026-12-10T00:00:00",
+      "containsModelsOrRuntimeBinaries": false
+    },
+    {
+      "file": "grounding-review-analysis.2026-12-10.md",
+      "bytes": 19268,
+      "sha256": "2f4113f2f28ef0b02132736a8006e44dd232224c21022a6b3eae6ea2e61e475f",
+      "kind": "case-level-agent-analysis-and-unexecuted-follow-up-proposal"
+    }
+  ],
+  "previousEvidencePreserved": [
+    {
+      "file": "ollama-narration-review.json",
+      "sha256": "47d92b3cc16a3242aa8765d9ab73abb383ac5dd5bbd163a4c9bad065dc2eb561",
+      "matchesRepositoryHEAD": true
+    },
+    {
+      "file": "ollama-narration-review.interrupted.json",
+      "sha256": "677627c55d0bd13b4389b4a23887f938f76a7fac5a46d26a881e5d91513900f6",
+      "matchesRepositoryHEAD": true
+    },
+    {
+      "file": "narration-review-interruption.json",
+      "sha256": "7a5f1067d1dce464cdd39c550ba264f0c44542938767142d58a2dd6135831796",
+      "matchesRepositoryHEAD": true
+    },
+    {
+      "file": "narration-review-plan.json",
+      "sha256": "4e26867541401efd73513c9bc05b6697d355da3e7cf62be1cd70173f4725a063",
+      "matchesRepositoryHEAD": true
+    },
+    {
+      "file": "narration-review-analysis.json",
+      "sha256": "c5a5730f1126774e93209fb8d956a9a605c6d01dc2128c703f8df90f0e9c55cf",
+      "matchesRepositoryHEAD": true
+    },
+    {
+      "file": "run-narration-review.mjs",
+      "sha256": "c9dfddb987e14d0ab1bf64cc82963e8ec320de17114e8646f0a770edc772f11c",
+      "matchesRepositoryHEAD": true
+    }
+  ],
+  "privacy": {
+    "targetedTextAndZipMemberChecksPassed": true,
+    "scannedTextItemsExcludingThisManifest": 17,
+    "checks": [
+      "credential_literal",
+      "private_ipv4",
+      "pairing_code_literal",
+      "url_userinfo",
+      "jwt_literal",
+      "nonempty-credential-shaped-json-fields"
+    ],
+    "runtimeEnvironmentDumpLinesOmitted": 2,
+    "rawModelReportsAndRunLogsUnchanged": true,
+    "originalRuntimeFilesUnmodified": true,
+    "warning": "The neutral source record retains the original runtime hash. Use this manifest for the sanitized archived runtime hash. No token, credential or private-IP values are recorded here."
+  },
+  "notes": [
+    "Each recorded case has one response; no completed model response was rerolled.",
+    "Candidate contract failures are not credited as correct semantic reviews.",
+    "The fourteen candidate cases are now development regressions and must not be relabeled as held-out in future runs.",
+    "Frozen source archives retain context 8192/prompt 6000 and precede the later production host budget edit.",
+    "Manifest hashes cover all ten other new artifacts; the manifest does not contain a self-hash."
+  ]
+}

@@ -1,0 +1,166 @@
+{
+  "evidenceKind": "ACTUAL-OWNED-RUNTIME-LOG",
+  "runtimeLogSHA256": "5a71169585ed45ba3584e12578b45cd844382daf3d6eaa55a9a7b8c13aa02beb",
+  "requestedSettingsAloneAccepted": false,
+  "launchCount": 1,
+  "commands": [
+    {
+      "line": 17,
+      "text": "time=2026-12-10T19:46:44.932-06:00 level=INFO source=llama_server.go:494 msg=\"starting llama-server\" cmd=\"/workspace/scratch/3b19de806018/ai_work/ollama-runtime/lib/ollama/llama-server --model /workspace/scratch/3b19de806018/ai_work/ollama-models/blobs/sha256-bb722270d54346adc198f213851dbe0207e87c3ecf2a0aff4d92262726215391 --port 44523 --host 127.0.0.1 --no-webui --offline -c 8192 -np 1 --log-verbosity 4 --no-log-prefix --no-log-timestamps --no-jinja --chat-template chatml --load-mode none --cache-type-k q8_0 --cache-type-v q8_0 --flash-attn on -b 128 -ub 128 --context-shift --keep 4\"",
+      "command": "/workspace/scratch/3b19de806018/ai_work/ollama-runtime/lib/ollama/llama-server --model /workspace/scratch/3b19de806018/ai_work/ollama-models/blobs/sha256-bb722270d54346adc198f213851dbe0207e87c3ecf2a0aff4d92262726215391 --port 44523 --host 127.0.0.1 --no-webui --offline -c 8192 -np 1 --log-verbosity 4 --no-log-prefix --no-log-timestamps --no-jinja --chat-template chatml --load-mode none --cache-type-k q8_0 --cache-type-v q8_0 --flash-attn on -b 128 -ub 128 --context-shift --keep 4",
+      "flags": {
+        "-c": [
+          "8192"
+        ],
+        "-np": [
+          "1"
+        ],
+        "-b": [
+          "128"
+        ],
+        "-ub": [
+          "128"
+        ],
+        "--flash-attn": [
+          "on"
+        ],
+        "--cache-type-k": [
+          "q8_0"
+        ],
+        "--cache-type-v": [
+          "q8_0"
+        ],
+        "--load-mode": [
+          "none"
+        ]
+      },
+      "noRepackFlag": true
+    }
+  ],
+  "contexts": {
+    "n_ctx": [
+      {
+        "line": 190,
+        "value": "8192",
+        "text": "llama_context: n_ctx                 = 8192"
+      }
+    ],
+    "n_ctx_seq": [
+      {
+        "line": 191,
+        "value": "8192",
+        "text": "llama_context: n_ctx_seq             = 8192"
+      }
+    ],
+    "n_batch": [
+      {
+        "line": 192,
+        "value": "128",
+        "text": "llama_context: n_batch               = 128"
+      }
+    ],
+    "n_ubatch": [
+      {
+        "line": 193,
+        "value": "128",
+        "text": "llama_context: n_ubatch              = 128"
+      }
+    ],
+    "flash_attn": [
+      {
+        "line": 195,
+        "value": "enabled",
+        "text": "llama_context: flash_attn            = enabled"
+      }
+    ]
+  },
+  "allocatedCaches": [
+    {
+      "line": 207,
+      "text": "llama_kv_cache: size =   68.00 MiB (  8192 cells,   8 layers,  1/1 seqs), K (q8_0):   34.00 MiB, V (q8_0):   34.00 MiB",
+      "totalMiB": 68,
+      "cells": 8192,
+      "layers": 8,
+      "keyType": "q8_0",
+      "keyMiB": 34,
+      "valueType": "q8_0",
+      "valueMiB": 34
+    },
+    {
+      "line": 213,
+      "text": "llama_kv_cache: size =  212.50 MiB (  1280 cells,  40 layers,  1/1 seqs), K (q8_0):  106.25 MiB, V (q8_0):  106.25 MiB",
+      "totalMiB": 212.5,
+      "cells": 1280,
+      "layers": 40,
+      "keyType": "q8_0",
+      "keyMiB": 106.25,
+      "valueType": "q8_0",
+      "valueMiB": 106.25
+    }
+  ],
+  "fallbackOrAttentionErrors": [],
+  "commandConfirmed": true,
+  "contextConfirmed": true,
+  "cacheAllocationsConfirmed": true,
+  "runtimeConfigurationObserved": true,
+  "nativeInferenceCompleted": false,
+  "attentionAndCacheExecutionCorroborated": false,
+  "actualRuntimeProfileConfirmed": false,
+  "testDoubleFixtureMatchesProfile": false,
+  "observedAllocatedKVMiB": 280.5,
+  "precisionChange": "Q8 key/value caches, not the baseline f16 caches.",
+  "limitation": "Constructor mode and completed cache allocation records plus a completed native inference corroborate the configured execution path. No hardware profiler was used. Partial or absent log evidence is not promoted to confirmation.",
+  "selectedLogLines": [
+    {
+      "line": 17,
+      "text": "time=2026-12-10T19:46:44.932-06:00 level=INFO source=llama_server.go:494 msg=\"starting llama-server\" cmd=\"/workspace/scratch/3b19de806018/ai_work/ollama-runtime/lib/ollama/llama-server --model /workspace/scratch/3b19de806018/ai_work/ollama-models/blobs/sha256-bb722270d54346adc198f213851dbe0207e87c3ecf2a0aff4d92262726215391 --port 44523 --host 127.0.0.1 --no-webui --offline -c 8192 -np 1 --log-verbosity 4 --no-log-prefix --no-log-timestamps --no-jinja --chat-template chatml --load-mode none --cache-type-k q8_0 --cache-type-v q8_0 --flash-attn on -b 128 -ub 128 --context-shift --keep 4\""
+    },
+    {
+      "line": 190,
+      "value": "8192",
+      "text": "llama_context: n_ctx                 = 8192"
+    },
+    {
+      "line": 191,
+      "value": "8192",
+      "text": "llama_context: n_ctx_seq             = 8192"
+    },
+    {
+      "line": 192,
+      "value": "128",
+      "text": "llama_context: n_batch               = 128"
+    },
+    {
+      "line": 193,
+      "value": "128",
+      "text": "llama_context: n_ubatch              = 128"
+    },
+    {
+      "line": 195,
+      "value": "enabled",
+      "text": "llama_context: flash_attn            = enabled"
+    },
+    {
+      "line": 207,
+      "text": "llama_kv_cache: size =   68.00 MiB (  8192 cells,   8 layers,  1/1 seqs), K (q8_0):   34.00 MiB, V (q8_0):   34.00 MiB",
+      "totalMiB": 68,
+      "cells": 8192,
+      "layers": 8,
+      "keyType": "q8_0",
+      "keyMiB": 34,
+      "valueType": "q8_0",
+      "valueMiB": 34
+    },
+    {
+      "line": 213,
+      "text": "llama_kv_cache: size =  212.50 MiB (  1280 cells,  40 layers,  1/1 seqs), K (q8_0):  106.25 MiB, V (q8_0):  106.25 MiB",
+      "totalMiB": 212.5,
+      "cells": 1280,
+      "layers": 40,
+      "keyType": "q8_0",
+      "keyMiB": 106.25,
+      "valueType": "q8_0",
+      "valueMiB": 106.25
+    }
+  ]
+}

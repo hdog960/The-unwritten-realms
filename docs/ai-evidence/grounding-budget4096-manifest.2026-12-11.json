@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "recordedUTC": "2026-12-11T00:57:08.026435+00:00",
+  "kind": "single known-regression larger-budget diagnostic; interrupted transport; not qualification",
+  "model": "qwen3.5:9b",
+  "modelPackageDigest": "a837c4027bac64ba7253a9fba38745768c39baf3e4000423a4a180f09fa3bcb8",
+  "runtimeVersion": "0.40.21",
+  "callsAttempted": 1,
+  "nativeResponseBodiesCaptured": 0,
+  "retries": 0,
+  "rerolls": 0,
+  "warmups": 0,
+  "completed": false,
+  "sourceUnchanged": true,
+  "noFinalSemanticVerdict": true,
+  "declaredAbortDeadlineMs": 600000,
+  "observedElapsedMs": 300933,
+  "error": {
+    "name": "TypeError",
+    "message": "fetch failed"
+  },
+  "causeQualification": "The request failed around 300 seconds with TypeError: fetch failed. The runtime log records generation progress then HTTP500 at5m0s. The fetch error cause was not captured. A client/header timeout is plausible but not proven; no model-quality verdict can be assigned.",
+  "sourceSHA256": {
+    "README.md": "393ca7389d76d004ac675506f42b697f5e3ea14d67eaa45ec1dc8d244ae8034a",
+    "budget-protocol.mjs": "e10d52864a0492c76b71a8b90a8d487615814d0b7992a8afa99b8b87fcfe87da",
+    "dm-grounding-base.mjs": "c017caf562b08d6087ac23ece1ea6adb1357afde9a80cdb9c10725b14beeeef8",
+    "dm-grounding-ids.mjs": "fe3c5be74ec09a7a37080c727c7a71b5833fe12ec78202640a8ef54313a0274b",
+    "evaluated-eight-runner.mjs": "03b810956effadcf06389154a26f788fcb877c32d97fd94562171c942e67b8b4",
+    "prepare-budget.mjs": "b04b9f243830a151b22728b61a31f7de02002443048203a051cb2c9330e3ecf2",
+    "reference-eight-freeze.json": "9b75866b39a2ef8c608a5aa9aa4d76748b885a975b5a5219fb1ad8da1628dc93",
+    "reference-eight-plan.json": "dabc0162e3f650c7be90db6e92f4b34eb300eb31dfc9f98c629aad77c15630fa",
+    "run-budget-diagnostic.mjs": "f00395d67d11c85db6cc13222efa1826bfb4aac16526fad8013b217b86770579",
+    "tests.log": "31a66c975cf8adf52af4adaf12b31b9918ce7f0e2df7052262e087d84fbde8cd",
+    "tests.mjs": "3dfcaf7019ffcb22272b968ebd468698eb861d96da022d4a22950de8e9d78d45",
+    "with-local-ollama.py": "e96f693186f24b8fb7c4441faa31c84385c71ca0b26059446b3400ee5d63794b"
+  },
+  "runtimeOmission": {
+    "originalBytes": 29398,
+    "originalSHA256": "e3fa1d504851ca1d9e88a3801d35f3e90716c720b820ab7527805c19cf73d0a3",
+    "omittedLine": 1,
+    "reason": "startup environment dump",
+    "archiveBytes": 27907,
+    "archiveSHA256": "cfa665ce2a9e33427fb7f8962ff3d28497d4d0600a8923857372fbe6c9044481",
+    "allSubsequentBytesUnchanged": true
+  },
+  "artifacts": {
+    "qwen35-9b-grounding-budget4096.2026-12-11.json": {
+      "bytes": 23990,
+      "sha256": "0c25512dd9e03b71cadc84f3fee283ccc4f4ffc1dbaaafdbb42101aa6ec370d3"
+    },
+    "qwen35-9b-grounding-budget4096.2026-12-11.log": {
+      "bytes": 2749,
+      "sha256": "3d5b4f8f4e846695bffab5c44bae8e9953fc01f00046a828d93a35b83766f6ca"
+    },
+    "qwen35-9b-grounding-budget4096.2026-12-11.runtime.log": {
+      "bytes": 27907,
+      "sha256": "cfa665ce2a9e33427fb7f8962ff3d28497d4d0600a8923857372fbe6c9044481"
+    }
+  },
+  "archive": {
+    "file": "grounding-budget4096-source-and-run.2026-12-11.zip",
+    "sha256": "6e2ffa97fcebbae38e15163a10669413abfb7ee43f2d1086eb83f1b63167eb61",
+    "verifiedMembers": 19
+  }
+}

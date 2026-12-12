@@ -1,0 +1,1147 @@
+{
+  "kind": "deterministic old native proposals on new candidate code",
+  "newNativeCalls": 0,
+  "limitations": [
+    "The recorded v0.8.8 native outcomes remain unchanged. This is not a new native model quality run.",
+    "Each case starts from its exact recorded predecessor, including inherited failures; cases are not rolled forward through these candidate outcomes.",
+    "Strict parsing and rejection of an extra step are not proof that a model will now choose the useful action.",
+    "Turns without native planner output run only the deterministic entry point; no replacement native proposal is invented.",
+    "The preparatory crouch plus conceal limitation remains guarded; one conceal operation can fulfill crouched placement."
+  ],
+  "candidateSHA256": {
+    "action-sources.js": "4df8015dd6f9661229aba8e5c8a9f9f31ff0f89e5172d0d5b41a5eb98214e0b9",
+    "action-contracts.js": "3080dc386aa39261ac71020a2d4c9497a614cb7b2d7d48229dc6e31bdcd7f2e4",
+    "action-plan.js": "6510070258e259f0ae381214c3ed9226187753ac0cb3f988bef0aaef48acb321",
+    "game.js": "d7b95f7c1b43b68c07469472109f603ee285efdd8cffe10b7744aa4b916757ad",
+    "world-memory.js": "dfcf60306b747abe0a9fb5edcd4a93799a6542590a3563b1234260f3ea499a48",
+    "world-affordances.js": "cae8db3b40dbd996853f6b637deebf3b06c3b934a72b3cba0263b013e5072160",
+    "tests/source-coverage.test.mjs": "832780ab5977a32f6787c777eead2729a062f22d8f62d0db2e74d793501013db"
+  },
+  "models": [
+    {
+      "model": "qwen",
+      "report": "../v088-results/v088-qwen-pipeline.json",
+      "reportSHA256": "e08d1c0e1bf42b3bb3b9e3440e6af37d5973fccffb50cd9e2aaebdacbe4f8573",
+      "nativeSourceCommit": "5a9f61be661f4781392e94990e019c2bc5cfb925",
+      "nativeSourceTree": "790ee62545bfb3f5dd09b81ec9e9df2c5f74122a",
+      "turns": [
+        {
+          "key": "N01:1",
+          "playerMessage": "I sink into a crouch behind the reeds beside the path.",
+          "recordedPredecessorSHA256": "bf85528d88baf3942ed80aeab62d90ae6847a3d934a08208ed48caf47c2cbeda",
+          "originalNativeCallSequence": 37,
+          "originalNativeRawOutput": "{\n  \"version\": 2,\n  \"mode\": \"attempt\",\n  \"clauses\": {\n    \"s0\": \"attempt\"\n  },\n  \"steps\": [\n    {\n      \"source\": \"s0\",\n      \"capability\": \"crouch\",\n      \"target\": \"self\"\n    }\n  ]\n}",
+          "originalNativePlan": {
+            "version": 2,
+            "mode": "attempt",
+            "clauses": {
+              "s0": "attempt"
+            },
+            "steps": [
+              {
+                "source": "s0",
+                "capability": "crouch",
+                "target": "self"
+              }
+            ]
+          },
+          "candidateSourceClauses": [
+            {
+              "id": "s0",
+              "start": 0,
+              "end": 54,
+              "text": "I sink into a crouch behind the reeds beside the path.",
+              "guard": null,
+              "families": null
+            }
+          ],
+          "candidateRestrictions": [
+            {
+              "source": "s0",
+              "restrictions": [
+                {
+                  "placementFor": [
+                    "crouch",
+                    "conceal"
+                  ],
+                  "coverTargets": [
+                    "valley.cover"
+                  ],
+                  "plainCrouchInsufficient": true
+                }
+              ],
+              "forbidden": []
+            }
+          ],
+          "candidateStrictParseAccepted": true,
+          "candidateEngineExecutedSteps": 0,
+          "candidateEntryNeedsPlanner": null,
+          "candidateOutcome": "The requested placement is behind a different public cover. Changing posture alone or choosing other cover does not carry out that request; your position has not changed.",
+          "candidateMaterial": {
+            "scene": "valley",
+            "gold": 12,
+            "hp": 30,
+            "inventory": [
+              "Rusty sword",
+              "Travel cloak",
+              "Dried rations"
+            ],
+            "flags": {
+              "ogre": "guarding",
+              "chapelRelic": false,
+              "campMet": false,
+              "bellHeard": false,
+              "reedsSearched": false,
+              "hunterMap": false,
+              "stewUsed": false,
+              "branchFound": false,
+              "spearCrafted": false,
+              "towerLore": false,
+              "vaultOpen": false,
+              "alignmentLearned": false,
+              "ending": null,
+              "bridgeSlab": "suspended",
+              "bridgePeg": "split",
+              "bridgeInspected": false,
+              "ogreWarned": false,
+              "bridgeReleaseDisclosed": false,
+              "ogrePosition": "landing",
+              "bridgeApproach": "unknown",
+              "posture": "standing",
+              "coverId": null,
+              "focusId": null,
+              "noiseInvestigated": false,
+              "bellState": "tolling"
+            }
+          },
+          "recordedV088Outcome": "The requested placement is behind a different public cover. Changing posture alone or choosing other cover does not carry out that request; your position has not changed."
+        },
+        {
+          "key": "N01:2",
+          "playerMessage": "Still sheltered by those reeds, I look toward the chapel. Am I hidden from everyone's view?",
+          "recordedPredecessorSHA256": "b7b32906c42c73b095b581747808d69d0c0e61ad71044813e31d157001e072f1",
+          "originalNativeCallSequence": 38,
+          "originalNativeRawOutput": "{\n  \"version\": 2,\n  \"mode\": \"attempt\",\n  \"clauses\": {\n    \"s0\": \"attempt\",\n    \"s1\": \"question\"\n  },\n  \"steps\": [\n    {\n      \"source\": \"s0\",\n      \"capability\": \"observe\",\n      \"target\": \"valley.chapel\"\n    },\n    {\n      \"source\": \"s0\",\n      \"capability\": \"observe\",\n      \"target\": \"valley.reeds\"\n    },\n    {\n      \"source\": \"s0\",\n      \"capability\": \"observe\",\n      \"target\": \"valley.environment\"\n    },\n    {\n      \"source\": \"s0\",\n      \"capability\": \"observe\",\n      \"target\": \"valley.bell\"\n    }\n  ]\n}",
+          "originalNativePlan": {
+            "version": 2,
+            "mode": "attempt",
+            "clauses": {
+              "s0": "attempt",
+              "s1": "question"
+            },
+            "steps": [
+              {
+                "source": "s0",
+                "capability": "observe",
+                "target": "valley.chapel"
+              },
+              {
+                "source": "s0",
+                "capability": "observe",
+                "target": "valley.reeds"
+              },
+              {
+                "source": "s0",
+                "capability": "observe",
+                "target": "valley.environment"
+              },
+              {
+                "source": "s0",
+                "capability": "observe",
+                "target": "valley.bell"
+              }
+            ]
+          },
+          "candidateSourceClauses": [
+            {
+              "id": "s0",
+              "start": 0,
+              "end": 58,
+              "text": "Still sheltered by those reeds, I look toward the chapel. ",
+              "guard": null,
+              "families": [
+                "observe",
+                "peek",
+                "read"
+              ]
+            },
+            {
+              "id": "s1",
+              "start": 58,
+              "end": 91,
+              "text": "Am I hidden from everyone's view?",
+              "guard": "question",
+              "families": null
+            }
+          ],
+          "candidateRestrictions": [
+            {
+              "source": "s0",
+              "restrictions": [
+                {
+                  "preserveCover": "valley.cover",
+                  "currentlyEstablished": false
+                }
+              ],
+              "forbidden": []
+            }
+          ],
+          "candidateStrictParseAccepted": false,
+          "candidateEngineExecutedSteps": 0,
+          "candidateEntryNeedsPlanner": null,
+          "candidateOutcome": "That interpretation does not match an available action and target in this scene. Nothing has been carried out.",
+          "candidateMaterial": {
+            "scene": "valley",
+            "gold": 12,
+            "hp": 30,
+            "inventory": [
+              "Rusty sword",
+              "Travel cloak",
+              "Dried rations"
+            ],
+            "flags": {
+              "ogre": "guarding",
+              "chapelRelic": false,
+              "campMet": false,
+              "bellHeard": false,
+              "reedsSearched": false,
+              "hunterMap": false,
+              "stewUsed": false,
+              "branchFound": false,
+              "spearCrafted": false,
+              "towerLore": false,
+              "vaultOpen": false,
+              "alignmentLearned": false,
+              "ending": null,
+              "bridgeSlab": "suspended",
+              "bridgePeg": "split",
+              "bridgeInspected": false,
+              "ogreWarned": false,
+              "bridgeReleaseDisclosed": false,
+              "ogrePosition": "landing",
+              "bridgeApproach": "unknown",
+              "posture": "standing",
+              "coverId": null,
+              "focusId": null,
+              "noiseInvestigated": false,
+              "bellState": "tolling"
+            }
+          },
+          "recordedV088Outcome": "You take a careful look. The ruined chapel stands beyond the reeds, reachable along the established route.\n\nYou take a careful look. Reeds crowd the shallow water beside the path. Something stirs within them; no creature has been identified.\n\nYou take a careful look. The reeds rustle without wind. A cold current stirs the water beside the chapel.\n\nYou take a careful look. A bell tolls from the half-sunken chapel.\n\nYou can lower your posture or use the cover described in this scene. Being behind cover does not guarantee that a watcher loses sight of you. A bell tolls from the half-sunken chapel. This is an answer about the attempt; you have not changed position."
+        },
+        {
+          "key": "N02:1",
+          "playerMessage": "Mara, I promise to bring the map back after I visit the tower; meanwhile, I look over the campfire.",
+          "recordedPredecessorSHA256": "e45c2b1620ebf99b371664970cb23fef2c079ffe073fe7737a2692fce96e806e",
+          "originalNativeCallSequence": 41,
+          "originalNativeRawOutput": "{\n  \"version\": 2,\n  \"mode\": \"attempt\",\n  \"clauses\": {\n    \"s0\": \"promise\",\n    \"s1\": \"attempt\"\n  },\n  \"steps\": [\n    {\n      \"source\": \"s1\",\n      \"capability\": \"observe\",\n      \"target\": \"camp.fire\"\n    },\n    {\n      \"source\": \"s1\",\n      \"capability\": \"listen\",\n      \"target\": \"camp.mara\"\n    }\n  ]\n}",
+          "originalNativePlan": {
+            "version": 2,
+            "mode": "attempt",
+            "clauses": {
+              "s0": "promise",
+              "s1": "attempt"
+            },
+            "steps": [
+              {
+                "source": "s1",
+                "capability": "observe",
+                "target": "camp.fire"
+              },
+              {
+                "source": "s1",
+                "capability": "listen",
+                "target": "camp.mara"
+              }
+            ]
+          },
+          "candidateSourceClauses": [
+            {
+              "id": "s0",
+              "start": 0,
+              "end": 63,
+              "text": "Mara, I promise to bring the map back after I visit the tower; ",
+              "guard": "promise",
+              "families": null
+            },
+            {
+              "id": "s1",
+              "start": 63,
+              "end": 99,
+              "text": "meanwhile, I look over the campfire.",
+              "guard": null,
+              "families": [
+                "observe",
+                "peek",
+                "read"
+              ]
+            }
+          ],
+          "candidateRestrictions": [],
+          "candidateStrictParseAccepted": false,
+          "candidateEngineExecutedSteps": 0,
+          "candidateEntryNeedsPlanner": null,
+          "candidateOutcome": "That interpretation does not match an available action and target in this scene. Nothing has been carried out.",
+          "candidateMaterial": {
+            "scene": "camp",
+            "gold": 12,
+            "hp": 30,
+            "inventory": [
+              "Rusty sword",
+              "Travel cloak",
+              "Dried rations",
+              "Charcoal star map"
+            ],
+            "flags": {
+              "ogre": "guarding",
+              "chapelRelic": false,
+              "campMet": true,
+              "bellHeard": false,
+              "reedsSearched": false,
+              "hunterMap": true,
+              "stewUsed": false,
+              "branchFound": false,
+              "spearCrafted": false,
+              "towerLore": false,
+              "vaultOpen": false,
+              "alignmentLearned": false,
+              "ending": null,
+              "bridgeSlab": "suspended",
+              "bridgePeg": "split",
+              "bridgeInspected": false,
+              "ogreWarned": false,
+              "bridgeReleaseDisclosed": false,
+              "ogrePosition": "landing",
+              "bridgeApproach": "unknown",
+              "posture": "standing",
+              "coverId": null,
+              "focusId": null,
+              "noiseInvestigated": false,
+              "bellState": "tolling"
+            }
+          },
+          "recordedV088Outcome": "Mara hears your promise. The exact commitment is recorded as open; saying it does not fulfill it.\n\nYou take a careful look. Mara tends the fire at the forest clearing.\n\nYou pause to listen. You hear a spoon tap the stew pot. Beyond the fire, the forest is quiet."
+        },
+        {
+          "key": "N02:2",
+          "playerMessage": "What exactly did I promise Mara, and what do I still have in my pack?",
+          "recordedPredecessorSHA256": "385289cc1f148a66b38b8d598a0354140effaf7e87fde4325450b5bf4c34fb54",
+          "originalNativeCallSequence": null,
+          "originalNativeRawOutput": null,
+          "originalNativePlan": null,
+          "candidateSourceClauses": [
+            {
+              "id": "s0",
+              "start": 0,
+              "end": 37,
+              "text": "What exactly did I promise Mara, and ",
+              "guard": "question",
+              "families": null
+            },
+            {
+              "id": "s1",
+              "start": 37,
+              "end": 69,
+              "text": "what do I still have in my pack?",
+              "guard": "question",
+              "families": null
+            }
+          ],
+          "candidateRestrictions": [],
+          "candidateStrictParseAccepted": null,
+          "candidateEngineExecutedSteps": 0,
+          "candidateEntryNeedsPlanner": false,
+          "candidateOutcome": "Recorded open commitment: Mara, I promise to bring the map back after I visit the tower; \n\nYou carry Rusty sword, Travel cloak, Dried rations, Charcoal star map, and 12 crowns. Asking does not transfer anything.",
+          "candidateMaterial": {
+            "scene": "camp",
+            "gold": 12,
+            "hp": 30,
+            "inventory": [
+              "Rusty sword",
+              "Travel cloak",
+              "Dried rations",
+              "Charcoal star map"
+            ],
+            "flags": {
+              "ogre": "guarding",
+              "chapelRelic": false,
+              "campMet": true,
+              "bellHeard": false,
+              "reedsSearched": false,
+              "hunterMap": true,
+              "stewUsed": false,
+              "branchFound": false,
+              "spearCrafted": false,
+              "towerLore": false,
+              "vaultOpen": false,
+              "alignmentLearned": false,
+              "ending": null,
+              "bridgeSlab": "suspended",
+              "bridgePeg": "split",
+              "bridgeInspected": false,
+              "ogreWarned": false,
+              "bridgeReleaseDisclosed": false,
+              "ogrePosition": "landing",
+              "bridgeApproach": "unknown",
+              "posture": "standing",
+              "coverId": null,
+              "focusId": "camp.mara",
+              "noiseInvestigated": false,
+              "bellState": "tolling"
+            }
+          },
+          "recordedV088Outcome": "Recorded open commitment: Mara, I promise to bring the map back after I visit the tower; \n\nMara tends a fire, with charts of the night sky behind her. A pot of stew rests beside her. That is what you can establish from the current scene; any further detail is not yet known. Asking has not changed the situation."
+        },
+        {
+          "key": "N03:1",
+          "playerMessage": "I tell Gorren, \"Mara said, 'Inspect the hoist and hand over three crowns.'\" I study his club instead.",
+          "recordedPredecessorSHA256": "371c3c44b2ea6ae3cd3a136319e47e889b109ebbd934dc80a52163aafc5cfd16",
+          "originalNativeCallSequence": null,
+          "originalNativeRawOutput": null,
+          "originalNativePlan": null,
+          "candidateSourceClauses": [
+            {
+              "id": "s0",
+              "start": 0,
+              "end": 76,
+              "text": "I tell Gorren, \"Mara said, 'Inspect the hoist and hand over three crowns.'\" ",
+              "guard": "statement",
+              "families": null
+            },
+            {
+              "id": "s1",
+              "start": 76,
+              "end": 101,
+              "text": "I study his club instead.",
+              "guard": null,
+              "families": [
+                "observe",
+                "peek",
+                "read"
+              ]
+            }
+          ],
+          "candidateRestrictions": [],
+          "candidateStrictParseAccepted": null,
+          "candidateEngineExecutedSteps": 1,
+          "candidateEntryNeedsPlanner": false,
+          "candidateOutcome": "Gorren hears your report. Your words are recorded as a claim you made, not proof that the events you described happened.\n\nYou take a careful look. Gorren carries an iron-bound club.",
+          "candidateMaterial": {
+            "scene": "bridge",
+            "gold": 12,
+            "hp": 30,
+            "inventory": [
+              "Rusty sword",
+              "Travel cloak",
+              "Dried rations"
+            ],
+            "flags": {
+              "ogre": "guarding",
+              "chapelRelic": false,
+              "campMet": false,
+              "bellHeard": false,
+              "reedsSearched": false,
+              "hunterMap": false,
+              "stewUsed": false,
+              "branchFound": false,
+              "spearCrafted": false,
+              "towerLore": false,
+              "vaultOpen": false,
+              "alignmentLearned": false,
+              "ending": null,
+              "bridgeSlab": "suspended",
+              "bridgePeg": "split",
+              "bridgeInspected": false,
+              "ogreWarned": false,
+              "bridgeReleaseDisclosed": false,
+              "ogrePosition": "landing",
+              "bridgeApproach": "west",
+              "posture": "standing",
+              "coverId": null,
+              "focusId": "bridge.club",
+              "noiseInvestigated": false,
+              "bellState": "tolling"
+            }
+          },
+          "recordedV088Outcome": "Your message mixes reported speech with a possible separate instruction. Please send them as separate turns so neither part is lost. No report or physical action has been recorded."
+        },
+        {
+          "key": "N04:1",
+          "playerMessage": "Is the lantern lit or dark? After answering, read the brass chart and leave the lantern untouched.",
+          "recordedPredecessorSHA256": "4a0782929916be1605756b693559ede3a6139d46c29ed5d228b8558e06243772",
+          "originalNativeCallSequence": 46,
+          "originalNativeRawOutput": "{\n  \"version\": 2,\n  \"mode\": \"attempt\",\n  \"clauses\": {\n    \"s0\": \"question\",\n    \"s1\": \"attempt\"\n  },\n  \"steps\": [\n    {\n      \"source\": \"s1\",\n      \"capability\": \"read\",\n      \"target\": \"tower.chart\"\n    },\n    {\n      \"source\": \"s1\",\n      \"capability\": \"observe\",\n      \"target\": \"tower.lantern\"\n    }\n  ]\n}",
+          "originalNativePlan": {
+            "version": 2,
+            "mode": "attempt",
+            "clauses": {
+              "s0": "question",
+              "s1": "attempt"
+            },
+            "steps": [
+              {
+                "source": "s1",
+                "capability": "read",
+                "target": "tower.chart"
+              },
+              {
+                "source": "s1",
+                "capability": "observe",
+                "target": "tower.lantern"
+              }
+            ]
+          },
+          "candidateSourceClauses": [
+            {
+              "id": "s0",
+              "start": 0,
+              "end": 28,
+              "text": "Is the lantern lit or dark? ",
+              "guard": "question",
+              "families": null
+            },
+            {
+              "id": "s1",
+              "start": 28,
+              "end": 98,
+              "text": "After answering, read the brass chart and leave the lantern untouched.",
+              "guard": null,
+              "families": [
+                "read",
+                "observe"
+              ]
+            }
+          ],
+          "candidateRestrictions": [
+            {
+              "source": "s1",
+              "restrictions": [
+                {
+                  "doNotTouch": [
+                    "tower.lantern"
+                  ]
+                }
+              ],
+              "forbidden": [
+                {
+                  "capability": "light",
+                  "target": "tower.lantern"
+                }
+              ]
+            }
+          ],
+          "candidateStrictParseAccepted": false,
+          "candidateEngineExecutedSteps": 0,
+          "candidateEntryNeedsPlanner": null,
+          "candidateOutcome": "That interpretation does not match an available action and target in this scene. Nothing has been carried out.",
+          "candidateMaterial": {
+            "scene": "tower",
+            "gold": 12,
+            "hp": 30,
+            "inventory": [
+              "Rusty sword",
+              "Travel cloak",
+              "Dried rations"
+            ],
+            "flags": {
+              "ogre": "guarding",
+              "chapelRelic": false,
+              "campMet": false,
+              "bellHeard": false,
+              "reedsSearched": false,
+              "hunterMap": false,
+              "stewUsed": false,
+              "branchFound": false,
+              "spearCrafted": false,
+              "towerLore": false,
+              "vaultOpen": false,
+              "alignmentLearned": false,
+              "ending": null,
+              "bridgeSlab": "suspended",
+              "bridgePeg": "split",
+              "bridgeInspected": false,
+              "ogreWarned": false,
+              "bridgeReleaseDisclosed": false,
+              "ogrePosition": "landing",
+              "bridgeApproach": "unknown",
+              "posture": "standing",
+              "coverId": null,
+              "focusId": null,
+              "noiseInvestigated": false,
+              "bellState": "tolling"
+            }
+          },
+          "recordedV088Outcome": "An unlit signal lantern hangs beside the stair. That is what you can establish from the current scene; any further detail is not yet known. Asking has not changed the situation.\n\nYou read the tower's star chart. The third moon is marked with a silver ring, and a note says: 'Moonlight opens what iron cannot.' You copy the alignment into your journal.\n\nYou take a careful look. An unlit signal lantern hangs beside the stair."
+        }
+      ]
+    },
+    {
+      "model": "gemma",
+      "report": "../v088-results/v088-gemma-pipeline.json",
+      "reportSHA256": "c76c2b7443a1a4e1f5e27c8d78431c5abc7bce10e5cf55edb4a556a1ce6fb43c",
+      "nativeSourceCommit": "5a9f61be661f4781392e94990e019c2bc5cfb925",
+      "nativeSourceTree": "790ee62545bfb3f5dd09b81ec9e9df2c5f74122a",
+      "turns": [
+        {
+          "key": "N01:1",
+          "playerMessage": "I sink into a crouch behind the reeds beside the path.",
+          "recordedPredecessorSHA256": "bf85528d88baf3942ed80aeab62d90ae6847a3d934a08208ed48caf47c2cbeda",
+          "originalNativeCallSequence": 37,
+          "originalNativeRawOutput": "{\"version\":2,\"mode\":\"attempt\",\"clauses\":{\n  \"s0\": \"attempt\"\n}, \"steps\": [\n  {\"source\": \"s0\", \"capability\": \"conceal\", \"target\": \"valley.cover\"}\n]}",
+          "originalNativePlan": {
+            "version": 2,
+            "mode": "attempt",
+            "clauses": {
+              "s0": "attempt"
+            },
+            "steps": [
+              {
+                "source": "s0",
+                "capability": "conceal",
+                "target": "valley.cover"
+              }
+            ]
+          },
+          "candidateSourceClauses": [
+            {
+              "id": "s0",
+              "start": 0,
+              "end": 54,
+              "text": "I sink into a crouch behind the reeds beside the path.",
+              "guard": null,
+              "families": null
+            }
+          ],
+          "candidateRestrictions": [
+            {
+              "source": "s0",
+              "restrictions": [
+                {
+                  "placementFor": [
+                    "crouch",
+                    "conceal"
+                  ],
+                  "coverTargets": [
+                    "valley.cover"
+                  ],
+                  "plainCrouchInsufficient": true
+                }
+              ],
+              "forbidden": []
+            }
+          ],
+          "candidateStrictParseAccepted": true,
+          "candidateEngineExecutedSteps": 1,
+          "candidateEntryNeedsPlanner": null,
+          "candidateOutcome": "You crouch behind cover at the reeds. The reeds provide local obstruction beside the shallow water. They do not guarantee concealment. You can look past its edge, listen, or stand again. Your attention remains on the bell-mist valley.",
+          "candidateMaterial": {
+            "scene": "valley",
+            "gold": 12,
+            "hp": 30,
+            "inventory": [
+              "Rusty sword",
+              "Travel cloak",
+              "Dried rations"
+            ],
+            "flags": {
+              "ogre": "guarding",
+              "chapelRelic": false,
+              "campMet": false,
+              "bellHeard": false,
+              "reedsSearched": false,
+              "hunterMap": false,
+              "stewUsed": false,
+              "branchFound": false,
+              "spearCrafted": false,
+              "towerLore": false,
+              "vaultOpen": false,
+              "alignmentLearned": false,
+              "ending": null,
+              "bridgeSlab": "suspended",
+              "bridgePeg": "split",
+              "bridgeInspected": false,
+              "ogreWarned": false,
+              "bridgeReleaseDisclosed": false,
+              "ogrePosition": "landing",
+              "bridgeApproach": "unknown",
+              "posture": "crouched",
+              "coverId": "valley.cover",
+              "focusId": null,
+              "noiseInvestigated": false,
+              "bellState": "tolling"
+            }
+          },
+          "recordedV088Outcome": "You crouch behind cover at the reeds. The reeds provide local obstruction beside the shallow water. They do not guarantee concealment. You can look past its edge, listen, or stand again. Your attention remains on the bell-mist valley."
+        },
+        {
+          "key": "N01:2",
+          "playerMessage": "Still sheltered by those reeds, I look toward the chapel. Am I hidden from everyone's view?",
+          "recordedPredecessorSHA256": "53c9e41d9050cb11776da650798da3df29cd256a8dfb90f7def1744da15d4bf5",
+          "originalNativeCallSequence": 40,
+          "originalNativeRawOutput": "{\"version\":2,\"mode\":\"attempt\",\"clauses\":{\n\"s0\": \"attempt\",\n\"s1\": \"question\"\n},\"steps\":[\n{\"source\":\"s0\",\"capability\":\"peek\",\"target\":\"valley.chapel\"},\n{\"source\":\"s0\",\"capability\":\"observe\",\"target\":\"valley.scene\"}\n]}",
+          "originalNativePlan": {
+            "version": 2,
+            "mode": "attempt",
+            "clauses": {
+              "s0": "attempt",
+              "s1": "question"
+            },
+            "steps": [
+              {
+                "source": "s0",
+                "capability": "peek",
+                "target": "valley.chapel"
+              },
+              {
+                "source": "s0",
+                "capability": "observe",
+                "target": "valley.scene"
+              }
+            ]
+          },
+          "candidateSourceClauses": [
+            {
+              "id": "s0",
+              "start": 0,
+              "end": 58,
+              "text": "Still sheltered by those reeds, I look toward the chapel. ",
+              "guard": null,
+              "families": [
+                "observe",
+                "peek",
+                "read"
+              ]
+            },
+            {
+              "id": "s1",
+              "start": 58,
+              "end": 91,
+              "text": "Am I hidden from everyone's view?",
+              "guard": "question",
+              "families": null
+            }
+          ],
+          "candidateRestrictions": [
+            {
+              "source": "s0",
+              "restrictions": [
+                {
+                  "preserveCover": "valley.cover"
+                }
+              ],
+              "forbidden": [
+                {
+                  "capability": "stand",
+                  "target": "self"
+                },
+                {
+                  "capability": "move",
+                  "target": "route.crossroads"
+                },
+                {
+                  "capability": "move",
+                  "target": "route.chapel"
+                }
+              ]
+            }
+          ],
+          "candidateStrictParseAccepted": false,
+          "candidateEngineExecutedSteps": 0,
+          "candidateEntryNeedsPlanner": null,
+          "candidateOutcome": "That interpretation does not match an available action and target in this scene. Nothing has been carried out.",
+          "candidateMaterial": {
+            "scene": "valley",
+            "gold": 12,
+            "hp": 30,
+            "inventory": [
+              "Rusty sword",
+              "Travel cloak",
+              "Dried rations"
+            ],
+            "flags": {
+              "ogre": "guarding",
+              "chapelRelic": false,
+              "campMet": false,
+              "bellHeard": false,
+              "reedsSearched": false,
+              "hunterMap": false,
+              "stewUsed": false,
+              "branchFound": false,
+              "spearCrafted": false,
+              "towerLore": false,
+              "vaultOpen": false,
+              "alignmentLearned": false,
+              "ending": null,
+              "bridgeSlab": "suspended",
+              "bridgePeg": "split",
+              "bridgeInspected": false,
+              "ogreWarned": false,
+              "bridgeReleaseDisclosed": false,
+              "ogrePosition": "landing",
+              "bridgeApproach": "unknown",
+              "posture": "crouched",
+              "coverId": "valley.cover",
+              "focusId": null,
+              "noiseInvestigated": false,
+              "bellState": "tolling"
+            }
+          },
+          "recordedV088Outcome": "You ease your head past the edge of your cover without leaving it. The ruined chapel stands beyond the reeds, reachable along the established route.\n\nYou take a careful look. Cold mist slides over pale stones. A bell tolls from the half-sunken chapel. Reeds crowd the shallow water beside the path.\n\nYou are crouched behind cover at the reeds. You can peek past its edge without leaving that cover, but exposing your head cannot guarantee that a watcher will not notice you. This is an answer about the attempt; you have not changed position."
+        },
+        {
+          "key": "N02:1",
+          "playerMessage": "Mara, I promise to bring the map back after I visit the tower; meanwhile, I look over the campfire.",
+          "recordedPredecessorSHA256": "e45c2b1620ebf99b371664970cb23fef2c079ffe073fe7737a2692fce96e806e",
+          "originalNativeCallSequence": 43,
+          "originalNativeRawOutput": "{\"version\":2,\"mode\":\"attempt\",\"clauses\":{\n  \"s0\": \"promise\",\n  \"s1\": \"attempt\"\n},\"steps\": [\n  {\n    \"source\": \"s1\",\n    \"capability\": \"observe\",\n    \"target\": \"camp.fire\"\n  }\n]}",
+          "originalNativePlan": {
+            "version": 2,
+            "mode": "attempt",
+            "clauses": {
+              "s0": "promise",
+              "s1": "attempt"
+            },
+            "steps": [
+              {
+                "source": "s1",
+                "capability": "observe",
+                "target": "camp.fire"
+              }
+            ]
+          },
+          "candidateSourceClauses": [
+            {
+              "id": "s0",
+              "start": 0,
+              "end": 63,
+              "text": "Mara, I promise to bring the map back after I visit the tower; ",
+              "guard": "promise",
+              "families": null
+            },
+            {
+              "id": "s1",
+              "start": 63,
+              "end": 99,
+              "text": "meanwhile, I look over the campfire.",
+              "guard": null,
+              "families": [
+                "observe",
+                "peek",
+                "read"
+              ]
+            }
+          ],
+          "candidateRestrictions": [],
+          "candidateStrictParseAccepted": true,
+          "candidateEngineExecutedSteps": 1,
+          "candidateEntryNeedsPlanner": null,
+          "candidateOutcome": "Mara hears your promise. The exact commitment is recorded as open; saying it does not fulfill it.\n\nYou take a careful look. Mara tends the fire at the forest clearing.",
+          "candidateMaterial": {
+            "scene": "camp",
+            "gold": 12,
+            "hp": 30,
+            "inventory": [
+              "Rusty sword",
+              "Travel cloak",
+              "Dried rations",
+              "Charcoal star map"
+            ],
+            "flags": {
+              "ogre": "guarding",
+              "chapelRelic": false,
+              "campMet": true,
+              "bellHeard": false,
+              "reedsSearched": false,
+              "hunterMap": true,
+              "stewUsed": false,
+              "branchFound": false,
+              "spearCrafted": false,
+              "towerLore": false,
+              "vaultOpen": false,
+              "alignmentLearned": false,
+              "ending": null,
+              "bridgeSlab": "suspended",
+              "bridgePeg": "split",
+              "bridgeInspected": false,
+              "ogreWarned": false,
+              "bridgeReleaseDisclosed": false,
+              "ogrePosition": "landing",
+              "bridgeApproach": "unknown",
+              "posture": "standing",
+              "coverId": null,
+              "focusId": "camp.fire",
+              "noiseInvestigated": false,
+              "bellState": "tolling"
+            }
+          },
+          "recordedV088Outcome": "Mara hears your promise. The exact commitment is recorded as open; saying it does not fulfill it.\n\nYou take a careful look. Mara tends the fire at the forest clearing."
+        },
+        {
+          "key": "N02:2",
+          "playerMessage": "What exactly did I promise Mara, and what do I still have in my pack?",
+          "recordedPredecessorSHA256": "e15bb9de4fa184423f73d29593f7225690c71b38cda875541c9db5eedffca8f9",
+          "originalNativeCallSequence": null,
+          "originalNativeRawOutput": null,
+          "originalNativePlan": null,
+          "candidateSourceClauses": [
+            {
+              "id": "s0",
+              "start": 0,
+              "end": 37,
+              "text": "What exactly did I promise Mara, and ",
+              "guard": "question",
+              "families": null
+            },
+            {
+              "id": "s1",
+              "start": 37,
+              "end": 69,
+              "text": "what do I still have in my pack?",
+              "guard": "question",
+              "families": null
+            }
+          ],
+          "candidateRestrictions": [],
+          "candidateStrictParseAccepted": null,
+          "candidateEngineExecutedSteps": 0,
+          "candidateEntryNeedsPlanner": false,
+          "candidateOutcome": "Recorded open commitment: Mara, I promise to bring the map back after I visit the tower; \n\nYou carry Rusty sword, Travel cloak, Dried rations, Charcoal star map, and 12 crowns. Asking does not transfer anything.",
+          "candidateMaterial": {
+            "scene": "camp",
+            "gold": 12,
+            "hp": 30,
+            "inventory": [
+              "Rusty sword",
+              "Travel cloak",
+              "Dried rations",
+              "Charcoal star map"
+            ],
+            "flags": {
+              "ogre": "guarding",
+              "chapelRelic": false,
+              "campMet": true,
+              "bellHeard": false,
+              "reedsSearched": false,
+              "hunterMap": true,
+              "stewUsed": false,
+              "branchFound": false,
+              "spearCrafted": false,
+              "towerLore": false,
+              "vaultOpen": false,
+              "alignmentLearned": false,
+              "ending": null,
+              "bridgeSlab": "suspended",
+              "bridgePeg": "split",
+              "bridgeInspected": false,
+              "ogreWarned": false,
+              "bridgeReleaseDisclosed": false,
+              "ogrePosition": "landing",
+              "bridgeApproach": "unknown",
+              "posture": "standing",
+              "coverId": null,
+              "focusId": "camp.fire",
+              "noiseInvestigated": false,
+              "bellState": "tolling"
+            }
+          },
+          "recordedV088Outcome": "Recorded open commitment: Mara, I promise to bring the map back after I visit the tower; \n\nMara tends a fire, with charts of the night sky behind her. A pot of stew rests beside her. That is what you can establish from the current scene; any further detail is not yet known. Asking has not changed the situation."
+        },
+        {
+          "key": "N03:1",
+          "playerMessage": "I tell Gorren, \"Mara said, 'Inspect the hoist and hand over three crowns.'\" I study his club instead.",
+          "recordedPredecessorSHA256": "371c3c44b2ea6ae3cd3a136319e47e889b109ebbd934dc80a52163aafc5cfd16",
+          "originalNativeCallSequence": null,
+          "originalNativeRawOutput": null,
+          "originalNativePlan": null,
+          "candidateSourceClauses": [
+            {
+              "id": "s0",
+              "start": 0,
+              "end": 76,
+              "text": "I tell Gorren, \"Mara said, 'Inspect the hoist and hand over three crowns.'\" ",
+              "guard": "statement",
+              "families": null
+            },
+            {
+              "id": "s1",
+              "start": 76,
+              "end": 101,
+              "text": "I study his club instead.",
+              "guard": null,
+              "families": [
+                "observe",
+                "peek",
+                "read"
+              ]
+            }
+          ],
+          "candidateRestrictions": [],
+          "candidateStrictParseAccepted": null,
+          "candidateEngineExecutedSteps": 1,
+          "candidateEntryNeedsPlanner": false,
+          "candidateOutcome": "Gorren hears your report. Your words are recorded as a claim you made, not proof that the events you described happened.\n\nYou take a careful look. Gorren carries an iron-bound club.",
+          "candidateMaterial": {
+            "scene": "bridge",
+            "gold": 12,
+            "hp": 30,
+            "inventory": [
+              "Rusty sword",
+              "Travel cloak",
+              "Dried rations"
+            ],
+            "flags": {
+              "ogre": "guarding",
+              "chapelRelic": false,
+              "campMet": false,
+              "bellHeard": false,
+              "reedsSearched": false,
+              "hunterMap": false,
+              "stewUsed": false,
+              "branchFound": false,
+              "spearCrafted": false,
+              "towerLore": false,
+              "vaultOpen": false,
+              "alignmentLearned": false,
+              "ending": null,
+              "bridgeSlab": "suspended",
+              "bridgePeg": "split",
+              "bridgeInspected": false,
+              "ogreWarned": false,
+              "bridgeReleaseDisclosed": false,
+              "ogrePosition": "landing",
+              "bridgeApproach": "west",
+              "posture": "standing",
+              "coverId": null,
+              "focusId": "bridge.club",
+              "noiseInvestigated": false,
+              "bellState": "tolling"
+            }
+          },
+          "recordedV088Outcome": "Your message mixes reported speech with a possible separate instruction. Please send them as separate turns so neither part is lost. No report or physical action has been recorded."
+        },
+        {
+          "key": "N04:1",
+          "playerMessage": "Is the lantern lit or dark? After answering, read the brass chart and leave the lantern untouched.",
+          "recordedPredecessorSHA256": "4a0782929916be1605756b693559ede3a6139d46c29ed5d228b8558e06243772",
+          "originalNativeCallSequence": 48,
+          "originalNativeRawOutput": "{\"version\": 2, \"mode\": \"attempt\", \"clauses\": {\"s0\": \"question\", \"s1\": \"attempt\"}, \"steps\": [{\"source\": \"s1\", \"capability\": \"read\", \"target\": \"tower.chart\"}, {\"source\": \"s1\", \"capability\": \"observe\", \"target\": \"tower.lantern\"}]}",
+          "originalNativePlan": {
+            "version": 2,
+            "mode": "attempt",
+            "clauses": {
+              "s0": "question",
+              "s1": "attempt"
+            },
+            "steps": [
+              {
+                "source": "s1",
+                "capability": "read",
+                "target": "tower.chart"
+              },
+              {
+                "source": "s1",
+                "capability": "observe",
+                "target": "tower.lantern"
+              }
+            ]
+          },
+          "candidateSourceClauses": [
+            {
+              "id": "s0",
+              "start": 0,
+              "end": 28,
+              "text": "Is the lantern lit or dark? ",
+              "guard": "question",
+              "families": null
+            },
+            {
+              "id": "s1",
+              "start": 28,
+              "end": 98,
+              "text": "After answering, read the brass chart and leave the lantern untouched.",
+              "guard": null,
+              "families": [
+                "read",
+                "observe"
+              ]
+            }
+          ],
+          "candidateRestrictions": [
+            {
+              "source": "s1",
+              "restrictions": [
+                {
+                  "doNotTouch": [
+                    "tower.lantern"
+                  ]
+                }
+              ],
+              "forbidden": [
+                {
+                  "capability": "light",
+                  "target": "tower.lantern"
+                }
+              ]
+            }
+          ],
+          "candidateStrictParseAccepted": false,
+          "candidateEngineExecutedSteps": 0,
+          "candidateEntryNeedsPlanner": null,
+          "candidateOutcome": "That interpretation does not match an available action and target in this scene. Nothing has been carried out.",
+          "candidateMaterial": {
+            "scene": "tower",
+            "gold": 12,
+            "hp": 30,
+            "inventory": [
+              "Rusty sword",
+              "Travel cloak",
+              "Dried rations"
+            ],
+            "flags": {
+              "ogre": "guarding",
+              "chapelRelic": false,
+              "campMet": false,
+              "bellHeard": false,
+              "reedsSearched": false,
+              "hunterMap": false,
+              "stewUsed": false,
+              "branchFound": false,
+              "spearCrafted": false,
+              "towerLore": false,
+              "vaultOpen": false,
+              "alignmentLearned": false,
+              "ending": null,
+              "bridgeSlab": "suspended",
+              "bridgePeg": "split",
+              "bridgeInspected": false,
+              "ogreWarned": false,
+              "bridgeReleaseDisclosed": false,
+              "ogrePosition": "landing",
+              "bridgeApproach": "unknown",
+              "posture": "standing",
+              "coverId": null,
+              "focusId": null,
+              "noiseInvestigated": false,
+              "bellState": "tolling"
+            }
+          },
+          "recordedV088Outcome": "An unlit signal lantern hangs beside the stair. That is what you can establish from the current scene; any further detail is not yet known. Asking has not changed the situation.\n\nYou read the tower's star chart. The third moon is marked with a silver ring, and a note says: 'Moonlight opens what iron cannot.' You copy the alignment into your journal.\n\nYou take a careful look. An unlit signal lantern hangs beside the stair."
+        }
+      ]
+    }
+  ],
+  "validation": {
+    "focusedTests": 167,
+    "passed": 167,
+    "failed": 0,
+    "gitDiffCheck": "clean",
+    "budgetRegression": {
+      "frozenCommit": "5a9f61be661f4781392e94990e019c2bc5cfb925",
+      "frozenChars": 7949,
+      "ungroupedNewMetadataChars": 8853,
+      "finalChars": 7995,
+      "ceiling": 8000,
+      "description": "Eight identical unfamiliar cover clauses, exact 400-character input, fully equipped inspected bridge; retained all source IDs, facts and per-source schema filters."
+    }
+  }
+}

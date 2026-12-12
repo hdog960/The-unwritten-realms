@@ -1,15 +1,8 @@
-// Bound the sole narrator's prompt; preserve the confirmed outcome at the end.
-export function compactAIMessages(messages) {
-  if(!Array.isArray(messages))throw new TypeError("Expected chat messages");
-  return messages.map(m=>{
-    const content=String(m.content||"");
-    if(m.role==="system")return {...m,content:content.slice(0,900)};
-    if(content.length<=1300)return {...m,content};
-    const split=content.lastIndexOf("\nConfirmed outcome:");
-    if(split>=0){
-      const tail=content.slice(split).slice(0,700);
-      return {...m,content:content.slice(0,1299-tail.length)+"\n"+tail};
-    }
-    return {...m,content:content.slice(0,1300)};
-  });
+// A character budget is an early size guard, not a tokenizer measurement.
+// Never silently slice instructions, negation, a target, or a confirmed outcome.
+export function compactAIMessages(messages,{maxPromptChars=2600}={}) {
+  if(!Array.isArray(messages)||messages.some(m=>!['system','user','assistant'].includes(m?.role)||typeof m.content!=='string')) throw new TypeError('Expected chat messages');
+  const count=messages.reduce((n,m)=>n+m.content.length,0);
+  if(count>maxPromptChars) throw new Error('Required context exceeds the local prompt budget; the verified game answer is retained.');
+  return messages.map(m=>({role:m.role,content:m.content}));
 }

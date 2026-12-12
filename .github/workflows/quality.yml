@@ -48,3 +48,5 @@ jobs:
         run: npm run build
       - name: Test 390x844 mobile interaction and offline shell against production dist
         run: node tests/browser-smoke.mjs
+      - name: Replay the paired phone encounter with an Ollama double
+        run: node tests/phone-encounter.mjs

@@ -1,0 +1,36 @@
+Pinned local Ollama ready; runtime log /workspace/scratch/3b19de806018/ai_work/ollama-experiment-1796951806138934220.log
+{
+  "execution": "real-production-PC-bridge-real-local-planner-sequential-engine-clone",
+  "declaredModel": "gemma4:12b-official-text",
+  "plannedRequests": 12,
+  "freshRequests": 10,
+  "knownRegressionRequests": 2,
+  "attemptedRequests": 1,
+  "completedSamples": 0,
+  "nativeCalls": 1,
+  "bridgeResponses": 1,
+  "normalStops": 0,
+  "nativeErrors": 1,
+  "strictParsedPlans": 0,
+  "enginePlanRejections": 0,
+  "savedPlayerExchanges": 0,
+  "sequentialStages": 0,
+  "priorStateCriteriaMet": 0,
+  "unattemptedCases": [
+    "F01b",
+    "F02",
+    "F03",
+    "F04a",
+    "F04b",
+    "F05",
+    "F06",
+    "F07",
+    "F08",
+    "K-H04",
+    "K-P04"
+  ],
+  "completed": false,
+  "modelQualified": false,
+  "narrationEvaluated": false,
+  "note": "No automatic semantic pass rate. Test doubles are not inference evidence. Guard outcomes, model meaning, useful answers and memory require independent review."
+}

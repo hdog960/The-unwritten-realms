@@ -1,0 +1,274 @@
+{
+  "schemaVersion": 1,
+  "kind": "Unwritten Realms v0.9.7 portable pre-native development handoff",
+  "status": "NOT RUN",
+  "finishedFullPipelineArchive": false,
+  "checkpointBoundUTC": "2026-12-12T00:28:27.279Z",
+  "sourceCommit": "8624157d04e8c25446104a9ffd2b957a96709689",
+  "sourceTree": "e74ccc8680293b8b459a7e1978ca725491eb700c",
+  "sourceSHA256": "1dcc7f2f0522268b8ee1f7d8f02a7f3476bd500de413a4e2da77e070b788afd1",
+  "sourceManifestSHA256": "e65405e488576467bdd004562b09fd516fed764af8ff23b4dce1a615255a4dc6",
+  "fixtureSHA256": "4ecb4d7aca60512437c1a2b0da1bef166f46df7988e16edc55b1935d3601656a",
+  "evaluationFreezeSHA256": "2fe3f56113e675a4dda8554305b5fdc44d93d6b3929313ece90fffeea6aedb38",
+  "runtimeFiles": 42,
+  "nativeQualification": {
+    "plannedSubmissions": 16,
+    "plannedKnown": 10,
+    "plannedFresh": 6,
+    "attemptedSubmissions": 0,
+    "knownAttempted": 0,
+    "freshAttempted": 0,
+    "nativeGenerations": 0,
+    "semanticReviewStatus": "NOT RUN",
+    "modelQualityVerdict": null,
+    "plannedMaximumNativeGenerations": 64,
+    "plannedDeterministicControlExecutions": 24,
+    "distinctKnownDeterministicControls": 8,
+    "nativeSegmentControlsExecuted": 0
+  },
+  "freshness": {
+    "freshFixtureFrozenBeforeRuntimeSource": true,
+    "evaluatorHasReadFreshWording": true,
+    "evaluatorReadFreshWordingAfterSourceFreeze": true,
+    "implementationOwnersSawFreshWordingBeforeSourceFreeze": false,
+    "futureChangesAfterFixtureExposureRequireKnownClassification": true
+  },
+  "releaseGates": {
+    "fullNodeSuite": {
+      "tests": 967,
+      "passed": 967,
+      "failed": 0,
+      "nativeCalls": 0,
+      "filesRecordedUnchanged": 110
+    },
+    "windowsApplication": {
+      "passed": true,
+      "checks": [
+        "preparation",
+        "build",
+        "browser"
+      ],
+      "nativeInferenceCalls": 0,
+      "sourceUnchanged": true,
+      "modelDoubles": true
+    }
+  },
+  "portability": {
+    "manifestHasPathField": false,
+    "binderSourceResolution": "source sibling of explicitly supplied source-manifest.json",
+    "originalBoundBytesPreserved": true,
+    "requiresRebindingForRelocation": false,
+    "reconstructionHelper": "reconstruct-runtime.cjs",
+    "reconstructionUsesPinnedGitObjects": true,
+    "helperAndBinderCheckOnlyVerified": true,
+    "nativeOrBrowserExecutionDuringPackaging": false
+  },
+  "originalArtifacts": 26,
+  "archive": {
+    "file": "v097-pre-native-handoff.zip",
+    "bytes": 165017,
+    "sha256": "558ab7a45320e8a9532a1e14eb9052a7f8eabcf8db0b411223b294d7e22dc775",
+    "format": "ZIP",
+    "memberCount": 29,
+    "uncompressedBytes": 925353,
+    "deterministic": true,
+    "memberOrder": "lexicographic",
+    "memberTimestamp": "1980-01-01T00:00:00",
+    "compression": "deflate level 9",
+    "fileMode": "0644"
+  },
+  "members": [
+    {
+      "path": "CAPSULE-MANIFEST.json",
+      "bytes": 9765,
+      "sha256": "e4deaf706fae8f634041ce2b71c58e7d7a186ace9552ccaa3cc6c3f9193fa0a9",
+      "origin": "generated capsule payload manifest"
+    },
+    {
+      "path": "README.md",
+      "bytes": 10215,
+      "sha256": "f9174941cf96c17a28bc5b83a3d89407ed85a3d9587eb490ef83d3ef0021937c",
+      "origin": "generated portable handoff instructions; outside frozen evaluation"
+    },
+    {
+      "path": "candidate-v097/source-manifest.json",
+      "bytes": 4281,
+      "sha256": "e65405e488576467bdd004562b09fd516fed764af8ff23b4dce1a615255a4dc6",
+      "origin": "/workspace/scratch/edf0f9145275/candidate-v097/source-manifest.json"
+    },
+    {
+      "path": "reconstruct-runtime.cjs",
+      "bytes": 4174,
+      "sha256": "a153a5a5f3a15f6929fe66ff6b52b4f0d81cbb85bfe04d8f04f32043155c0358",
+      "origin": "generated portable reconstruction helper; not part of the frozen evaluation"
+    },
+    {
+      "path": "v097-evaluation/README.md",
+      "bytes": 10042,
+      "sha256": "2649de5502e48a4563272bd38473f2ce25ce85547680811c4bf4dfec44c2037b",
+      "origin": "/workspace/scratch/edf0f9145275/v097-evaluation/README.md"
+    },
+    {
+      "path": "v097-evaluation/application-gate.json",
+      "bytes": 1788,
+      "sha256": "bbcbd7ba983ef749732001ae02e8434a62cfe9d1373e50aa9d3eef036a0cd560",
+      "origin": "/workspace/scratch/edf0f9145275/v097-evaluation/application-gate.json"
+    },
+    {
+      "path": "v097-evaluation/bind-source.mjs",
+      "bytes": 7291,
+      "sha256": "f40048037641e2f664be8c93b0428ba33d60d35d6635cd558f7ea84ebe377162",
+      "origin": "/workspace/scratch/edf0f9145275/v097-evaluation/bind-source.mjs"
+    },
+    {
+      "path": "v097-evaluation/evaluation-freeze.json",
+      "bytes": 3130,
+      "sha256": "2fe3f56113e675a4dda8554305b5fdc44d93d6b3929313ece90fffeea6aedb38",
+      "origin": "/workspace/scratch/edf0f9145275/v097-evaluation/evaluation-freeze.json"
+    },
+    {
+      "path": "v097-evaluation/export-source.mjs",
+      "bytes": 2525,
+      "sha256": "7af26d1f056d84c72d349dc9989cfe2198849b63af685c42eb69febad38a90bc",
+      "origin": "/workspace/scratch/edf0f9145275/v097-evaluation/export-source.mjs"
+    },
+    {
+      "path": "v097-evaluation/fixture-freeze.json",
+      "bytes": 752,
+      "sha256": "e8639f0800214d4ad6c2603684b34fea686ada5e8a57680876804cb6aea773c7",
+      "origin": "/workspace/scratch/edf0f9145275/v097-evaluation/fixture-freeze.json"
+    },
+    {
+      "path": "v097-evaluation/fixtures.json",
+      "bytes": 69592,
+      "sha256": "4ecb4d7aca60512437c1a2b0da1bef166f46df7988e16edc55b1935d3601656a",
+      "origin": "/workspace/scratch/edf0f9145275/v097-evaluation/fixtures.json"
+    },
+    {
+      "path": "v097-evaluation/followup-lineage.json",
+      "bytes": 1811,
+      "sha256": "e8a7d1b66c52b9ab4aa00aef3921ba7887b6dce95271a87d94e8f09c045e0c32",
+      "origin": "/workspace/scratch/edf0f9145275/v097-evaluation/followup-lineage.json"
+    },
+    {
+      "path": "v097-evaluation/harness-core.mjs",
+      "bytes": 14668,
+      "sha256": "1792b9565c0070449f60bbdaa802dd9838f33a967ce792a7adff4333fe874a1c",
+      "origin": "/workspace/scratch/edf0f9145275/v097-evaluation/harness-core.mjs"
+    },
+    {
+      "path": "v097-evaluation/harness-lineage.json",
+      "bytes": 2812,
+      "sha256": "4756d601e52cad0f6c292e7048a3c5d6843903e1d4edda730c6a9084267fdfe4",
+      "origin": "/workspace/scratch/edf0f9145275/v097-evaluation/harness-lineage.json"
+    },
+    {
+      "path": "v097-evaluation/preparation-infrastructure-75eab67.json",
+      "bytes": 293087,
+      "sha256": "110e951fae88d33c6817e0f0569c234d03161251ae476163463b193282a80d54",
+      "origin": "/workspace/scratch/edf0f9145275/v097-evaluation/preparation-infrastructure-75eab67.json"
+    },
+    {
+      "path": "v097-evaluation/prepare-checks.mjs",
+      "bytes": 13486,
+      "sha256": "c00ef69ec5d0af504f780bf5a6bb843d152415b79877c2c4cfc879adfec0dfd8",
+      "origin": "/workspace/scratch/edf0f9145275/v097-evaluation/prepare-checks.mjs"
+    },
+    {
+      "path": "v097-evaluation/readiness.json",
+      "bytes": 2310,
+      "sha256": "538567322e999008498835c075ea714c810c12de9cc678ebd0b0a22538aceba8",
+      "origin": "/workspace/scratch/edf0f9145275/v097-evaluation/readiness.json"
+    },
+    {
+      "path": "v097-evaluation/run-browser.mjs",
+      "bytes": 42990,
+      "sha256": "21a53b35c18f26a6f35c7f7cff528a5213a02a4288140e04749ea390bff55ac0",
+      "origin": "/workspace/scratch/edf0f9145275/v097-evaluation/run-browser.mjs"
+    },
+    {
+      "path": "v097-evaluation/run-v097-native.cjs",
+      "bytes": 9956,
+      "sha256": "5114a787814a1cbe1f591e90b41ca476e99e3db570bc66f9b637cf07995225fb",
+      "origin": "/workspace/scratch/edf0f9145275/v097-evaluation/run-v097-native.cjs"
+    },
+    {
+      "path": "v097-evaluation/source-bind.json",
+      "bytes": 1748,
+      "sha256": "6b616c0f61043e45b33d61ad92354c077f224fa6a73aa43e6e8a295c90c8b3a3",
+      "origin": "/workspace/scratch/edf0f9145275/v097-evaluation/source-bind.json"
+    },
+    {
+      "path": "v097-evaluation/unit-verification.json",
+      "bytes": 11702,
+      "sha256": "ed8e9615144ea4398cebd2e29a9296dacdcc877a28178a844ad177d048ccd992",
+      "origin": "/workspace/scratch/edf0f9145275/v097-evaluation/unit-verification.json"
+    },
+    {
+      "path": "v097-final-node-verification.json",
+      "bytes": 11702,
+      "sha256": "ed8e9615144ea4398cebd2e29a9296dacdcc877a28178a844ad177d048ccd992",
+      "origin": "/workspace/scratch/edf0f9145275/v097-final-node-verification.json"
+    },
+    {
+      "path": "v097-final-node.log",
+      "bytes": 97711,
+      "sha256": "081822756712cceb379b6573fe51c33acb5d363da3791fd92ab82f352c7b706d",
+      "origin": "/workspace/scratch/edf0f9145275/v097-final-node.log"
+    },
+    {
+      "path": "v097-results/application-browser-v097-8624157.log",
+      "bytes": 526,
+      "sha256": "6796fbb5dbdbec5f47fc97962e442dbfb44c3e1e73370ab907ce983a886820c8",
+      "origin": "/workspace/scratch/edf0f9145275/v097-results/application-browser-v097-8624157.log"
+    },
+    {
+      "path": "v097-results/application-build-v097-8624157.log",
+      "bytes": 581,
+      "sha256": "72f62b9f05eb865a628f438919250a15f3d1037b6952fb3ecb9ccae36330b8ad",
+      "origin": "/workspace/scratch/edf0f9145275/v097-results/application-build-v097-8624157.log"
+    },
+    {
+      "path": "v097-results/application-gate-v097-8624157.json",
+      "bytes": 1788,
+      "sha256": "bbcbd7ba983ef749732001ae02e8434a62cfe9d1373e50aa9d3eef036a0cd560",
+      "origin": "/workspace/scratch/edf0f9145275/v097-results/application-gate-v097-8624157.json"
+    },
+    {
+      "path": "v097-results/application-preparation-v097-8624157.log",
+      "bytes": 216,
+      "sha256": "7c8fb4a6e21783e58db10d196900f6c4465acc5a0336f975c3e5198fed4ac84b",
+      "origin": "/workspace/scratch/edf0f9145275/v097-results/application-preparation-v097-8624157.log"
+    },
+    {
+      "path": "v097-results/preparation-windows-v097-8624157.json",
+      "bytes": 294273,
+      "sha256": "c5b34f472d8ab194ef51d7c6df9b80ca828c40d849b6c8afdc0be5fa0410d90b",
+      "origin": "/workspace/scratch/edf0f9145275/v097-results/preparation-windows-v097-8624157.json"
+    },
+    {
+      "path": "v097-runtime-publication.json",
+      "bytes": 431,
+      "sha256": "894047c5fe913c5d36cb366da15ea17ff408d6615d72cfca665398a4c00d961e",
+      "origin": "/workspace/scratch/edf0f9145275/v097-runtime-publication.json"
+    }
+  ],
+  "excluded": [
+    "runtime source already in Git",
+    "node_modules",
+    "dist",
+    ".git",
+    "model weights",
+    "credentials",
+    "live pairing data",
+    "process stdout/stderr",
+    "native reports or invented results"
+  ],
+  "limitations": [
+    "Native qualification and semantic review NOT RUN",
+    "No installation or publication performed",
+    "Windows launcher preflight not performed during packaging",
+    "Playwright version is not recorded in the included original gate receipt",
+    "Historical pre-binding readiness and infrastructure records retained unchanged"
+  ]
+}

@@ -1,0 +1,69 @@
+{
+  "revision": 3,
+  "reviewedV1": "/workspace/scratch/3b19de806018/ai_work/referent-repair-handoff-v1.json",
+  "base": "09d3f6142fb44649f876719f3645bcb72083e0be",
+  "worktree": "/workspace/scratch/3b19de806018/ai_work/referent-repair",
+  "files": {
+    "action-references.js": "d7511275ac1d78410dfb026c8b826fedff52dd1e88bfeaeed90f3509c03ebef9",
+    "action-runtime.js": "a75cdd45971aa09e11ef0fdfab64a46df10b4f367145e8dedf6b8e6f00d9e990",
+    "game.js": "13ca66273bacba3517ce3a81096715139a0777d754df4ca67699b81330f20d4d",
+    "world-affordances.js": "690e09389458748bb4e2898e4a5a17a42d7105c4b00a62f74e6828f47d410133",
+    "world-memory.js": "c375a3768c1f57f46279023c8b7fa3e5979c2325caf4c3cc482e4e7d140319db",
+    "scripts/build-site.mjs": "284433c63173ee92b05e8d8f5abedefd894266a3fc765c38619d6ac810e42d1c",
+    "pc-host/server.mjs": "eb8580f81dfa834526560bca87ce7e2f85e3e626a20f0fe5f3852d96d9dafcf2",
+    "sw.js": "dde979dd173cf9bc73f626dba4a7205f73a6e05db63844af30cca426abf12d25",
+    "tests/action-references.test.mjs": "ccb7b2497c7ba4486a8e090686713ccfca5f1cf57bf9f84fbd853b7abaf6cbf2",
+    "tests/natural-actions.test.mjs": "815dc24df308b93a72aeb85cf2b9f6c5b0df7ff27793f3c832d1bd9e69451f99",
+    "tests/deploy-contract.test.mjs": "c687d8ec027203699a17328d989d244c7c87199edd91bf210284ffd5e2f0f4d7",
+    "tests/ui-contract.test.mjs": "1db31db9fc35ee31304b2b4a7a030b7cbc08f8b652fa3e6c2f290446bcc96c7f"
+  },
+  "summary": "Typed public affected-target references shared by deterministic and supplied-plan paths; original per-step source and current catalog; canonical ordered local attention across save/reload.",
+  "reviewFixes": [
+    "Operative target scope uses the existing action-family classifier after leading modifier clause boundaries, rather than treating a contextual person as the affected target. The full raw source is still validated for method/constraints.",
+    "Optional event.referenceTrail explicitly preserves ordered canonical target IDs including repeats. Reload validates array type, bounded length, safe IDs and membership in the event target set.",
+    "Older event entity sets are represented as unordered candidate groups; missing chronology cannot select an arbitrary last target.",
+    "Standalone personal her before a grammatical modifier remains distinct from an actual possessive noun phrase; unknown nouns are not converted into people.",
+    "The visit scanner consumes explicit post-arrival references from a travel turn before stopping at the arrival boundary.",
+    "When a leading qualifier is separated from a later explicit noun but the operative family is unfamiliar or interrogative, the resolver conservatively avoids promoting the qualifier pronoun into the affected target."
+  ],
+  "verification": {
+    "focused": {
+      "command": "node --test --test-concurrency=1 tests/action-references.test.mjs tests/natural-actions.test.mjs tests/source-forms.test.mjs tests/world-memory.test.mjs tests/save-store.test.mjs",
+      "passed": 199,
+      "failed": 0,
+      "newReferenceTests": 33
+    },
+    "assetContracts": {
+      "command": "node --test --test-concurrency=1 tests/deploy-contract.test.mjs tests/ui-contract.test.mjs",
+      "passed": 7,
+      "failed": 0
+    },
+    "build": "npm run build passed",
+    "diffCheck": "git diff --check passed",
+    "fullSuite": "deferred to root after independent review",
+    "browser": "not run",
+    "inference": "not run"
+  },
+  "fixtureChanges": "Old raw-pronoun tests establish their intended antecedent through supported inspection before using a pronoun. Original no-effect, material state, and memory assertions are retained; new tests cover missing and contradictory antecedents.",
+  "persistence": "Existing memory version. Optional validated referenceTrail carries actual ordered focus IDs and retains duplicates. A reference-only event is retained for multiple distinct actual focused targets when final material state is unchanged; ordinary repeated single-object looks add no extra reference-only events. Saves without the optional field still load and retain honest ambiguity where original chronology was lost.",
+  "assets": "New module added to static build, PC static allowlist, offline shell and asset contract lists. Release/cache versions remain unchanged for root integration.",
+  "limitations": [
+    "Affected-target reference resolution only; tool pronouns still pass through existing method validation and may need clarification.",
+    "Does not add generic physics, gesture/contact operations, new world content, or mixed roleplay/question/action execution.",
+    "Full integrated suite, independent review, browser check, and actual model evaluation remain root gates.",
+    "No inference, live cohort fixture access, publishing, or main repository edits."
+  ],
+  "reviewedV2": "/workspace/scratch/3b19de806018/ai_work/referent-repair-handoff-v2.json",
+  "independentReview": {
+    "reviewer": "/root/evaluation_checkpoint",
+    "status": "passed",
+    "checks": 20,
+    "evidence": "/workspace/scratch/3b19de806018/ai_work/referent-independent-review/recheck-v3.json",
+    "sha256": "b955b3a998b9da096a3e06313e7bac9dfb0469c2fe8b93d9430ad02027060dac",
+    "sourceHashesUnchanged": true,
+    "sourceEdits": false,
+    "inference": false
+  },
+  "reviewedV3": "/workspace/scratch/3b19de806018/ai_work/referent-repair-handoff-v3.json",
+  "integrationStatus": "Ready for root integration and full quality checks; not committed, merged, published, or deployed by this agent."
+}
