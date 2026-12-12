@@ -398,3 +398,73 @@ test('an implied exchange does not infer payment, supply, another party’s task
   const unknown=play(assigned,'I promise Mara to bring her a basket of peaches.');
   assert.equal(recallPledge(unknown,'What was my half of that arrangement with her?'),null);
 });
+
+test('a promised visible change can be described from the point of view of the witness',()=>{
+  for(const raw of [
+    "I swear you’ll see the beacon shining at the tower.",
+    "‘Mara, you will watch the signal lamp glow.’ I pledge it.",
+    "On our honour, the hunter shall see Starwatch light up.",
+    "You have my word. I will make sure she sees the tower light blazing.",
+    "I pledge that she’ll be able to see the lamp at Starwatch lit.",
+    "Tell her she has my word she'll see the signal flash."
+  ]){
+    const result=resolveMeaning(camp,raw,['pledge_signal']);
+    assert.ok(result,raw);
+    const saved=loadGame(JSON.stringify(result.state));
+    assert.deepEqual(saved.memory.commitments.at(-1).audience,['mara']);
+    assert.equal(saved.memory.commitments.at(-1).text,raw);
+    assert.equal(saved.scene,camp.scene);
+    assert.deepEqual(saved.flags,camp.flags);
+    assert.ok(pledged(saved,'signal'));
+    assert.ok(pledged(play(saved,'Return to forest','Go to tower','Light the lantern'),'signal','fulfilled'));
+  }
+  for(const raw of [
+    'The cook will see the beacon shine.',
+    "I was told she'd see the signal lamp alight.",
+    "I promise you she has seen that beacon burning.",
+    "I swear the hunter sees the signal glow.",
+    "I swear I'll see the lantern glow.",
+    "I promise she will see the lamp.",
+    "She says you have my word you will see Starwatch light up.",
+    "I swear he will see the signal burn.",
+    "I promise she'll see the tower blazing.",
+    "I promise she'll see the beacon go dark.",
+    "I swear she'll see the signal shine if I go there."
+  ])assert.equal(localPledge(camp,raw),null,raw);
+});
+
+test('a past supplier identifies the listener only through a recorded transfer',()=>{
+  const both=play(assigned,'Return to forest','Go to the road','Go to the bridge','I promise Gorren to pay the toll');
+  assert.equal(recallPledge(both,'What did I promise to the woman who handed me the map?')?.id,'recall_signal');
+  for(const raw of [
+    'What service do we owe whoever lent us that coil of rope?',
+    'Which task did I agree to for the one I borrowed the cord from?',
+    'What was my half of the agreement with the person from whom I received the star chart?',
+    'Remind me what favour we still owe the person who gave us the line.'
+  ]){
+    const answer=resolveMeaning(both,raw,['recall_signal']);
+    assert.ok(answer,raw);
+    assert.match(answer.outcome,/promised Mara.*signal lantern.*still stands/);
+    assert.deepEqual(answer.state.flags,both.flags);
+    assert.deepEqual(answer.state.memory,both.memory);
+    assert.deepEqual(answer.state.inventory,both.inventory);
+    assert.equal(answer.state.scene,both.scene);
+    assert.equal(resolveMeaning(both,raw,['recall_toll']),null);
+  }
+  const unknown=play(camp,'I promise Mara to light the signal lantern');
+  const onlyClaim=play(unknown,'I tell Mara that she gave me some rope');
+  const q='What did I promise the person who gave me the rope?';
+  assert.equal(recallPledge(unknown,q),null);
+  assert.equal(recallPledge(onlyClaim,q),null);
+  const noProof=structuredClone(assigned);
+  noProof.memory.events=noProof.memory.events.filter(e=>!e.changes.some(c=>c.field==='flags.ropeGiven'));
+  assert.equal(recallPledge(noProof,q),null);
+  for(const raw of [
+    'What did I promise the person who gave me the branch?',
+    'What did I promise the ogre who gave me my chart?',
+    'What did the person who gave me the rope promise me?',
+    'What service do I owe the hunter who gave me a coin?',
+    'What did I promise whoever gave me the rope? Now go back.',
+    'Which task did I agree to for the woman who gave me a map and the ogre?'
+  ])assert.equal(recallPledge(both,raw),null,raw);
+});

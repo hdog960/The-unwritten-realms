@@ -52,6 +52,13 @@ export function covered(s,text,choices,catalog){
      (!has('take')||!has('move')))return false;
   if(travelOrder(text)&&catalog.some(o=>o.kind==='move')&&!has('move'))return false;
   const ordered=/\b(?:and|then|next|afterwards|followed by|also|first)\b|[.!?;] /.test(text);
+  // A separate goal of dating or checking a trail is not answered
+  // by picking up the item lying beside it, or by giving directions.
+  if(ordered&&has('take')&&catalog.some(o=>o.id==='age_tracks')&&
+    /\b(?:judge|assess|tell|decide|see|determine|check|work out|find out|examine|study|learn)\b/.test(positive)&&
+    /\b(?:prints?|boot\w*|foot\w*|tracks?|marks?|impressions?|shoes?)\b/.test(positive)&&
+    /\b(?:age|old|recent|fresh|long ago|how long|new|today)\b/.test(positive)&&
+    !choices.some(o=>o.id==='age_tracks'))return false;
   if(ordered&&catalog.some(o=>o.kind==='light')&&catalog.some(o=>o.kind==='read')&&
      /\b(?:read|decode|decipher|translate|understand|make sense|interpret|study|learn|means?|says?|say)\b/.test(positive)&&
      (!has('read')||!has('light')))return false;

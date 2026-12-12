@@ -35,7 +35,7 @@ const future=/(?:i|we)(?:'d|'ll| would| will| should| shall)\b(?! (?:been|got|se
 const remembered=new RegExp('\\b'+actor.source+'(?:(?:'+words.source+') (?:that )?'+future.source+'|(?:agree|sign up|volunteer|undertake|swear|vow|commit myself|commit ourselves)\\b)');
 // An exchange can be recalled from the player's side without naming
 // its terms. The other person's part and a prospective price are distinct.
-const exchange=/\b(?:(?:my|our) (?:side|end|part|half|share) (?:of|in) (?:that|this|the|our) (?:arrangement|agreement|deal|bargain|exchange|pact)|(?:i|we) (?:still )?owe (?:her|him|mara|gorren|the (?:hunter|cook|ogre|guard)) (?:one(?=[.?!,;:]|$)|a favou?r)|(?:was i|were we|am i|are we|(?:do|did) (?:i|we) (?:have|need)) to do (?:for (?:her|him|mara|gorren) )?in (?:return|exchange))\b/;
+const exchange=/\b(?:(?:what|which) (?:favou?r|service) (?:(?:do|did) )?(?:i|we) (?:still )?owe|(?:my|our) (?:side|end|part|half|share) (?:of|in) (?:that|this|the|our) (?:arrangement|agreement|deal|bargain|exchange|pact)|(?:i|we) (?:still )?owe (?:her|him|mara|gorren|the (?:hunter|cook|ogre|guard)) (?:one(?=[.?!,;:]|$)|a favou?r)|(?:was i|were we|am i|are we|(?:do|did) (?:i|we) (?:have|need)) to do (?:for (?:her|him|mara|gorren) )?in (?:return|exchange))\b/;
 const task=new RegExp(obligation.source+'|'+remembered.source+'|'+exchange.source);
 const otherSpeaker=/\b(?:mara|gorren|hunter|cook|ogre|guard|she|he|they) (?:just |already |actually )?(?:agree[ds]?|say|said|tell|told|swear|swore|promise[ds]?|pledge[ds]?|vow(?:ed)?|commit(?:ted)?|undertook|signed up|volunteered)\b/;
 const unrelated=/["“”\x60]|\b(?:if|unless|suppose|pretend|imagine|withdraw|renounce|ignore|break my|break our|what would|i'll now|then|and (?:i|we|go|take|tell|pay|walk|light|ask|read|inspect|show|head|make)|(?:her|his|their) (?:word|promises?|pledges?|oath|vow))\b/;
@@ -99,10 +99,34 @@ function dutyText(text){
   return rest;
 }
 
+// Identify a listener described by a past gift from the acquisition event.
+// Carrying the item, hearing a report, or having met the donor is insufficient.
+const giver=/(?:(?:the|that) (?:person|one|woman|lady|hunter|cook|stranger|traveller|traveler)|whoever|mara)/;
+const obtained=/(?:i|we) (?:got|received|borrowed|took|acquired)/;
+const handed=/(?:gave|lent|handed|passed) (?:me|us)/;
+const relative=new RegExp('\\b(?:'+giver.source+'|gorren|the ogre|the guard|the man)(?:,? (?:who|whom|from whom|that))? (?:'+obtained.source+'|'+handed.source+')\\b');
+const supply=/(?:(?:a|the|that|my|our|this|some) )?(?:(?:charcoal )?(?:star )?(?:map|chart|sketch|drawing)|(?:coil of )?(?:hemp )?(?:rope|cord|line)|coil)/;
+const reference=new RegExp('\\b'+giver.source+'(?:,? (?:who|whom|that))? (?:'+
+  obtained.source+' '+supply.source+' from|from whom '+obtained.source+' '+supply.source+'|'+
+  handed.source+' '+supply.source+')(?=$|[.,!?;]| (?:again|earlier|before|back at camp|at camp)\\b)');
+function resolveGiver(s,text){
+  if(!relative.test(text))return text;
+  const match=reference.exec(text);
+  if(!match)return null;
+  const rope=/\b(?:rope|cord|line|coil)\b/.test(match[0]);
+  const item=rope?'Hemp rope':'Charcoal star map',flag=rope?'flags.ropeGiven':'flags.hunterMap';
+  const delivered=s.memory.events.some(e=>e.scene==='camp'&&e.entities.some(id=>id==='mara'||id==='camp.mara')&&
+    e.changes.some(c=>c.field===flag&&c.after===true&&c.before!==true)&&
+    e.changes.some(c=>c.field==='inventory'&&c.before&&!c.before.includes(item)&&c.after.includes(item)));
+  if(!delivered)return null;
+  const resolved=text.replace(reference,'mara');
+  return relative.test(resolved)?null:resolved;
+}
+
 export function recallPledge(s,raw){
   if(!raw||raw.length>MAX_REQUEST||!s.memory.commitments.length)return null;
-  const text=dutyText(normalize(raw));
-  if(!recall.test(text)||!quest(text)||unrelated.test(text)||otherSpeaker.test(text)||speculation.test(text)||extraAct.test(text))return null;
+  const text=resolveGiver(s,dutyText(normalize(raw)));
+  if(!text||!recall.test(text)||!quest(text)||unrelated.test(text)||otherSpeaker.test(text)||speculation.test(text)||extraAct.test(text))return null;
   if(!asksAboutDuty(text))return null;
   const subject=recallSubject(text);
   if(!subject)return null;

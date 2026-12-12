@@ -38,7 +38,9 @@ function presentsTale(intro){
   const noun=opening[1].replace(/ (?:for you|for (?:the |my |our )?(?:crossing|toll|passage)|instead of (?:gold|coins|crowns))$/,'');
   return spokenFare.test(noun)||named.exec(noun)?.[0]===noun;
 }
-const narrated=new RegExp(subject.source+'(?:'+past.source+'|(?:was|were|had|did|became|began|blew|bought|burnt|dug|fed|fled|forgot|froze|heard|knew|left|lit|put|read|rose|said|sent|set|shone|showed|spoke|slept|spent|spun|stood|told|taught|thought|threw|woke|wrote)\\b)');
+const predicate='(?:'+past.source+'|(?:was|were|had|did|became|began|blew|bought|burnt|dug|fed|fled|forgot|froze|heard|knew|left|lit|put|read|rose|said|sent|set|shone|showed|spoke|slept|spent|spun|stood|told|taught|thought|threw|woke|wrote)\\b)';
+const narrated=new RegExp(subject.source+predicate);
+const continued=new RegExp('^'+predicate);
 const pastPerfect=/\b[a-z]+(?:'d| had) (?:already |once |finally )?(?:[a-z]{3,}en|[a-z]{2,}wn|become|begun|done|gone|run|sung|swum)\b/;
 const hasEvent=line=>narrated.test(line)||pastPerfect.test(line);
 // A player instruction needs its own parse, even if the surrounding
@@ -60,6 +62,25 @@ function spokenPlot(lines){
     const reflection=i>0&&i===lines.length-1&&/^(?:(?:i )?(?:reckon|guess|bet|think)|apparently|turns out|to this day|ever since|these days)\b/.test(line);
     return plot(line,false,reflection)||plot(line,true,reflection);
   });
+}
+
+// An offer can establish the subject before a second sentence names
+// the listener and recounts the episode. Strip just that speech frame.
+// A fictional character's expenses do not authorize a player payment.
+function recountedPlot(speech,rest){
+  const [,listener,entertained,words]=speech;
+  const tale=words.replace(recipient,'');
+  if(!listener&&!entertained&&tale===words)return false;
+  const title=named.exec(tale);
+  const account=title?tale.slice(title[0].length).trim():tale;
+  if(!topic.test(account)&&!episode.test(account))return false;
+  const plotLine=account.replace(/^(?:about |of |how |where |in which |from |when |the time )/,'');
+  // A coordinated predicate can continue a past event but cannot silently
+  // absorb a new instruction after the narrative.
+  const parts=plotLine.split(/,? (?:and then|then|and|but|so) /);
+  if(!hasEvent(parts[0])||parts.slice(1).some(part=>!continued.test(part)&&
+    !(/^(?:he|she|it|they|a|an|the|his|her|their)\b/.test(part)&&hasEvent(part))))return false;
+  return spokenPlot([plotLine,...rest]);
 }
 
 // Do not require a particular order of title, recipient and consideration.
@@ -136,7 +157,12 @@ function tellsStory(clause){
   }
   const [offerIntro,...narration]=clause.split(/[.!:;] /);
   if(narration.length&&narratedFare(offerIntro,narration))return true;
-  if(narration.length&&offeredNarrative(offerIntro))return spokenPlot(narration);
+  if(narration.length){
+    const offer=offeredNarrative(offerIntro);
+    const speech=telling.exec(narration[0]);
+    if(speech&&(offer||presentsTale(offerIntro.replace(address,''))))return recountedPlot(speech,narration.slice(1));
+    if(offer)return spokenPlot(narration);
+  }
   clause=clause.replace(address,'');
   const offer=asFare.test(clause)||fareIntro.test(clause);
   const [intro,...body]=clause.replace(fareIntro,'').replace(asFare,'').split(/[.!:;] /);

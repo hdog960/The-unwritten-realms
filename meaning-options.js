@@ -295,6 +295,10 @@ function permission(s,o,text,positive,hints){
   if(material&&!independent&&!separatedTalk&&!['request','show'].includes(o.kind)&&!(o.kind==='move'&&presentJourney.test(positive)&&!text.includes('?'))&&
      /^(?:if|would|where|what|which|how|why|could|should|can|is|was|are|do|did|does|will|am|may)\b/.test(text))return false;
   if(o.kind==='pose'){
+    // To tuck, hide or keep a possession out of sight is not a
+    // request for the traveler to hide. Bind the reflexive separately.
+    if(o.id==='hide'&&/\b(?:tuck|hide|slip|conceal|cover|shield|screen|keep|move|put|stash|store|shelter|protect)\b (?:away )?(?:it|them|this|that|my|our|the|a)\b/.test(positive)&&
+       !/\b(?:hide (?:myself|behind|under|by)|take cover|get (?:behind|under)|keep (?:myself|us) hidden|conceal myself|out of sight myself|duck (?:behind|under)|tuck myself)\b/.test(positive))return false;
     if(o.id==='ready'&&/\bready for (?:a |an |the |my )?(?:food|meal|hot|drink|breakfast|lunch|dinner|stew|rest|sleep|chat|trip|change|walk|climb|journey)\b/.test(positive))return false;
     if(o.id==='ready'&&(s.flags.combatReady||/\b(?:lower|drop|ease|relax|let down|stand down)\b/.test(positive)))return false;
     if(o.id==='relax'&&(!s.flags.combatReady||!/\b(?:lower|relax|stand down|let down|ease|drop|down|off)\b/.test(positive)))return false;
@@ -356,7 +360,7 @@ function permission(s,o,text,positive,hints){
     if(!branch.test(positive)||/\b(?:lost|missing|empty handed|without my|with my (?:hand|finger|foot|toe))\b/.test(text))return false;
     if(fieldTest(text)&&!/[\s](?:skim\w*|barely|surface only|shallow|only the tip)\b/.test(text))return o.kind==='probe';
     return o.kind==='skim'? !deepTest.test(positive):
-      !/\b(?:skim\w*|barely|surface|shallow|only the tip)\b/.test(text)&&/\b(?:depth|deep|bottom|feel|reach|sound|probe|sink|plunge|push|measure|gauge|test|down|thrust|lower|dip|plumb|stab|press|mud|bed|floor|poke)\b/.test(positive);
+      !/\b(?:skim\w*|barely|surface|shallow|only the tip)\b/.test(text)&&/\b(?:solid ground|depth|deep|bottom|feel|reach|sound|probe|sink|plunge|push|measure|gauge|test|down|thrust|lower|dip|plumb|stab|press|mud|bed|floor|poke)\b/.test(positive);
   }
   if(o.kind==='read')return !glimpse.test(positive)&&study.test(positive)&&
     !/\b(?:don't|not|without|before|never|avoid) (?:read\w*|deciph\w*|stud\w*)\b/.test(text);
@@ -566,6 +570,9 @@ export function meaningOptions(s,raw){
     const permitted=allowed.filter(o=>['move','pose','take'].includes(o.kind));
     if(permitted.filter(o=>o.kind==='move').length===1)allowed=permitted;
   }
+  if(allowed.some(o=>o.kind==='light')&&/\blight (?:the |that |this |our )?(?:old |tower |signal )?(?:beacon|lamp|lantern|signal)\b/.test(positive)&&
+    !/\b(?:read|learn|study|decode|examine|understand|figure out|decipher|interpret|inspect|pick up|ask|move|go|travel)\b/.test(positive))
+    allowed=allowed.filter(o=>['light','pose'].includes(o.kind));
   if(allowed.some(o=>o.kind==='light')&&callForLight(s,text)&&
      !/\b(?:read|learn|decode|study|figure out|understand|decipher|interpret|work out|inspect)\b/.test(positive))
     allowed=allowed.filter(o=>['light','pose'].includes(o.kind));
@@ -578,6 +585,13 @@ export function meaningOptions(s,raw){
       /\b(?:peek|glance|glimpse|look|eye|scan|watch)\b[^,;.!?]{0,30}\b(?:rushes|reeds?|stalks?|greenery|stems?|grass)\b/.test(positive))
       allowed=allowed.filter(o=>o.id==='hear_water'||o.id==='glance_reeds'||o.kind==='pose');
   }
+  // The plants can locate a depth test without being its subject.
+  // Probing reeds describes a current. Only the water operation measures
+  // the bed, and only at an already available site.
+  if(allowed.some(o=>o.id==='sound_water')&&allowed.some(o=>o.id==='sound_reeds')&&
+     /\b(?:depth|deep|bottom|riverbed|bed of|solid ground|how far down|measure)\b/.test(positive)&&
+     !/\b(?:part|spread|disturb|stir|search|push aside|probe (?:the |these |those )?(?:rushes|reeds|stalks))\b/.test(positive))
+    allowed=allowed.filter(o=>o.id!=='sound_reeds');
   const usesTool=allowed.some(o=>['touch','skim','probe'].includes(o.kind));
   if(usesTool&&followupOrder(text)&&/\b(?:water\w*|pool|river|current|flow|level|bottom|deep|depth|shallows|stream|flood\w*)\b/.test(text.split('?')[0])&&
      !/\b(?:and then|next|also|inspect|examine|look at|read|ask|take|pick up|listen|move|step into|enter|travel|grab)\b/.test(followupOrder(text)))
@@ -596,7 +610,7 @@ export function meaningOptions(s,raw){
   // Suppress general fallbacks when a more specific option already
   // expresses that intent. Leave alternatives open for multi-part turns.
   if(allowed.some(o=>o.id==='age_tracks')){
-    const inspect=/\b(?:check|look|examine|study|inspect|scrutinize|see|determine|read|work out|figure out|find out|make out)\b/.test(positive)&&
+    const inspect=/\b(?:judge|tell how|date|assess|how fresh|how old|how recent|check|look|examine|study|inspect|scrutinize|see|determine|read|work out|figure out|find out|make out)\b/.test(positive)&&
       /\b(?:prints?|tracks?|boots?|marks?|signs?|impressions?|shoe\w*)\b/.test(positive);
     allowed=allowed.filter(o=>o.id!=='study_tracks'&&(!inspect||o.id!=='way_tower'));
   }
@@ -613,7 +627,7 @@ export function meaningOptions(s,raw){
     allowed=allowed.filter(o=>['smell','talk','pose','request','show'].includes(o.kind));
   const deliberate=/\b(?:inspect|inspect\w*|look|examin\w*|check|study|read|investigate|peer|glance|scrutin\w*|peek|count|more closely|figure out|what does|can i see)\b/.test(positive);
   if(!deliberate&&allowed.some(o=>o.id==='take_bowl')&&pickupScope(positive).whole&&
-    !/\b(?:count|also|then|listen|hear|smell|wait|look|search|how many|what is|what's|show|compare|read|find out|identify)\b/.test(positive))
+    !/\b(?:count|also|then|listen|hear|smell|wait|look|search|how many|what is(?! left)|what's(?! left)|show|compare|read|find out|identify)\b/.test(positive))
     allowed=allowed.filter(o=>o.kind==='pose'||o.kind==='move'||o.id==='take_bowl');
   if(allowed.some(o=>o.kind==='take')&&!deliberate&&
      /\b(?:snag|bring|gather|slip|tuck|keep|pack|pocket|grab|stow|retrieve|acquire|scoop|collect|fish|take|pick|pluck|lift|carry|pop|bag)\b/.test(positive))

@@ -3,6 +3,7 @@
 import {answerConversation} from './conversation.js';
 import {objective,pledged,relationship} from './campaign.js';
 import {BIBLE} from './world-bible.js';
+import {remaining} from './region-rules.js';
 import {inventoryDefinition} from './inventory-catalog.js';
 import {getSceneAffordances} from './world-affordances.js';
 
@@ -238,10 +239,31 @@ export function repeatSupply(s,raw){
 const route=words(/far (?:side|bank|end)|other (?:side|bank|end)|passage|through|across|over the (?:span|gap|bridge)|past (?:you|him|the guard|gorren)|cross(?:ing)?|bridge|toll|fare|fee|gorren/);
 const amount=words(/(?:one|two|three|four|five|six|nine|twelve|a dozen|\d+)|coins?|crowns?|money|cash|balance|funds|short|left ?over|purse|change|price|costs?|enough/);
 const estimate=words(/would|could|should|will (?:i|we|that|this|it)|right|correct|yeah|suffice|enough|price|costs?|cover|afford|gets? (?:us|me)|leave (?:us|me)|how many|how much|short|left|maths?|arithmetic|sums?|budget|figure|estimate/);
+// A single quote covers both the fee and the player's funds. Permit
+// separate questions in either order only if each asks about that account.
+const fee=words(/toll|fare|passage|fee|crossing|costs?|charge|price|rate/);
+const bowlName=words(/bowl|dish|vessel|container|cup|crock|pottery|clay|saucer/);
+const funds=words(bowlName,/purse|wallet|pouch|pockets?|funds|balance|spendable|loose (?:change|coins|crowns)|cash|money/,
+  /(?:coins|crowns) (?:(?:do|have|am|are) (?:i|we)|on (?:me|us)|left)/);
+const otherFunds=words(/(?:his|her|their|your|gorren's|the (?:guard|ogre)'s) (?:bowl|dish|purse|wallet|pouch|pockets?|money|cash|funds|balance|coins?|crowns?)|(?:coins|crowns) (?:do you|does (?:the guard|he|the ogre|gorren))/);
+function splitEstimate(text){
+  const questions=text.split('?').map(q=>q.trim());
+  const suffix=questions.pop();
+  if(questions.length<2||questions.length>3||suffix&&!/^(?:no (?:payment|crossing)(?: yet)?|just (?:checking|asking)|nothing yet)[.!]?$/.test(suffix))return false;
+  if(!route.test(text)||!fee.test(text)||!funds.test(text)||otherFunds.test(text)||separateOrder.test(text)||
+     /\b(?:story|tale|paid|owe|promise|offer|pay|give|hand|pass|take|empty|move|cross|go|put|drop|slide|toss|transfer|pocket (?:the|a|those)|show|i'll|we'll|i say|i tell|yours)\b/.test(text))return false;
+  return questions.every(q=>{
+    const query=q.replace(/^(?:and )?(?:gorren,? )?/,'');
+    if(!/^(?:how (?:much|many)|what(?:'s| is| are| do| does| would)|can (?:i|we) afford)\b/.test(query))return false;
+    return fee.test(query)||funds.test(query)&&
+      /\b(?:how much|how many|coins?|crowns?|balance|cash|money|hold|left|in (?:my|our|the))\b/.test(query);
+  });
+}
 export function tollEstimate(raw){
   if(!raw||raw.length>800||!raw.includes('?')||/["“”\x60]/.test(raw))return false;
   const text=normalized(raw);
   const [q,...rest]=text.split('?');
+  if(rest.length>1&&splitEstimate(text))return true;
   if(!route.test(q)||!amount.test(q)||!estimate.test(text)||separateOrder.test(text))return false;
   if(/\b(?:story|tale|already|did i|did we|ever paid|settled|hand|pass him|give|toss|i pay|we pay|i'll|we'll|i'm paying|i cross|we cross|take me|let's|tell (?:him|gorren)|i say|i said|i tell)\b/.test(q)||
      /^(?:pay|cross|step|let me|take|give|go|move|follow)\b/.test(q))return false;
@@ -443,25 +465,38 @@ function camp(s,carried){
 
 const money=n=>n+' '+(n===1?'crown':'crowns');
 
+// A carried bowl travels with the player but its contents stay out of
+// the purse until a separate withdrawal succeeds.
+function tollBalance(s,hasBowl,raw){
+  const purse=' You have '+money(s.gold)+' to spend';
+  if(!hasBowl)
+    return purse+'.'+(bowlName.test(raw)?' You aren’t carrying a bowl.':'');
+  const count=remaining(s.flags);
+  return purse+' from your purse.'+(count?
+    ' Your bowl holds '+money(count)+', bringing your total to '+money(s.gold+count)+'.':
+    ' Your bowl is empty.');
+}
+
 function tollAnswer(s,carried,raw){
   const status=answerConversation(s,'Gorren, did I pay the toll?')?.outcome;
   if(!status)return null;
-  const balance=' You have '+money(s.gold)+' to spend.';
   const f=s.flags;
+  const hasBowl=f.bowlTaken&&carried('clay_bowl');
+  const balance=tollBalance(s,hasBowl,raw);
   if(f.ogre!=='guarding')return status+balance;
 
   // Only the purse can cover the toll. A promise, offer or coin still
   // in the bowl gives no credit toward it.
   const left=s.gold-BIBLE.rules.toll;
   const preview=left<0?' You’re '+money(-left)+' short.':
-    ' Paying in full would leave you with '+money(left)+'.';
+    ' Paying in full would leave you with '+money(left)+(hasBowl?' in your purse.':'.');
   let terms=' The full toll is due at once. One or two crowns won’t buy passage.';
   if(f.maraVouched&&carried('charcoal_star_map'))terms+=' You could also show Gorren Mara’s mark on your map.';
   if(f.ogreWarned&&f.bridgePeg==='repaired')terms+=' You could ask Gorren to waive the toll for your repair.';
   const uses=paymentCount(raw);
   if(!uses)return status+terms+balance+preview;
   const total=uses*BIBLE.rules.toll,after=s.gold-total;
-  const estimate=after>=0?'Yes. You would have '+money(after)+' left.':'No. You would be '+money(-after)+' short.';
+  const estimate=after>=0?'Yes. You would have '+money(after)+(hasBowl?' left in your purse.':' left.'):'No. You would be '+money(-after)+' short.';
   return estimate+' At '+money(BIBLE.rules.toll)+' each, '+uses+' payments would cost '+money(total)+'.'+balance+
     ' Gorren needs just one full toll or a good story to let you through.';
 }

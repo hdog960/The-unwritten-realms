@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyAction,loadGame,newGame} from '../game.js';
 import {getSceneAffordances} from '../world-affordances.js';
+import {resolveMeaning} from '../meaning-runtime.js';
 import {socialOptions,socialIntent,displayIntent,displayFocus,displayToWitness,wantsDirections,conversationOpener,supplyOrder,repeatSupply,tollEstimate,request,gift,stock} from '../social-options.js';
 
 const play=(s,...commands)=>commands.reduce((previous,command)=>loadGame(JSON.stringify(applyAction(previous,command).state)),s);
@@ -102,6 +103,53 @@ test('a toll quote distinguishes spendable crowns from a full payment or shortfa
   assert.match(option(packed,'ask_toll').answer,/12 crowns to spend.*9 crowns/);
   const richer=play(packed,'Take two coins from the bowl');
   assert.match(option(richer,'ask_toll').answer,/14 crowns to spend.*11 crowns/);
+});
+
+test('toll enquiries distinguish purse, carried coins and total without paying or withdrawing',()=>{
+  const s=play(newGame(),'Go to the valley','Inspect the reeds','Take the bowl',
+    'Go to the road','Go to the bridge','Take two crowns from the bowl');
+  const before=structuredClone(s);
+  for(const raw of [
+    'How many loose crowns have I got and how much does Gorren want?',
+    'What does Gorren charge? How many coins are still in the dish?',
+    'How many crowns do I have? What is his toll?',
+    'How many crowns are in my bowl? What does my purse hold? What is the toll?',
+    'What is the fee? How much is in my dish? No crossing yet.'
+  ]){
+    assert.ok(tollEstimate(raw),raw);
+    const answer=resolveMeaning(s,raw,['ask_toll']);
+    assert.ok(answer,raw);
+    assert.match(answer.outcome,/three crowns.*14 crowns to spend from your purse.*bowl holds 1 crown,.*15 crowns.*11 crowns in your purse/i);
+    assert.deepEqual(answer.steps,[]);
+    assert.equal(answer.state.gold,s.gold);
+    assert.equal(answer.state.scene,s.scene);
+    assert.deepEqual(answer.state.inventory,s.inventory);
+    assert.deepEqual(answer.state.flags,s.flags);
+    assert.deepEqual(s,before);
+  }
+  for(const raw of ['What is the fee? Take a coin from my bowl.',
+    'What is the toll? How much is in the bowl? Pay him.',
+    'What is the bowl made of? What does Gorren charge?',
+    'What does Gorren charge? How much is in his purse?',
+    'How much is in my purse? What is the toll? What does the guard look like?'])
+    assert.equal(tollEstimate(raw),false,raw);
+});
+
+test('toll accounting follows withdrawals, actual settlements and possession of the bowl',()=>{
+  const full=play(newGame(),'Go to the valley','Inspect the reeds','Take the bowl','Go to the road','Go to the bridge');
+  const partial=play(full,'Take one crown from the bowl');
+  const paid=play(partial,'Pay the toll');
+  const empty=play(paid,'Take two crowns from the bowl');
+  assert.match(option(full,'ask_toll').answer,/12 crowns to spend.*bowl holds 3 crowns.*15 crowns.*9 crowns in your purse/);
+  assert.match(option(partial,'ask_toll').answer,/13 crowns to spend.*bowl holds 2 crowns.*15 crowns.*10 crowns in your purse/);
+  assert.match(option(paid,'ask_toll').answer,/already paid.*10 crowns to spend.*bowl holds 2 crowns.*12 crowns/i);
+  assert.doesNotMatch(option(paid,'ask_toll').answer,/would leave/);
+  assert.match(option(empty,'ask_toll').answer,/12 crowns to spend.*bowl is empty/);
+  assert.match(option({...full,gold:1},'ask_toll').answer,/1 crown to spend.*bowl holds 3 crowns.*4 crowns.*2 crowns short/);
+  const without=play(newGame(),'Go to the valley','Inspect the reeds','Take one crown','Go to the road','Go to the bridge');
+  assert.doesNotMatch(option(without,'ask_toll').answer,/bowl|15 crowns/);
+  const quote=socialOptions(without,getSceneAffordances(without).entities,'Can my dish money cover the fare?').find(o=>o.id==='ask_toll');
+  assert.match(quote.answer,/13 crowns to spend.*aren’t carrying a bowl/);
 });
 
 test('partial offers and promises leave the full price and story alternative available',()=>{

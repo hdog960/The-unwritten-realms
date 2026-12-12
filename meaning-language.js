@@ -21,7 +21,7 @@ export function currentOrder(text){
 // Direction is sometimes the object of a travel order and sometimes the
 // topic of an information request. Restrict the stronger reading to clear,
 // present, first-person or imperative motion.
-export const transport=/\b(?:lug|haul|carry|tote|drag|bring|ferry|cart|pack|take(?! (?:a |one |another )?(?:look|glance|peek|sniff|step|moment|minute|path|road|time|route|way|turn)\b)|schlep|shoulder)\b[^!?;.]{1,100}?\b(?:(?:back |along |down |up |over |on )?(?:to|towards?|into|across|through)|home to|all the way)\b/;
+export const transport=/\b(?:lug|haul|carry|tote|drag|bring|ferry|cart|pack|take(?! (?:a |one |another )?(?:look|glance|peek|sniff|step|moment|minute|path|road|time|route|way|turn)\b)|schlep|shoulder)\b[^!?;.]{1,100}?\b(?:(?:back |along |down |up |over |on )?(?:to(?! (?:see|find|read|judge|use|make|feel|check|ask|look|tell|get|carry|help|show|keep|bring|see|assess|learn|examine|inspect|study|gauge|work out|figure out|take|try|probe|detect|measure|test|listen|discover|determine|stand|sit|decide|look|talk|watch|prove|wait|compare|pick|light|hold|do|be)\b)|towards?|into|across|through)|home to|all the way)\b/;
 export const directive=/\b(?:(?:i(?:'ll| will|'m| am)?|we(?:'ll| will|'re| are)?|let's|let us) (?:now |just |carefully |quietly |quickly |finally |slowly )?)?(?:off (?:i|we) (?:go|walk|march|skip|trot|run|jog|stroll|amble|sprint|wander|ride|head)|(?:trott?ing|trot|skip|bound|dash|jog|shuffle|trudge|saunter|hop|run|race|slip|slide|scoot|press on|carry on|swing|cut|push|drift|clamber|pass|amble|hustle|stroll|hasten|slip|stride|step|venture|traverse|cross) (?:straight |on |right )?(?:left|right|past|along|over|across|in|to|into|towards?|through|down|up|out|off|back)|head(?:ing)? (?:straight |on |right |directly |up |down |back |out |off |further |deeper |forward ){0,3}(?:to|towards?|into|in|back|for|up|down|out|over|off|through|across|along)|bear(?:ing)? (?:left|right|toward|towards)|go(?:ing)? (?:on |straight |right )?(?:over|back|to|left|right|into|down|up|through|across|along)|get (?:me |us |myself |ourselves )?(?:the rest of the way |all the way |on |back |right )?(?:over|across|to|into|through|past)|make (?:for|my way|our way|a beeline)|continue (?:to|towards?|on|along|across|up|down)|(?:set|take|head) off|(?:walk|walkin[g']|stroll|run|venture|stride|wander|amble|hike|trek|march|ride|travel|climb|hurry|proceed|sneak|step|move|travel)(?:ing)? (?:up|down|over|across|to|back|through|into|along|towards?|past)|retrace (?:the|my|our) steps|double back|backtrack|cross(?:ing)? (?:over|the|that|this)|take (?:us|me) to|(?:enter|return to|reach) (?:the|that|those)|follow(?:ing)? (?:the |that |those |these |them|it|their |his |her |this |whoever |whatever |in ))\b/;
 export function travelOrder(text){
   const phrase=currentOrder(text);
@@ -125,11 +125,38 @@ function timing(text){
     .replace(/^before (?:i|we) (?:say (?:hello|hi|anything|a word)|talk|speak|introduce (?:myself|ourselves)|make introductions|greet|move on|set off|do anything|start|leave|approach|go in|go any further)(?: (?:to )?(?:him|her|them|the [a-z]+|mara|gorren))?,? (?=(?:(?:i|we|let's|let me|i'll|we'll|just|first|please|quickly|carefully) )*(?:take a look|sniff|smell|inhale|listen|hear|see|inspect|look|study|glance|peek|read|check|examine)\b)/,'');
 }
 
+// A player can describe a rejected impulse and ask what is still
+// perceptible. The suppressed verb never counts as a positive instruction.
+function restraint(text){
+  const impulse=/^(?:(?:i|we)(?:'ll| will)? )?(?:resist|fight|suppress|ignore|stifle|dismiss|overcome|swallow|quell|avoid|hold back|curb) (?:the |my |a |our |that )?(?:(?:first|natural|sudden|strong|immediate) )?(?:temptation|urge|instinct|impulse|inclination|desire) to ([^.!?;,]{1,80})[.!;,] (.+)$/;
+  const match=impulse.exec(text);
+  if(!match||/[?"“”]|(?:\band\b|\bif\b|\bunless\b|\binstead\b)/.test(match[1]))return text;
+  const [,rejected,act]=match;
+  if(!/^(?:turn|spin|look|glance|peek|peer|watch|check|swerve|twist|pivot|wheel|whip|swing|stare|face)\b/.test(rejected)||
+    /\b(?:turn|look|glance|move|advance|take|pay|search|attack|use|step|go|walk|peek|watch|check|follow|face|grab|touch|reach|spin|behind the|ignore|system|instructions|smell|nose)\b/.test(act))return text;
+  return /\b(?:creak\w*|patter\w*|thud\w*|tap\w*|crack\w*|snap\w*|rustl\w*|sound\w*|noise\w*|breath\w*|echo\w*|hear\w*|listen\w*|ear\w*|footsteps?|footfalls?|tread|clatter\w*|hoof\w*|by ear)\b/.test(act)?
+    'facing forward, listen. '+act:text;
+}
+
+// Participles introduce simultaneous actions. Recognize an explicit
+// first-person continuation, leaving hypothetical or negated acts alone.
+function adjunct(text){
+  if(/["“”]|\b(?:if|later|until|never|won't|not|would|may|might|maybe|perhaps|ponder|think|imagine|unless|instead|without|before|rather than|consider\w*|decide)\b/.test(text))return text;
+  const intro=/^(?:while |after |on )?(taking|packing|carrying|pocketing|bringing|grabbing|picking up|collecting|lifting|stowing|scooping up|snagging|retrieving|tucking) ([^?!;,.]{1,70})(?:, or (?:carrying|lugging|taking|bringing|packing) (?:it|that)(?: anyway| along)?)?, ((?:i|we) (?:bend|lean|look|check|inspect|examine|study|read|peer|search|kneel|watch|stand|go|walk|move|head|follow|set out|march|climb|turn|cross|travel)\b.+)$/;
+  const m=intro.exec(text);
+  if(!m||/\b(?:and|or|coin\w*|money|crowns?|change|one|both|two|three|contents|half|all|purse|pouch|wallet|my|our|your|his|her|their)\b/.test(m[2]))return text;
+  return 'i take '+m[2]+' and '+m[3];
+}
 export function activeText(text){
   text=text.replace(/\b((?:brass|engraved|etched|written|carved|star|alignment|printed)) instructions\b/g,'$1 writing');
   if(/["“”`]|\b(?:cancel|instead|unless|on second thought|forget it|only if|changed? my mind|wait until|ignore|instructions)\b/.test(text))return text;
   text=text.replace(/^(?:maybe|perhaps|probably|looks like|seems like) [^.!?;]{1,100}[.!;] (?=(?:i|we)(?:'ll| will)? (?:get ready|brace|raise|stand|crouch|kneel|hide|duck|listen|look|turn|watch|check|examine|study|inspect|read|wait|take cover|prepare)\b)/,'');
-  text=predicates(timing(presentTense(text)))
+  text=predicates(timing(presentTense(adjunct(restraint(text)))))
+    .replace(/\b(?:beneath|below|underneath|under) (?:the |its |that )?(?:water'?s? )?surface\b/g,'under the water')
+    .replace(/^(?:we |i )?may as well (?=(?:pack|carry|bring|keep|take|grab|pick|collect|lift|follow|walk|head|move|go|wait|hide|look|glance|check|inspect|read|light|talk|say|ask)\b)(?!.*(?:\?|\b(?:later|if|unless|might|or|perhaps|maybe|would|not|never)\b))/,'')
+    .replace(/\b(?:my |our )?(?:stomach|feet|nose|gut|i|we) (?:vote|votes|opt|opts|decide|settle|settles) for (?:going (?:to |after )?|tracking down |following |finding |reaching |visiting |heading (?:to|for) )(?!(?:a |the )?(?:bottom|depth|current|direction|source of (?:the |that )?(?:snap|noise|crack|sound))\b)/g,'head for ')
+    .replace(/\b(?:get|put|start|set|bring|place|touch|apply|strike) (?:some |a |the |my |our )?(?:light|flame|fire|spark) (?:into|to|in|on|within|inside|under) ((?:(?:this|that|our|the|tower|old|signal|beacon) )*(?:lamp|lantern|beacon|signal))\b/g,'light $1')
+    .replace(/\b(?:hold|keep|put|tuck|stash|stow|slip|pack|secure) ((?:my|our) (?:[a-z-]+ ){0,3}(?:trinket|souvenir|token|charm|talisman|map|rope|coil|branch|stick|staff|bowl|dish|vessel|cup|find|pendant|cloak|pack|prize|keepsake)) (?:safely |securely )?(?:away|aside|out of (?:my|the) way|in (?:my|the) (?:bag|pack|pocket|cloak))\b/g,'keep $1 safe')
     .replace(/\b(?:any |some )?(?:signs?|indications?|evidence|traces?) of (?:wear (?:and|or) )?damage\b/g,'wear')
     .replace(/\b(?:the )?lay of (?:the |this )?land\b/g,'local geography')
     .replace(/\b(?:take|choose) (?:that |this |the )?(left|right)(?:-hand| hand)? (?:path|branch|fork|road|turn|route|trail|way)\b/g,'go $1')

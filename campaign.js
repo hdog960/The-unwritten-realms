@@ -5,9 +5,9 @@ export const MAX_REQUEST=800;
 // undertaking. Parse the entire sentence. A plan, report, conditional
 // or incomplete pledge must never become a settleable commitment.
 const future=/^(?:i|we) (?:will|shall) /;
-const vow=/^(?:i |we )?(?:hereby )?(?:pledge|promise|vow|swear)(?: (?:to )?(?:you|mara|the hunter|the cook|her))?(?: that)?[,.! :]+/;
+const vow=/^(?:i |we )?(?:hereby )?(?:pledge|promise|vow|swear)(?: (?:to )?(?:you|mara|the hunter|the cook|her)(?! (?:will|shall) ))?(?: that)?[,.! :]+/;
 const assurance=/(?:you (?:can (?:count on|trust|rely on) (?:me|us)|have (?:got )?(?:my|our) word)|(?:count on|trust|rely on) (?:me|us)|(?:i |we )?give (?:her|you|mara|the hunter|the cook) (?:my|our) word|(?:on )?(?:my|our) (?:word|honou?r)(?: on it)?|that is (?:my |our |a )?(?:promise|pledge|vow))/;
-const assent=new RegExp('^'+assurance.source+'(?:, (?:mara|hunter|the hunter))?(?: that)?[,.! :]+');
+const assent=new RegExp('^'+assurance.source+'(?:, (?:mara|hunter|the hunter)(?! (?:will|shall) ))?(?: that)?[,.! :]+');
 const ending=new RegExp('[,!. ]+(?:(?:i |we )?(?:promise|swear|vow)(?: it| to you)?|'+assurance.source+')$');
 // A generic "light" needs a signal or station to disambiguate it. A
 // result may sit on either side of the location ("get ... lit at ..." or
@@ -36,7 +36,25 @@ function lighting(words){
 // the subject must be the station or its lamp, never an unrelated light.
 const emitter=/^(.+?) ((?:will|shall|burns|blazes|is|gets|shines|glows|gleams|flashes|lights|sends|gives)\b.*)$/;
 const lightEffect=/^(?:shine|glow|flash|gleam|light up|be (?:lit|lighted|ignited|alight|shining)|send (?:its|the|a) signal)$/;
+// With an explicit pledge, the future result can be expressed from
+// the recipient's perspective. Merely seeing an object is not proof that
+// it is lit, and a burning building is not an illuminated signal.
+const observer=/^(you|she|mara|the hunter|the cook) (?:(will|shall) (?:be able to )?)?(see|sees|watch|watches|witness|witnesses) (.+)$/;
+const visibleEffect=/ (light up|lighting up|shine|shining|glow|glowing|flash|flashing|gleam|gleaming|lit|alight|burn|burning|blaze|blazing|ablaze)$/;
+function observedSignal(words,expected){
+  const match=observer.exec(words);
+  if(!match||!match[2]&&!expected)return false;
+  const [,who,tense,verb,result]=match;
+  const thirdPerson=!tense&&who!=='you';
+  if(thirdPerson!==/^(?:sees|watches|witnesses)$/.test(verb))return false;
+  const stem=result.replace(location,'');
+  const effect=visibleEffect.exec(stem);
+  if(!effect)return false;
+  const source=stem.slice(0,effect.index)+result.slice(stem.length);
+  return signalLamp(source)||stationGoal.test(source)&&!/^(?:burn|blaz|ablaze)/.test(effect[1]);
+}
 function signalResult(words,expected){
+  if(observedSignal(words,expected))return true;
   const result=emitter.exec(words);
   if(!result)return false;
   const [,subject,verb]=result;
@@ -97,7 +115,7 @@ function playerAssurance(raw,quoted){
   let words=raw.toLowerCase().replace(/[’‘]/g,"'").trim().replace(/\s+/g,' ')
     .replace(greeting,'').replace(gratitude,'')
     .replace(/\b(starwatch|tower)'s (?=(?:beacon|light|lamp|lantern|signal)\b)/g,'$1 ')
-    .replace(/\b(i|we|tower|starwatch|lantern|beacon|signal|light|lamp)'ll\b/g,'$1 will')
+    .replace(/\b(i|we|you|she|mara|hunter|cook|tower|starwatch|lantern|beacon|signal|light|lamp)'ll\b/g,'$1 will')
     .replace(/\byou've\b/g,'you have').replace(/\bthat's\b/g,'that is')
     .replace(/\b(my|our) (?:solemn |sworn |sacred |personal )?word(?: of honou?r)?\b/g,'$1 word')
     .replace(/^(?:mara|the hunter|hunter|the cook)[,.! :]+/,'')

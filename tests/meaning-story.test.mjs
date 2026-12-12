@@ -417,3 +417,36 @@ test('quoted orders, a refusal, an absent tale or an unrelated wait cannot buy p
     'I tell him a tale. “A bear bought a hat.” “Cross the bridge.”'
   ])assert.equal(storyOption(bridge,raw),null,raw);
 });
+
+test('a separate description of the tale can include spending and movement by its characters',()=>{
+  const before=applyAction(newGame(),'Go to the bridge').state;
+  for(const raw of [
+    'I try to win passage with a fable. I tell the guard about a painter who bought the sky, then had to paint it afresh each morning.',
+    "Here’s a tale for you. I recount a legend about a singer who paid a baker with a tune to the ogre.",
+    'I offer the guard a story for passage. I tell him how a tailor sold his last button and bought a shop.',
+    'I try to gain passage with a parable. I tell Gorren about an acrobat who crossed a river and the crowd cheered.'
+  ]){
+    const turn=resolveMeaning(before,raw,['tell_story']);
+    assert.ok(turn,raw);
+    assert.equal(turn.state.scene,'bridge');
+    assert.equal(turn.state.flags.ogre,'charmed');
+    assert.equal(turn.state.gold,before.gold);
+    assert.deepEqual(turn.steps.map(s=>s.capability),['tell_story']);
+  }
+});
+
+test('an announced tale still requires delivery and a separate travel instruction',()=>{
+  const before=applyAction(newGame(),'Go to the bridge').state;
+  const opening='I try to gain passage with a parable. ';
+  const body='I tell Gorren about a squirrel who saved a seed';
+  const trip=resolveMeaning(before,opening+body+'. Then I cross.',['tell_story']);
+  assert.equal(trip.state.scene,'fortress');
+  assert.equal(trip.state.gold,before.gold);
+  assert.deepEqual(trip.steps.map(s=>s.capability),['tell_story','move']);
+  for(const ending of [
+    'I tell the ogre about a squirrel.', 'I tell Mara about a squirrel who found a seed.',
+    'I tell him how I paid three coins.', 'I promise to tell him about a squirrel who found a seed.',
+    body+', then check where the others went.',body+' and I inspect the gap.',
+    body+'. Pay him three crowns.',body+', then tell him to let me through.'
+  ])assert.equal(storyOption(bridge,opening+ending),null,ending);
+});

@@ -104,6 +104,25 @@ const funds='(?:'+amount+purse+'|(?:his |the |my |our )?'+numeral+source+')';
 const consent=new RegExp('^(?:'+subject+' can have '+funds+'|let '+collector+' have '+funds+'|'+
   '(?:my|our) '+numeral+' (?:crowns|coins) go to '+collector+')(?: now)?$');
 const agreed=new RegExp('^'+subject+' gets '+funds+'(?: now)?$');
+// Resolve an unnumbered price only when the player specifies a monetary
+// tender. A story is also a valid way to satisfy Gorren, so the word
+// "price" alone cannot decide what the player is giving him.
+const currency=/ (?:in|with|using) (?:(?:cold )?hard cash|cash|ready money|hard currency|coins?|crowns)(?= |$)/;
+const fromWallet=new RegExp(source+'$');
+const quotation="(?:the|his|your|"+named+"'s) (?:full (?:asking )?price|(?:asking|quoted|stated|listed|posted|usual) price|"+
+  '(?:going|usual|standard) rate|(?:full|whole|entire|required) (?:amount|sum|cost|rate))';
+const collectorsPrice="(?:his|"+named+"'s) price";
+const passage='the (?:price|cost|charge) (?:of|for) (?:passage|the crossing|crossing the bridge)';
+const demand="(?:what|the (?:price|amount|sum)) (?:he|"+named+")(?:(?:'s| is) asking(?: for)?| asks(?: for)?| asked for| charges| quoted)";
+const pricedInMoney=new RegExp(' (?:'+quotation+'|'+collectorsPrice+'|'+passage+'|'+demand+')(?= |$)');
+function monetaryFare(clause){
+  if(!pricedInMoney.test(clause))return clause;
+  const transfer=clause.replace(currency,'');
+  if(transfer===clause&&!fromWallet.test(clause)||currency.test(transfer))return clause;
+  // Keep the surrounding verb, actor, recipient and any qualifiers.
+  // They must all pass the same checks as a literal toll instruction.
+  return transfer.replace(pricedInMoney,' the toll');
+}
 const local='(?:here|(?:on|at) (?:this|the near|the west|my|our) (?:bank|side|end)|at the landing)';
 const remain=new RegExp("^(?:(?:i|we)(?: will|'ll|'m|'re| am| are)? )?"+
   '(?:stay(?:ing)?|remain(?:ing)?|linger(?:ing)?|hang(?:ing)? (?:around|about)|wait(?:ing)?) (?:right )?(?:put|'+local+')'+
@@ -127,9 +146,11 @@ const later=new RegExp("^(?:(?:i|we)(?:'ll| will)? )?(?:"+
   "|(?:don't|do not|won't|will not) (?:"+journey+'|step (?:onto|on) the (?:bridge|span))'+delay+
   "|(?:(?:i'm|i am|we're|we are) )?(?:not|no|without) "+trip+'(?:'+delay+')?'+
   '|(?:'+journey+'|be (?:along|over|across)|come (?:along|over|across)|follow) (?:later|another time|in (?:a (?:minute|bit|moment|while)|a few minutes)))$');
+const catchingUp='(?:(?:get|got|find|found|regain|regained) (?:my|our) bearings|(?:catch|caught) (?:my|our) breath|(?:orient|collect) (?:myself|ourselves))';
+const orientation=new RegExp(" (?:to |(?:till|until|while) (?:i|we)(?:'ve| have)? )"+catchingUp+"$| (?:till|until) (?:i'm|we're|i am|we are) ready$");
 function staying(part){
   const text=part.replace(/^(?:but |while )/,'').replace(unfinished,'');
-  return remain.test(text)||later.test(text);
+  return remain.test(text.replace(orientation,''))||later.test(text);
 }
 const move='(?:walk|head|stride|step|make (?:my|our) way|go|hike|travel|move|continue|march|stroll|proceed|run|carry on|get (?:me|us)|take (?:me|us))';
 const onward=new RegExp('^(?:cross'+bridge+'|'+move+' (?:straight |right |on )?(?:'+course+'|past (?:him|gorren|the ogre)))(?: (?:to|into|towards?|for) '+destination+')?$');
@@ -179,7 +200,8 @@ export function explicitToll(s,raw){
   const clauses=instructions.split(/(?:[,;.!] (?!so )(?:and then |and |then )?| (?:and then|and|then|but) | (?=without crossing\b))/);
   if(clauses.length===3&&staying(clauses[1])&&trailingReason.test(clauses[2]))clauses.pop();
   if(clauses.length>2||clauses.some(clause=>!clause))return null;
-  const [first,followup]=clauses;
+  const [request,followup]=clauses;
+  const first=monetaryFare(request);
   const second=followup?.replace(settled,'');
   const cross=!!second&&crossing(second);
   if(second&&!cross&&!staying(second))return null;

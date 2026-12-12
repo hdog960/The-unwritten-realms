@@ -939,3 +939,44 @@ test('saving a rejected route for another day does not forbid pursuing a differe
   assert.equal(resolveMeaning(s,raw,['go_tower']),null);
   assert.ok(!r.state.flags.hunterMap);
 });
+
+test('an abandoned impulse to turn never supplies permission to identify the source',()=>{
+  const raw='I resist my first instinct to look over my shoulder. What can I make out by ear?';
+  const r=pretend(road,raw,'hear_snap');
+  assert.ok(!r.state.flags.noiseInvestigated);
+  assert.equal(resolveMeaning(road,raw,['look_back']),null);
+  assert.equal(resolveMeaning(road,raw,['wait_watch']),null);
+});
+
+test('a physical depth test identifies the water as subject and the reeds as a landmark',()=>{
+  const raw='I use that branch to measure depth among the reeds.';
+  const r=pretend(pole,raw,'sound_water');
+  assert.match(r.outcome,/handspan/i);
+  assert.ok(r.state.flags.probeValley);
+  assert.ok(!r.state.flags.reedsInspected);
+  assert.equal(resolveMeaning(pole,raw,['sound_reeds']),null);
+  const s=arrive('Go to the forest','Take the branch','Go to the road','Go to the valley','Go to the chapel','Take the silver moon charm');
+  const test='I tuck my charm away and use my pole to find solid ground below the surface.';
+  const b=pretend(s,test,'sound_water');
+  assert.ok(b.state.flags.probeChapel);
+  assert.ok(!b.state.flags.coverId);
+  assert.equal(resolveMeaning(s,test,['hide','sound_water']),null);
+});
+
+test('a participle can request a pickup before an observation without travel',()=>{
+  const raw='Grabbing the branch, I look over the tracks to determine how fresh they are.';
+  const r=pretend(wood,raw,'take_branch','age_tracks');
+  assert.equal(r.state.scene,'forest');
+  assert.ok(r.state.inventory.includes('Sturdy branch'));
+  assert.match(r.outcome,/recent/i);
+  assert.equal(resolveMeaning(wood,raw,['take_branch']),null);
+  assert.equal(resolveMeaning(wood,raw,['age_tracks']),null);
+});
+
+test('a flame applied to a beacon calls for a signal, not a survey',()=>{
+  const raw="Let's put some fire in the beacon and see if the keep responds.";
+  const r=pretend(high,raw,'light_lantern');
+  assert.ok(r.state.flags.towerSignal);
+  assert.match(r.outcome,/answers/i);
+  assert.equal(resolveMeaning(high,"What would happen if we put some fire in the lantern?",['light_lantern']),null);
+});

@@ -184,6 +184,49 @@ test('an agreement cannot be inferred from a quote, question, forecast or unsupp
   ])assert.equal(explicitToll(bridge,text),null,text);
 });
 
+test('a player can accept the full quoted price in money and pause before crossing',()=>{
+  for(const raw of [
+    'Give him the price he asks in crowns and stay here.',
+    'Agreed. The ogre gets the full price in coin. I’m staying on this side until I am ready.',
+    'Let the keeper have the going rate in hard currency. We stay put to catch our breath.',
+    'I pay what he’s asking in crowns. We linger on the near side while we regain our bearings.',
+    'I will pay the posted price out of my pouch. I am staying here to collect myself.',
+    'Give him his price in coins and wait here.',
+    'Very well, he gets the quoted price in cold hard cash. I will wait here until I’ve found my bearings.'
+  ]){
+    assert.deepEqual(explicitToll(bridge,raw),{cross:false},raw);
+    const result=resolveMeaning(bridge,raw,['pay_here']);
+    assert.equal(result?.state.gold,bridge.gold-fee,raw);
+    assert.equal(result.state.scene,'bridge');
+    assert.equal(result.state.flags.ogre,'paid');
+    assert.deepEqual(result.steps.map(step=>step.capability),['pay']);
+    assert.equal(resolveMeaning(bridge,raw,['ask_toll']),null);
+    assert.equal(resolveMeaning(bridge,raw,['pay_cross']),null);
+    assert.equal(explicitToll(result.state,raw),null);
+    assert.equal(explicitToll({...bridge,gold:fee-1},raw),null);
+  }
+  const cross='I hand over the cost of passage to the bridge guard in cash, then we cross.';
+  assert.deepEqual(explicitToll(bridge,cross),{cross:true});
+  assert.equal(resolveMeaning(bridge,cross,['pay_cross'])?.state.scene,'fortress');
+});
+
+test('a price mention requires monetary tender, consent and complete scope',()=>{
+  for(const raw of [
+    'He gets the full price in cash.', 'I paid what he asked for in cash earlier.',
+    'What is the going rate in coins?', 'I might pay his full price in coin.',
+    'Deal, he gets the quoted price in crowns?', 'Deal, he gets a lower price in cash.',
+    'Agreed, he gets half the full price in cash.', 'I offer the whole amount in coin.',
+    'Pay the full price in cash if he accepts less.', 'Give him the price he asks for in stories.',
+    'He can have what he asks.', 'Okay, he gets the going rate.',
+    'Give the hunter the price of passage in coin.', 'Do not pay his asking price in cash.',
+    'I pay the quoted price with two coins.', 'Pay his asking price in cash minus one coin.',
+    'Pay his price in coins with cash.', 'Cover the usual rate from her purse.',
+    'I pay the full price in crowns. I stay here until he pays me back.',
+    'I pay the stated price in cash and stay put to inspect the bridge.',
+    'I pay what he asks in cash. Stay here until I get my bearings and then go up to the keep.'
+  ])assert.equal(explicitToll(bridge,raw),null,raw);
+});
+
 test('found money may fund an explicit transfer after a single or staggered collection',()=>{
   for(const s of [returnFromValley('take the coins'),returnFromValley('take one crown','take two crowns','take the bowl')]){
     assert.equal(s.gold,bridge.gold+fee);
