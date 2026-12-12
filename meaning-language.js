@@ -192,6 +192,10 @@ export function activeText(text){
   text=text.replace(/\b((?:brass|engraved|etched|written|carved|star|alignment|printed)) instructions\b/g,'$1 writing');
   if(/["“”`]|\b(?:cancel|instead|unless|on second thought|forget it|only if|changed? my mind|wait until|ignore|instructions)\b/.test(text))return text;
   text=text.replace(/^(?:maybe|perhaps|probably|looks like|seems like) [^.!?;]{1,100}[.!;] (?=(?:i|we)(?:'ll| will)? (?:get ready|brace|raise|stand|crouch|kneel|hide|duck|listen|look|turn|watch|check|examine|study|inspect|read|wait|take cover|prepare)\b)/,'');
+  // Keep physical support distinct from opposition, and a trip named
+  // as a purpose distinct from a second instruction to leave the scene.
+  text=text.replace(/\bagainst (?=(?:my|our) (?:left |right )?(?:hips?|sides?|chest|knees?|palms?|shoulders?|back|arms?|ribs?|waist|skin)\b)/g,'beside ')
+    .replace(/\bfor (?:my|our|the|a|this|that) (?:long |short |steep |next |return )?(?:walk|climb|hike|run|trek)\b/g,'for the journey');
   text=proposedTest(perceptionPhrases(predicates(timing(presentTense(adjunct(restraint(decisionScope(text))))))))
     .replace(/^no (?:climbing|walking|travel(?:l?ing)?|moving|leaving|going|crossing|following|hiking|running|wading|venturing|talking|introductions|chatting|greetings|paying|buying)(?: (?:yet|for now|today|just yet))?[.!;,] (?=(?:i |we |i'll |we'll |let's |just |please |carefully )?(?:lean|bend|look|inspect|check|examine|study|work out|tell me|read|listen|smell|see|sniff|peek|glance|scan|watch|peer|feel|find out|take a look)\b)(?!.*\b(?:climb|walk|travel|go|head|move|follow|talk|ask|pay|buy|cross|leave|take (?!a look))\b)/,'')
     .replace(/\b(?:can|could) (?:i|you|we) (?:tell|judge|see|work out|find out|determine|guess|check) (?:just |simply )?(?:by|from) (?:looking|a look|sight|examining|observing) (?:if|whether)\b/g,'look to see whether')

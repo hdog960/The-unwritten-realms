@@ -73,7 +73,9 @@ export function covered(s,text,choices,catalog){
   if(/\b(?:show|give|hand|throw|bring|offer|pass|toss) (?:it|the |my |him|her|them|these|those)/.test(positive.replace(/\b(?:a|my|one|the|bare|open) hand\b/g,'palm'))&&
      !has('show')&&!has('request')&&!has('take')&&!/\b(?:(?:closer?|careful|quick|good|proper|thorough|detailed|long) (?:look|inspection|examination)|look at|once.over)\b/.test(positive))return false;
   if(has('move')&&/\b(?:and|then|next|while|also) (?:i |we )?(?:talk|call(?! (?:a )?(?:halt|stop))|take(?! (?:the |that |this |a |my )?(?:[a-z-]+ ){0,2}(?:trail|route|path|way|fork|road|track|passage|pass|lane|turn|exit|turning|stairs?|crossing|bridge|span|steps?)\b)|pay|ask|greet|shout|tell|inspect|check|read|study|show|examine|search|pick|give|say|look|watch|listen|speak|use)\b/.test(text))return false;
-  if(has('move')&&/\b(?:walk|enter|climb|travel|go|head|follow)\b.*\b(?:and|then|next) (?:i |we )?(?:walk|enter|climb|travel|go|head|follow)\b/.test(positive))return false;
+  // Keep conjunctions between affirmative clauses for this test.
+  // Flattening them made two destinations look like a single trip.
+  if(has('move')&&/\b(?:walk|enter|climb|travel|go|head|follow)\b.*\b(?:and|then|next) (?:i |we )?(?:walk|enter|climb|travel|go|head|follow)\b/.test(affirmations(text).join(' then ')))return false;
   if(has('move')&&!has('take')&&(cargo(text.split(/\b(?:then|and|before)\b/)[0])&&/\b(?:then|and|before)\b/.test(text)||
     inTransit.test(text)&&cargo(positive)))return false;
   if(has('move')&&choices.at(-1).kind!=='move')return false;

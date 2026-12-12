@@ -157,6 +157,39 @@ test('a budget question without an item or transaction names the purse alone',()
   assert.deepEqual(knownAnswers(s,'How much can I spend if I sell the bowl?'),[]);
 });
 
+test('requests to count only spending money preserve a carried stash and any completed payment',()=>{
+  const s=start('Go to the valley','Inspect the reeds','Take the bowl','Go to the road',
+    'Go to the bridge','Pay the ogre three crowns');
+  for(const q of [
+    "Reckon up my spending money now that he's had his cut. Leave the little stash in the crock out of it.",
+    'Please total our loose crowns since we paid the toll, excluding the coins inside the clay bowl.',
+    "Count just what's left in my purse. Don't count the old coins in that dish.",
+    'Without counting the contents of my vessel, add up my available funds.',
+    'Tally my purse balance now.'
+  ]){
+    const words=answer(s,q,'purse');
+    assert.equal(words,'You have 9 spendable crowns in your purse.');
+    assert.ok(mayInterpret(s,q,applyAction(s,q)),q);
+    const menu=JSON.parse(meaningTask(s,q).messages[1].content).choices;
+    assert.deepEqual(Object.keys(menu),['fact_purse'],q);
+    assert.match(menu.fact_purse,/only.*spendable.*excluding/i);
+    const turn=resolveMeaning(s,q,['fact_purse']);
+    assert.equal(turn.outcome,words);
+    assert.deepEqual(turn.steps,[]);
+    assert.deepEqual(turn.state.flags,s.flags);
+    assert.deepEqual(turn.state.inventory,s.inventory);
+    assert.equal(turn.state.gold,s.gold);
+    assert.equal(turn.state.scene,s.scene);
+  }
+  for(const q of [
+    'Tally his spendable money.',
+    'Count my spending money if I pay the toll.',
+    'Total my cash and pay him again.',
+    'Check my spending money. Leave the bowl behind.',
+    'Add up my funds, excluding the bowl. Cross the bridge.'
+  ])assert.deepEqual(knownAnswers(s,q),[],q);
+});
+
 test('only earned discoveries can be recalled, including routes after two soundings',()=>{
   const unseen='What was that sudden noise back on the road?';
   assert.deepEqual(knownAnswers(start('Listen behind me'),unseen),[]);

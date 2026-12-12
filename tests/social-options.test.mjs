@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {applyAction,loadGame,newGame} from '../game.js';
 import {getSceneAffordances} from '../world-affordances.js';
 import {resolveMeaning} from '../meaning-runtime.js';
+import {meaningTask} from '../meaning-task.js';
 import {socialOptions,socialIntent,displayIntent,displayFocus,displayToWitness,wantsDirections,conversationOpener,supplyOrder,repeatSupply,tollEstimate,request,gift,stock} from '../social-options.js';
 
 const play=(s,...commands)=>commands.reduce((previous,command)=>loadGame(JSON.stringify(applyAction(previous,command).state)),s);
@@ -502,6 +503,36 @@ test('route thoughts, wrong audiences, refusals and separate orders cannot impli
   ])assert.equal(wantsDirections(text),false,text);
 });
 
+test('turning a possession for its giver to see requires one recorded gift and the same observer',()=>{
+  const mapped=play(camp,'Talk to Mara'),outfitted=play(mapped,'Ask Mara for rope');
+  for(const [s,text,id] of [
+    [mapped,'I rotate my drawing around so Mara can read the markings. I hold onto my corner.','show_map'],
+    [mapped,'Flip this diagram he handed us over so he can see its face. It stays with us.','show_map'],
+    [mapped,'I angle the map they gave me so they can see the back.','show_map'],
+    [outfitted,'I lift the coil she lent me up so she can see it. I’m still holding on to my side.','show_rope']
+  ]){
+    assert.deepEqual(displayToWitness(s,text),[id],text);
+    const task=meaningTask(s,text);
+    assert.deepEqual(Object.keys(JSON.parse(task.messages[1].content).choices),[id],text);
+    const result=resolveMeaning(s,text,[id]);
+    assert.ok(result,text);
+    assert.deepEqual(result.state.inventory,s.inventory);
+    assert.equal(result.steps[0].item,option(s,id).item);
+    assert.deepEqual(result.state.memory.commitments,s.memory.commitments);
+  }
+  for(const text of [
+    'I turn my sketch around so he can see the face.',
+    'I turn my sketch she gave me around so he can see the face.',
+    'I turn the map Gorren gave me so he can see the back.',
+    'I flip the drawing he lent me over so Gorren can read the front.',
+    'I tilt the paper for a closer look.', 'I rotate the chart so I can read the markings.',
+    'I turn my drawing around so she can see the back and I give it to her.'
+  ])assert.equal(displayToWitness(mapped,text),null,text);
+  const absent='I flip the paper he handed me so he can see the back.';
+  assert.equal(displayToWitness(camp,absent),null);
+  assert.equal(displayToWitness(outfitted,absent),null);
+});
+
 test('a reference to a fresh handover requires a recorded gift and a visible possession',()=>{
   const mapped=play(camp,'Talk to Mara'),equipped=play(mapped,'Ask Mara for rope');
   const gesture='I present what you just handed me to the cook. You may look, but it stays with me.';
@@ -610,6 +641,30 @@ test('colloquial crossing estimates quote the prospective cost without charging 
     'Three covers passage? Then I pay him.', 'Did I already pay three at the bridge?',
     'Where is the far bank?', 'Why would someone leave a story at the bridge?'])
     assert.equal(tollEstimate(text),false,text);
+});
+
+test('a personal remark or a background sound can frame a first conversation',()=>{
+  for(const text of [
+    'That soup smells delicious to us. I begin a brief conversation with the hunter while the fire crackles.',
+    'As the broth simmers, I strike up a friendly chat with the cook.',
+    'The flames flicker. I have a word with the woman by the fire.'
+  ]){
+    assert.ok(conversationOpener(camp,text),text);
+    const task=meaningTask(camp,text);
+    assert.deepEqual(Object.keys(JSON.parse(task.messages[1].content).choices),['meet_mara'],text);
+    const result=resolveMeaning(camp,text,['meet_mara']);
+    assert.ok(result,text);
+    assert.deepEqual(result.state.inventory,[...camp.inventory,'Charcoal star map']);
+    assert.deepEqual(result.steps.map(step=>step.capability),['talk']);
+    assert.deepEqual(result.state.memory.commitments,camp.memory.commitments);
+    assert.equal(conversationOpener(result.state,text),false);
+  }
+  for(const text of [
+    'That stew smells good.', 'I sniff the broth. I have a word with the cook.',
+    'I talk to the cook while I taste her stew.', 'I taste the soup and chat with the cook.',
+    'It looks nice. Maybe I chat with her.', 'They say, “Start a conversation with the hunter.”',
+    'That smells delicious. Start a chat with Gorren.', 'I chat with her and ask for a rope.'
+  ])assert.equal(conversationOpener(camp,text),false,text);
 });
 
 test('an introduction can precede or follow the first-person speech tag',()=>{

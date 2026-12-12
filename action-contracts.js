@@ -348,6 +348,17 @@ export function validateActionRequest(state,sourceText,plan,{discourseReferences
   for(const step of plan.steps){
     if((step.capability==='pay'||step.target==='valley.coins')&&/\b(?:no|none|nothing|zero|neither|not a single)\b(?! more than)/.test(positive))
       return denied('You keep the coins where they are. No money changes hands.');
+    // A pile can be visible while the player is only checking a
+    // balance. A model suggestion needs transfer authority in its own
+    // affirmative clause. Exclude nouns such as "my pocket" and "a
+    // stash", as well as non-material uses of the verb "take".
+    if(step.capability==='take'&&step.target==='valley.coins'){
+      const changesHands=positive
+        .replace(/\b(?:a|the|our|my|his|her|their|this|that) (?:[a-z-]+ ){0,2}(?:stash|pocket|take|haul|cut)\b/g,'reserve')
+        .replace(/\btake (?:a |the |another |one |quick |careful )*(?:look|peek|glance|stock|count|tally|inventory|moment|note|time|measure)\b/g,'review');
+      if(!/\b(?:take|grab|pocket|stow|scoop|bag|collect|pick up|lift|retrieve|gather|snag|bring|carry|sweep|slip|put|tuck|pour|tip|empty|transfer|remove|fish out|help myself|keep for myself|add (?:them|these|those|it) to)\b/.test(changesHands))
+        return denied('The coins stay where they are. Do you want to move them into your purse?');
+    }
     if(step.capability==='pay'){
       const head=directCommand(sourceText);
       if(/\b(?:tomorrow|later|afterwards?|eventually|someday|next (?:time|week|turn)|when i return|on my return|in (?:an? |one |two |three |\d+ )?(?:hour|day|week|turn)s?)\b/.test(positive.split(/[;.]/)[0]))

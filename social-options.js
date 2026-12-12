@@ -37,6 +37,19 @@ const welcome=/^(?:hello|hey|hi|hail|howdy|greetings|salutations|(?:good )?(?:mo
 const newcomer=/^(?:i'm|i am|we're|we are) (?:just |only |quite |a little |a bit )?(?:new(?: (?:here|around here|to (?:these parts|the area|this place|the valley|the region|these lands)))?|passing through|lost|a (?:travell?er|visitor|wanderer|newcomer|stranger|guest)|travell?ers|visitors|wanderers|newcomers|strangers|guests)(?: here| in these parts| around here| on the road| in town)?$/;
 const arrival=/^(?:(?:i|we)(?:'ve| have)? (?:only )?(?:just )?(?:arrived|got here|come to town)|(?:it's |this is )?(?:my|our) first (?:time|visit|day) (?:here|in these parts)|(?:my name is|name's|call me) [a-z][a-z'-]{1,23})$/;
 const pleasantry=/^(?:(?:it |that |this |that (?:stew|soup|meal) |your (?:stew|soup|cooking) )?(?:looks|smells) (?:really |quite |very )?(?:good|nice|great|delicious|lovely|amazing|wonderful|like (?:onions?|soup|stew|dinner|supper|home))|(?:mara|friend|miss|ma'am|stranger|there|hunter|cook|hello there))$/;
+// Describing a smell or a sound in passing need not request a new
+// investigation. Require a complete, unquoted order to begin a conversation.
+const beginChat=new RegExp("^(?:(?:i|we)(?:'ll| will)? |let's |let me |please )?"+
+  "(?:(?:start|begin|open|strike up|have) (?:a |some )?(?:brief |short |casual |friendly )?(?:chat|talk|conversation|word|small talk) with|(?:chat|talk|speak) (?:to|with)|introduce (?:myself|ourselves) to) "+host+"$");
+const scenery=/(?:(?:the|her|that) (?:fire|campfire|wood|logs?|flames?|embers?) (?:crackles?|flickers?|pops?|burns?|glows?)|(?:the|her|that) (?:stew|pot|broth|soup|food|meal|supper|dinner) (?:bubbles|simmers|boils|cooks|steams)|she (?:cooks|stirs the pot|tends the fire))/;
+const incidental=new RegExp('(?:^|,? )(?:as|while) '+scenery.source+'(?:, |$)');
+const sceneRemark=new RegExp('^'+scenery.source+'$');
+function startingConversation(text){
+  const parts=text.replace(/[.! ]+$/,'').replace(incidental,'').split(/[.!;,]+ */).filter(Boolean);
+  const last=parts.pop();
+  return !!last&&beginChat.test(last)&&parts.every(part=>welcome.test(part)||
+    pleasantry.test(part.replace(/ (?:to me|to us)$/,''))||sceneRemark.test(part));
+}
 // Listening for a response is part of the greeting only if the entire
 // following clause asks for the local speaker's reply and nothing else.
 const listener="(?:she|mara|the (?:cook|hunter|woman|lady|cartographer))";
@@ -59,6 +72,7 @@ export function conversationOpener(s,raw){
     if(after&&!awaitingReply&&(before||!attribution.test(after)))return false;
     speech=quote[2];
   }else if(text.includes('"'))return false;
+  else if(startingConversation(text))return true;
   const parts=speech.split(/[,.!:;]+/).map(x=>x.trim()).filter(Boolean);
   if(!parts.length||parts.length>5)return false;
   // Require the whole utterance to consist of a greeting and/or a
@@ -132,9 +146,9 @@ const view=words(/see|read|look|inspect|study|examine|view|check|recognize|recog
 // A gesture simultaneous with speech can be expressed as a participle.
 const gestures={holding:'hold',lifting:'lift',raising:'raise',turning:'turn',tilting:'tilt',angling:'angle',
   displaying:'display',showing:'show',unfolding:'unfold',spreading:'spread',unrolling:'unroll',
-  dangling:'dangle',presenting:'present',extending:'extend'};
+  dangling:'dangle',presenting:'present',extending:'extend',rotating:'rotate',flipping:'flip',orienting:'orient'};
 const gesturing=words(new RegExp(Object.keys(gestures).join('|')));
-const displayVerb=/(?:angle|point|turn|tilt|lift|rotate|raise|unroll|spread|open|unfold|orient|lay out|face|so|hold|dangle|present|wave|position|spin|twirl|swing|waggle|flaunt|brandish|parade|extend|display|pass|bring|put|place|set|keep)/;
+const displayVerb=/(?:flip|angle|point|turn|tilt|lift|rotate|raise|unroll|spread|open|unfold|orient|lay out|face|so|hold|dangle|present|wave|position|spin|twirl|swing|waggle|flaunt|brandish|parade|extend|display|pass|bring|put|place|set|keep)/;
 const whose='(?:her|his|your|their|(?:'+woman.source+'|'+man.source+")['’]s)";
 const closeUp='(?:under|beneath|in front of|before|right by) '+whose+' (?:eyes?|nose|face)';
 const inSight='(?:(?:in|into|within|across) '+whose+' (?:view|sight|eyeline|line of sight|field of (?:view|vision))|'+closeUp+')';
@@ -156,7 +170,7 @@ export const displayIntent=words(toward,invite,directed,observerFirst,new RegExp
 
 // Showing a carried item already preserves custody. Strip only explicit
 // retention clauses, leaving any separate acts for the caller.
-const ownership=/(?:it (?:stays|remains|goes) with (?:me|us)|(?:it(?:'s| is) |this (?:is |stays )?|it (?:remains|stays) )?(?:still )?(?:mine|ours)|(?:i|we)(?:'m|'re| am| are) (?:still )?keeping it|(?:i|we)(?:'ll| will)? keep it|nothing changes hands|no handover|just (?:for show|a look|a peek))(?:,? (?:though|of course|mind you))?(?:,? (?:contents included|(?:and )?all its contents|(?:with )?(?:the |its )?(?:contents|coins|crowns|everything) (?:intact|inside|included|and all)|and everything in it))?/;
+const ownership=/(?:(?:i|we)(?:'m|'re| am| are)? (?:still )?(?:hang(?:ing)?|hold(?:ing)?) (?:on to|onto) (?:it|(?:my|our|one|the other) (?:end|side|edge|corner))|it (?:stays|remains|goes) with (?:me|us)|(?:it(?:'s| is) |this (?:is |stays )?|it (?:remains|stays) )?(?:still )?(?:mine|ours)|(?:i|we)(?:'m|'re| am| are) (?:still )?keeping it|(?:i|we)(?:'ll| will)? keep it|nothing changes hands|no handover|just (?:for show|a look|a peek))(?:,? (?:though|of course|mind you))?(?:,? (?:contents included|(?:and )?all its contents|(?:with )?(?:the |its )?(?:contents|coins|crowns|everything) (?:intact|inside|included|and all)|and everything in it))?/;
 const keepInPack=/[,.;! —-]+(?:i|we) (?:need|want|would like) (?:it|that|this) (?:right )?back(?: in (?:my|our) (?:pack|bag|pouch|pocket|hands?|satchel))?(?: afterwards?| when (?:she|he|you)(?:'s| is| are|'re) done)?$/;
 const keptContents=/,? with (?:all )?(?:the |its |my )?(?:money|coins|crowns|contents) (?:still )?(?:inside|intact|in it|in place)$/;
 const beforeDisplay=new RegExp('^'+ownership.source+'[.,;!:]+ +');
@@ -401,11 +415,12 @@ function presentationGrammar(actor,objective,subject,possessive,address){
   const hold='(?:(?:'+Object.values(gestures).join('|')+')(?: up| out)?|(?:bring|pull|draw|take|fish) out) ';
   const direction='(?:(?:to|towards?|facing|in front of) '+listener+'|'+owner+' way|in '+owner+' direction)';
   const followThrough='(?:,? (?:and |then |and then )(?:i |we )?let '+listener+' (?:'+see+' it|(?:take|have|get) '+glimpse.source+'|(?:peek|peer|look|glance) (?:inside|in|into it)))?';
-  const purpose=' (?:'+direction+'(?: for '+glimpse.source+')?'+followThrough+'|for '+owner+' (?:inspection|appraisal)|for '+listener+' to '+see+'(?: it)?|(?:so|where) '+observer+' (?:can|may) '+see+'(?: it)?)';
+  const surface='(?: it| (?:the|its) (?:front|back|face|other side|reverse|design|markings|drawing|writing|pattern|marks|details|rim|inside))?';
+  const purpose=' (?:'+direction+'(?: for '+glimpse.source+')?'+followThrough+'|for '+owner+' (?:inspection|appraisal)|for '+listener+' to '+see+'(?: it)?|(?:so|where) '+observer+' (?:can|may) (?:clearly |better )?'+see+surface+')';
   const retrieve='(?:(?:fish|pull|draw|take|bring|dig|haul|get) out|unpack|produce|retrieve|hold up|lift|raise|unfold) ';
   const join='(?:,? (?:and |and then |then |to )|[.;] (?:then )?)(?:i |we )?';
   const item='([a-z ]{1,100}?)';
-  const action=new RegExp('^(?:'+offer+item+'|'+hold+item+'(?: up| out)?'+purpose+'|'+retrieve+item+join+offer+'(?:it|that|this))$');
+  const action=new RegExp('^(?:'+offer+item+'|'+hold+item+'(?: up| out| around| round| over)?'+purpose+'|'+retrieve+item+join+offer+'(?:it|that|this))$');
   return {addressed,preface,recognition,invitation,speaking,permission,action};
 }
 const presentations={
@@ -422,10 +437,25 @@ const objectNames={
   shard:/^(?:(?:dark|moon) )*(?:shard|fragment|splinter|sliver)$/,
   map:/^(?:(?:folded|charcoal|star) )*(?:map|drawing|sketch|diagram|copy|parchment|paper)$/
 };
+// Two references to the same giver may be clearer than a pronoun on
+// its own. Resolve them only if the last turn documents that exact gift
+// from the one visible actor. Never override a different named person.
+const giftOrientation=/^((?:(?:i|we)(?:'ll| will)? )?(?:turn|tilt|flip|angle|orient|rotate|hold|lift|raise|unfold|unroll) (?:(?:the|my|that|this|our) )?)([a-z ]{1,36}?) (?:that |which )?(he|she|they|you) (?:just )?(?:gave|lent|handed|passed) (?:to )?(?:me|us)((?: round| around| over| up| out)? (?:so|where) )\3 (?=(?:can|may) )/;
+function faceGiver(s,text,entities){
+  const match=giftOrientation.exec(text);
+  if(!match)return text;
+  const speaker=entities.filter(e=>e.visible&&e.kind==='actor');
+  if(speaker.length!==1||speaker[0].id!=='camp.mara')return text;
+  const gift=recentGift(s).items;
+  const noun=display.find(([,id])=>gift.has(id))?.[0];
+  if(!noun||!objectNames[noun]?.test(match[2]))return text;
+  return text.replace(giftOrientation,'$1$2$4mara ');
+}
 export function displayToWitness(s,raw){
   if(!['camp','bridge'].includes(s.scene)||!raw||raw.length>800||!displayIntent.test(raw))return null;
   const {preface,recognition,invitation,speaking,permission,action}=presentations[s.scene];
-  let order=normalized(raw).replace(/[“”]/g,'"').replace(beforeDisplay,'');
+  const entities=getSceneAffordances(s).entities;
+  let order=faceGiver(s,normalized(raw),entities).replace(/[“”]/g,'"').replace(beforeDisplay,'');
   const speech=/^(["'])([^"]{1,160}?)\1[,.!:]* +(.+)$/.exec(order);
   let discovery;
   if(speech){
@@ -464,7 +494,7 @@ export function displayToWitness(s,raw){
   if(origin&&(!source||source.place.exec(origin)?.[0]!==origin))return null;
   const generic=justReceived||source&&/^(?:find|souvenir|thing|object|item)$/.test(name);
   const container=contents||/\b(?:contents|inside|coins|crowns|everything in it|(?:peek|peer|look|glance) (?:in|into it))\b/.test(order);
-  const shown=socialOptions(s,getSceneAffordances(s).entities,raw).filter(o=>o.kind==='show'&&
+  const shown=socialOptions(s,entities,raw).filter(o=>o.kind==='show'&&
     (!container||o.id==='show_bowl')&&
     (!source||source.items.has(o.item.slice('inventory.'.length)))&&
     (!discovery||discovery.items.has(o.item.slice('inventory.'.length)))&&
@@ -607,7 +637,7 @@ export function socialOptions(s,entities,raw=''){
   const elsewhere=new RegExp('\\b(?:(?:show|towards?|to|for|let|facing|give|want|invite|ask|allow|like) '+other.source+
     '|'+other.source+' (?:can|could|may|would|will|gets?|to|gets? to|is welcome to|is free to) (?:'+view.source+'|'+glimpse.source+'|'+inspectOffer+')'+
     '|'+otherOwner+' (?:eyes?|face|nose|inspection|approval|appraisal|view|sight|line of sight|opinion|way|direction))\\b','i');
-  if(elsewhere.test(raw)||/\b(?:show (?:me|us)|let (?:me|us) (?:see|read|look)|(?:she|he|mara|gorren) (?:shows|displays)|(?:him|her|mara|gorren) to (?:display|show)|(?:do|did|can|could|would) (?:you|she|he|mara|gorren) (?:show|display|see|read)|(?:your|his|her|their) (?:own )?(?:map|rope|chart|stick|branch|coil|bowl|charm))\b/i.test(raw))return options;
+  if(elsewhere.test(faceGiver(s,text,entities))||/\b(?:show (?:me|us)|let (?:me|us) (?:see|read|look)|(?:she|he|mara|gorren) (?:shows|displays)|(?:him|her|mara|gorren) to (?:display|show)|(?:do|did|can|could|would) (?:you|she|he|mara|gorren) (?:show|display|see|read)|(?:your|his|her|their) (?:own )?(?:map|rope|chart|stick|branch|coil|bowl|charm))\b/i.test(raw))return options;
   const source=displaySource(s,raw);
   const named=source&&display.filter(([, ,anchor])=>anchor.test(raw));
   for(const [noun,item,anchor] of display){

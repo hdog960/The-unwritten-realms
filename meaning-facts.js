@@ -126,6 +126,29 @@ function separateBalance(text){
 
 const availableFunds=/^(?:how (?:much (?:money |cash |gold )?|many (?:coins|crowns) )|what )(?:(?:can|could) (?:i|we) (?:actually |still |safely |really )?spend|(?:is|are) (?:mine|ours|available|left) to spend|(?:do (?:i|we) have|have (?:i|we) got) (?:available |left )?to spend)(?: (?:right now|now|at the moment|today))?$/;
 
+// An imperative can request a number. Require the entire object to be
+// the player's own balance, with an optional exclusion and past context.
+// A past payment never supplies the amount or authorizes a new payment.
+const countVerb=/\b(?:count|tally|reckon|total|add up|calculate|check)\b/;
+const countRequest=/^(?:please |(?:can|could|would) you )?(?:just |only )?(?:(?:count|tally|reckon|total)(?: up)?|add up|calculate|check) (?:only |just )?(.+?)(?: only| for (?:me|us))?$/;
+const ownFunds=/^(?:(?:my|our) (?:current |remaining |actual |loose |spendable |available |spending ){0,2}(?:money|cash|funds|crowns|coins|change|gold|balance|purse(?: balance)?)|(?:what(?:'s| is)(?: left)?|(?:the |my |our )?(?:coins|money|crowns|cash)) in (?:my|our) (?:wallet|purse|pockets?))$/;
+const paidAside=/ (?:now that |since )(?:(?:i|we)(?:'ve| have)? (?:already )?(?:paid|settled)(?: (?:him|her|them|gorren|the (?:ogre|toll|fee|fare)))?|(?:he|she|gorren|the ogre)(?:'s| has)? (?:had|got|gotten|taken|received) (?:his|her|their|the) (?:share|cut|due|payment|money|fee|toll))$/;
+const heldAside=/^(?:the |that |this |my |our |those |these )?(?:(?:little|small|other|separate|old|extra|carried|remaining|three|two|one) ){0,3}(?:(?:stash|contents|money|change|crowns?|coins?) (?:in|inside|of) (?:my |the |that |this |our )?)?(?:cracked |clay |old ){0,2}(?:bowl|dish|vessel|crock|pot|cup|container|pottery)$/;
+function purseCount(text){
+  if(!countVerb.test(text))return false;
+  const parts=text.replace(/[.?!]+$/,'').split(/[,;.!?—–]+ *| (?=(?:excluding|without counting|not counting|leaving out|apart from|aside from|except for)\b)/);
+  if(parts.length>2)return false;
+  let [request,limit]=parts;
+  if(limit){
+    if(!countRequest.test(request))[request,limit]=[limit,request];
+    const subject=(noTransfer.exec(limit)||omit.exec(limit)||/^(?:exclude|omit|leave out|don't count|do not count) (.+)$/.exec(limit))?.[1];
+    if(!subject||!heldAside.test(subject))return false;
+  }
+  const object=countRequest.exec(request.replace(paidAside,'').replace(/ (?:right now|now|today)$/,''))?.[1];
+  return !!object&&ownFunds.test(object);
+}
+const purseBalance=s=>'You have '+s.gold+' spendable '+(s.gold===1?'crown':'crowns')+' in your purse.';
+
 // In a count question, the sound of a hypothetical shake can refer to
 // the contents. Never perform the gesture, infer a sound from a hidden
 // object, or answer a question about what would spill or be withdrawn.
@@ -155,6 +178,8 @@ function contentsTally(text){
 export function knownAnswers(s,text){
   if(!s?.flags||!text||text.length>MAX_REQUEST)return [];
   const normalized=text.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
+  if(purseCount(normalized))return [{id:'fact_purse',kind:'query',ops:[],anchor:countVerb,
+    label:'Count only my current spendable money, excluding any coins held separately. No payment or transfer.',answer:purseBalance(s)}];
   if(s.flags.reedsInspected&&(separateBalance(normalized)||contentsTally(normalized)))
     return answerFor(s,'how many crowns are left in the bowl');
   const stance=currentStance(s,normalized);
@@ -180,7 +205,7 @@ export function knownAnswers(s,text){
 function answerFor(s,q){
   const f=s.flags,visited=site=>s.scene===site||s.visited.includes(site);
   const answer=(id,label,anchor,words)=>[{id:'fact_'+id,label,kind:'query',ops:[],anchor,answer:words}];
-  const balance='You have '+s.gold+' spendable '+(s.gold===1?'crown':'crowns')+' in your purse.';
+  const balance=purseBalance(s);
   const previous=s.memory?.events.at(-1);
   const change=field=>previous?.turn===s.turn&&previous.changes.find(c=>c.field===field);
   const pastQuestion=past.test(q);

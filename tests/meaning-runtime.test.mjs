@@ -1131,3 +1131,29 @@ test('attention from afar and opening a conversation are separate social goals',
   assert.equal(b.steps.length,1);
   assert.ok(b.state.flags.hunterMap);
 });
+
+test('supporting an object against the body keeps a free hand available for the chosen method',()=>{
+  const s=arrive('Go to Thornwood','take the branch','go to the road','go to the valley','inspect the reeds','take the bowl');
+  for(const text of ['Settle the crock against my hip so I can trail my free hand in the current. Just skin on water, nothing deeper.',
+    'Hold it against my ribs and dip my fingertips into the water.']){
+    const result=pretend(s,text,'touch_water');
+    assert.equal(result.steps[0].method,'hand');
+    assert.deepEqual(result.state.inventory,s.inventory);
+    assert.equal(result.state.gold,s.gold);
+    assert.equal(resolveMeaning(s,text,['sound_water']),null);
+  }
+  assert.equal(resolveMeaning(s,'I decide against dipping my fingers into the water.',['touch_water']),null);
+});
+
+test('a walk mentioned as a reason to pick up an item leaves one actual journey',()=>{
+  const s=arrive('go to Thornwood','inspect the bootprints');
+  for(const text of ['Pick up something stout for the walk, then follow whoever made those.',
+    'Grab the stick for my next hike, then follow the prints uphill.']){
+    const r=pretend(s,text,'take_branch','go_tower');
+    assert.equal(r.state.flags.branchFound,true);
+    assert.equal(r.state.scene,'tower');
+    assert.equal(resolveMeaning(s,text,['go_tower']),null);
+    assert.equal(resolveMeaning(s,text,['go_tower','take_branch']),null);
+  }
+  assert.equal(resolveMeaning(s,'Walk to camp and then climb to the tower.',['go_tower']),null);
+});

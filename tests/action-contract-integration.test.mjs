@@ -105,3 +105,20 @@ test('restoration requires the actual charm, not an old discovery flag',()=>{
   assert.match(result.outcome,/need.*charm|do not carry/i);
  }
 });
+
+test('a proposed coin transfer needs permission in its own source clause',()=>{
+ const s=['go to the valley','inspect the reeds','take the bowl','go to the road','go to the bridge','pay the ogre three crowns'].reduce((s,t)=>applyAction(s,t).state,newGame());
+ assert.equal(s.gold,9);
+ const proposal={version:2,mode:'attempt',clauses:{s0:'attempt',s1:'attempt'},steps:[
+   {source:'s0',capability:'take',target:'valley.coins'},
+   {source:'s1',capability:'observe',target:'inventory.clay_bowl'}]};
+ const r=applyActionPlan(s,"Reckon up my spending money now that he's had his cut. Leave the little stash in the crock out of it.",proposal);
+ assert.deepEqual(material(r.state),material(s));
+ for(const raw of ['Tally my pocket money.', 'Take stock of my little stash.', 'Count up my spendable crowns.']){
+   const attempt=applyActionPlan(s,raw,plan('take','valley.coins'));
+   assert.deepEqual(material(attempt.state),material(s),raw);
+ }
+ const paid=applyActionPlan(s,'Pocket the three coins',plan('take','valley.coins'));
+ assert.equal(paid.state.gold,12);
+ assert.equal(paid.state.flags.crownsTaken,3);
+});
