@@ -788,3 +788,38 @@ test('movement along an explicit fork and the purpose of the walk remain linked'
   assert.equal(walk.state.scene,'camp');
   assert.ok(!walk.state.flags.hunterMap);
 });
+
+test('an indirect pickup may be followed by a move but cannot substitute a different known item',()=>{
+  const raw='Grab that useful length of deadfall and head down the slope toward the fire.';
+  const task=meaningTask(wood,raw);
+  const context=JSON.parse(task.messages[1].content);
+  assert.ok(context.choices.take_branch&&context.choices.go_camp);
+  const s=pretend(wood,raw,'take_branch','go_camp').state;
+  assert.equal(s.scene,'camp');
+  assert.ok(s.inventory.includes('Sturdy branch'));
+  assert.equal(resolveMeaning(wood,raw,['go_camp']),null);
+  for(const q of ['Grab that shiny charm.', 'I might bring that handy thing.',
+    'Grab that useful coil of rope.', 'Grab one of those coins.'])
+    assert.equal(resolveMeaning(wood,q,['take_branch']),null,q);
+});
+
+test('gift history and an outstanding favor can be recalled together',()=>{
+  const s=arrive('Go to the forest','Take the branch','Go to camp','Talk to Mara','Ask Mara for rope',
+    'I promise Mara I will light the signal at the tower.');
+  const raw='What have I promised her and what did she give me?';
+  const r=pretend(s,raw,'fact_supplies');
+  assert.match(r.outcome,/charcoal star map/i);
+  assert.match(r.outcome,/hemp rope/i);
+  assert.match(r.outcome,/signal/i);
+  assert.doesNotMatch(r.outcome,/branch/i);
+  assert.deepEqual(r.state.memory.commitments,s.memory.commitments);
+  assert.equal(r.steps.length,0);
+});
+
+test('an ambiguous share size and a sound never grant transfer permission',()=>{
+  assert.equal(coinCount(bowl,'put one coin in each of my pockets.'),null);
+  assert.equal(resolveMeaning(bowl,'Put one coin in each of my pockets.',['pocket_1']),null);
+  const r=pretend(road,'I keep my face pointed forward and try to pick up any noise from behind.','hear_snap');
+  assert.ok(!r.state.flags.noiseInvestigated);
+  assert.equal(r.steps[0].capability,'listen');
+});

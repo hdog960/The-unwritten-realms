@@ -32,19 +32,30 @@ const man=/(?:gorren|the (?:ogre|guard|keeper|big guy|giant|tollkeeper|toll coll
 const host='(?:'+woman.source+'|her|the (?:stranger|host|person|one|camp cook))'+
   '(?: (?:by|at|beside|near|over) (?:the |her )?(?:campfire|fire|pot|stew)| (?:who is |who\\x27s )?(?:cooking|stirring|preparing|tending|making|doing) (?:the |a |her )?(?:pot|soup|stew|fire|meal|dinner|supper|cooking|food))?';
 const attribution=new RegExp('^(?:to '+host+'|(?:(?:i|we) )?(?:(?:say|call|speak|remark|announce|call out|introduce (?:myself|ourselves)) to |(?:tell|greet|address) )'+host+')$');
-const welcome=/^(?:hello|hey|hi|hail|howdy|greetings|salutations|good (?:morning|day|evening|afternoon)|well met|nice to meet you|pleased to meet you|excuse me)(?: there| friend| stranger| mara| hunter| miss| ma'am)?$/;
+const welcome=/^(?:hello|hey|hi|hail|howdy|greetings|salutations|(?:good )?(?:morning|day|evening|afternoon)|well met|nice to meet you|pleased to meet you|excuse me)(?: there| friend| stranger| mara| hunter| cook| miss| ma'am)?$/;
 const newcomer=/^(?:i'm|i am|we're|we are) (?:just |only |quite |a little |a bit )?(?:new(?: (?:here|around here|to (?:these parts|the area|this place|the valley|the region|these lands)))?|passing through|lost|a (?:travell?er|visitor|wanderer|newcomer|stranger|guest)|travell?ers|visitors|wanderers|newcomers|strangers|guests)(?: here| in these parts| around here| on the road| in town)?$/;
 const arrival=/^(?:(?:i|we)(?:'ve| have)? (?:only )?(?:just )?(?:arrived|got here|come to town)|(?:it's |this is )?(?:my|our) first (?:time|visit|day) (?:here|in these parts)|(?:my name is|name's|call me) [a-z][a-z'-]{1,23})$/;
 const pleasantry=/^(?:(?:it |that |this |that (?:stew|soup|meal) |your (?:stew|soup|cooking) )?(?:looks|smells) (?:really |quite |very )?(?:good|nice|great|delicious|lovely|amazing|wonderful|like (?:onions?|soup|stew|dinner|supper|home))|(?:mara|friend|miss|ma'am|stranger|there|hunter|cook|hello there))$/;
+// Listening for a response is part of the greeting only if the entire
+// following clause asks for the local speaker's reply and nothing else.
+const listener="(?:she|mara|the (?:cook|hunter|woman|lady|cartographer))";
+const hearBack=new RegExp("^(?:(?:then |and )?(?:(?:i|we)(?:'ll| will| want to|'d like to| hope to)?|let's|let me) )?"+
+  "(?:(?:see|hear|find out|listen to) (?:what "+listener+" (?:has to say|says|will say|can tell (?:me|us))(?: for herself)?|how "+listener+" (?:answers|replies|responds|reacts))"+
+  "|(?:listen|wait|pause) for (?:her|mara's|the (?:cook|hunter|woman)'s) (?:reply|answer|response)"+
+  "|(?:wait for|let) (?:her|mara|the (?:cook|hunter|woman)) (?:to )?(?:answer|reply|respond)|hear (?:her|mara) out)$");
 export function conversationOpener(s,raw){
   if(s.scene!=='camp'||s.flags.hunterMap||s.flags.campMet||s.inventory.includes('Charcoal star map')||
      !raw||raw.length>800||/[?\x60]/.test(raw))return false;
-  const text=normalized(raw).replace(/[“”]/g,'"');
+  // Only apostrophes outside a word delimit speech. Preserve contractions.
+  let text=normalized(raw).replace(/[“”]/g,'"');
+  if(!text.includes('"'))text=text.replace(/(^|[^a-z])'|'(?![a-z])/g,(_,prefix)=>(prefix||'')+'"');
   const quote=/^([^"]*)"([^"]+)"([^"]*)$/.exec(text);
-  let speech=text;
+  let speech=text,awaitingReply=false;
   if(quote){
-    const framing=[quote[1],quote[3]].map(p=>p.replace(/^[ ,.:!]+|[ ,.:!]+$/g,'')).filter(Boolean);
-    if(framing.length>1||framing.length===1&&!attribution.test(framing[0]))return false;
+    const [before,after]=[quote[1],quote[3]].map(p=>p.replace(/^[ ,.:!]+|[ ,.:!]+$/g,''));
+    awaitingReply=hearBack.test(after);
+    if(before&&!attribution.test(before))return false;
+    if(after&&!awaitingReply&&(before||!attribution.test(after)))return false;
     speech=quote[2];
   }else if(text.includes('"'))return false;
   const parts=speech.split(/[,.!:;]+/).map(x=>x.trim()).filter(Boolean);
@@ -53,7 +64,7 @@ export function conversationOpener(s,raw){
   // self-introduction, plus harmless small talk. Never swallow an order.
   const intro=part=>newcomer.test(part)||arrival.test(part);
   if(!parts.every(part=>intro(part)||welcome.test(part)||pleasantry.test(part)))return false;
-  return parts.some(intro)||parts.some(part=>/^(?:well met|nice to meet you|pleased to meet you)$/.test(part));
+  return parts.some(intro)||awaitingReply&&parts.some(part=>welcome.test(part))||parts.some(part=>/^(?:well met|nice to meet you|pleased to meet you)$/.test(part));
 }
 // First contact can be a plea for orientation. Require an actual address
 // to the local speaker. Wondering about a route or seeing a landmark alone
@@ -370,7 +381,7 @@ function camp(s,carried){
   const ropeLimit=hasRope?'“You’ve already had my only coil,” Mara says.':
     relationship(s,'mara')==='distrustful'?'“I trusted you once,” Mara says. “The rope stays here.”':
     !f.hunterMap?'Mara rests a hand on the coil of hemp. “We’ve hardly met. Sit and talk with me first.”':null;
-  options.push(ropeLimit?query('rope_limit',hasRope?'Ask Mara for a second length of rope now':'Request a length of rope from Mara now',rope,ropeLimit):
+  options.push(ropeLimit?query('rope_limit',hasRope?'Ask Mara to spare a second length of rope and hear her response':'Ask Mara to give or lend me a length of rope now',rope,ropeLimit):
     act('request_rope','Request rope from Mara to take or borrow',rope,'request','Ask Mara for rope','request camp.mara'));
   options.push(query('ask_rope','Ask if Mara has rope, without requesting it',rope,
     hasRope?ropeLimit:'“One coil of hemp rope,” Mara says, patting her pack.'));

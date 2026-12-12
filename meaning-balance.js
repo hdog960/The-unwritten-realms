@@ -124,7 +124,20 @@ function allocationCount(text,left){
   return n;
 }
 
-function pocketAmount(part,left,split){
+const eachPocket=/ (?:(?:go(?:es)? )?(?:for|to|in|into) each (?:pocket|of my (?:own )?(?:(two|three|[23]) )?pockets)|per pocket|(?:each|apiece) (?:for|in|into) my (?:own )?pockets)$/;
+function pocketAmount(part,left,reserve){
+  const shares=eachPocket.exec(part);
+  if(shares){
+    // There is no assumed pocket count. A precise remainder fixes the
+    // withdrawal, which must divide into at least two whole equal shares.
+    if(!Number.isInteger(reserve))return null;
+    const amount=part.replace(eachPocket,'').replace(/^(?:put|slip|slide|move|tuck|drop) /,'').replace(fromVessel,'');
+    if(!counted.test(amount))return null;
+    const perPocket=allocationCount(amount,left),credit=left-reserve;
+    if(!perPocket||credit<2*perPocket||credit%perPocket)return null;
+    if(shares[1]&&credit/perPocket!==(cardinal[shares[1]]??Number(shares[1])))return null;
+    return credit;
+  }
   const destination=toSelf.exec(part)?.[0];
   if(!destination&&!part.startsWith('pocket '))return null;
   const transfer=part.replace(toSelf,'');
@@ -133,7 +146,7 @@ function pocketAmount(part,left,split){
   const target=transfer.replace(/^(?:(?:empty|pour|tip|dump|drain)(?: out)?|put|slip|slide|transfer|move|tuck|stash|drop|sweep|scoop|pocket|take|collect) /,'')
     .replace(/^(?:just |only |exactly )/,'');
   if(pouring&&contents.test(target))return left;
-  if(!split&&target===transfer&&/^ for (?:me|myself|us|ourselves)$/.test(destination))return null;
+  if(reserve===null&&target===transfer&&/^ for (?:me|myself|us|ourselves)$/.test(destination))return null;
   const amount=target.replace(fromVessel,'');
   if(amount==='everything'&&amount===target)return null;
   const n=allocationCount(amount,left);
@@ -153,6 +166,7 @@ export function directAllocation(s,raw){
   if(accounting.test(clauses[0]))clauses.shift();
   let creditPart=null,reserve=null,container=false;
   for(const clause of clauses){
+    if(clause==='please')continue;
     const part=clause.replace(/^(?:please |let me |let's |(?:i|we)(?:'ll| will)? )/,'').replace(/ (?:please|now)$/,'');
     if((f.bowlTaken?stillHeld:setAside).test(part)){
       if(container)return null;
@@ -163,7 +177,9 @@ export function directAllocation(s,raw){
       // A future passerby can find coins left on the bank. This is never
       // a gift to another actor or a request to drop carried currency.
       if(reserve!==null||f.bowlTaken&&!insideVessel.test(part))return null;
-      const kept=part.replace(nextVisitor,'').replace(stays,'').replace(/^(?:leave |leaving )?(?:the )?(?:other |last |final |remaining )?/,'');
+      const kept=part.replace(nextVisitor,'').replace(stays,'').replace(/(?:'s| is| are)$/,'')
+        .replace(/^(?:leave |leaving )?(?:the )?/,'').replace(/^(?:other|last|final|remaining) (coin|crown)$/,'one $1')
+        .replace(/^(?:other|last|final|remaining) /,'');
       reserve=/^(?:rest|remainder|others)$/.test(kept)?'rest':allocationCount(kept,left);
       if(!reserve)return null;
       continue;
@@ -172,7 +188,7 @@ export function directAllocation(s,raw){
     creditPart=part;
   }
   if(!creditPart)return null;
-  const credit=pocketAmount(creditPart,left,reserve!==null);
+  const credit=pocketAmount(creditPart,left,reserve);
   if(!credit||credit>left||s.gold+credit>9999)return null;
   if(reserve==='rest'&&credit===left||typeof reserve==='number'&&reserve+credit!==left)return null;
   if(!namedVessel.test(text)&&!/\b(?:coins?|crowns?|money|cash|change)\b/.test(text)&&

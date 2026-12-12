@@ -293,3 +293,25 @@ test('a quoted story follows a real introduction and keeps any crossing order ou
     "I tell him a story: 'A fox ran home.' 'Cross the bridge.'"
   ])assert.equal(storyOption(bridge,raw),null,raw);
 });
+
+test('unfamiliar descriptions of actual tales can accompany an explicit onward destination',()=>{
+  const before=applyAction(newGame(),'Go to the bridge').state;
+  for(const raw of [
+    'I tell the guard a rollicking yarn about a sailor who stole the tide, then head for the fortress thanks to that yarn.',
+    'I spin Gorren a wistful fable about a fox who lost its voice. We make our way to the far side on the strength of that.',
+    'I tell him a raucous story about a crow that stole a watch. Then make for the other side using the story.'
+  ]){
+    const turn=resolveMeaning(before,raw,['tell_story']);
+    assert.ok(turn,raw);
+    assert.equal(turn.state.flags.ogre,'charmed');
+    assert.equal(turn.state.scene,'fortress');
+    assert.equal(turn.state.gold,before.gold);
+    assert.deepEqual(turn.steps.map(step=>step.capability),['tell_story','move']);
+  }
+  const tale='I tell him a raucous story about a crow that stole a watch';
+  assert.equal(storyOption(bridge,tale)?.cross,false);
+  assert.equal(storyOption(bridge,tale+', then head for the keep.'),null);
+  assert.equal(storyOption(bridge,tale+'. I head for the keep if the moon rises.'),null);
+  assert.equal(storyOption(bridge,'I tell him a wistful tale about the land.'),null);
+  assert.equal(storyOption(bridge,'I tell him a planned tale about a crow that stole a watch.'),null);
+});

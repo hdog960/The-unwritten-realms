@@ -512,3 +512,39 @@ test('a request to be equipped is local and cannot bypass camp supply limits',()
     'Give me a rope. I leave the clearing.', 'Never ask Mara for a rope.'
   ])assert.equal(supplyOrder(met,raw),false,raw);
 });
+
+test('single-quoted greetings can invite a reply without reporting testimony',()=>{
+  const met=play(camp,'Talk to Mara');
+  for(const message of [
+    "'Morning, hunter. I'm just passing through.' I'd like to hear what she says.",
+    '‘Hello, cook! We’re new here.’ We’ll wait for her response.',
+    "To the hunter, 'Hi there.' I'll hear her out.",
+    '“Greetings, Mara.” I listen for her answer.',
+    "'Hi! I'm new around here.' I'll let Mara reply."
+  ]){
+    assert.ok(conversationOpener(camp,message),message);
+    assert.equal(conversationOpener(met,message),false,message);
+    assert.equal(conversationOpener(bridge,message),false,message);
+  }
+  for(const message of [
+    "'Good morning.' I'll see what he has to say.",
+    "'I'm a traveler.' I listen for the bell.",
+    "'Greetings! I found a map.' I wait for her reply.",
+    "I heard 'Hi, cook.' I'll hear her out.",
+    "'Hello.' I let her answer and take my leave.",
+    "'I'm new here.' 'Listen to me.'",
+    "‘Hi there. I’m lost.” I'll see how she reacts.",
+    "'Morning.' Ask her to give me the rope."
+  ])assert.equal(conversationOpener(camp,message),false,message);
+});
+
+test('a need for additional length addresses Mara without moving a second item',()=>{
+  const supplied=play(camp,'Talk to Mara','Ask Mara for rope');
+  const again='This coil might be too short. Could you lend me another one, please?';
+  const id=repeatSupply(supplied,again);
+  assert.equal(id,'rope_limit');
+  const request=option(supplied,id);
+  assert.match(request.label,/ask Mara to spare/i);
+  assert.deepEqual(request.ops,[]);
+  assert.equal(supplied.inventory.filter(item=>item==='Hemp rope').length,1);
+});

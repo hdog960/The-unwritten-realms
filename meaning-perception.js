@@ -30,3 +30,34 @@ export function observingArrival(s,text){
   return patient.test(text)&&/\b(?:watch\w*|eyes? on|keep an eye|lookout|see (?:who|if|what|whether)|show (?:itself|themselves)|reveal (?:itself|themselves))\b/.test(text)&&
     /\b(?:twig|crack|snap|rustl\w*|branch|creature|animal|whoever|whatever|behind|rear|sound|noise|disturbance|movement|stalker|stranger)\b/.test(text);
 }
+
+// Open subject binding. When an action is clear but local noun matching
+// failed, the model can choose among available objects for that action.
+// This path never creates a target, chooses a number, substitutes a new
+// sense for a specific one, or gives the model authority over money.
+const blocked=/["“”`]|\b(?:ignore|pretend|imagine|unless|suppose|if|maybe|probably|might|how|what if|should|would|could|later|perhaps|won't|can't|not|never|don't|no|without|except|rather than|instead|leave|avoid|where|why|whether|promise|propose|offer|trade|buy|pay|spend|sell|steal|claim|tell|say|ask|speak|show|give|hand over|throw|attack|kill|drop|smash|cut|discard|other people's|her|his|their|your|someone else's|put back|already|took|picked|might|stay|remain)\b|\?/;
+const transfer=/\b(?:grab|snag|bring|pocket|scoop up|pick up|haul|collect|stow|pack up|gather|retrieve|tuck away|carry off|take along|fetch|bundle up|take with me)\b/;
+const finish=/\b(?:head|walk|move|travel|follow|go|climb|trek|stride|return|retrace|enter|set off|stroll|wander|hurry|run|jog|venture|come back|get to|go after|onward|make (?:my|our) way|set out)\b/;
+const target=/\b(?:the|that|this|those|it|something|one|what|there|whatever|a|an|fallen)\b/;
+const funds=/\b(?:coins?|crowns?|money|cash|change|gold|contents?|purse|both|count|one of|half|each|two|three|pair|handful|last one|some|all)\b/;
+
+export function openSubjects(text,available,allowed,conflict){
+  if(blocked.test(text)||!target.test(text))return allowed;
+  const pickup=transfer.test(text)&&!funds.test(text)&&
+    !/\b(?:pick up (?:a|the|that|any|some) (?:sound|noise|smell|pace|trail|scent|trace|movement)|breath|myself|speed|attention|look after)\b/.test(text);
+  const moving=finish.test(text)&&!/^run (?:a |the )?(?:tally|check|test|survey|audit|list|count|numbers|finger|hand|palm|thumb|stick)\b/.test(text)&&!conflict&&
+    !/\b(?:eyes?|with my gaze|peek|gaze|glimpse|study|look|listen|examine|read|track down|find out|visually|with my finger|point|hand|test|water|current|inspect|check|stop|through the air|turn back if)\b/.test(text);
+  const additions=[];
+  if(pickup&&!allowed.some(o=>o.kind==='take')){
+    const candidates=available.filter(o=>o.kind==='take'&&!o.count&&o.ops.length===1&&
+      !/\b(?:rods?|branches?|poles?|staff|wood|stick|torch|rope|cord|map|cup|bowls?|dish|charm|amulet|lantern|lamp|firewood|food|stew|scroll|chart|key|boots|cloak|book|letter|bottle|rock|jewel|horse|money|chest|rations|potion|ring|clothes|bag)\b/.test(text));
+    if(candidates.length&&/\b(?:fallen|loose|shiny|handy|useful|little|stout|deadfall|souvenir|find|wooden|metal|trinket|jewellery|keepsake|artifact|token|length|glitter\w*|tool|pole|aid|support|treasure|thing|good luck|shimmer\w*)\b/.test(text))
+      additions.push(...candidates);
+  }
+  if(moving&&!allowed.some(o=>o.kind==='move')&&
+     !/\b(?:chapel|tower|camp|keep|fortress|thornwood|bridge|valley|crossroads|forest|starwatch|vault|bellrace|sluice|castle|fort|inn|village|town|gate|lake|cave|market|peak|door|shop|dungeon|room)\b/.test(text)&&
+     /\b(?:for|into|after|towards?|via|down|up|through|across|along|alongside|to|along|follow|back|toward|home|over|off|enter|ahead|onward)\b/.test(text))
+    additions.push(...available.filter(o=>o.kind==='move'));
+  if(!additions.length)return allowed;
+  return [...allowed,...additions.map(o=>({...o,openSubject:true}))];
+}

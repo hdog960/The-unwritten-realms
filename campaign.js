@@ -9,26 +9,39 @@ const vow=/^(?:i |we )?(?:hereby )?(?:pledge|promise|vow|swear)(?: (?:to )?(?:yo
 const assurance=/(?:you (?:can (?:count on|trust|rely on) (?:me|us)|have (?:got )?(?:my|our) word)|(?:count on|trust|rely on) (?:me|us)|(?:i |we )?give (?:her|you|mara|the hunter) (?:my|our) word|(?:on )?(?:my|our) (?:word|honou?r)(?: on it)?|that is (?:my |our |a )?(?:promise|pledge|vow))/;
 const assent=new RegExp('^'+assurance.source+'(?:, (?:mara|hunter|the hunter))?(?: that)?[,.! :]+');
 const ending=new RegExp('[,!. ]+(?:(?:i |we )?(?:promise|swear|vow)(?: it| to you)?|'+assurance.source+')$');
-const lightGoal=/^(?:light|ignite|kindle|fire up|set|get) (?:(?:the|that|this) )?(?:(?:starwatch|tower|signal) )*(?:lantern|lamp|signal|beacon)(?: (?:burning|lit|alight|going|shining|ablaze))?(?: (?:up )?(?:at|in|on) (?:the )?(?:(?:starwatch )?tower|starwatch))?$/;
+// A generic "light" needs a signal or station to disambiguate it. A
+// result may sit on either side of the location ("get ... lit at ..." or
+// "get ... at ... lit"). Getting a lamp alone is not lighting it.
+const station=/(?:the )?(?:tower|starwatch(?: tower)?)/;
+const stationGoal=new RegExp('^'+station.source+'$');
+const location=new RegExp(' (?:up )?(?:at|on|in|above) '+station.source+'$');
+const lamp=/^(?:(?:the|that|this) )?(?:(?:starwatch|tower|signal) )*(?:lantern|lamp|signal|beacon|light)$/;
+function signalLamp(words){
+  return lamp.test(words.replace(location,''))&&(!/\blight\b/.test(words)||/\b(?:starwatch|tower|signal)\b/.test(words));
+}
 function lighting(words){
-  return lightGoal.test(words)&&(!/^(?:get|set) /.test(words)||/\b(?:burning|lit|alight|going|shining|ablaze)\b/.test(words));
+  const command=/^(light|ignite|kindle|fire up|set|get) (.+)$/.exec(words);
+  if(!command)return false;
+  const target=command[2].replace(/ (?:burning|lit|alight|going|shining|blazing|glowing|ablaze)(?=$| (?:up )?(?:at|in|on|above) )/,'');
+  if(/^(?:get|set)$/.test(command[1])&&target===command[2])return false;
+  return signalLamp(target);
 }
 // The station can stand for the light it sends. In a future declaration
 // the subject must be the station or its lamp, never an unrelated light.
-const station=/(?:the )?(?:tower|starwatch(?: tower)?)/;
-const source=/(?:the |that )?(?:(?:starwatch |tower |signal )+light|(?:(?:starwatch|tower|signal) )*(?:lamp|lantern|signal|beacon)|light(?= (?:at|on|in|above) ))(?: (?:at|on|in|above) (?:the )?(?:tower|starwatch(?: tower)?))?/;
-const emitter=new RegExp('^(?:'+source.source+'|'+station.source+') (.+)$');
+const emitter=/^(.+?) ((?:will|shall|burns|blazes|is|gets|shines|glows|gleams|flashes|lights|sends|gives)\b.*)$/;
 const lightEffect=/^(?:shine|glow|flash|gleam|light up|be (?:lit|lighted|ignited|alight|shining)|send (?:its|the|a) signal)$/;
 function signalResult(words,expected){
   const result=emitter.exec(words);
   if(!result)return false;
-  const verb=result[1];
+  const [,subject,verb]=result;
+  const hasLamp=signalLamp(subject);
+  if(!hasLamp&&!stationGoal.test(subject))return false;
   if(/^(?:will|shall) /.test(verb)){
     const effect=verb.replace(/^(?:will|shall) /,'');
-    return lightEffect.test(effect)||source.test(words)&&/^(?:burn|blaze|be (?:burning|blazing|glowing|ablaze))$/.test(effect);
+    return lightEffect.test(effect)||hasLamp&&/^(?:burn|blaze|be (?:burning|blazing|glowing|ablaze))$/.test(effect);
   }
   if(!expected)return false;
-  if(source.test(words)&&/^(?:burns|blazes)$/.test(verb))return true;
+  if(hasLamp&&/^(?:burns|blazes)$/.test(verb))return true;
   return /^(?:(?:is|gets) (?:lit|lighted|ignited)|shines|glows|gleams|flashes|lights up|(?:sends|gives|flashes) (?:its|the|a) signal)$/.test(verb);
 }
 // A present instruction to address the hunter can contain an assurance
@@ -41,22 +54,27 @@ const deadline=/ (?:before (?:i'm|i am|we're|we are) (?:done|through|finished)|b
 // it a promise. Keep the tag in the saved evidence. An attribution, another
 // speaker, a second quote, or an unrelated follow-up is not such a tag.
 const marked=/^(?:(?:i|we) (?:mean|intend|offer|give|make) (?:it|this|that|these words|those words) as (?:a|my|our) (?:solemn )?(?:vow|promise|pledge)|(?:that(?:'s| is)|this is) (?:a|my|our) (?:solemn )?(?:vow|promise|pledge)|(?:i|we) (?:promise|pledge|swear)(?: it)?|(?:i|we) give (?:you|mara|her|the hunter) (?:my|our) word)[.!]?$/;
+// Emphasis confirms a pledge already expressed in the speech, but does
+// not give a prediction or a plan the force of a promise.
+const emphasis=/^(?:(?:i|we) (?:really |truly )?mean (?:it|that|every word(?: of it)?)|i(?:'m| am) (?:quite |dead )?serious|we(?:'re| are) serious)[.!]?$/;
 const greeting=/^(?:(?:thanks|thank you)(?: (?:mara|for (?:that|this|everything|your help|the (?:map|rope))))?|you(?:'ve| have) been (?:so |very )?(?:helpful|kind|generous)|i appreciate (?:it|your help))[.,!]+ +/;
 function declarationParts(text){
-  const quote=text.startsWith("'")?"'":text.startsWith('‘')?'’':'';
+  const quote={"'":"'","‘":"’",'"':'"','“':'”'}[text[0]];
   if(quote){
     // Apostrophes between letters remain inside the speech. Reject any
     // other opening or closing punctuation embedded in the quote.
-    const close=text.slice(1).search(quote==="'"?/'(?![a-z])/:/’(?![a-z])/);
+    const close=text.slice(1).search(new RegExp(quote+'(?![a-z])'));
     if(close<1)return null;
     const content=text.slice(1,close+1).trim();
-    const tail=text.slice(close+2).replace(/^[.,!]?\s*/,'');
-    if(/(?:^|[^a-z])['‘’]|['‘’](?:[^a-z]|$)/.test(content)||tail&&!marked.test(tail))return null;
-    return {content,explicit:!!tail};
+    const tail=text.slice(close+2).replace(/^[.,!]?\s*/,'').replace(/’/g,"'");
+    if(/["“”‘]|(?:^|[^a-z])['’]|['’](?:[^a-z]|$)/.test(content))return null;
+    const explicit=marked.test(tail);
+    if(tail&&!explicit&&!emphasis.test(tail))return null;
+    return {content,explicit};
   }
   // Equivalent unquoted first-person speech followed by the same tag.
-  const tag=/[.,!;]+ ([^.,!;]+[.!]?)$/.exec(text);
-  if(tag&&marked.test(tag[1]))return {content:text.slice(0,tag.index),explicit:true};
+  const tag=/[.,!;]+ ([^.,!;]+[.!]?)$/.exec(text.replace(/’/g,"'"));
+  if(tag&&(marked.test(tag[1])||emphasis.test(tag[1])))return {content:text.slice(0,tag.index),explicit:marked.test(tag[1])};
   return {content:text,explicit:false};
 }
 function playerAssurance(raw){

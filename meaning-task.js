@@ -98,7 +98,9 @@ export function meaningTask(s,raw){
   const active=currentOrder(normalize(raw));
   // Transfer patterns between unrelated situations. Demonstrations never
   // contain the current scene, the outcome, or a candidate action ID.
-  const lesson=options.every(o=>o.id.startsWith('fact_'))&&options.length>1?
+  const lesson=options.some(o=>o.openSubject)?
+    '\nSome targets were described indirectly. Compare each noun to objects available HERE. A fallen length of wood and a support for walking might be the same thing. If the subject does not match, answer unsure. Do not substitute an unrelated item. For a pickup on the way, include both pickup and travel.':
+    options.every(o=>o.id.startsWith('fact_'))&&options.length>1?
     '\nMatch the question to remembered subjects, even if described by a property or earlier result. Use only the topics requested. Decline if none match.':
     options[0]?.sensoryOnly?
     '\nDistinguish the subject from the landmark: in "hear the musicians near the fountain" listen to the musicians, not the water. Pick a single source or decline.':

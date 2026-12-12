@@ -141,3 +141,28 @@ export function transactionContext(s,options){
   }
   return context;
 }
+
+// Answer a request for the source of supplies using acquisition events.
+// A mention of gear in conversation, or an object brought to camp, is
+// not evidence of a gift. A commitment can be a second, related subject.
+export function giftsAtCamp(s,text,commitment){
+  if(!s.visited.includes('camp')&&s.scene!=='camp')return null;
+  if(!/\b(?:what|which|remind|recall|remember|list|recap)\b/.test(text)||
+    !/\b(?:mara|her|she|hunter|camp|cook|woman)\b/.test(text)||
+    !/\b(?:(?:give|gave|hand|handed|offer|offered|supply|supplied|pass|passed|lend|lent|provide|provided) (?:me|us)|(?:gave|given|provided|lent|handed) (?:by|to)|(?:receive|received|get|got|obtain|obtained|take|took) from|gifts?|presents?|handouts?)\b/.test(text)||
+    /["“”`]|\b(?:ask|would|could|can she|will she|can i have|might|if|ignore|say|give it|give (?:it |her )?back|return|take back|repay|also give|take another|want|spare|another|more|map show|mark|where|landmarks?|price|cost|then|buy|sell|trade|gorren|ogre|why|how much)\b/.test(text))return null;
+  const gifts=[];
+  for(const event of s.memory.events){
+    if(event.scene!=='camp'||event.turn>s.turn)continue;
+    const item=acquisition(s,event);
+    const name={'inventory.hemp_rope':'hemp rope','inventory.charcoal_star_map':'charcoal star map'}[item];
+    if(name&&!gifts.includes(name))gifts.push(name);
+  }
+  if(!gifts.length)return null;
+  const combined=commitment?.answer;
+  if(!combined&&/\b(?:owed?|promis\w*|debt|job|vow|pledge|favor|duty)\b/.test(text))return null;
+  const list=gifts.map(x=>'a '+x).join(' and ');
+  return {id:'fact_supplies',label:'Remember the equipment received from the hunter'+(combined?' and my commitment to her':''),
+    kind:'query',ops:[],anchor:/\b(?:gift|her|she|mara|hunter|cook|camp)\b/,
+    answer:'Mara gave you '+list+'.'+(combined?' '+combined:'')};
+}

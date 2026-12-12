@@ -97,7 +97,11 @@ const futurePart=/^(?:i'll|we'll|i will|we will|let's|i can|we can) (?:sort|coun
 export function activeText(text){
   text=text.replace(/\b((?:brass|engraved|etched|written|carved|star|alignment|printed)) instructions\b/g,'$1 writing');
   if(/["“”`]|\b(?:cancel|instead|unless|on second thought|forget it|only if|changed? my mind|wait until|ignore|instructions)\b/.test(text))return text;
+  text=text.replace(/^(?:maybe|perhaps|probably|looks like|seems like) [^.!?;]{1,100}[.!;] (?=(?:i|we)(?:'ll| will)? (?:get ready|brace|raise|stand|crouch|kneel|hide|duck|listen|look|turn|watch|check|examine|study|inspect|read|wait|take cover|prepare)\b)/,'');
   text=predicates(text)
+    .replace(/\b(?:the|this|that|a) break (?:in|along|through) (?:the|this|that) (?:bridge|crossing|parapet|wall|railing|stonework|road)\b/g,'the gap in the parapet')
+    .replace(/\b(?:keep|with) (?:my|our) (?:nose|face|eyes?|head) (?:pointed |pointing |looking |facing |turned )?(?:straight )?(?:ahead|forward|to the front)\b/g,'facing forward')
+    .replace(/\b(?:strain(?:ing)? to |try(?:ing)? to )?pick up (?:any |a |the |that |another |some )?(?:second |faint |other |more |slightest |little |distant )?(sound|noise|rustle|footsteps?|voices?|whispers?|breath\w*|echo|creak)\b/g,'hear a $1')
     .replace(/\b(?:steal|sneak|snatch) (?:the |one |a )?(?:(?:quickest|briefest|quick|brief|fast|fleeting|short|tiny|momentary|furtive|cautious|sideways|passing|sidelong|surreptitious|discreet|little|hasty|backward|casual) )*(glance|peek|glimpse|look|peep)\b/g,'take a brief $1')
     .replace(/\bstrike up (?:a |some )?(?:friendly |short |brief |casual |quick )?(?:conversation|chat|talk|discussion|word)\b/g,'start a conversation')
     .replace(/\b(?:but |and )?let (?:me|us) (?:do the talking|handle (?:the )?(?:talking|conversation)) (?:once|when|if) (?:i|we) (?:get there|arrive|reach them)[.!]?$/,'')

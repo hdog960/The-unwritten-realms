@@ -6,6 +6,7 @@ const telling=new RegExp("^(?:please )?(?:(?:i|we)(?:'ll)? )?(?:(?:tell|recount|
 const recipient=new RegExp(' (?:to|with|for) '+listener.source+'$');
 const named=/^(?:(?:a|an|the|my|this|that) )?(?:(?:short|good|funny|silly|ridiculous|old|little|tall|long|wild|amusing|brief|favorite|favourite|true|fairy|comic|clever|absurd|hilarious) ){0,2}(?:story|tale|fable|yarn|anecdote|legend|parable|saga)\b/;
 const topic=/^(?:about|of|how|where|in which|from) [a-z]/;
+const described=/^(?:a|an|my|the|this|that) ([a-z-]{3,24}) (?:story|tale|fable|yarn|anecdote|legend|parable|saga) (?:about|of|how|where|in which) (.+)$/;
 // With no story noun, look for a third-person subject and a past event.
 // A determiner followed by an adjective ("my twisted ankle") doesn't count.
 const episode=/^(?:about |of |how |the time |when )/;
@@ -115,6 +116,10 @@ function tellsStory(clause){
   if(/\band (?:cross|go|walk|move|head|proceed|step|take|give|ask|tell|look|inspect|wait|stay)\b/.test(content))return false;
   if(title)return topic.test(content);
   if(!match[1]&&!match[2])return false;
+  // An unfamiliar adjective alone does not establish an offer. Require
+  // a narrated episode addressed to this guard.
+  const description=described.exec(content);
+  if(description)return !/^(?:hypothetical|pretend|possible|future|imaginary|cancelled|unfinished|untold|planned|conditional)$/.test(description[1])&&plot(description[2]);
   // "The one about ..." needs a real episode to distinguish it from a
   // report or a request for information about some object at the bridge.
   const anecdote=/^(?:(?:the|this|that) one|(?:a|the|my) (?:funny )?joke) (?:about|where|in which) (.+)$/.exec(content);
@@ -136,7 +141,10 @@ const depart=/(?:(?:(?:i|we)(?:'ll| will)? )?(?:go|walk|head|step|move|proceed|c
 const cross=/(?:(?:i|we)(?:'ll| will)? )?cross(?: (?:it|(?:the |this )?(?:bridge|span)))?/;
 const destination=/(?: (?:to|towards?|into) (?:the )?(?:ashen keep|keep|fortress|other side|far side))?/;
 const inverted='(?:off )?'+across.source+' (?:i|we) (?:go|walk|stride|step|head)';
-const move='(?:'+cross.source+'|'+depart.source+across.source+'|'+inverted+')'+destination.source;
+const onward=/(?:(?:i|we)(?:'ll| will)? )?(?:make for|head (?:to|for)|set (?:off|out) for|make (?:my|our) way to|(?:go|walk|proceed|continue|stride) to) (?:the )?(?:ashen keep|keep|fortress|other side|far side)/;
+const usingTale=' (?:on the strength of|thanks to|by virtue of|using) '+taleRef.source;
+const actorUnclear=new RegExp('^'+onward.source+'$');
+const move='(?:(?:'+cross.source+'|'+depart.source+across.source+'|'+inverted+')'+destination.source+'|'+onward.source+')(?:'+usingTale+')?';
 const journey=new RegExp('^(?:'+acceptance+',? (?:then )?'+move+'|'+move+'(?: '+acceptance+')?)$');
 const requestPassage=/^(?:please )?(?:let|send|wave|see) (?:me|us) (?:across|through|over|past)(?: (?:the |this )?(?:bridge|span))? (?:(?:on|for|in exchange for) (?:that|this|my|our)(?: one| (?:story|tale|yarn|fable))?|(?:to|into) (?:the )?(?:ashen keep|keep|fortress|far side|other side))$/;
 const stay=/^(?:but )?(?:i |we )?(?:(?:do not|don't|won't) cross(?: the bridge)?|(?:stay|wait|remain) (?:here|put|on this side))$/;
@@ -155,6 +163,7 @@ export function storyOption(s,raw){
     if(/[.!:;] /.test(first)&&!/[.!;] /.test(m[0])&&!/^(?:i|we|if|once|when|as soon as)\b/.test(next))continue;
     // "A story about mice who sing and cross the bridge" describes mice.
     if(m[0]===' and '&&/\b(?:about|of|how|who|that)\b/.test(first)&&!/^(?:i|we|if|when|once|as soon as)\b/.test(next))continue;
+    if(actorUnclear.test(next)&&!/^(?:i|we)\b/.test(next)&&!/[.!;]/.test(m[0])&&/\b(?:who|that)\b/.test(first))continue;
     if(!tellsStory(first))continue;
     if(crossing&&s.flags.bridgeApproach!=='west')return null;
     return option(crossing);

@@ -107,6 +107,11 @@ function currentStance(s,text){
 export function knownAnswers(s,text){
   if(!s?.flags||!text||text.length>MAX_REQUEST)return [];
   const normalized=text.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
+  if(s.flags.reedsInspected&&/\b(?:how much|how many|balance|total|count up|what do i have)\b/.test(normalized)&&
+     /\b(?:money|cash|change|coins?|crowns?|spendable|purse|wallet|pocket)\b/.test(normalized)&&bowl.test(normalized)&&
+     /\b(?:if (?:i|we) (?:don't|do not) (?:count|include)|excluding|discounting|leaving out|not counting|without including|without counting|apart from|aside from|other than|except for|ignoring)\b/.test(normalized)&&
+     !/["“”`]|\b(?:pay|move|take|pick|empty|pocket the|spend|after|transfer|sell|sort|scoop|give|put|then|next)\b/.test(normalized))
+    return answerFor(s,'how many crowns are left in the bowl');
   const stance=currentStance(s,normalized);
   if(stance)return [stance];
   const prompts=questions(normalized);

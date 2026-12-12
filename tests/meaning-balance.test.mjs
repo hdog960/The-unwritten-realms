@@ -144,6 +144,39 @@ test('an allocation binds the purse separately from the amount left on site',()=
   assert.deepEqual(seen,before);
 });
 
+test('an exact remainder determines a distribution across the player’s pockets',()=>{
+  const kept=play(seen,'Take the bowl','Go to the road');
+  for(const [s,raw] of [
+    [seen,"Please, a coin per pocket. The final crown’s for the next visitor."],
+    [seen,'One is for whoever passes by, one apiece in my pockets.'],
+    [seen,'The other one stays where it is. One in each pocket, please.'],
+    [seen,'I put 1 in each of my two pockets, leaving 1 behind.'],
+    [kept,'I slide a crown into each of my pockets and leave one in my dish.']
+  ])assert.equal(directAllocation(s,raw),2,raw);
+  const text='I slip one old coin into each of my pockets. Leave the remaining one there.';
+  const result=resolveMeaning(seen,text,['pocket_2']);
+  assert.equal(result.state.gold,seen.gold+2);
+  assert.equal(result.state.flags.crownsTaken,2);
+  assert.equal(result.state.flags.bowlTaken,false);
+  assert.equal(result.steps.length,1);
+  assert.equal(resolveMeaning(seen,text,['pocket_1']),null);
+});
+
+test('equal shares never invent the number of pockets, move money to others or suppress another action',()=>{
+  const raw='One per pocket. Leave a crown there.';
+  for(const s of [one,two,play(seen,'Go to the road'),play(newGame(),'Go to the valley')])
+    assert.equal(directAllocation(s,raw),null);
+  for(const text of [
+    'Put a coin in each of my pockets.', 'A coin per pocket. Leave the rest.',
+    'One in each of my pockets. The rest for someone else.', 'One each for us, leaving one.',
+    'One per pocket, leaving two.', 'Two crowns per pocket, one for the next traveller.',
+    'One in each of my three pockets and one stays there.', 'One for each of her pockets. Leave one.',
+    'Slip one into each pocket, leave a crown in the bowl, then examine it.',
+    'One for each pocket. One for the guard.', 'A coin per pocket. Two crowns for the toll.',
+    'I might put one in each pocket. One stays there.', 'May I put one in each pocket and leave one?'
+  ])assert.equal(directAllocation(seen,text),null,text);
+});
+
 test('emptying a vessel uses its current contents and leaves other assets intact',()=>{
   const carried=play(seen,'Take the bowl','Go to the chapel','Take the silver moon charm');
   const partly=play(one,'Take the bowl','Go to the road');

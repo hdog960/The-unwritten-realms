@@ -275,3 +275,43 @@ test('a future duty is context when the player asks about a different subject',(
     'The trip can wait. Remind me what I promised her.'
   ])assert.equal(recallPledge(assigned,raw)?.id,'recall_signal',raw);
 });
+
+test('direct assurances can emphasize a commitment and place the result before or after its location',()=>{
+  for(const raw of [
+    '“Mara, I swear to get the light at the tower blazing.” I mean every word.',
+    '"We’ll set the tower light alight." We pledge it.',
+    "I promise to set Starwatch's light ablaze. I really mean it!",
+    "'On my honour, I'll get the light shining at the tower.' I’m serious.",
+    '“I give you my word the light at the tower will glow.”'
+  ]){
+    const turn=resolveMeaning(camp,raw,['pledge_signal']);
+    assert.ok(turn,raw);
+    const saved=loadGame(JSON.stringify(turn.state));
+    const note=saved.memory.commitments.at(-1);
+    assert.equal(note.text,raw);
+    assert.deepEqual(note.audience,['mara']);
+    assert.equal(objective(note),'signal');
+    assert.deepEqual(saved.flags,camp.flags);
+    assert.deepEqual(saved.inventory,camp.inventory);
+    assert.ok(pledged(saved,'signal'));
+    assert.ok(pledged(play(saved,'Return to forest','Go to tower','Light the lantern'),'signal','fulfilled'));
+  }
+});
+
+test('emphasis alone cannot make a pledge or identify an unrelated light',()=>{
+  for(const raw of [
+    '“The tower will shine.” I mean every word.',
+    '"I’ll light the beacon." I’m serious.',
+    "I will set the lamp alight. We really mean it.",
+    "'I promise to get the burning lantern.'",
+    "I swear to get the light going.",
+    "I promise to get the light in the vault glowing.",
+    "I promise to set the tower ablaze.",
+    "I promise to set a light in camp.",
+    '“I pledge to light the lamp.” She means it.',
+    '“I swear to light the lantern." I mean it.',
+    '“I swear to light the beacon.” “I really mean it.”',
+    'She tells me “I swear to light the lantern.”',
+    '“I promise to light the signal if you agree.” I’m serious.'
+  ])assert.equal(localPledge(camp,raw),null,raw);
+});

@@ -2,13 +2,13 @@
 // and intent descriptions leave the browser. Commands and answers stay local.
 import {localPledge,recallPledge} from './meaning-pledge.js';
 export {localPledge};
-import {perceptionMenu,observingArrival} from './meaning-perception.js';
+import {openSubjects,perceptionMenu,observingArrival} from './meaning-perception.js';
 import {explicitToll,tollProjection} from './meaning-payment.js';
 import {directAllocation,additionalCoins,discoveryTransfer} from './meaning-balance.js';
 import {wantsPossession,studyingDesign,exploring,fieldTest,limitedSense,watchFromCover,followupReport,activeText,pickupScope,manualTest,handInWater,takeCover,currentOrder,travelOrder,directive,transport,standOrder,watchOrder,deepTest,priceQuestion,cashAndCross,followupOrder,landmarkChoice,callForLight,rod} from './meaning-language.js';
 import {knownAnswers,memoryMenu} from './meaning-facts.js';
 import {storyOption} from './meaning-story.js';
-import {memoryHints} from './meaning-memory.js';
+import {giftsAtCamp,memoryHints} from './meaning-memory.js';
 import {senseOptions} from './sense-options.js';
 import {itemOptions} from './item-options.js';
 import {supplyOrder,displayToWitness,conversationOpener,repeatSupply,tollEstimate,wantsDirections,socialOptions,displayFocus,socialIntent,displayIntent,gift,stock,request} from './social-options.js';
@@ -174,6 +174,9 @@ const parked=/\b(?:aside|under (?:\w+ )?arm|on (?:the )?(?:bank|shore)|behind my
 const transfer=/\b(?:in|into|for|to) (?:my|our|the) (?:(?:money |coin )?(?:pouch|purse|bag|pack|pockets?|satchel|wallet))\b/;
 const giveOrder=/\b(?:go(?:es)?|come(?:s)?|belong(?:s)?|straight|right|end(?:s)? up) (?:in|into|to|with)\b/;
 export function coinCount(s,text){
+  // Equal shares need a known total, quantity and remainder. A literal
+  // number near "each" is a share size, not authorization for that total.
+  if(/\b(?:each|per pocket|apiece)\b/.test(text))return null;
   const clauses=currentOrder(text).split(/[.!;]\s+/);
   const transferAt=clauses.findIndex(c=>takeVerb.test(c)&&!/\b(?:for luck|already|earlier|previously|a while ago)\b/.test(c));
   if(transferAt>0&&clauses.slice(0,transferAt).every(c=>!/\b(?:leave|keep|except|without|never|not|only|just|unless|if|don't|no|none|still|save|but)\b/.test(c)&&!/\?/.test(c)))
@@ -406,6 +409,8 @@ export function meaningOptions(s,raw){
   const more=directAllocation(s,raw)||additionalCoins(s,raw);
   if(more)return itemOptions(s,entities,raw).filter(o=>o.count===more).map(o=>({...o,additional:true}));
   const recollection=recallPledge(s,raw);
+  const gifts=giftsAtCamp(s,text,recollection);
+  if(gifts)return [gifts];
   if(recollection)return [recollection];
   const dialogue=addressedDialogue(s,text);
   if(dialogue)return socialOptions(s,entities,raw).filter(o=>dialogue.includes(o.id));
@@ -429,6 +434,7 @@ export function meaningOptions(s,raw){
     label:'Pay the full toll to Gorren now, then cross into the keep'}];
   const choices=[...localOptions(s,entities,text),...senseOptions(s,entities),...itemOptions(s,entities,raw,hints),...socialOptions(s,entities,raw)];
   let allowed=choices.filter(o=>(!conflict||o.kind!=='move')&&permission(s,o,text,positive,hints));
+  allowed=openSubjects(text,choices,allowed,conflict);
   // Offer every visible, unowned object for a clear indirect pickup
   // in this scene. Leave the subject to the interpreter. A currency
   // transfer or a concealed object never enters this expanded menu.
@@ -523,6 +529,9 @@ export function meaningOptions(s,raw){
     allowed=allowed.filter(o=>o.id==='hide'||o.id==='ready');
   // Once the traveler is committed to moving, avoid turning a reason
   // for travel into a separate perception or a question for directions.
+  if(allowed.some(o=>o.openSubject&&o.kind==='take')&&allowed.some(o=>o.kind==='move')&&
+     !/\b(?:view|sniff|sniffing|smell the|examine|check|look|observe|inspect|listen|peek|study)\b/.test(positive))
+    allowed=allowed.filter(o=>['move','pose','take'].includes(o.kind));
   if(allowed.some(o=>o.kind==='move')&&travelOrder(text)&&
       !/\b(?:peek|listen|smell|read|inspect|examine|study|look (?:at|over|into|behind)|check|search|investigate|how fresh|which way)\b/.test(
         positive.replace(/\b(?:chase|pursue|trace|follow|toward|towards|after) (?:the |this |that )?(?:[a-z-]+ ){0,2}(?:smell|scent|noise|sound)\b/g,'follow'))){
@@ -613,6 +622,7 @@ export function meaningOptions(s,raw){
 // omitted by the model, selected on its own, or answered from stale state.
 export function meaningPlan(s,raw){
   const report=followupReport(raw);
+  if(report&&knownAnswers(s,activeText(normalize(raw))).length)return {options:meaningOptions(s,raw),report:null,action:raw};
   if(report&&!followupReport(report.action)){
     const options=meaningOptions(s,report.action).filter(o=>['take','show','request','talk','move','fare','light','read','look','pose','probe','touch','skim','search'].includes(o.kind));
     if(options.some(o=>!['look','pose'].includes(o.kind)))return {options,report,action:report.action};

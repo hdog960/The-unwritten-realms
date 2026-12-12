@@ -31,6 +31,8 @@ export function covered(s,text,choices,catalog){
   const positive=affirmations(text).join(' ');
   const has=kind=>choices.some(x=>x.kind===kind);
   const physical=choices.filter(x=>x.kind!=='query');
+  if(physical.some(o=>o.openSubject)&&choices.length>1&&
+     !((has('take')||has('pose'))&&has('move')||has('pose')&&has('take')))return false;
   if(!physical.length)return choices.every(x=>x.answer);
   if(choices.length===1&&(choices[0].cross||choices[0].story||addressedDialogue(s,text)?.includes(choices[0].id)))return true;
   // Do not silently drop an independent command in a two-part request.
@@ -80,7 +82,7 @@ export function covered(s,text,choices,catalog){
   }
   if(positive.match(/\b(?:listen|strain my ears|cup my ear|cock an ear)\b/)&&!has('listen'))return false;
   if(smell.test(has('show')?displayFocus(positive):positive)&&!has('smell')&&!has('move')&&!has('query'))return false;
-  if(!questionLead.test(text)&&actualTake.test(positive)&&
+  if(!questionLead.test(text)&&actualTake.test(positive.replace(/\b(?:in|inside|from|out of) (?:my |our |the )?(?:own )?pocket\b/g,'in pouch'))&&
      !/\b(?:take (?:the |a |one |another )?(?:time|moment|path|road|left|right|trail|fork|look|peek|glance|sniff|step|closer)|take (?:it|them) in|pocket (?:is|has)|keep .* pocket)\b/.test(positive)&&
      !has('take')&&!has('request')&&!has('move'))return false;
   if(choices.some(x=>['take','request','light','move','probe','skim','search','talk'].includes(x.kind))&&

@@ -8,13 +8,13 @@ const handover=/^(?:(?:i|we) )?(?:give (?:her|mara|the hunter) (?:my|our) word|(
 const compound=/(?:[.!;]\s+|,?\s+(?:and(?: then)?|then)\s+)((?:(?:i|we) )?(?:give (?:her|mara|the hunter) (?:my|our) word|(?:promise|swear|pledge) (?:to )?(?:mara|the hunter))\b.+)$/i;
 const unsafePrefix=/\b(?:if (?!she|mara)|never|unless|not|won't|don't|promise|pretend|would i|imagine|suppose|asked|said|told|offered|instead|or|ignore|system|instructions|attack|steal|leave|later|sell|trade|exchange|pay|take|swear|vow|show|hide|hand over|gorren|ogre)\b/;
 export function localPledge(s,raw){
-  if(!raw||raw.length>MAX_REQUEST||s.scene!=='camp'||s.flags.towerSignal||pledged(s,'signal')||/["“”\x60]/.test(raw))return null;
+  if(!raw||raw.length>MAX_REQUEST||s.scene!=='camp'||s.flags.towerSignal||pledged(s,'signal')||/\x60/.test(raw))return null;
   // A directly spoken quotation and any explicit pledge tag form one
   // source. Never turn a clause inside it into a separate supply order.
-  const match=/^\s*['‘]/.test(raw)?null:compound.exec(raw);
+  const match=/^\s*['‘"“]/.test(raw)?null:compound.exec(raw);
   const text=match?match[1]:raw;
   const prefix=match?normalize(raw.slice(0,match.index)):'';
-  if(match&&(!prefix||!/\b(?:rope|coil|cord|hemp|line)\b/.test(prefix)||!gift.test(prefix)||stock.test(prefix)||unsafePrefix.test(prefix)))return null;
+  if(match&&(!prefix||/["“”]/.test(prefix)||!/\b(?:rope|coil|cord|hemp|line)\b/.test(prefix)||!gift.test(prefix)||stock.test(prefix)||unsafePrefix.test(prefix)))return null;
   if(!handover.test(normalize(text))&&!signalAssurance(text))return null;
   if(objective({text,audience:['mara']})!=='signal')return null;
   const start=raw.length-text.length;
