@@ -6,15 +6,15 @@ import {networkInterfaces} from 'node:os';
 import {isIP} from 'node:net';
 import {randomBytes,timingSafeEqual} from 'node:crypto';
 import {PC_MODELS} from '../pc-client.js';
+import {createOllamaProvider,ensureModel} from './providers.mjs';
 export {PC_MODELS};
 
 const DEFAULT_CONTEXT_TOKENS=8192,MAX_CONTEXT_TOKENS=12288;
 // contextTokens remains the advertised hard ceiling for existing clients.
 // A generation records the smaller or larger context actually requested.
 export const PC_LIMITS=Object.freeze({contextTokens:MAX_CONTEXT_TOKENS,defaultContextTokens:DEFAULT_CONTEXT_TOKENS,maxContextTokens:MAX_CONTEXT_TOKENS,maxOutputTokens:768,maxPromptChars:8000,maxSchemaChars:8192,templateReserve:512,maxRequestBytes:32768});
-const OLLAMA='http://127.0.0.1:11434';
 const repositoryRoot=fileURLToPath(new URL('../',import.meta.url));
-const assets=new Set(['index.html','app.js','game.js','question-intents.js','read-only-question-facts.js','question-interpreter.js','action-runtime.js','action-references.js','action-plan.js','action-interpreter.js','action-sources.js','action-contracts.js','request-scope.js','world-affordances.js','inventory-catalog.js','world-memory.js','save-store.js','dm-context.js','dm-review.js','dm-composition.js','narration.js','ai-safety.js','ai-attempt.js','mobile-llm.js','ai-worker.js','ai-benchmark.js','ai-lab.js','ai-lab.html','ai-lab.css','pc-client.js','sw.js','manifest.webmanifest','icon.svg']);
+const assets=new Set(['world-bible.js','realm-map.js','realm-map.css','region-rules.js','campaign.js','narrative-weave.js','index.html','app.js','game.js','question-intents.js','read-only-question-facts.js','question-interpreter.js','action-runtime.js','action-references.js','action-plan.js','action-interpreter.js','action-sources.js','action-contracts.js','request-scope.js','world-affordances.js','inventory-catalog.js','world-memory.js','save-store.js','dm-context.js','dm-review.js','dm-composition.js','narration.js','ai-safety.js','ai-attempt.js','mobile-llm.js','ai-worker.js','ai-benchmark.js','ai-lab.js','ai-lab.html','ai-lab.css','pc-client.js','sw.js','manifest.webmanifest','icon.svg']);
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.svg':'image/svg+xml','.webmanifest':'application/manifest+json; charset=utf-8'};
 const plain=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)&&Object.getPrototypeOf(x)===Object.prototype;
 const exactKeys=(value,allowed)=>plain(value)&&Object.keys(value).every(key=>allowed.includes(key));
@@ -40,12 +40,6 @@ async function requestJSON(req,limit=PC_LIMITS.maxRequestBytes){
  for await(const chunk of req){size+=chunk.length;if(size>limit)throw fail(413,'BODY_TOO_LARGE','The request body exceeds the host limit.');chunks.push(chunk);}
  try{return JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{throw fail(400,'INVALID_JSON','The request is not valid JSON.');}
 }
-async function responseJSON(response,limit=262144){
- if(!response.ok)throw fail(response.status===404?503:502,'OLLAMA_ERROR',response.status===404?'The selected model is unavailable in Ollama.':'Ollama could not complete this request. Check its window on the PC.');
- const chunks=[];let size=0;
- for await(const chunk of response.body){size+=chunk.length;if(size>limit){await response.body.cancel?.().catch(()=>{});throw fail(502,'UPSTREAM_TOO_LARGE','Ollama returned an oversized response.');}chunks.push(chunk);}
- try{return JSON.parse(Buffer.concat(chunks).toString('utf8'));}catch{throw fail(502,'UPSTREAM_JSON','Ollama returned an invalid response.');}
-}
 function validSchema(schema,depth=0){
  if(depth>8||!plain(schema))return false;
  const supported=['type','properties','required','additionalProperties','items','enum','const','description','title','minLength','maxLength','minimum','maximum','minItems','maxItems','anyOf','oneOf','allOf'];
@@ -63,7 +57,7 @@ function validSchema(schema,depth=0){
  if(schema.const!==undefined&&!['string','number','boolean'].includes(typeof schema.const)&&schema.const!==null)return false;
  return true;
 }
-function ollamaFormat(format){
+function validatedFormat(format){
  if(format===undefined)return undefined;
  let schema;
  if(exactKeys(format,['type','schema'])&&format.type==='json_object')schema=format.schema;
@@ -74,7 +68,7 @@ function ollamaFormat(format){
  if(!validSchema(schema)||JSON.stringify(schema).length>PC_LIMITS.maxSchemaChars)throw fail(400,'INVALID_FORMAT','The response schema is unsupported or too large.');
  return schema;
 }
-function generationRequest(body,modelId){
+function generationRequest(body){
  if(!exactKeys(body,['messages','maxTokens','responseFormat','temperature','seed']))throw fail(400,'INVALID_REQUEST','Only messages and the documented generation settings are accepted.');
  const messages=body.messages;
  if(!Array.isArray(messages)||messages.length<2||messages.length>8||messages[0]?.role!=='system'||messages.at(-1)?.role!=='user'||
@@ -92,50 +86,29 @@ function generationRequest(body,modelId){
  // Keep the entire supplied context. Smaller requests need less allocation;
  // larger ones use the existing ceiling instead of discarding world facts.
  const contextTokens=requiredContext<=PC_LIMITS.defaultContextTokens?PC_LIMITS.defaultContextTokens:PC_LIMITS.maxContextTokens;
- const format=ollamaFormat(body.responseFormat);
- // Exact IDs, repeated JSON keys and repeated targets are correct in a plan.
- // Narrative diversity penalties must not bias these constrained decisions.
- const structured=format!==undefined;
- const presencePenalty=structured?0:1.5;
- const textOnlyGemma=modelId==='gemma4:12b-official-text';
- const options={num_ctx:contextTokens,num_predict:maxTokens,temperature,top_p:0.8,presence_penalty:presencePenalty,
-  ...(structured?{repeat_penalty:1}:{}),...(textOnlyGemma?{draft_num_predict:0}:{}),...(body.seed!==undefined?{seed:body.seed}:{})};
- return {payload:{model:modelId,messages:messages.map(({role,content})=>({role,content})),stream:false,think:false,truncate:false,shift:false,keep_alive:'5m',options,...(format!==undefined?{format}:{})},
-  appliedGeneration:{maxTokens,temperature,topP:0.8,presencePenalty,...(structured?{repeatPenalty:1}:{}),...(textOnlyGemma?{draftNumPredict:0}:{}),enableThinking:false,contextTokens,maxPromptChars:PC_LIMITS.maxPromptChars,promptChars,promptBytes,templateReserve:PC_LIMITS.templateReserve,...(body.seed!==undefined?{seed:body.seed}:{})}};
+ const format=validatedFormat(body.responseFormat);
+ return {messages,maxTokens,temperature,seed:body.seed,format,contextTokens,
+  maxPromptChars:PC_LIMITS.maxPromptChars,promptChars,promptBytes,templateReserve:PC_LIMITS.templateReserve};
 }
 
 // fetchImpl and timeouts are dependency-injection hooks for local unit tests.
 // Requests cannot choose an upstream URL, model, tools, shell or file path.
 export function createPCHost(options={}){
- const modelId=options.modelId??PC_MODELS[0];
- if(!PC_MODELS.includes(modelId))throw new TypeError('Unsupported PC model. Choose one of: '+PC_MODELS.join(', ')+'.');
+ if(options.provider!==undefined&&options.provider!=='ollama')throw new TypeError('This game host supports only the local Ollama provider.');
+ const provider=createOllamaProvider({modelId:options.modelId,fetchImpl:options.fetchImpl,pinBaseline:options.pinBaseline});
+ const {modelId}=provider;
  const lan=options.lan===true;
  const bindAddress=lan?'0.0.0.0':'127.0.0.1';
  const port=options.port??8787;
  if(!Number.isInteger(port)||port<0||port>65535)throw new TypeError('Invalid listen port.');
  const root=path.resolve(options.root??repositoryRoot);
- const fetchImpl=options.fetchImpl??globalThis.fetch;
  const pairCode=randomBytes(4).toString('hex').toUpperCase();
  const tokens=new Set();
  let attempts=0,attemptWindow=Date.now(),activeGeneration=false;
  const allowedIPs=new Set(['127.0.0.1',...(lan?localAddresses():[])]);
- const upstream=async(endpoint,init={},signal)=>{
-  try{return await fetchImpl(OLLAMA+endpoint,{...init,redirect:'error',signal});}
-  catch(error){if(signal?.aborted)throw error;throw fail(503,'OLLAMA_OFFLINE','Ollama is not reachable on this PC. Start the Ollama app and try again.');}
- };
- async function modelStatus(signal){
-  const settled=await Promise.allSettled(['/api/tags','/api/ps','/api/version'].map(async endpoint=>responseJSON(await upstream(endpoint,{},signal))));
-  const tags=settled[0].status==='fulfilled'?settled[0].value:null;
-  const model=Array.isArray(tags?.models)?tags.models.find(x=>x.name===modelId||x.model===modelId):null;
-  const running=settled[1].status==='fulfilled'?settled[1].value:null;
-  const version=settled[2].status==='fulfilled'?settled[2].value.version:null;
-  const localModel=!!model&&!model.remote_host&&!model.remote_model;
-  return {hosted:true,modelId,ready:localModel,available:localModel,loaded:Array.isArray(running?.models)?running.models.some(x=>x.name===modelId||x.model===modelId):null,
-   digest:typeof model?.digest==='string'?model.digest:null,ollamaVersion:typeof version==='string'?version:null,
-   contextTokens:PC_LIMITS.contextTokens,defaultContextTokens:PC_LIMITS.defaultContextTokens,maxContextTokens:PC_LIMITS.maxContextTokens,
-   maxOutputTokens:PC_LIMITS.maxOutputTokens,maxPromptChars:PC_LIMITS.maxPromptChars,requiresPairing:true,
-   ...(!localModel?{error:tags?'The selected local model is not installed. Run the PC launcher to download it.':'Ollama is not reachable. Start the Ollama app on the PC.'}:{})};
- }
+ const hostInfo={hosted:true,modelId,requiresPairing:true,
+  contextTokens:PC_LIMITS.contextTokens,defaultContextTokens:PC_LIMITS.defaultContextTokens,maxContextTokens:PC_LIMITS.maxContextTokens,
+  maxOutputTokens:PC_LIMITS.maxOutputTokens,maxPromptChars:PC_LIMITS.maxPromptChars};
  const server=http.createServer(async(req,res)=>{
   res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','no-referrer');res.setHeader('Cross-Origin-Resource-Policy','same-origin');
   res.setHeader('Content-Security-Policy',"frame-ancestors 'none'; base-uri 'self'; object-src 'none'");
@@ -170,36 +143,22 @@ export function createPCHost(options={}){
    if(pathname==='/api/host-info'&&req.method==='GET'){
     // Discovery must work even while Ollama is offline or still loading. A
     // missing upstream must never look like an ordinary mobile-hosted game.
-    json(res,200,{hosted:true,modelId,available:null,ready:null,loaded:null,requiresPairing:true,
-     contextTokens:PC_LIMITS.contextTokens,defaultContextTokens:PC_LIMITS.defaultContextTokens,maxContextTokens:PC_LIMITS.maxContextTokens,
-     maxOutputTokens:PC_LIMITS.maxOutputTokens,maxPromptChars:PC_LIMITS.maxPromptChars});return;
+    json(res,200,{...hostInfo,available:null,ready:null,loaded:null});return;
    }
    if(pathname.startsWith('/api/')){
     const authorization=req.headers.authorization;
     if(typeof authorization!=='string'||!authorization.startsWith('Bearer ')||!tokens.has(authorization.slice(7)))throw fail(401,'PAIR_REQUIRED','Pair this browser with the code shown on the PC.');
     if(pathname==='/api/dm/status'&&req.method==='GET'){
      timer=setTimeout(()=>controller.abort(new Error('Status timeout')),options.statusTimeoutMs??4000);
-     json(res,200,await modelStatus(controller.signal));return;
+     json(res,200,{...hostInfo,...await provider.status(controller.signal)});return;
     }
     if(pathname==='/api/dm/generate'&&req.method==='POST'){
-     const body=await requestJSON(req);const request=generationRequest(body,modelId);
+     const body=await requestJSON(req);const request=generationRequest(body);
      if(activeGeneration)throw fail(429,'HOST_BUSY','The PC is already generating an answer. Wait for it to finish or cancel that request.');
      activeGeneration=true;
      try{
       timer=setTimeout(()=>controller.abort(new Error('Generation timeout')),options.inferenceTimeoutMs??180000);
-      const status=await modelStatus(controller.signal);
-      if(!status.ready)throw fail(503,'MODEL_NOT_READY',status.error);
-      const reply=await responseJSON(await upstream('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(request.payload)},controller.signal));
-      const text=reply?.message?.content;
-      if(reply.model!==modelId)throw fail(502,'MODEL_MISMATCH','Ollama answered with a different model than the selected local profile.');
-      if(reply.done!==true||typeof text!=='string'||!text.trim()||text.length>16384||reply.message.tool_calls?.length)throw fail(502,'INVALID_MODEL_OUTPUT','The PC model did not return a complete text answer.');
-      const count=value=>Number.isSafeInteger(value)&&value>=0?value:null;
-      const ms=value=>Number.isFinite(value)&&value>=0?value/1000000:null;
-      const prompt=count(reply.prompt_eval_count),completion=count(reply.eval_count);
-      json(res,200,{text:text.trim(),modelId,digest:status.digest,ollamaVersion:status.ollamaVersion,finishReason:typeof reply.done_reason==='string'?reply.done_reason:null,
-       usage:{prompt_tokens:prompt,completion_tokens:completion,total_tokens:prompt!==null&&completion!==null?prompt+completion:null,
-        loadDurationMs:ms(reply.load_duration),promptEvalDurationMs:ms(reply.prompt_eval_duration),evalDurationMs:ms(reply.eval_duration),totalDurationMs:ms(reply.total_duration)},
-       appliedGeneration:{...request.appliedGeneration,returnedThinking:!!reply.message.thinking}});
+      json(res,200,await provider.generate(request,controller.signal));
      }finally{activeGeneration=false;}
      return;
     }
@@ -227,44 +186,24 @@ export function createPCHost(options={}){
  };
 }
 
-async function ensureModel(modelId){
- let tags;
- try{tags=await responseJSON(await fetch(OLLAMA+'/api/tags',{signal:AbortSignal.timeout(5000),redirect:'error'}));}
- catch{throw new Error('Start the Ollama app on this PC first, then run this launcher again. Install: https://ollama.com/download/windows');}
- if(tags.models?.some(model=>model.name===modelId||model.model===modelId)){process.stdout.write('Local weights already installed: '+modelId+'\n');return;}
- process.stdout.write('Downloading '+modelId+' to this PC. The first download can be several gigabytes. Ctrl+C cancels.\n');
- const controller=new AbortController();const stop=()=>controller.abort();process.once('SIGINT',stop);
- try{
-  const response=await fetch(OLLAMA+'/api/pull',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:modelId,stream:true}),signal:controller.signal,redirect:'error'});
-  if(!response.ok)throw new Error('Ollama refused the model download. Check its window and internet connection.');
-  const decoder=new TextDecoder();let buffer='',lastProgress='';
-  for await(const chunk of response.body){
-   buffer+=decoder.decode(chunk,{stream:true});if(buffer.length>65536)throw new Error('Invalid download progress from Ollama.');
-   let newline;while((newline=buffer.indexOf('\n'))>=0){const line=buffer.slice(0,newline);buffer=buffer.slice(newline+1);if(!line.trim())continue;const progress=JSON.parse(line);if(progress.error)throw new Error(String(progress.error).slice(0,300));
-    const message=String(progress.status||'Downloading')+(progress.total?' '+Math.floor(100*(progress.completed||0)/progress.total)+'%':'');
-    if(message!==lastProgress){process.stdout.write(message+'\n');lastProgress=message;}
-   }
-  }
-  const verify=await responseJSON(await fetch(OLLAMA+'/api/tags',{signal:AbortSignal.timeout(5000),redirect:'error'}));
-  if(!verify.models?.some(model=>model.name===modelId||model.model===modelId))throw new Error('The download ended before the model was installed. Run the launcher again to resume.');
- }finally{process.off('SIGINT',stop);}
-}
 async function main(){
  if(Number(process.versions.node.split('.')[0])<22)throw new Error('Install Node.js 22 or newer: https://nodejs.org/en/download');
  const args=process.argv.slice(2);const options={};let pull=false;
  for(let i=0;i<args.length;i++){
   if(args[i]==='--lan')options.lan=true;
   else if(args[i]==='--pull')pull=true;
+  else if(args[i]==='--pin-baseline')options.pinBaseline=true;
   else if(args[i]==='--model')options.modelId=args[++i];
   else if(args[i]==='--dist')options.root=path.join(repositoryRoot,'dist');
   else if(args[i]==='--port')options.port=Number(args[++i]);
-  else if(args[i]==='--help'){process.stdout.write('node pc-host/server.mjs [--lan] [--pull] [--model '+PC_MODELS.join('|')+'] [--dist] [--port 8787]\nWithout --lan only this PC can connect. --pull downloads missing local weights once. The official-text tag is a separately provisioned development package.\n');return;}
+  else if(args[i]==='--help'){process.stdout.write('node pc-host/server.mjs [--lan] [--pull] [--pin-baseline] [--model '+PC_MODELS.join('|')+'] [--dist] [--port 8787]\nWithout --lan only this PC can connect. --pull downloads missing local weights once. The official-text tag is a separately provisioned development package.\n');return;}
   else throw new Error('Unknown option: '+args[i]);
  }
+ if(options.pinBaseline&&pull)throw new Error('Pinned evaluations require preinstalled weights. Omit --pull.');
  const host=createPCHost(options);
  if(pull)await ensureModel(host.modelId);
  await host.listen();
- process.stdout.write('\nThe Unwritten Realms PC host\nModel: '+host.modelId+'\n'+(host.lan?'Private Wi-Fi mode: keep this PC and phone on the same trusted network.\n':'This PC only. Add --lan to allow your phone on private Wi-Fi.\n'));
+ process.stdout.write('\nThe Unwritten Realms PC host\nModel: '+host.modelId+'\n'+(options.pinBaseline?'Pinned Qwen baseline checks enabled.\n':'')+(host.lan?'Private Wi-Fi mode: keep this PC and phone on the same trusted network.\n':'This PC only. Add --lan to allow your phone on private Wi-Fi.\n'));
  for(const url of host.urls())process.stdout.write('Open '+url+'\n');
  if(host.lan&&host.urls().every(url=>url.includes('127.0.0.1')))process.stdout.write('A private LAN address could not be listed. Run ipconfig on Windows and use the Wi-Fi IPv4 address with this port.\n');
  process.stdout.write('Pairing code: '+host.pairCode.slice(0,4)+'-'+host.pairCode.slice(4)+'\nKeep this window open. Ctrl+C stops the host and invalidates paired sessions.\n');
