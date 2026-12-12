@@ -1,5 +1,5 @@
 import {rolePair} from './meaning-roles.js';
-import {authorizedNow} from './meaning-permission.js';
+import {authorizedNow,conflictsWithRole} from './meaning-permission.js';
 import {personalQuestion} from './meaning-personal.js';
 import {passageTerms} from './meaning-terms.js';
 import {orderedIntent} from './meaning-pair.js';
@@ -187,7 +187,8 @@ function afterTravel(s,raw){
   for(const match of [...text.matchAll(arrival),...text.matchAll(arrivalSite)]){
     const first=text.slice(0,match.index).replace(/[.,;!]$/,'');
     const last=text.slice(match.index+match[0].length).replace(/^(?:i|we) (?:want|intend|plan|mean) to (?=read|inspect|check|look|study|listen|examine|decipher|sniff|smell)/,'');
-    const greet=greeting.test(last);
+    const meet=/^(?:find|look for|seek out|locate|go up to|approach) (?:the (?:cook|hunter|woman|hostess)|whoever(?:'s| is) (?:cooking|stirring the pot|making (?:dinner|supper))) and (?:introduce (?:me|myself|us|ourselves)|say (?:hi|hello|good evening)(?: for (?:me|us))?|greet (?:her|them))[.!]?$/.test(last);
+    const greet=meet||greeting.test(last);
     const collect=pickupOnArrival(last);
     const settled=paidJourney(s,first)||settledCrossing(s,first);
     // Keep the original clauses for revalidation. Permit a nominal
@@ -196,8 +197,9 @@ function afterTravel(s,raw){
     const lastAct=activeText(last).replace(/^(?:quick|brief|cursory|careful|close|thorough) /,'');
     const directed=/^(?:(?:right|straight) )?(?:onwards?|on|ahead|off|over) (?:through|toward|to|into|for) (?:the )?[a-z -]{2,40}$/.test(firstAct);
     const named=match[1]&&s.scene==='crossroads'&&/^(?:that |the )?(?:left|right)\b/.test(firstAct);
+    const namedTrail=/^(?:let's |let me |i |we |i'll |we'll )?take (?:the|that) (?:smoky|smoke-filled|woodsmoke|misty|foggy|wooded|forest|uphill|downhill) (?:way|path|trail|road)(?: down| up)?$/.test(firstAct);
     if(!settled&&forbidden.test(firstAct)||!collect&&!greet&&(forbidden.test(lastAct)||!atSite.test(lastAct))||
-       !settled&&!directed&&!named&&!travelOrder(activeText(first))&&!/\btake (?:the |that )?(?:way|trail|path|road|route|fork)\b/.test(firstAct)||
+       !settled&&!directed&&!named&&!namedTrail&&!travelOrder(activeText(first))&&!/\btake (?:the |that )?(?:way|trail|path|road|route|fork)\b/.test(firstAct)||
        /\b(?:look|read|listen|inspect|search|examine|check|study|take (?!the .*(?:fork|road|route|turn|path|trail|way)|the (?:fork|road|route|path|trail|turn|way)|that (?:fork|road|path|trail))|and then|then|speak|talk|ask|tell|signal|light|pick up|pack|take up|carry|bring|raise|followed by)\b/.test(first)||
        !greet&&!collect&&/\b(?:then|also|next|go|head for|travel|bring|take|find and|speak|tell|ask|leave|climb|cross|follow)\b/.test(last))continue;
     if(greet&&/\b(?:claim|report|say|said|shout|call|ask|hear|listen|tell|told|think|stop|wait|perhaps|probably)\b/.test(first))continue;
@@ -211,7 +213,7 @@ function afterTravel(s,raw){
     if(journey.freeform||journey.steps?.length!==1||!journey.steps[0].succeeded||next.scene!==move.ops[0].split('route.')[1]||
        next.hp!==s.hp||next.gold!==s.gold||next.inventory.join()!==s.inventory.join()||next.flags.ending!==s.flags.ending)continue;
     const there=meaningOptions(next,last);
-    const options=there.filter(o=>(collect?o.id===collect&&o.kind==='take'&&!o.count:o.kind!=='take'&&Object.hasOwn(methods,o.kind))&&o.anchor.test(last)&&!o.fare&&!o.onDiscovery&&
+    const options=there.filter(o=>(collect?o.id===collect&&o.kind==='take'&&!o.count:o.kind!=='take'&&Object.hasOwn(methods,o.kind))&&(meet?o.id==='meet_mara':o.anchor.test(last))&&!o.fare&&!o.onDiscovery&&
       o.ops.length===1&&covered(next,last,[o],there));
     if(options.length!==1)continue;
     const effect=options[0];
@@ -273,6 +275,15 @@ function afterQuestion(s,raw){
 }
 
 export function planForTurn(s,raw){
+  const plan=sourcePlan(s,raw),text=normalize(raw);
+  // Never shorten an ordered plan. If the only choice is invalid, keep
+  // the semantic refusal instead of handing it to a different planner.
+  if(plan.options.length<2||plan.options.some(o=>o.sequenceStart||o.precedes||o.speech))return plan;
+  const options=plan.options.filter(o=>!conflictsWithRole(s,text,o));
+  return options.length?{...plan,options}:plan;
+}
+
+function sourcePlan(s,raw){
   if(boundedIntent(s,raw)||personalQuestion(s,raw)||passageTerms(s,raw))return {action:raw,report:null,options:meaningOptions(s,raw)};
   const pair=localSequence(s,raw);
   if(pair)return pair;
@@ -454,7 +465,7 @@ export function meaningTask(s,raw){
     const {acts}=JSON.parse(response.text);
     if(new Set(acts).size!==acts.length||acts.some(id=>!Object.hasOwn(choices,id)))return null;
     const selected=acts.map(id=>options.find(c=>c.id===id));
-    if(options[0]?.roleBound&&!covered(s,normalize(action),selected,options))return null;
+    if(options[0]?.sequenceStart&&!covered(s,normalize(action),selected,options))return null;
     return authorizedNow(s,normalize(raw),selected)?acts:null;
   }
   return {messages,options:settings,decode};

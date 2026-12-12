@@ -12,6 +12,101 @@ const one=play(seen,'Take one crown');
 const two=play(one,'Take one crown');
 const away=play(one,'Take the bowl','Go to the chapel');
 
+test('an included vessel travels with its contents only when the whole group moves',()=>{
+  const withBranch=play(newGame(),'Go to Thornwood','Take the branch','Go to the road','Go to the valley','Inspect the reeds','Take one crown');
+  for(const [s,raw] of [
+    [seen,'Take all three crowns, bowl included.'],
+    [withBranch,'Both crowns can ride in their own clay bowl. Gather up the whole lot, vessel included.'],
+    [two,'The last one will ride in its own dish. Scoop up the lot, bowl and all, just like that.'],
+    [one,'We’ll hoist that whole bowl now, with both coins rattling about in it.'],
+    [one,'I’ll bring the vessel now, with what’s left rolling around in it.']
+  ]){
+    const before=structuredClone(s);
+    assert.deepEqual(meaningOptions(s,raw).map(o=>o.id),['take_bowl'],raw);
+    const r=resolveMeaning(s,raw,['take_bowl']);
+    assert.equal(r?.resolvedAction,'take valley.bowl',raw);
+    assert.deepEqual(s,before);
+    assert.equal(r.state.gold,s.gold);
+    assert.equal(remaining(r.state.flags),remaining(s.flags));
+    assert.deepEqual(r.state.inventory,[...s.inventory,'Cracked clay bowl']);
+    assert.equal(resolveMeaning(s,raw,['pocket_'+remaining(s.flags)]),null);
+    assert.equal(carriedBalance(r.state,raw),undefined);
+  }
+});
+
+test('a purse allocation leaves the correct remainder and vessel in their prior location',()=>{
+  for(const [s,raw,n] of [
+    [seen,'Just a single gleaming one for our wallet, thanks. The other two can sit here in the reeds, dish included.',1],
+    [seen,'The last crown stays among the rushes, bowl and all. Two bright ones for my purse.',2],
+    [one,'One for my purse. The last one will sit right here, dish included.',1],
+    [away,'One more out of my bowl and into my wallet, please. Save the last coin for later.',1]
+  ]){
+    const before=structuredClone(s),id='pocket_'+n;
+    assert.deepEqual(meaningOptions(s,raw).map(o=>o.id),[id],raw);
+    const r=resolveMeaning(s,raw,[id]);
+    assert.equal(r?.resolvedAction,'take valley.coins',raw);
+    assert.deepEqual(s,before);
+    assert.equal(r.state.gold,s.gold+n);
+    assert.equal(remaining(r.state.flags),remaining(s.flags)-n);
+    assert.equal(r.state.flags.bowlTaken,s.flags.bowlTaken);
+    assert.deepEqual(r.state.inventory,s.inventory);
+    assert.equal(r.state.scene,s.scene);
+    assert.equal(resolveMeaning(s,raw,['take_bowl']),null);
+    assert.equal(resolveMeaning(s,raw,['pocket_'+remaining(s.flags)]),null);
+  }
+});
+
+test('counting the remainder after a verified pickup changes no possessions',()=>{
+  for(const [s,raw,expected] of [
+    [one,'How many coins are still in there after the crown I took? Count them where they are.',/two old crowns.*13 spendable/],
+    [two,'How much is left inside the bowl after the two I collected?',/one old crown.*14 spendable/]
+  ]){
+    assert.deepEqual(meaningOptions(s,raw).map(o=>o.id),['bowl_contents'],raw);
+    const r=resolveMeaning(s,raw,['bowl_contents']);
+    assert.match(r.outcome,expected);
+    assert.deepEqual(r.steps,[]);
+    assert.deepEqual(r.state.inventory,s.inventory);
+    assert.deepEqual(r.state.flags,s.flags);
+    assert.equal(r.state.gold,s.gold);
+    assert.equal(resolveMeaning(s,raw,['pocket_1']),null);
+  }
+});
+
+test('a conflicting count, source or destination cannot reduce a group to a partial pickup',()=>{
+  const stale=play(one,'Look at the water');
+  const corrupt=structuredClone(one);
+  corrupt.flags.crownsTaken=0;
+  for(const [s,raw] of [
+    [seen,'The other two can ride in their own bowl. Scoop up the lot, dish and all.'],
+    [one,'The other two can ride in her dish. Pick up the lot, vessel included.'],
+    [one,'The other two can ride in their own bowl.'],
+    [one,'Take all three, dish included.'],
+    [one,'I might take the lot, bowl included.'],
+    [one,'Pick up the lot, bowl included if nobody objects.'],
+    [stale,'Take the lot, bowl and all.'],
+    [one,'Pick up the lot, bowl included. Then go to the road.'],
+    [one,'Take the lot, bowl included. One for my pocket.'],
+    [seen,'One for her purse. The rest can stay here, bowl included.'],
+    [seen,'One in my pocket. The rest can sit here, dish included.'],
+    [seen,'Two for my purse. The other two stay here, bowl included.'],
+    [seen,'Two for my purse. The rest can sit in the chapel, bowl included.'],
+    [one,'Two for my purse. The rest can sit by the reeds, bowl included.'],
+    [stale,'A single shiny one for my pocket. The rest can sit here, dish included.'],
+    [corrupt,'One for my pocket. The rest can sit here, dish included.'],
+    [away,'One for my pocket. The rest can sit here, dish included.'],
+    [away,'One more into our purse, save two for later.'],
+    [away,'One more into our purse, save both for later.'],
+    [one,'How much is still in there after the two I took? Count it in place.'],
+    [stale,'How much is still in there after the one I took?']
+  ]){
+    assert.equal(explicitAccounting(s,raw),true,raw);
+    assert.equal(carriedBalance(s,raw),undefined,raw);
+    assert.deepEqual(meaningOptions(s,raw),[],raw);
+    for(const id of ['take_bowl','pocket_1','pocket_2','pocket_3'])
+      assert.equal(resolveMeaning(s,raw,[id]),null,raw);
+  }
+});
+
 test('a retained earlier credit and intact cargo authorize only a vessel pickup',()=>{
   for(const [s,raw] of [
     [one,"I'll carry that vessel away, change and all. The crown I pocketed stays in my pouch."],

@@ -42,10 +42,29 @@ function pickup(s,clause,id){
   return learnedPickup(s,clause.slice(0,cargo.index),id);
 }
 
+// A position change and a journey need separate instructions. The
+// relative phrase after a landmark describes how the player knows it.
+// Require a unique, open route. Names and left/right must agree.
+const rise=/^(?:up (?:and )?out of (?:this|that|my|our|the) (?:crouch|squat|kneel|squatting position)|(?:back )?(?:up )?on (?:my|our) feet|stand (?:back )?up|rise to (?:my|our) feet)$/;
+const heading=/^(?:off|head|set off|move|walk|go|make|stride|hurry|hasten) (?:towards?|to|for|into) (.+)$/;
+const place=/^(?:(?:that|the|this|those|these) )?(?:(?:distant|ringing|tolling|chiming|misty|old|broken|wooden|ruined|smoky|dark|black|tall|high|sunken) ){0,3}(bells?|chimes?|mist|fog|bridge|keep|fortress|chapel|pines?|woods?|trees|forest|road|fork|crossroads|tower|camp|smoke|woodsmoke|valley)(?: (?:i|we) (heard|saw|noticed|spotted|smelled|smelt)(?: earlier| before)?)?(?: (?:over |off )?(?:on|to) (?:my|our|the) (left|right))?$/;
+function departure(s,body){
+  const goal=heading.exec(body)?.[1],name=goal&&place.exec(goal);
+  if(!name||/^heard$/.test(name[2])&&!/^(?:bells?|chimes?)$/.test(name[1])||
+     /^(?:smelled|smelt)$/.test(name[2])&&!/smoke$/.test(name[1]))return;
+  const exits=departureOptions(s,name[1]);
+  if(exits.length!==1||name[3]&&!exits[0].anchor.test(name[3]))return;
+  return exits[0];
+}
+
 // Also used by the executor. Never reuse the speculative state or a model
 // supplied amount. Counts and onward movement have independent proofs.
 export function roleOptions(s,clause){
   const body=clause.replace(lead,'');
+  if(rise.test(body)&&['crouched','prone'].includes(s.flags.posture))
+    return meaningOptions(s,'stand up').filter(o=>o.id==='stand').map(o=>({...o,validatedRequest:true}));
+  const move=departure(s,body);
+  if(move)return [{...move,validatedRequest:true}];
   const transfer=pocket(s,body);
   if(transfer)return [{...transfer,validatedRequest:true}];
   if(onward.test(body)&&s.scene==='bridge'&&['paid','charmed'].includes(s.flags.ogre)&&
@@ -58,18 +77,21 @@ function preview(s,clause){
   const menu=roleOptions(s,clause);
   const [best,other]=rankedIntents(s.scene,clause);
   if(!best)return;
-  const choice=menu.find(o=>o.count&&o.validatedRequest||o.id===best.id);
+  const body=clause.replace(lead,'');
+  if(heading.test(body)&&place.test(heading.exec(body)[1])&&!departure(s,body))return;
+  const choice=menu.find(o=>o.validatedRequest&&(o.count||o.id==='stand')||o.id===best.id);
   if(!choice||!choice.command||choice.ops.length!==1||choice.answer||choice.speech||choice.fare||
      choice.onDiscovery||choice.story||!covered(s,clause,[choice],menu))return;
-  const body=clause.replace(lead,'');
-  if(choice.count){
+  if(choice.id==='stand'){
+    if(!choice.validatedRequest||!rise.test(body))return;
+  }else if(choice.count){
     if(!choice.validatedRequest||!quantity.test(body))return;
   }else{
     if(best.score<0||best.evidence<15||best.score-other.score<12)return;
     if(choice.kind==='take'){
       if(!pickup(s,clause,choice.id))return;
     }else{
-      if(!choice.anchor?.test(body)||!methods[choice.kind]?.test(body)&&!(choice.id==='go_fortress'&&onward.test(body)))return;
+      if(!choice.anchor?.test(body)||!methods[choice.kind]?.test(body)&&!(choice.id==='go_fortress'&&onward.test(body))&&departure(s,body)?.id!==choice.id)return;
       if(choice.kind==='move'&&/\b(?:away|past|around|opposite|backward|nowhere|circle)\b/.test(body))return;
     }
   }
@@ -83,6 +105,11 @@ export function rolePair(s,raw){
   if(typeof raw!=='string'||raw.length>MAX_REQUEST)return;
   const text=normalize(raw).replace(/^first,? /,'').replace(/[.!]$/,'');
   const parts=text.split(separator);
+  if(parts.length===1){
+    const both=text.split(/,? and /);
+    if(both.length!==2||!rise.test(both[0].replace(lead,''))||!departure(s,both[1].replace(lead,'')))return;
+    parts.splice(0,1,...both);
+  }
   if(parts.length!==2||parts.some(c=>!c||indirect.test(c)))return;
   const first=preview(loadGame(s),parts[0]);
   if(!first)return;

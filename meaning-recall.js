@@ -30,8 +30,20 @@ function flowQuestion(s,request){
   if(s.scene!=='valley')return;
   // Speculation about where the flow leads never entails following it.
   const text=request.replace(/^(?:if (?:i|we) (?:let|used?) (?:the |this |that )?(?:stream|flow|current|water) (?:be |as )?(?:my|our|a) guide,? |if (?:i|we) (?:followed|went with) (?:the |this |that )?(?:current|water|stream|flow),? )/,'');
-  if(text===request||!/^where (?:would|might|could) (?:it|that|this) (?:lead|take|bring|carry) (?:me|us)\?$/.test(text))return;
+  if(text===request||!/^where (?:would|might|could) (?:(?:it|that|this) (?:lead|take|bring|carry) (?:me|us)|(?:i|we) (?:end up|wind up|land|arrive))\?$/.test(text))return;
   return 'view_current';
+}
+
+// A request for information may name a journey or a future transaction.
+// Consume the whole question and any limit before offering only a look.
+export function localQuestion(s,text){
+  if(text.length>300||!text.includes('?'))return;
+  if(s.scene==='valley')
+    return flowQuestion(s,text.replace(/ (?:i'm |we're )?(?:just |only )?(?:getting (?:my|our) bearings|curious|asking|wondering|checking the direction)[.!]?$/,''));
+  if(s.scene!=='bridge')return;
+  const question=text.replace(/ (?:i|we)(?:'ll| will) (?:deal with|discuss|consider|think about) (?:the |his )?(?:toll|fare|price|fee) (?:after|once|when) (?:i|we) (?:know|understand|find out)[.!]?$/,'');
+  const defect=/^(?:what(?:'s| is) (?:wrong|broken|damaged|the matter) (?:with|on)|what(?:'s| has) (?:gone wrong with|happened to)) (?:the|that|this) ([a-z -]+?)(?: here)?\?$/.exec(question);
+  if(defect&&physical.view_brake.test(defect[1]))return 'view_brake';
 }
 
 export function recoverLocal(s,text,menu,senses){

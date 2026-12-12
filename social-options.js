@@ -662,7 +662,7 @@ const handover='(?:she|you|'+woman.source+') (?:has |have )?(?:only )?just (?:ga
 const namedHandover=new RegExp('^([a-z ]{1,40}?) (?:that |which )?'+handover+'$');
 const received=words(new RegExp('(?:what|(?:gift|thing|item|one|present)(?: that)?) (?:'+handover+
   '|(?:i|we) (?:have )?(?:only )?just (?:got|received|borrowed|obtained) from (?:you|her|'+woman.source+'))'));
-function recentGift(s){
+export function recentGift(s){
   const event=s.memory.events.at(-1);
   const items=new Set();
   if(s.scene==='camp'&&event?.scene==='camp'&&event.turn===s.turn&&

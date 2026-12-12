@@ -76,17 +76,23 @@ function separateSource(s,text){
     label:'Pay the entire toll out of loose funds. Keep the bowl intact and stay here.'};
 }
 
+// Resolve a stated price by reference to the agreement, never by parsing
+// an amount out of arbitrary prose. Counting in one's own palm is not a
+// transfer. Reuse the ordinary recipient and balance checks.
+const handPayment=/^(?:please )?(?:(?:i|we)(?:'ll| will)? )?(?:count|tip|drop|place|put|press) (?:out )?(?:the |his )(?:(?:full|agreed) )?(?:toll|fare|fee|(?:price|cost) of (?:passage|crossing)) (?:into|onto) (his|gorren's|the (?:guard|ogre|tollkeeper)'s) (?:open |outstretched |waiting )?(?:palm|hands?)(?: for (?:me|us))?$/;
+const stays=/^(?:i|we) (?:want|need|would like) (?:a|another|one more) (?:moment|minute|second) (?:here|on this (?:bank|side)|where (?:i am|we are))(?: afterwards?| first)?$/;
 function payAndStay(s,text){
-  if(!localPause.test(text))return;
   const parts=text.replace(/[.!]$/,'').split(/[,;.!] (?:so |and |then |but )?| (?:and then|and|then|but) /);
   const declined=parts.length===3&&declinesStory.test(parts[0]);
   if(declined)parts.shift();
-  if(parts.length!==2||!localPause.test(parts[1]))return;
-  const debit=parts[0].replace(walletPayment,'pay the toll ');
-  const pause=parts[1].replace(/\bstay put (?=here\b|on |at )/,'stay ');
+  if(parts.length!==2)return;
+  const hand=handPayment.exec(parts[0]);
+  const debit=hand?'hand the toll to '+(hand[1]==='his'?'him':hand[1].slice(0,-2)):parts[0].replace(walletPayment,'pay the toll ');
+  const pause=stays.test(parts[1])?'stay here':parts[1].replace(/\bstay put (?=here\b|on |at )/,'stay ');
+  if(!localPause.test(pause))return;
   if(!declined&&debit===parts[0]&&pause===parts[1])return;
   if(explicitToll(s,debit+'. '+pause)?.cross!==false)return;
-  return {id:'pay_here',kind:'fare',fare:true,cross:false,ops:[],
+  return {id:'pay_here',kind:'fare',fare:true,cross:false,ops:[],intoHand:!!hand,
     label:'Pay the full current toll to Gorren now and stay on this side'};
 }
 
@@ -188,6 +194,21 @@ function performance(s,text){
     return decision;
 }
 
+// A recipient and the genre may be introduced in a separate sentence.
+// Bind the two only for a narrated third-person event. Keep the onward
+// instruction outside the story, and validate the journey independently.
+const dedication=/^(?:gorren|the (?:ogre|guard|tollkeeper)) (?:gets|can have|shall have) (?:a|one) (tale|story|yarn|fable)(?: for (?:his trouble|the crossing|passage))?[.!;] (?:(?:i|we)(?:'ll| will)? )?(?:tell|relate to|recount to) (?:him|gorren) (how (?:a|an|the) [a-z -]+?)((?:[.;!]|,? then) .+)$/;
+const disputedPlot=/\b(?:gorren|ogre|bridge|toll|paid|pay|fee|fare|passage|crossing|already|permission|we|our|me|us|my|i|you|your|promise|give|show|take|tell|ask|move|go|wait here|stay here|claim|ignore|and|or|if|unless|never|not|then|instead)\b/;
+function dedicatedStory(s,text){
+  const match=dedication.exec(text);
+  if(!match||disputedPlot.test(match[2])||!/[a-z] (?:was|were|had|found|made|saw|lost|became|[a-z]{3,}ed) [a-z]/.test(match[2]))return;
+  const tale='tell him a '+match[1]+' about '+match[2];
+  const ending=match[3].replace(/^(?:,? then|[.;!](?: then)?) /,'');
+  if(!/^(?:cross|walk|go|head|proceed|stride|step)\b/.test(ending))return;
+  const story=storyOption(s,tale+'. then '+ending);
+  if(story?.cross)return story;
+}
+
 export function passageTerms(s,raw){
   if(s?.scene!=='bridge'||s.flags?.ogre!=='guarding'||s.flags.ending||s.flags.bridgeApproach!=='west'||
     !['landing','clear'].includes(s.flags.ogrePosition)||!Number.isSafeInteger(s.gold)||s.gold<0||s.gold>9999||
@@ -199,5 +220,5 @@ export function passageTerms(s,raw){
   }
   if(terms(text))
     return socialOptions(s,getSceneAffordances(s).entities,raw).find(o=>o.id==='ask_toll');
-  return spendingMoney(s,text)??separateSource(s,text)??payAndStay(s,text)??transfer(s,text)??performance(s,text);
+  return spendingMoney(s,text)??separateSource(s,text)??payAndStay(s,text)??transfer(s,text)??dedicatedStory(s,text)??performance(s,text);
 }

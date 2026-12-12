@@ -3,7 +3,8 @@
 // Each form has a restricted right-hand side. Never throw away an
 // unknown sentence, a proviso or an earlier positive command.
 import {applyAction,loadGame} from './game.js';
-import {normalize,meaningOptions} from './meaning-options.js';
+import {inventoryDefinition} from './inventory-catalog.js';
+import {normalize,localPledge,meaningOptions} from './meaning-options.js';
 import {covered} from './meaning-constraints.js';
 import {localSequence} from './meaning-sequence.js';
 
@@ -23,9 +24,32 @@ function single(s,action,test){
   return {action,report:null,options:[found[0]]};
 }
 
+// Future business does not transfer supplies or apply a tool. Narrow
+// only when we can account for the whole aside and the active order.
+const laterTalk=/[.!;]\s+(?:we|i|you and i) (?:can|could|will) (?:talk(?: about)?|discuss|go over) (?:the |our |my )?(?:supplies|equipment|gear|rope|provisions|food|rations) (?:later|another time|afterwards?)[.!]?$/i;
+const spare=/^(?:i|we)(?:'ve got| have| have got| brought| packed) (?:my|our|the|a|an) ([a-z -]{2,32}) (?:in case|if) (?:i|we) need it(?: later)?[.;!] (?:for now|right now|for the moment),? (.+)$/;
+function deferredBusiness(s,raw){
+  const tail=laterTalk.exec(raw);
+  if(tail){
+    const action=raw.slice(0,tail.index);
+    const pledge=localPledge(s,action);
+    if(pledge&&!pledge.prefix&&pledge.speech.text===action)
+      return {action,report:null,options:[{...pledge,pledgeClause:action}]};
+  }
+  const held=spare.exec(normalize(raw));
+  if(!held||protect.test(held[2])||constraint.test(held[2])||/[.!;] ./.test(held[2]))return;
+  const item=s.inventory.map(inventoryDefinition).find(o=>o?.aliases.includes(held[1]));
+  if(!item||/\b(?:that|it|this|one|use|using|with it|by means of)\b/.test(held[2]))return;
+  const action='for now '+held[2];
+  return single(s,action,o=>safe(o)&&['look','peek','listen','smell','touch'].includes(o.kind)&&
+    !o.ops[0].includes('inventory.')&&o.anchor?.test(held[2]));
+}
+
 export function discoursePlan(s,raw){
   if(!raw||raw.length>400)return;
   const text=normalize(raw);
+  const current=deferredBusiness(s,raw);
+  if(current)return current;
   const chase=chaseLead(s,text);
   if(chase)return chase;
   if(!/[.!;] |\bonly then\b/.test(text))return;

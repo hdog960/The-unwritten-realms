@@ -136,7 +136,8 @@ export function resolveMeaning(s,raw,acts){
         r.state.gold!==s.gold-BIBLE.rules.toll||r.state.inventory.join()!==s.inventory.join()||
         (payment?step.capability!=='pay'||step.target!=='bridge.ogre':crossing?step.capability!=='move'||step.target!=='route.fortress':step.capability!=='wait'))return null;
       steps.push({...step,source:raw});
-      lines.push(r.outcome);
+      lines.push(payment&&choices[0].intoHand?
+        'You count three crowns into Gorren’s palm. He folds a finger over each one. “PAID IN FULL.” He steps aside. You stay on this bank.':r.outcome);
       state=r.state;
     }
   }

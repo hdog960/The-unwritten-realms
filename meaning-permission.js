@@ -1,3 +1,4 @@
+import {inventoryDefinition} from './inventory-catalog.js';
 import {conflictingObject} from './meaning-ranked.js';
 import {mismatchedTravelGoal} from './meaning-pair.js';
 // Final source check shared by every proposal path. An action being
@@ -11,12 +12,42 @@ const detour=/\b(?:go|move|walk|head|run|travel|set off|proceed|lead me|take me|
 const questioned=/^(?:(?:please|now|so|well|and|then|first|next),? )*(?:read|take|pick up|collect|pocket|grab|lift|move|travel|light|go|stand|hide|crouch|ignite|cross|follow|head|walk|climb)\b[^?.!;]+\?$/;
 const falseTrail=/\b(?:(?:my|our|your|animal|rabbit|deer|wolf) (?:own )?(?:tracks|footprints|hoofprints|bootprints|prints|marks)|(?:tracks|prints|footprints|bootprints) of (?:a|an|the|some|my|our) (?:rabbit|deer|animal|horse|wolf|stag|dog|bird|cat)|pawprints?|hoofprints?|blueprints?|fingerprints?)\b/;
 
+// Identify items whose only role in this request is continued custody.
+// This veto works on stable inventory IDs, not on model-generated names.
+// A second, independent request to inspect the same item remains valid.
+const held=/^(?:and |but |while |i |we |we'll |i'll |i will |we will |just |still )*(?:hold(?:ing)? (?:on to|onto)|hang(?:ing)? (?:on to|onto)|keep(?:ing)?(?: (?:hold|a grip) (?:of|on))?|retain(?:ing)?|leave|leaving) (?:my|our|the|this|that) (.+?)(?: (?:well |safely |firmly )?(?:untouched|alone|clear|dry|out of (?:it|the way|the water)|in (?:my|our|the) (?:hands?|pack|bag)|with (?:me|us)|stowed|at my side|as well|too))?$/;
+const stationary=/^(?:and |but |while )?(?:my|our|the|this|that) (.+?) (?:remains?|stays?|is still|are still) (?:with (?:me|us)|safe|dry|in (?:my|our) (?:hand|pack|bag)|where (?:it is|they are)|put|untouched|out of (?:it|the water|the way))$/;
+const inspect=/\b(?:take a look|look at|inspect|study|peek|listen|sniff|read|examine|check|appraise|investigate|search|observe|peer|see|measure|find out|test|tell|etching|writing|drawings?)\b/;
+const stalled=/(?:^|[.!;,] )(?:(?:i|we)(?:'m|'re| am| are)? )?(?:haven't (?:set off|set out|departed|left|gone anywhere)|not (?:going|leaving|setting out|setting off|moving|departing)|staying (?:here|put)|holding (?:here|still|position))(?: anywhere)?(?: (?:yet|for now|just yet|right now|today))?[.!]*$/;
+
+export function conflictsWithRole(s,text,o){
+  if(o.kind==='move'&&stalled.test(text))return true;
+  if(!['look','peek','read','listen','smell'].includes(o.kind))return false;
+  const target=o.ops[0]?.split(' ')[1];
+  if(!target?.startsWith('inventory.'))return false;
+  const item=s.inventory.map(inventoryDefinition).find(entry=>entry&&'inventory.'+entry.id===target);
+  if(!item)return false;
+  const clauses=text.replace(/[.!]+$/,'').split(/[,.;!] +| (?:and|but|while) /);
+  const names=new Set(item.aliases);
+  if(item.id==='clay_bowl')for(const name of ['dish','crock','vessel'])names.add(name);
+  let protectedItem=false;
+  for(const part of clauses){
+    const name=(held.exec(part)||stationary.exec(part))?.[1];
+    if(name&&(names.has(name)||names.has(name.replace(/^(?:cracked |clay |old |sturdy |ash |hemp |silver |travel |little |charcoal |star |moon )+/,'')))){
+      protectedItem=true;
+      continue;
+    }
+    if(inspect.test(part)&&(o.anchor?.test(part)||/\b(?:it|this|that|them)\b/.test(part)))return false;
+  }
+  return protectedItem;
+}
+
 export function authorizedNow(s,text,choices){
   if(!choices.length)return false;
   // A bounded reply about a fact, a quotation or a witnessed commitment
   // is handled by its own interpreter. It cannot perform the quoted act.
   if(choices.every(c=>c.kind==='query'&&c.answer&&!c.ops.length||c.speech||c.story))return true;
-  if(choices.some(c=>conflictingObject((c.clause||text).toLowerCase().replace(/[’‘]/g,"'"),c.localId||c.id)))return false;
+  if(choices.some(c=>conflictsWithRole(s,text,c)||conflictingObject((c.clause||text).toLowerCase().replace(/[’‘]/g,"'"),c.localId||c.id)))return false;
   if(report.test(text)||detour.test(text)||discouraged.test(text))return false;
   // An explicit transfer into the player's own purse may occur now while
   // an independently identified negotiation is expressly left for later.
@@ -24,6 +55,12 @@ export function authorizedNow(s,text,choices){
     ?text.replace(/[,.;] (?:i|we)(?:'ll| will) (?:negotiate|haggle|bargain|discuss (?:it|terms)) (?:tomorrow|tonight|in the morning)[.!]?$/,''):text;
   if(choices.length===1&&choices[0].id==='take_bowl')
     instruction=text.replace(/[.,;] (?:i|we)(?:'ll| will) count (?:them|it|the (?:coins|crowns)) (?:tomorrow|tonight|in the morning)[.!]?$/,'');
+  // Duration modifies a watch, while a condition on starting it still
+  // needs to hold. A reserve instruction applies to what remains.
+  if(choices.length===1&&choices[0].id==='wait_watch')
+    instruction=instruction.replace(/\bfor as long as it takes(?= (?:to|for) |[.,!;]|$)/,'patiently');
+  if(choices.length===1&&choices[0].count>0)
+    instruction=instruction.replace(/[.!;,] (?:leave|save|keep) (?:the )?(?:last|other|remaining) (?:one |coin |crown )?for later[.!]?$/,'');
   if(choices[0].precedes&&choices[0].kind==='query'&&choices[1]?.clause)
     instruction=choices[1].clause;
   for(const sentence of instruction.split(/[.!;] +|,? (?:and then|only then|then|after that|next) /)){

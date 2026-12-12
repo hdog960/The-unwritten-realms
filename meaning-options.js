@@ -1,3 +1,5 @@
+import {evidenceDisplay,qualifiedDisplay} from './meaning-display.js';
+import {localQuestion} from './meaning-recall.js';
 import {pairedCheck} from './meaning-check.js';
 import {carriedBalance,explicitAccounting} from './meaning-cargo.js';
 import {voiceOption} from './meaning-voice.js';
@@ -522,6 +524,8 @@ export function socialInquiry(s,raw){
 // Each of these single-goal readers validates scope, source and the
 // current state. The resolver repeats the check when preparing a commit.
 export function boundedIntent(s,raw){
+  const question=localQuestion(s,normalize(raw));
+  if(question)return senseOptions(s,getSceneAffordances(s).entities).find(o=>o.kind==='look'&&o.id===question);
   return voiceOption(s,raw)||pairedCheck(s,raw)||carriedBalance(s,raw);
 }
 
@@ -550,7 +554,12 @@ export function meaningOptions(s,raw){
     return localOptions(s,entities,'walk to');
   });
   if(ranked)return ranked;
-  return retrievedObservation(s,text,menu)||menu;
+  const fallback=retrievedObservation(s,text,menu)||menu;
+  // The general display path cannot waive a condition about custody,
+  // audience or contents rejected by the item-specific validator.
+  if(s.scene==='camp'&&qualifiedDisplay(raw))
+    return fallback.filter(o=>o.kind!=='show'||o.singleContext||evidenceDisplay(s,raw,o.id)===o.id);
+  return fallback;
 }
 
 function literalOptions(s,raw){

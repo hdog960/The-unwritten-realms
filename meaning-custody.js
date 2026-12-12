@@ -12,7 +12,7 @@ const objects={
   },
   take_branch:{
     key:'forest.branch',
-    name:/^(?:(?:fallen|downed|broken|long|straight|strong|solid|sturdy|hefty|heavy|wooden|ash|dry|thick|walking) ){0,5}(?:branch|stick|limb|bough|staff|pole|rod|(?:(?:piece|bit|length) of )?(?:deadfall|deadwood|wood|timber))$/,
+    name:/^(?:(?:fallen|downed|broken|long|straight|strong|solid|sturdy|hefty|heavy|wooden|ash|dry|thick|walking) ){0,5}(?:branch|stick|limb|bough|staff|pole|rod|(?:(?:piece|bit|length) of (?:fallen |dry |broken )?)?(?:deadfall|deadwood|wood|timber))$/,
     source:/ (?:from|off) (?:the|that) (?:trail|path|ground|forest floor)$/
   },
   take_bowl:{
@@ -80,6 +80,10 @@ function background(s,part){
     Object.values(BIBLE.soundings).some(([flag])=>s.flags[flag]);
 }
 
+// In an explicit later journey the pronoun still refers to the object
+// just appraised. No travel or acquisition is implied by that plan.
+const laterTrip=/^(?:i|we)(?:'ll| will) (?:bring|carry|take) it (?:along|with (?:me|us)) (?:when|once) (?:i|we) (?:go|head|set off|leave|set out|start|depart)(?: (?:up|down|over|back) there| uphill| downhill)?$/;
+const now=/^(?:for now|for the moment|right now) /;
 export function learnedPickup(s,raw,id){
   if(!s?.flags||s.flags.ending||!Array.isArray(s.inventory)||typeof id!=='string'||!Object.hasOwn(objects,id)||
      typeof raw!=='string'||!raw||raw.length>MAX_REQUEST)return null;
@@ -102,7 +106,8 @@ export function learnedPickup(s,raw,id){
       topic=true;
       continue;
     }
-    const object=directObject(part);
+    if(topic&&!taken&&laterTrip.test(part)&&parts.length===3&&part===parts[1]&&now.test(parts[2]))continue;
+    const object=directObject(part.replace(now,''));
     if(taken||!object||!names(item,object)&&!(topic&&/^(?:it|that|this)$/.test(object)))return null;
     taken=true;
   }

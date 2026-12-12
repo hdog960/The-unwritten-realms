@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,applyAction,loadGame} from '../game.js';
 import {evidenceDisplay} from '../meaning-display.js';
+import {resolveMeaning} from '../meaning-runtime.js';
 import {socialOptions} from '../social-options.js';
 import {getSceneAffordances} from '../world-affordances.js';
 import {MAX_REQUEST} from '../campaign.js';
@@ -9,7 +10,8 @@ import {MAX_REQUEST} from '../campaign.js';
 const play=(s,...orders)=>orders.reduce((state,order)=>loadGame(applyAction(state,order).state),s);
 const valley=play(newGame(),'Go to the valley','Inspect the reeds','Take the bowl');
 const arrived=play(valley,'Go to the road','Go to Thornwood','Take the branch','Go to camp');
-const camp=play(arrived,'Talk to Mara','Ask Mara for rope');
+const met=play(arrived,'Talk to Mara');
+const camp=play(met,'Ask Mara for rope');
 const options=s=>socialOptions(s,getSceneAffordances(s).entities).filter(o=>o.kind==='show');
 const matches=(s,text)=>options(camp).map(o=>evidenceDisplay(s,text,o.id)).filter(Boolean);
 
@@ -55,6 +57,55 @@ test('place, quantity and surfaces need live supporting evidence',()=>{
     [{...camp,flags:{...camp.flags,hunterMap:false}},'Show the artist my drawing.'],
     [{...camp,inventory:camp.inventory.filter(x=>x!=='Cracked clay bowl')},find],
     [{...camp,flags:{...camp.flags,ending:'restored'}},find]
+  ])assert.deepEqual(matches(s,text),[],text);
+});
+
+test('a possible reaction requires a separate definite gesture with the same witness and find',()=>{
+  const two=play(camp,'Take one coin from the bowl');
+  const empty=play(two,'Take two coins from the bowl');
+  const offer='The hunter may want to examine my discovery from the rushes.';
+  const tilt='Tip the dish her way so she gets a closer look inside without spilling any change.';
+  const text=offer+' '+tilt;
+  const held='Perhaps our hostess remembers this find. We angle the bowl towards her for a peek, steadying the three old crowns with our fingers.';
+  for(const [s,raw,id] of [
+    [two,text,'show_bowl'],[two,text.replace('the dish','it'),'show_bowl'],
+    [camp,held,'show_bowl'],[two,held.replace('the three','both'),'show_bowl'],
+    [camp,'Maybe our host recognises the branch from Thornwood. I turn it her way.','show_branch']
+  ]){
+    assert.deepEqual(matches(s,raw),[id],raw);
+    const result=resolveMeaning(s,raw,[id]);
+    assert.equal(result.steps.length,1);
+    assert.equal(result.steps[0].target,'camp.mara');
+    assert.deepEqual(result.state.inventory,s.inventory);
+    assert.equal(result.state.flags.crownsTaken,s.flags.crownsTaken);
+    assert.equal(result.state.gold,s.gold);
+  }
+  const noHistory=structuredClone(camp);
+  noHistory.memory.events=noHistory.memory.events.filter(e=>e.scene!=='valley');
+  for(const raw of [text,held])assert.deepEqual(matches(noHistory,raw),[]);
+  for(const [s,raw] of [
+    [camp,offer],[camp,tilt+' '+offer],[camp,offer+' Take a coin. '+tilt],
+    [camp,text.replace('Tip','I might tip')],[camp,text.replace('Tip','If she asks, tip')],
+    [camp,text.replace('rushes','forest')],[camp,text.replace('hunter','artist')],
+    [camp,text.replace('her way','toward Gorren')],[camp,text.replace('so she','so the artist')],
+    [camp,held.replace('the bowl','it')],[camp,held.replace('our fingers','her thumb')],
+    [camp,held+' Give her a coin.'],[two,held],[empty,text]
+  ]){
+    assert.deepEqual(matches(s,raw),[],raw);
+    assert.equal(resolveMeaning(s,raw,['show_bowl']),null,raw);
+  }
+});
+
+test('an explicit recent gift must agree with the recorded handover and continued possession',()=>{
+  const raw='Raise the drawing she just handed us so the cook can see which one we mean. It is staying with us.';
+  assert.deepEqual(matches(met,raw),['show_map']);
+  assert.deepEqual(matches(camp,raw.replace('drawing','cord')),['show_rope']);
+  const result=resolveMeaning(met,raw,['show_map']);
+  assert.equal(result.steps[0].item,'inventory.charcoal_star_map');
+  assert.deepEqual(result.state.inventory,met.inventory);
+  for(const [s,text] of [
+    [camp,raw],[result.state,raw],[met,raw.replace('she','he')],[met,raw.replace('drawing','stick')],
+    [met,raw.replace('with us','with her')],[met,raw+' Then pass it to her.']
   ])assert.deepEqual(matches(s,text),[],text);
 });
 
