@@ -10,12 +10,13 @@ const charm=/\b(?:charm|silver|trinket|talisman|relic|pendant|amulet|treasure|ke
 const branch=/\b(?:branch|ash|stick|wood|bough|limb|pole|rod|staff|twig|cane|timber)\b/i;
 const lantern=/\b(?:lantern|lamp|signal(?:ing|ling)?|flame|beacon|light|flash|fire)\b/i;
 const map=/\b(?:map|copy|paper|parchment|sketch|landmarks?|places|locations|charcoal|drawing|unfold|unroll|directions)\b/i;
-const water=/\b(?:water|pool|pond|current|flow|stream|shallows|flood(?:water)?|depth|deep|bottom|riverbed|surface|ripples?|foam|altar|pews?|steps?)\b/i;
+const surface=/\b(?:water|pool|pond|current|flow|stream|shallows|flood(?:waters?)?|flooded steps|surface|ripples?|foam)\b/i;
 const reeds=/\b(?:reeds?|rushes|stems?|stalks?|reed ?bed)\b/i;
 const study=/\b(?:examine|study|investigate|look|see|check|scrutinize|scrutinise|identify|peer|closer|read|wipe|clean|rub|inspect(?:ion)?|examination)\b/i;
 const pronoun=/\b(?:it|its|that|this)\b/i;
 const plural=/\b(?:those|these|them|rest|others|remaining|both)\b/i;
 const either=(a,b)=>new RegExp(a.source+'|'+b.source,'i');
+const water=either(surface,/\b(?:depth|deep|bottom|riverbed|altar|pews?|steps?)\b/i);
 
 const personal=[
   ['travel_cloak','cloak',/\b(?:cloak|cape|garment|clothing|cloth)\b/i],
@@ -26,14 +27,15 @@ const personal=[
   ['dark_moon_shard','shard',/\b(?:shard|fragment|splinter|crystal)\b/i]
 ];
 
-export function itemOptions(s,entities,raw){
+export function itemOptions(s,entities,raw,hints={}){
   const options=[];
   const visible=new Map(entities.filter(e=>e.visible).map(e=>[e.id,e]));
   const can=(key,method)=>visible.get(key)?.capabilities.includes(method);
   const carried=id=>visible.get(id)?.owner==='self'&&s.inventory.includes(visible.get(id).label);
   const last=s.memory.events.at(-1);
   const local=last?.turn===s.turn&&last.scene===s.scene?last.referenceTrail:[];
-  const anchor=(id,re,pronouns=pronoun)=>s.flags.focusId===id||local?.includes(id)?either(re,pronouns):re;
+  const anchor=(id,re,pronouns=pronoun)=>hints.received===id?either(re,/\b(?:handed|gift|gave|got|received|new|it|this|that|what)\b/i):
+    hints.reference===id||s.flags.focusId===id||local?.includes(id)?either(re,pronouns):re;
   const relevant=re=>!raw||re.test(raw);
   function add(id,label,kind,command,ops,anchor,extra){
     options.push({id,label,kind,command,ops,anchor,...extra});
@@ -80,13 +82,20 @@ export function itemOptions(s,entities,raw){
   if(carried('inventory.charcoal_star_map')&&can('inventory.charcoal_star_map','read'))
     add('read_map','read landmarks on carried map','read','Read my map',['read inventory.charcoal_star_map'],anchor('inventory.charcoal_star_map',map));
 
-  if(carried('inventory.sturdy_branch')){
-    for(const target of ['valley.water','valley.reeds','chapel.water','vault.pool']){
-      if(!visible.has(target))continue;
-      const among=target==='valley.reeds';
-      if(among&&!relevant(reeds))continue;
-      const noun=among?'reeds':'water';
-      const site=among?'among reeds':'in water';
+  const hasBranch=carried('inventory.sturdy_branch');
+  // An explicit site takes precedence over a pronoun from the previous turn.
+  const namedSite=raw&&(reeds.test(raw)?'reeds':surface.test(raw)?'water':null);
+  for(const target of ['valley.water','valley.reeds','chapel.water','vault.pool']){
+    if(!visible.has(target))continue;
+    const among=target==='valley.reeds';
+    const noun=among?'reeds':'water';
+    const site=among?'among reeds':'in water';
+    const touch=among?anchor(target,reeds,/\b(?:it|them|these|those|this|that)\b/i):anchor(target,surface);
+    const repeatHand=hints.method==='touch'&&(!among||namedSite==='reeds');
+    if((relevant(touch)||repeatHand)&&(!namedSite||namedSite===noun))
+      add('touch_'+noun,'feel water surface with fingers '+(among?'among reeds':'at edge'),'touch',
+        'Dip my fingers in the water'+(among?' among the reeds':''),['probe '+target],touch,{method:'hand'});
+    if(hasBranch&&(!among||relevant(reeds))){
       const match=among?reeds:either(water,branch);
       add('sound_'+noun,'use stick '+site+' to probe depth','probe','Sound the '+noun+' with my branch',['probe '+target],match);
       add('skim_'+noun,'skim stick '+site+' at surface only','skim','Skim the '+noun+' with my branch',['probe '+target],match);

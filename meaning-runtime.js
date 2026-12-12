@@ -3,7 +3,7 @@
 // the player's words. No model text or canonical paraphrase enters the save.
 import {applyAction,loadGame} from './game.js';
 import {recordWorldEvent,materialSnapshot} from './world-memory.js';
-import {meaningOptions,normalize,affirmations,glimpse,hearing} from './meaning-options.js';
+import {meaningOptions,normalize,affirmations,glimpse,hearing,contingent} from './meaning-options.js';
 import {mayInterpret} from './meaning-task.js';
 import {remaining} from './region-rules.js';
 
@@ -22,7 +22,7 @@ const poseCues={
   ready:/\b(?:raise my guard|brace myself|guard up|defensive stance|ready myself)\b/,
   lie_down:/\b(?:lie flat|lie down|go prone|on my belly|flat on)\b/
 };
-const costs=new Set(['take','talk','request','light','show','probe','skim','search','move']);
+const costs=new Set(['take','talk','request','light','show','touch','probe','skim','search','move']);
 const perceptual=new Set(['listen','smell','peek','look','read','search','wait']);
 
 function covered(s,text,choices){
@@ -31,13 +31,22 @@ function covered(s,text,choices){
   const physical=choices.filter(x=>x.kind!=='query');
   if(!physical.length)return choices.every(x=>x.answer);
   const renewed=/(?:[.!,;] | but )(?:(?:i|we) )?(?:just |only )?(?:look|listen|peek|watch|hear|study|observe|inspect|examine|glance|sniff|smell|check|read)\b/.test(text);
-  if(!positive||scopeDeny.test(text)&&!(renewed&&physical.every(c=>perceptual.has(c.kind)))||/\b(?:unless|only if|when (?:he|she|it|they)|after (?:he|she|it|they)|or else)\b/.test(text))return false;
+  const immediatePose=physical.every(c=>c.kind==='pose'&&c.anchor.test(positive.split(/\bif\b/)[0]))&&!/^if\b/.test(text);
+  if(!positive||scopeDeny.test(text)&&!(renewed&&physical.every(c=>perceptual.has(c.kind)))||contingent(text)&&!immediatePose&&!(has('request')&&/\bask\b.*\bif\b/.test(text)))return false;
   if(/\b(?:show|give|hand|throw|bring|offer|pass|toss) (?:it|the |my |him|her|them|these|those)/.test(positive)&&
-     !has('show')&&!has('request')&&!/\b(?:closer look|look at|once.over)\b/.test(positive))return false;
+     !has('show')&&!has('request')&&!has('take')&&!/\b(?:closer look|look at|once.over)\b/.test(positive))return false;
   if(has('move')&&/\b(?:and|then|next|while|also) (?:i |we )?(?:talk|call|take|pay|ask|greet|shout|tell|inspect|check|read|study|show|examine|search|pick|give|say|look|watch|listen|speak|use|enter|walk)\b/.test(text))return false;
+  if(has('move')&&!has('take')&&/\b(?:pick|grab|bring|carry|collect|lift|pocket|stow|retrieve|sling|snag)\b.*\b(?:then|and|before)\b/.test(text))return false;
   if(has('move')&&choices.at(-1).kind!=='move')return false;
-  if(has('move')&&choices.some(x=>x.kind!=='pose'&&x.kind!=='move'))return false;
-  if(choices.filter(x=>costs.has(x.kind)).length>1)return false;
+  const costly=choices.filter(x=>costs.has(x.kind));
+  // A final move may follow a separately requested local inspection
+  // or pickup. A new scene cannot supply extra actions in this snapshot.
+  if(has('move')&&choices.slice(0,-1).some(x=>!['pose','take','look','peek','read','listen','smell'].includes(x.kind)))return false;
+  if(costly.length>1){
+    if(costly.length!==2||costly[0].kind!=='take'||costly[1].kind!=='move')return false;
+    const split=positive.search(motion);
+    if(split<0||!/\b(?:take|bring|pick|grab|carry|pack|pocket|stow|sling|snag|collect|lift|retrieve)\b/.test(positive.slice(0,split)))return false;
+  }
   if(has('pose')&&choices[0].kind!=='pose')return false;
   if(choices.filter(x=>x.kind==='pose').length>1)return false;
   if(choices.length>1&&has('listen')&&(has('look')||has('peek'))&&!vision.test(positive))return false;
@@ -54,11 +63,13 @@ function covered(s,text,choices){
      !/\b(?:take (?:the |a |one |another )?(?:time|moment|path|road|left|right|trail|fork|look|peek|glance|sniff|step|closer)|take (?:it|them) in|pocket (?:is|has)|keep .* pocket)\b/.test(positive)&&
      !has('take')&&!has('request')&&!has('move'))return false;
   if(choices.some(x=>['take','request','light','move','probe','skim','search','talk'].includes(x.kind))&&
-     /\b(?:if|unless|might|would i|would happen|just asking|later|not yet)\b/.test(text)&&
+     /\b(?:unless|might|would i|would happen|just asking|later|not yet)\b/.test(text)&&
      !(has('request')&&/\bask\b.*\bif\b/.test(text)))return false;
   if(choices.some(x=>x.kind==='take')&&/\b(?:how many|count|look at|examine|inspect|study)\b/.test(positive)&&
      !choices.some(x=>x.kind==='query'||x.kind==='look'||x.ops.length===2))return false;
-  if(!has('move')&&motion.test(positive)&&!questionLead.test(text)&&
+  if(choices.some(o=>o.kind==='show')&&choices.length>1&&
+    !/\b(?:then|after|also|while)\b/.test(positive))return false;
+  if(!has('move')&&motion.test(positive.replace(/\b(?:step|walk|go|move) (?:right )?(?:over |up )?to (?:her|him|mara|gorren|the (?:woman|hunter|man|ogre))\b/g,''))&&!questionLead.test(text)&&
      !/\b(?:my eyes|with my gaze|listening|visually|follow (?:the )?(?:current|flow|line|water))\b/.test(positive))return false;
   if((has('look')||has('peek')||has('wait')||has('read'))&&limitSight.test(text))return false;
   if(choices.some(o=>o.id==='look_back'||o.id==='wait_watch')&&
@@ -79,6 +90,8 @@ function verify(before,after,c,r){
   const steps=r.steps||[];
   if(steps.length!==c.ops.length||steps.some((z,i)=>z.succeeded===false||z.capability+' '+(z.resolvedTarget||z.target)!==c.ops[i]))return false;
   if(c.kind==='move'?after.scene!==(c.ops[0].split('route.')[1]):after.scene!==before.scene)return false;
+  if(c.kind==='show'&&steps[0].item!==c.item)return false;
+  if(c.kind==='touch'&&(steps[0].item||steps[0].method!=='hand'))return false;
   if(c.kind==='probe'||c.kind==='skim'){
     if(steps[0].item!=='inventory.sturdy_branch'||steps[0].method!==(c.kind==='probe'?'sound':'dip'))return false;
   }
@@ -120,11 +133,16 @@ export function resolveMeaning(s,raw,acts){
   if(!outcome||outcome.length>4096)return null;
   const origin=loadGame(s);
   state.memory=origin.memory;state.turn=s.turn+1;
-  const targetIds=steps.map(z=>z.resolvedTarget||z.target);
+  const targetIds=steps.flatMap(z=>[z.resolvedTarget||z.target,...(z.item?[z.item]:[])]);
   const intent={kind:steps.length?'region':'question',question:!steps.length,targetIds,normalized:normalize(raw)};
-  const resolvedAction=choices.flatMap(c=>c.ops.length?c.ops:['ask '+c.id]).join('; ');
+  if(choices[0].kind==='promise')Object.assign(intent,{kind:'promise',question:false,audience:choices[0].audience});
+  const resolvedAction=choices.flatMap(c=>{
+    const method={probe:'sound',skim:'dip',touch:'hand'}[c.kind];
+    if(method)return [c.ops[0]+' ['+method+']'];
+    return c.ops.length?c.ops:[(c.kind==='promise'?'pledge ':'ask ')+c.id];
+  }).join('; ');
   const event=recordWorldEvent(state,materialSnapshot(s),intent,raw,outcome,
-    {resolvedAction,referenceTrail:trail,steps,interpretationSource:source,observed:choices.some(c=>perceptual.has(c.kind))});
+    {resolvedAction,referenceTrail:trail,steps,interpretationSource:source,observed:choices.some(c=>perceptual.has(c.kind)||['touch','probe','skim','show'].includes(c.kind))});
   state.history=[...origin.history,{role:'player',text:raw},{role:'narrator',text:outcome,canonical:outcome}].slice(-60);
   if(!loadGame(state))return null;
   return {state,action:raw,previousScene:s.scene,outcome,steps,executedSteps:steps.length,intent,freeform:false,

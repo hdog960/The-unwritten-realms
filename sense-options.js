@@ -39,11 +39,11 @@ export function senseOptions(s,entities){
       add('view_bridge','look','route.bridge','Look at the bridge from here','view distant bridge from here',/\b(?:bridge|crossing|span|right|stonework|parapet)\b/i);
       add('view_keep','look','road','Look at the keep from here','view distant keep from here',/\b(?:keep|fortress|castle|battlements?|stronghold|citadel|ruins?|beyond)\b/i);
       if(flags.noiseInvestigated)
-        add('find_tracks','look','road','Inspect the hoofprints','inspect ground where the animal stood',anyOf(tracks,/\b(?:deer|animal|stood|standing|left|leave|trail)\b/));
+        add('find_tracks','look','road','Inspect the hoofprints','inspect marks left by the departed animal',anyOf(tracks,/\b(?:deer|animal|stood|standing|left|leave|trail)\b/));
       break;
     case 'forest':
-      add('study_tracks','look','tracks','Inspect the bootprints','examine tracks for details or direction',tracks);
-      add('age_tracks','look','tracks','Inspect the tracks. Are they fresh?','estimate track age from physical evidence',anyOf(tracks,/\b(?:ago|minutes?|hours?|days?|time|long|far|warm|cold)\b/));
+      add('study_tracks','look','tracks','Inspect the tracks. Are they fresh?','study footprints, age and direction of travel',tracks);
+      add('age_tracks','look','tracks','Inspect the tracks. Are they fresh?','tell how recently someone walked here and which direction',anyOf(tracks,/\b(?:ago|minutes?|hours?|days?|time|long|far|warm|cold)\b/));
       add('study_smoke','look','smoke','Inspect the smoke','trace smoke visually to its source',/\b(?:smoke|smoky|plume|camp\w*|fire|haze|wisps?|downhill)\b/i);
       add('smell_forest','smell','smoke','Smell the air','smell air and smoke',anyOf(smell,/\b(?:smoke|smoky|plume|fire|campfire)\b/));
       add('study_trees','look','pines','Inspect the pines','study trees without climbing',/\b(?:pines?|trees?|trunks?|wood\w*|branches|canopy|climb\w*)\b/i);
@@ -61,8 +61,8 @@ export function senseOptions(s,entities){
       add('view_bowl','look','bowl','Inspect the bowl','inspect stationary bowl and contents',/\b(?:bowl|vessel|clay|pottery|dish|container|coins?|crowns?|money|treasure|contents?|inside)\b/i);
       break;
     case 'camp':
-      add('smell_camp','smell',flags.stewUsed?'fire':'pot','Smell the air','smell cooking or embers',anyOf(smell,/\b(?:stew|food|pot|cooking|meal|supper|cook\w*|soup|fire|smoke|dinner|broth|onion\w*)\b/));
-      add('view_pot','look','pot','Inspect the pot','check stew pot without eating',/\b(?:stew|pot|meal|supper|food|soup|dinner|cooking|broth|ration\w*|serving|cauldron)\b/i);
+      add('smell_camp','smell',flags.stewUsed?'fire':'pot','Smell the air','identify food or cooking smells around the fire',anyOf(smell,/\b(?:stew|food|pot|cooking|meal|supper|cook\w*|soup|fire|smoke|dinner|broth|onion\w*)\b/));
+      add('view_pot','look','pot','Inspect the pot','look at the pot and how much food remains',/\b(?:stew|pot|meal|supper|food|soup|dinner|cooking|broth|ration\w*|serving|cauldron)\b/i);
       add('view_charts','look','charts','Inspect the charts','view hunter’s own charts',chart);
       add('view_fire','look','fire','Inspect the fire','inspect campfire',/\b(?:flames?|embers?|fire|campfire|coals?|sparks?)\b/i);
       add('view_hunter','look','mara','Inspect the hunter','observe hunter silently',/\b(?:mara|hunt\w*|woman|lady|she|her)\b/i);
@@ -92,7 +92,7 @@ export function senseOptions(s,entities){
     }
     case 'tower':
       add('view_chart','look','chart','Cast an eye over the brass chart','view chart surface without deciphering',chart);
-      add('read_chart','read','chart','Read the star chart','study chart to learn or decipher alignment',chart);
+      add('read_chart','read','chart','Read the star chart','understand markings and read the chart’s instructions',chart);
       add('view_lantern','look','lantern','Inspect the lantern','inspect lantern, status or purpose, no lighting',/\b(?:lantern|signal\w*|lamps?|beacon|light\w*|flame|wick|glow\w*|fire)\b/i);
       add('view_stair','look','stair','Inspect the stairs','view tower stair',stairs);
       break;

@@ -108,6 +108,49 @@ test('surface and depth have distinct evidence and never assume an unavailable t
   }
 });
 
+test('finger contact works at each water site with or without a branch, without sounding or searching',()=>{
+  for(const [s,text,target,evidence] of [
+    [valley,'I run my palm through the stream.','valley.water',/cold stream/i],
+    [bank,'My fingers graze the water between the stems.','valley.reeds',/between the stems/i],
+    [valley,'I dip a finger among the rushes.','valley.reeds',/between the stems/i],
+    [chapel,'I dip my hand in the floodwater.','chapel.water',/flooded steps/i],
+    [vault,'I brush the pool with my fingertips.','vault.pool',/widening circles/i]
+  ]){
+    const choices=menu(s,text).filter(o=>o.kind==='touch');
+    assert.equal(choices.length,1);
+    const [choice]=choices;
+    assert.equal(choice.id,target==='valley.reeds'?'touch_reeds':'touch_water');
+    assert.match(text,choice.anchor);
+    assert.equal(choice.method,'hand');
+    assert.deepEqual(choice.ops,['probe '+target]);
+    const {state,steps,outcome}=execute(s,choice);
+    assert.equal(steps[0].method,choice.method);
+    assert.equal(steps[0].item,undefined);
+    assert.equal(steps[0].depth,false);
+    assert.match(outcome,evidence);
+    assert.equal(state.flags.focusId,target);
+    for(const flag of ['probeValley','probeReeds','probeChapel','probeVault','sawUndertow','reedsInspected','reedsSearched'])
+      assert.equal(state.flags[flag],s.flags[flag]);
+    assert.deepEqual(state.inventory,s.inventory);
+    assert.equal(state.gold,s.gold);
+  }
+});
+
+test('touch targets need a visible local site and a matching cue or recent focus',()=>{
+  const touches=(s,text)=>menu(s,text).filter(o=>o.kind==='touch').map(o=>o.id);
+  const again='I touch it with my hand.';
+  const stems=play(valley,'Dip my fingers in the water among the reeds');
+  assert.deepEqual(touches(valley,again),[]);
+  assert.deepEqual(touches(play(valley,'Dip my fingers in the water'),again),['touch_water']);
+  assert.deepEqual(touches(stems,again),['touch_reeds']);
+  assert.deepEqual(touches(stems,'I trail my fingers through that stream.'),['touch_water']);
+  assert.deepEqual(touches(play(newGame(),'Go to the bridge'),'I dip my fingers in the water.'),[]);
+  assert.deepEqual(touches(chapel,'I touch the altar.'),[]);
+  assert.deepEqual(touches(bank,'I feel the branch.'),[]);
+  const hidden=getSceneAffordances(bank).entities.map(e=>e.id==='valley.reeds'?{...e,visible:false}:e);
+  assert.equal(itemOptions(bank,hidden,'Touch the water by the reeds').some(o=>o.kind==='touch'),false);
+});
+
 test('permissions depend on possession, local visibility and the state of the signal',()=>{
   assert.equal(find(tower,'read_map'),undefined);
   assert.equal(find(camp,'light_lantern'),undefined);

@@ -8,8 +8,10 @@ const map=/\b(?:maps?|copy|chart|sketch|drawing|charcoal|parchment|directions|ro
 const hunter=/\b(?:mara|hunt(?:er|ress)|woman|lady|stranger|her|she|you|chat|talk|speak|conversation|introduce|introductions|company|acquaintance|meet|hello|greet|hail|hi|name)\b/i;
 const tower=/\b(?:signal|starwatch|tower|watchtower|keep|fortress|reply|answer|light(?:s|ing)?|lantern|flame|fire|flare|beacon|watch(?:ing)?|gaze|wait(?:ing)?|hill|higher|uphill|flash|saw|see)\b/i;
 const ogre=/\b(?:gorren|ogre|tollkeeper|guard|keeper|giant|fellow|him|you|greet|hail|hello|talk|speak|chat|hey|hi)\b/i;
-const toll=/\b(?:toll|payments?|pay(?:ing)?|price|charge|cost|give|ask(?:ing)?|want(?:s)?|fee|coins?|gold|crowns?|money|purse|cash|damage|terms|dues?|debt|square|settled?|rate|past|owe(?:d)?|paid|pass(?:age)?|bridge|let|through|cross(?:ing)?|across|story|stories|tale|yarn|bargain|deal|free|instead|another way)\b/i;
+const toll=/\b(?:toll|payments?|pay(?:ing)?|price|charge|cost|give|ask(?:ing)?|want(?:s)?|fee|coins?|gold|crowns?|money|purse|cash|damage|terms|dues?|debt|square|settled?|rate|past|owe(?:d)?|paid|pass(?:age)?|bridge|let|through|cross(?:ing)?|across|story|stories|tale|yarn|bargain|deal|free|instead|another way|other way|else|alternative|other means|any way|besides)\b/i;
 const display=[
+  ['rope','hemp_rope',rope],
+  ['branch','sturdy_branch',/\b(?:stick|branch|staff|wood|limb|pole)\b/i],
   ['bowl','clay_bowl',/\b(?:bowl|dish|vessel|cup|clay|pottery|rim|etching|picture|figures?)\b/i],
   ['charm','silver_moon_charm',/\b(?:charm|amulet|relic|pendant|silver|talisman|trinket)\b/i],
   ['shard','dark_moon_shard',/\b(?:shard|splinter|fragment|sliver)\b/i],
@@ -74,7 +76,7 @@ function bridge(s){
     query('greet_gorren','Address or greet the keeper of the bridge',ogre,
       s.flags.ogre==='guarding'?'Gorren turns to face you. “THREE CROWNS OR A GOOD STORY.”':'Gorren looks over his shoulder. “I HEAR YOU.”')
   ];
-  if(price)options.push(query('ask_toll','Ask Gorren’s fee, alternatives, payment or balance',toll,
+  if(price)options.push(query('ask_toll','Ask Gorren for fee, alternatives, payment or balance',toll,
     s.flags.ogre==='guarding'?price+' The full toll is due at once.':price));
   if(s.flags.ogre==='guarding'){
     options.push(query('ask_story','Ask if a story would buy passage or what kind',/\b(?:story|stories|tale|yarn|entertain|laugh|listen|instead|without paying)\b/i,
@@ -98,8 +100,8 @@ export function socialOptions(s,entities){
     // The marked copy at the bridge can settle a toll. Leave that special
     // transaction to the existing explicit showing path.
     if(noun==='map'&&(!s.flags.hunterMap||!atCamp&&s.flags.maraVouched))continue;
-    options.push(act('show_'+noun,'Show my '+noun+' to '+name+' and keep it',anchor,'show',
-      'Show '+name+' my '+noun,'show '+actor));
+    options.push({...act('show_'+noun,'Show my '+noun+' to '+name+' and keep it',anchor,'show',
+      'Show '+name+' my '+noun,'show '+actor),item:'inventory.'+item});
   }
   return options;
 }

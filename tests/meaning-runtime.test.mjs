@@ -165,3 +165,55 @@ test('a pool size, a supply inquiry, a reversal or a concealed item cannot grant
   assert.equal(resolveMeaning(carrying,"I hold my bowl out of Mara's sight.",['show_bowl']),null);
   assert.equal(resolveMeaning(road,'I start to walk to the bridge, then stop and stay at the crossroads.',['go_bridge']),null);
 });
+
+test('pickup then travel commits in order, retaining the object and the original event',()=>{
+  const input="I'll grab the fallen branch and head up to Starwatch.";
+  const r=pretend(wood,input,'take_branch','go_tower');
+  assert.equal(r.state.scene,'tower');
+  assert.ok(r.state.inventory.includes('Sturdy branch'));
+  assert.equal(r.state.memory.events.length,wood.memory.events.length+1);
+  for(const ids of [['take_branch'],['go_tower'],['go_tower','take_branch']])
+    assert.equal(resolveMeaning(wood,input,ids),null);
+});
+
+test('the last acquired item can be displayed without a transfer or a second gift',()=>{
+  const s=arrive('Enter forest','Go to camp','Talk to Mara','Ask Mara for rope');
+  const raw='I show her the gift she handed me so she can see it clearly.';
+  const r=pretend(s,raw,'show_rope');
+  assert.deepEqual(r.state.inventory,s.inventory);
+  assert.equal(r.steps[0].item,'inventory.hemp_rope');
+  assert.equal(resolveMeaning(s,raw,['show_map']),null);
+});
+
+test('a physical method can be repeated across a move, with its target updated',()=>{
+  const prior=pretend(pole,'Using the long stick I feel around down on the bottom of the pool.','sound_water');
+  const local=applyAction(prior.state,'Enter chapel').state;
+  const r=pretend(local,'I repeat the same test in the water beside the pews.','sound_water');
+  assert.ok(r.state.flags.probeChapel&&r.state.flags.sawUndertow);
+  for(const raw of ['Could I repeat the same test in this water?', 'I repeat the same test in the water with a rope.'])
+    assert.equal(resolveMeaning(local,raw,['sound_water']),null);
+  const feel='I put the stick aside and trail my fingers through the current.';
+  assert.equal(pretend(pole,feel,'touch_water').state.flags.probeValley,pole.flags.probeValley);
+  assert.equal(resolveMeaning(pole,feel,['skim_water']),null);
+});
+
+test('a pledge is delivered and only its later fulfillment settles the promise',()=>{
+  const raw="Mara, you have my word! I'll get the tower lantern lit.";
+  const r=pretend(camp,raw,'pledge_signal');
+  assert.equal(r.state.memory.commitments.at(-1).text,raw);
+  assert.equal(r.state.memory.commitments.at(-1).status,'open');
+  const next=applyAction(applyAction(r.state,'Return to the forest').state,'Go to the tower').state;
+  const lit=loadGame(applyAction(next,'Light the signal lantern').state);
+  assert.equal(lit.memory.commitments.at(-1).status,'fulfilled');
+  assert.equal(resolveMeaning(camp,raw.replace('lit','back'),['pledge_signal']),null);
+});
+
+test('repeat uses the most recent method even when a newer touch kept the same target',()=>{
+  const bottom=applyAction(pole,'Sound the water with my branch').state;
+  const touched=applyAction(bottom,'Dip my fingers in the water').state;
+  const here=applyAction(touched,'Enter chapel').state;
+  const repeated=pretend(here,'I try the same thing here.','touch_water');
+  assert.equal(repeated.steps[0].method,'hand');
+  assert.ok(!repeated.state.flags.probeChapel);
+  assert.equal(resolveMeaning(here,'I try the same thing here.',['sound_water']),null);
+});

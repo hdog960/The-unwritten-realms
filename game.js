@@ -1627,9 +1627,11 @@ function regionSequence(previous,raw,sources){
   state.memory=origin.memory;state.history=origin.history;state.turn=origin.turn+1;
   const targetIds=steps.flatMap(step=>[step.resolvedTarget||step.target,step.item].filter(Boolean));
   const intent={kind:'region',targetIds,normalized:normalizedInput(raw)};
-  const resolvedAction=steps.map(step=>step.capability+' '+(step.resolvedTarget||step.target)).join('; ');
+  const observed=step=>step.capability==='probe'&&step.succeeded&&step.target!=='self';
+  const resolvedAction=steps.map(step=>step.capability+' '+(step.resolvedTarget||step.target)+
+    (observed(step)&&['dip','hand'].includes(step.method)?' ['+step.method+']':'')).join('; ');
   const event=recordWorldEvent(state,materialSnapshot(origin),intent,raw,outcome,
-    {resolvedAction,steps,referenceTrail,interpretationSource:'ordered region actions'});
+    {resolvedAction,steps,referenceTrail,observed:steps.some(observed),interpretationSource:'ordered region actions'});
   state.history.push({role:'player',text:raw},{role:'narrator',text:outcome,canonical:outcome});
   state.history=state.history.slice(-60);
   return {state,action:raw,resolvedAction,outcome,previousScene:previous.scene,freeform:false,intent,event,steps,executedSteps:steps.length};
@@ -1801,6 +1803,7 @@ export function applyAction(previous,input,options={}){
         if(s.flags.sawUndertow)log(s,'The current runs beneath the chapel floor. Steps lead down to the Bellrace.');
         if(s.flags.sluiceOpen)log(s,'You opened the water stair from the Bellrace into the keep.');
         const event=recordWorldEvent(s,before,intent,raw,outcome,{resolvedAction,renounce,interpretationSource:'regional rule',
+          observed:step.capability==='probe'&&step.succeeded&&step.target!=='self',
           ...(step.capability==='show'&&step.succeeded?{referenceTrail:[step.item,step.target]}:{})});
         s.history.push({role:'player',text:raw},{role:'narrator',text:outcome,canonical:outcome});s.history=s.history.slice(-60);
         return {state:s,action:raw,resolvedAction,outcome,previousScene:s.scene,freeform:false,intent,event,steps:[step],executedSteps:1};

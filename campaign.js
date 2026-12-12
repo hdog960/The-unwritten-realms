@@ -7,9 +7,11 @@ export function objective(note){
     .replace(/^(?:i |we )?give (mara|the hunter|gorren|the ogre) (?:my|our) word(?: that)?[ ,]+(?:i'll|i will|we'll|we will|to) (.+?)(?: for (?:her|him|you))?[.!]?$/,'i promise $1 to $2')
     .replace(/^you have my word,? (mara|gorren)[.,!] (?:i'll|i will) (.+?)(?: for you)?[.!]?$/,'i promise $1 to $2')
     .replace(/^(?:mara|gorren|the hunter|the ogre),\s*/,'')
+    .replace(/^you have (?:my|our) word[.,! ]+(?:i'll|i will|we'll|we will) /,'')
     .replace(/^(?:i |we )?(?:promise|pledge|swear)(?: (?:to )?(?:mara|gorren|the hunter|the ogre|you))?[, ]+(?:that )?(?:i will |i'll |to )?/,'')
     .replace(/[.!;,\s]+$/,'').replace(/ (?:later|afterwards)$/,'');
-  if(note.audience[0]==='mara'&&/^(?:light|ignite|kindle) (?:the )?(?:(?:starwatch|tower|signal) )*(?:lantern|lamp|signal)(?: (?:at|in) (?:the )?(?:(?:starwatch )?tower|starwatch))?$/.test(words))return 'signal';
+  if(note.audience[0]==='mara'&&/^(?:light|ignite|kindle|fire up|set|get) (?:(?:the|that|this) )?(?:(?:starwatch|tower|signal) )*(?:lantern|lamp|signal|beacon)(?: (?:burning|lit|alight))?(?: (?:up )?(?:at|in) (?:the )?(?:(?:starwatch )?tower|starwatch))?$/.test(words)&&
+    (!/^(?:get|set) /.test(words)||/\b(?:burning|lit|alight)\b/.test(words)))return 'signal';
   if(note.audience[0]==='ogre'&&/^pay(?: (?:you|him|gorren|the ogre))?(?: (?:the )?(?:toll|(?:three|3) (?:crowns|coins)))?$/.test(words))return 'toll';
   return null;
 }
