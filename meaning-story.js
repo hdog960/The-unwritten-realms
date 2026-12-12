@@ -98,15 +98,20 @@ const storyInquiry=/\b(?:stories|joke|story|tale|yarn|fable|anecdote|legend|para
 const shortOfCash=/\b(?:broke|penniless|skint|empty purse|purse is empty|(?:without|short of|out of|no|(?:do not|does not|don't|doesn't) have|(?:have not|has not|haven't|hasn't) got) (?:any |a single |a )?(?:cash|money|coins?|crowns?|gold|penny|cent|copper)|(?:can't|cannot|couldn't) (?:pay|afford))\b/;
 const paymentMedium=/\b(?:cash|money|coins?|crowns?|gold|silver|payment|pay(?:ing)?)\b/;
 const passage=/\b(?:bridge|cross(?:ing)?|pass(?:age)?|across|through|past (?:him|you|the guard)|toll|fare|fee)\b/;
+// Solvency is context when the player asks which other consideration
+// the collector accepts. The speaker can omit the unit of the quoted fee.
+const canAfford=/^(?:(?:sure|okay|yes|well|of course|all right),? )?(?:i|we)(?:'ve got| have got| have| got| can afford) (?:(?:the |some |enough )?(?:cash|money|coins?|crowns?|gold|silver)|(?:the )?(?:three|3)(?: coins| crowns)?|(?:the |my |our )?(?:toll|fare|fee))(?:, (?:gorren|sir|ogre|friend|big (?:man|fella|guy)))?$/;
+const otherTender=/^(?:(?:remind me|tell me|just curious|just checking),? )?what else (?:counts? as|works? as|would work as|passes for|(?:would|will|do|could) you (?:take|accept) (?:for|as)) (?:a |the |my |our )?(?:fare|toll|payment|fee|passage|crossing)\?$/;
 function asksAlternative(text){
   const parts=text.replace(address,'').split(/[.!;] /);
   if(parts.length>2||parts.length===2&&!shortOfCash.test(parts[0])&&
-    !/^(?:i|we) have (?:the |some )?(?:cash|money|coins?|crowns?|gold|silver)$/.test(parts[0]))return false;
+    !canAfford.test(parts[0]))return false;
   const q=parts.at(-1).replace(address,'');
   if(!q.endsWith('?')&&!/^(?:(?:i|we) )?(?:ask|check|see|find out|wonder)\b/.test(q))return false;
   if(/\b(?:then|also|inspect|look|attack|steal|hand|give|take me|sneak|avoid|bypass|swim|route|path|road|repair|bribe|waive|buy|sell|pay him|i'll|we'll|map|mark|vouch|rope|bowl|charm|rations|equipment)\b/.test(text))return false;
   if(/(?:^|, |and |[.!;] )(?:(?:i|we) )?(?:pay|cross|go|walk|let|take|offer|move|head)\b/.test(text))return false;
-  const cash=paymentMedium.test(text),short=shortOfCash.test(text);
+  if(otherTender.test(q))return true;
+  const cash=paymentMedium.test(text)||parts.length===2&&canAfford.test(parts[0]),short=shortOfCash.test(text);
   if(!cash&&!short)return false;
   const alternatives=/\b(?:how else|what else|another (?:way|option)|other (?:way|options?|choice)|alternatives?|besides|instead of|other than|apart from|without|only (?:way|option|choice|accept|take))\b/.test(q);
   const needs=/\b(?:necessary|required|mandatory|essential|a must|must (?:i|we|it)|need to pay|have to pay|have to be|do (?:i|we) (?:really )?need)\b/.test(q);

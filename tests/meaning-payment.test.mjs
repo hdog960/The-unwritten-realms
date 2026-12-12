@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,applyAction,loadGame} from '../game.js';
 import {BIBLE} from '../world-bible.js';
-import {explicitToll,tollProjection,withheldToll} from '../meaning-payment.js';
+import {explicitToll,tollProjection,withheldToll,settledCrossing} from '../meaning-payment.js';
 import {resolveMeaning} from '../meaning-runtime.js';
 import {meaningTask,mayInterpret} from '../meaning-task.js';
 
@@ -515,4 +515,37 @@ test('a direct allocation to the named collector spends once, and waiting stays 
     'Gorren, three out of my purse for you if you let me pass.', 'Three from my purse for you, Gorren. Inspect the brake.',
     'Not three from my purse for you, Gorren!', 'He said three from my purse for you, Gorren.'
   ])assert.equal(explicitToll(bridge,raw),null,raw);
+});
+
+test('after a settled toll a destination can express the trip without buying it again',()=>{
+  const paid=applyAction(bridge,'pay the ogre three crowns').state;
+  for(const raw of [
+    "My toll's settled. Far bank for me, thanks, and no tip.",
+    'We’ve already paid. The other side it is!',
+    'Since the fee is covered, the fortress please.',
+    "I've paid Gorren. Cross the bridge without paying again!"
+  ]){
+    assert.equal(settledCrossing(paid,raw),true,raw);
+    assert.equal(settledCrossing(bridge,raw),false);
+    assert.equal(explicitToll(bridge,raw),null);
+    assert.ok(mayInterpret(paid,raw,applyAction(paid,raw)));
+    const task=meaningTask(paid,raw);
+    assert.deepEqual(Object.keys(JSON.parse(task.messages[1].content).choices),['go_fortress']);
+    const r=resolveMeaning(paid,raw,['go_fortress']);
+    assert.ok(r,raw);
+    assert.equal(r.state.scene,'fortress');
+    assert.equal(r.state.flags.ogre,'paid');
+    assert.equal(r.state.gold,9);
+    assert.deepEqual(r.steps.map(z=>z.capability),['move']);
+    assert.deepEqual(loadGame(r.state),r.state);
+    assert.equal(resolveMeaning(paid,raw,['pay_cross']),null);
+  }
+  for(const raw of [
+    'My toll is paid.', 'I have paid. Which way to the keep?', 'I paid. The far bank for me?',
+    'I paid him. The far bank for me, and a tip.', 'If I paid, the other side for me.',
+    'I have paid. The other side for me later.', 'I paid. The other side for my companion.',
+    'He told me the toll is settled. The keep please.', 'I paid. Far bank for me, then read the throne.'
+  ])assert.equal(settledCrossing(paid,raw),false,raw);
+  for(const state of [newGame(),null,...[{ogre:'charmed'},{bridgeApproach:'east'}].map(f=>({...paid,flags:{...paid.flags,...f}}))])
+    assert.equal(settledCrossing(state,'My fare is settled. Far bank for me.'),false);
 });

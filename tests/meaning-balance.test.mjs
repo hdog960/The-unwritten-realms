@@ -531,3 +531,50 @@ test('inventory checks, conditional orders and inconsistent reservations do not 
     for(const parse of [directAllocation,additionalCoins])assert.equal(parse(s,text),null,text);
   }
 });
+
+test('a local withdrawal can leave an empty vessel for future use after another pickup',()=>{
+  const s=play(one,'Take the bowl','Go to the chapel','Take the silver moon charm');
+  for(const text of [
+    "Tip the rest of the change into my pocket here by the altar. I'm keeping the empty dish for later.",
+    "We pour the remainder of those coins into our purse right here beside the pews. We’re holding on to our emptied bowl for another day.",
+    "Keep my empty crock for later. Tuck the rest of that loose change in my wallet here.",
+    "Move the rest of the coins from my bowl into my wallet here at the reliquary."
+  ]){
+    const prior=structuredClone(s);
+    assert.equal(directAllocation(s,text),2,text);
+    assert.ok(mayInterpret(s,text,applyAction(s,text)),text);
+    assert.deepEqual(Object.keys(JSON.parse(meaningTask(s,text).messages.at(-1).content).choices),['pocket_2']);
+    const r=resolveMeaning(s,text,['pocket_2']);
+    assert.deepEqual(s,prior);
+    assert.equal(r.steps.length,1);
+    assert.equal(r.state.turn,s.turn+1);
+    assert.equal(r.state.gold,15);
+    assert.equal(r.state.flags.crownsTaken,3);
+    assert.equal(r.state.scene,'chapel');
+    assert.deepEqual(r.state.inventory,s.inventory);
+    assert.deepEqual(loadGame(JSON.stringify(r.state)),r.state);
+    assert.equal(resolveMeaning(s,text,['pocket_1']),null);
+    assert.equal(directAllocation(r.state,text),null);
+  }
+});
+
+test('unresolved locations, deferred withdrawals and inconsistent final contents cannot justify a withdrawal',()=>{
+  const s=play(one,'Take the bowl','Go to the chapel','Take the silver moon charm');
+  for(const text of [
+    "Tip the rest of the change into my pocket later. I keep the empty dish for later.",
+    "I may pour the rest of the coins into my purse. I'll keep the bowl for later.",
+    "Tip the rest of the change into my pocket here by the tower. Keep the empty bowl for later.",
+    "Tip the rest of the change into my pocket here by the moon charm. Keep my dish for later.",
+    "Pour one crown into my wallet here. Keep my empty dish for later.",
+    "Tip the rest of the change into my pocket here. Keep the empty bowl for later. Leave a coin inside.",
+    "Tip the rest of the change into my pocket here. Keep the empty bowl for later. Go to the valley.",
+    "Tip the rest of the change into her pocket here. I'll keep my bowl for later.",
+    "Do I tip the rest of the change into my pocket here? I keep my bowl for later."
+  ]){
+    assert.equal(directAllocation(s,text),null,text);
+    for(const id of ['pocket_1','pocket_2'])assert.equal(resolveMeaning(s,text,[id]),null,text);
+  }
+  const request="Pour the rest of the cash into my wallet here. I'm keeping my empty bowl for later.";
+  for(const state of [one,play(seen,'Take the bowl'),{...s,gold:9998}])
+    assert.equal(directAllocation(state,request),null);
+});

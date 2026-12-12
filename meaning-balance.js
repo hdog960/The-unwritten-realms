@@ -4,7 +4,7 @@
 import {MAX_REQUEST} from './campaign.js';
 import {remaining} from './region-rules.js';
 import {recentMeaning} from './meaning-memory.js';
-import {getSceneEntity} from './world-affordances.js';
+import {getSceneAffordances,getSceneEntity} from './world-affordances.js';
 
 function priorTransfers(s){
   const f=s?.flags;
@@ -126,7 +126,13 @@ const nextVisitor=new RegExp(' for (?:(?:someone|somebody|anyone) else|whoever (
 const unmoved=/ (?:(?:can |will )?(?:stay|remain)s?|staying|remaining) (?:put|in place|inside|in there|inside it|where (?:it is|they are))$/;
 const stays=new RegExp(' (?:(?:can |will )?(?:stays?|remains?|sits?|staying|remaining|sitting) )?(?:there|behind|in place|untouched|where (?:it is|they are)|(?:in|inside|within) '+vessel+')$');
 const setAside=new RegExp('^(?:'+vessel+' (?:stays|remains) (?:put|there|here|in place|where it is)|(?:leave|leaving) '+vessel+' (?:behind|alone|untouched|(?:(?:sitting|lying|resting) )?(?:there|here|in place|where it is|where i found it)))$');
-const stillHeld=new RegExp('^(?:(?:keep|keeping|retain|retaining) (?:'+vessel+'|(?:my|our|both|the) (?:souvenirs|keepsakes|trinkets|belongings|possessions))|'+vessel+' (?:stays|remains) with (?:me|us))$');
+const stillHeld=new RegExp('^(?:(?:keep|keeping|retain|retaining) (?:my|our|both|the) (?:souvenirs|keepsakes|trinkets|belongings|possessions)|'+vessel+' (?:stays|remains) with (?:me|us))$');
+// A future use of a retained vessel is separate from the timing of
+// the withdrawal. An explicit "empty" also constrains its final balance.
+const holdVessel=new RegExp("^(?:(?:i'm|i am|we're|we are) )?(?:keep|keeping|retain|retaining|hold(?:ing)? on ?to|hang(?:ing)? on ?to) "+
+  "(?:my|our|the|this|that) ((?:now )?(?:empty|emptied) )?"+vesselName+"(?: for (?:later|later use|another time|another day))?$");
+const cashRemainder=/^the (?:rest|remainder|balance) of (?:the |that |this |these |those |its )?(?:old |loose |remaining )?(?:crowns|coins|change|cash|money)$/;
+const here=/ (?:right )?here(?: (?:by|beside|next to|at|near) (?:the )?([a-z-]+(?: [a-z-]+){0,3}))?$/;
 const accounting=/^(?:time for |a )?(?:quick |little |short |brief )?(?:bookkeeping|accounting|money management|inventory)(?: break| time| pause)?(?: here)?(?: (?:in|at|by) (?:the )?(?:camp|church|chapel|valley|bridge|water|road|tower|woods))?$/;
 const allCash=/^(?:all(?: of)?(?: them| that| it)?|everything|(?:the )?(?:rest|remainder|contents)|(?:what(?:'s| is) (?:inside|left))|(?:all |all of )?(?:the |that |these |those |its )?(?:remaining |loose |old )?(?:coins|crowns|cash|change|money|contents)|every (?:last )?(?:coin|crown))$/;
 function allocationCount(text,left){
@@ -185,7 +191,15 @@ function targetWithdrawal(s,part){
   return goal>taken?goal-taken:null;
 }
 
-function pocketAmount(s,part,left,reserve,checked){
+function pocketAmount(s,part,left,reserve,checked,vesselKept){
+  // A landmark qualifies an order at the current site only. A nearby
+  // route, a carried item or a future destination is not that landmark.
+  const site=here.exec(part);
+  if(site){
+    part=part.slice(0,site.index);
+    if(!toSelf.test(part)||site[1]&&!getSceneAffordances(s).entities.some(e=>e.visible&&e.id.startsWith(s.scene+'.')&&
+       (e.kind==='object'||e.kind==='cover')&&e.aliases.includes(site[1])))return null;
+  }
   if(!checked&&subtotalSource.test(part)&&(subtotalMarker.test(part)||/^(?:make|bring|bump|raise|increase) /.test(part)))
     return targetWithdrawal(s,part);
   if(checked){
@@ -220,6 +234,8 @@ function pocketAmount(s,part,left,reserve,checked){
   if(location&&!namedVessel.test(location)&&!checked&&!focusedFind(s))return null;
   const amount=target.replace(location?nested:fromVessel,'');
   if(amount==='everything'&&amount===target)return null;
+  if(cashRemainder.test(amount))
+    return !checked&&priorTransfers(s)&&(vesselKept||namedVessel.test(target)||focusedFind(s))?left:null;
   const relative=indefinite.exec(amount);
   if(relative)return (!pouring||/^(?:pour|tip) /.test(transfer))&&priorTransfers(s)?furtherCount(relative):null;
   if(checked&&!counted.test(amount))return null;
@@ -282,13 +298,15 @@ export function directAllocation(s,raw){
   const orderText=checked?tail.trim().replace(/^(?:then|now|so),? /,''):text;
   const clauses=orderText.split(/\s*(?:[,.!;:—–]+|\band\b)\s*/).filter(Boolean);
   if(accounting.test(clauses[0]))clauses.shift();
-  let creditPart=null,reserve=null,container=false,adjacent=false;
+  let creditPart=null,reserve=null,container=false,adjacent=false,retained=null;
   for(const clause of clauses){
     if(clause==='please')continue;
     const part=clause.replace(/^(?:please |let me |let's |(?:i|we)(?:'ll| will)? )/,'').replace(/ (?:please|now)$/,'');
-    if((f.bowlTaken?stillHeld:setAside).test(part)){
+    const holding=f.bowlTaken&&holdVessel.exec(part);
+    if(holding||(f.bowlTaken?stillHeld:setAside).test(part)){
       if(container)return null;
       container=true;
+      retained=holding;
       adjacent=false;
       continue;
     }
@@ -324,8 +342,8 @@ export function directAllocation(s,raw){
     adjacent=true;
   }
   if(!creditPart)return null;
-  const credit=pocketAmount(s,creditPart,left,reserve,checked);
-  if(!credit||credit>left||s.gold+credit>9999)return null;
+  const credit=pocketAmount(s,creditPart,left,reserve,checked,!!retained);
+  if(!credit||credit>left||s.gold+credit>9999||retained?.[1]&&credit!==left)return null;
   if(reserve==='rest'&&credit===left||typeof reserve==='number'&&reserve+credit!==left)return null;
   if(!namedVessel.test(text)&&!/\b(?:coins?|crowns?|money|cash|change)\b/.test(text)&&!focusedFind(s))return null;
   return credit;

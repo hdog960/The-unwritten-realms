@@ -117,6 +117,56 @@ test('the balance uses live funds, and only describes a bowl already discovered'
   ])assert.deepEqual(knownAnswers(seen,other),[],other);
 });
 
+test('imagining carrying a whole container cannot change the loose balance or collect it',()=>{
+  const valley=start('Go to the valley');
+  const s=play(valley,'Inspect the reeds','Take one crown');
+  const question="Suppose I walked off with the dish as it sits. How much loose money would I have on me, excluding what's in the dish?";
+  assert.deepEqual(knownAnswers(valley,question),[]);
+  for(const q of [
+    question,
+    'If I took the bowl intact, how much loose change would I have left?',
+    'How much money would be in my purse if I picked up the clay bowl as is?',
+    'If we carry the vessel with us, how much can we spend?',
+    'Say I brought the bowl along without touching its coins. How many loose crowns would we still have?'
+  ]){
+    const words=verifyReadOnly(s,q,'purse');
+    assert.match(words,/13 spendable crowns.*would leave.*unchanged/);
+    for(const id of ['take_bowl','pocket_2','go_chapel'])assert.equal(resolveMeaning(s,q,[id]),null,q);
+  }
+  assert.match(verifyReadOnly(play(s,'Take one crown'),question,'purse'),/14 spendable crowns/);
+  for(const q of [
+    'Take the bowl intact. How much loose money would I have?',
+    'If I took the bowl and emptied it, how much loose money would I have?',
+    'If I took the bowl, how much money would I have in total?',
+    'Suppose I pocketed the coins in the bowl. How much would I have?',
+    'If I took the bowl intact, how much loose cash would I have? Then take the bowl.'
+  ])assert.equal(resolveMeaning(s,q,['fact_purse']),null,q);
+});
+
+test('a count before a prospective departure does not authorize travel, waiting or payment',()=>{
+  const s=start('Go to the valley','Inspect the reeds','Take one crown','Go to the road','Go to the bridge','Pay the ogre three crowns');
+  const query="Wait up, before I step across I'd like to count what's left in my money pouch.";
+  for(const q of [
+    query,
+    'Hold on. Before I cross, let me tally my purse.',
+    'Let’s count our loose money before we head across.',
+    'Before crossing the bridge, I would like to check what is left in my coin pouch.',
+    'Before I go across, how much cash do I have?',
+    'Before we leave, how many loose crowns have we got left?'
+  ]){
+    assert.equal(verifyReadOnly(s,q,'purse'),'You have 10 spendable crowns in your purse.');
+    for(const id of ['go_fortress','wait_watch','pay_here','pay_cross'])assert.equal(resolveMeaning(s,q,[id]),null,q);
+  }
+  assert.match(verifyReadOnly(start('Go to the bridge'),query,'purse'),/12 spendable crowns/);
+  for(const q of [
+    'Count my money, then cross the bridge.',
+    'Wait up, before I step across I’d like to count his purse.',
+    'Before I cross, pay the toll and count my money.',
+    'After I cross, count my purse.',
+    'Before I cross, count my purse and take the bowl.'
+  ])assert.equal(resolveMeaning(s,q,['fact_purse']),null,q);
+});
+
 test('a hypothetical sound stands for a separate count, not an action on the container',()=>{
   const s=start('Go to the valley','Inspect the reeds','Take one crown','Take one crown','Take the bowl');
   for(const q of [

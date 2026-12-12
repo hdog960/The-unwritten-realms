@@ -1398,3 +1398,66 @@ test('an indirect question about oneself offers only verified history with no ne
   for(const raw of ['How much do I owe her?', 'What have I got to do if I want to leave?', 'What exactly did I arrange with Gorren?'])
     assert.equal(resolveMeaning(s,raw,['recall_signal']),null,raw);
 });
+
+test('arrival and first greeting form one ordered turn without disclosing the speaker or gift up front',()=>{
+  for(const raw of ["Follow that whiff of cookfire down the slope and say hi to whoever's stirring the pot.",
+    'Head into camp and introduce myself to the cook.', 'Follow the smoke downhill, then talk to the hunter.']){
+    const message=meaningTask(wood,raw).messages[1].content;
+    assert.doesNotMatch(message,/Mara|charcoal|map/i);
+    const r=pretend(wood,raw,'go_camp','on_arrival_talk');
+    assert.equal(r.state.scene,'camp');
+    assert.ok(r.state.flags.hunterMap);
+    assert.ok(!r.state.flags.ropeGiven);
+    assert.deepEqual(r.steps.map(x=>x.capability),['move','talk']);
+    assert.equal(resolveMeaning(wood,raw,['go_camp']),null);
+    assert.equal(resolveMeaning(wood,raw,['on_arrival_talk','go_camp']),null);
+  }
+  for(const raw of ["I'll think about following the smoke and say hi to the cook.",
+    'Head to camp and say hi to Gorren.', 'Walk to camp and say hello to the cook if she waves.',
+    'Go to camp and greet the hunter and give her everything.', 'Do not head to camp and say hi to Mara.'])
+    assert.equal(resolveMeaning(wood,raw,['go_camp','on_arrival_talk']),null,raw);
+});
+
+test('a displayed item stays visible in the narration when the speaker recalls an earlier promise',()=>{
+  const prior=arrive('go to Thornwood','go to camp','talk to Mara','I promise Mara I will light the signal at the tower.');
+  const result=pretend(prior,'Before I head off on that errand, unfold her sketch and hold it up so she can see it from the cookpot.','show_map');
+  assert.match(result.outcome,/map for Mara to see/i);
+  assert.equal(result.state.memory.commitments[0].status,'open');
+  assert.deepEqual(result.state.inventory,prior.inventory);
+});
+
+test('a demonstrative tool noun outranks a more recent and irrelevant acquisition',()=>{
+  const s=arrive('go to Thornwood','take the branch','go to the road','go to the valley','go to the chapel','take the silver moon charm');
+  const raw='Put that fallen limb to work as a depth gauge in the flow under the altar.';
+  const context=JSON.parse(meaningTask(s,raw).messages[1].content);
+  assert.match(context.memory.instrument,/sturdy branch/i);
+  assert.ok(!context.memory.reference);
+  assert.doesNotMatch(context.memory.instrument,/two feet|Bellrace/i);
+  const r=pretend(s,raw,'sound_water');
+  assert.match(r.outcome,/two feet/i);
+  assert.equal(r.steps[0].item,'inventory.sturdy_branch');
+  assert.notEqual(r.state.flags.sawUndertow,true);
+});
+
+test('an unfamiliar description can select a visible text without naming the object',()=>{
+  const s=arrive('go to Thornwood','go to camp','talk to Mara','go to Thornwood','go to the tower');
+  const raw="Let's parse the shiny astronomy aid.";
+  const body=JSON.parse(meaningTask(s,raw).messages[1].content);
+  assert.match(body.choices.read_chart,/Brass star chart/);
+  assert.match(body.choices.read_map,/Charcoal star map/);
+  assert.doesNotMatch(body.choices.read_chart,/third moon|alignment|aligned/i);
+  const r=pretend(s,raw,'read_chart');
+  assert.ok(r.state.flags.towerLore);
+  assert.ok(!r.state.flags.towerSignal);
+  assert.equal(resolveMeaning(s,raw,['read_chart','read_map']),null);
+  assert.equal(resolveMeaning(wood,raw,['read_chart']),null);
+  for(const text of ["Don't parse the shiny astronomy aid.",'Interpret the celestial guide if I give the word.',
+    'Interpret the note in his pocket.', 'Parse the celestial guide and activate the mechanism.'])
+    assert.equal(resolveMeaning(s,text,['read_chart']),null,text);
+});
+
+test('a future condition is different from a request for one observation now',()=>{
+  for(const text of ["I'll breathe in once we're done.", 'Sniff the stew once I finish talking.'])
+    assert.equal(resolveMeaning(camp,text,['smell_camp']),null,text);
+  assert.match(pretend(camp,'I take one long whiff of the stew.','smell_camp').outcome,/onions/i);
+});

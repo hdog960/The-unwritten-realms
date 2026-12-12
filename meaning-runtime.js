@@ -75,6 +75,15 @@ export function resolveMeaning(s,raw,acts){
     if(!turn?.state||!verify(state,turn.state,available,turn))return null;
     if(choices.length===1&&['sensory observation','regional rule','field observation','sight line'].includes(turn.event?.interpretationSource))
       source=turn.event.interpretationSource;
+    // When a person answers about a pending errand, dialogue alone
+    // may give no sign that the requested display actually happened.
+    if(available.kind==='show'){
+      const item=state.inventory.find(name=>'inventory.'+inventoryDefinition(name)?.id===available.item);
+      if(!item)return null;
+      const witness=turn.steps[0].target==='camp.mara'?'Mara':'Gorren';
+      if(!turn.outcome.toLowerCase().includes(available.id.slice(5)))
+        lines.push('You hold up your '+item.toLowerCase()+' for '+witness+' to see.');
+    }
     const detail=observationDetail(state,turn.state,available);
     const account=available.onDiscovery?turn.outcome.replace(/ You leave the money where it lies\.$/,''):turn.outcome;
     lines.push(detail?account+' '+detail:account);

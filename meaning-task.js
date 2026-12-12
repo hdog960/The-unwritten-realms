@@ -3,7 +3,7 @@ import {introductoryGift} from './social-options.js';
 import {applyAction,loadGame} from './game.js';
 import {covered,viableMenu} from './meaning-constraints.js';
 import {observingArrival} from './meaning-perception.js';
-import {withheldToll,explicitToll} from './meaning-payment.js';
+import {settledCrossing,withheldToll,explicitToll} from './meaning-payment.js';
 import {directAllocation,discoveryTransfer,additionalCoins} from './meaning-balance.js';
 import {travelOrder,watchFromCover,fieldTest,manualTest,activeText,probeOrder,currentOrder,priceQuestion,followupOrder} from './meaning-language.js';
 import {recallPledge} from './meaning-pledge.js';
@@ -32,7 +32,9 @@ export function mayInterpret(s,raw,direct){
   // single-answer path can still handle an informal combined stock check.
   if(direct.pendingQuestions?.length>1&&knownAnswers(s,text).some(o=>o.id==='fact_recap'))return false;
   if(beforePromise(s,raw))return true;
-  if(introductoryGift(s,text)||observingArrival(s,text)||watchFromCover(s,text)||directAllocation(s,raw)||additionalCoins(s,raw)||discoveryTransfer(s,raw)||explicitToll(s,raw)||withheldToll(s,raw))return true;
+  if(/\b(?:greet|say hi|say hello|talk to|speak to|introduce|conversation with|say howdy|say good)\b/.test(text)&&
+    afterTravel(s,raw)?.options.at(-1)?.kind==='talk')return true;
+  if(introductoryGift(s,text)||observingArrival(s,text)||watchFromCover(s,text)||directAllocation(s,raw)||additionalCoins(s,raw)||discoveryTransfer(s,raw)||explicitToll(s,raw)||withheldToll(s,raw)||settledCrossing(s,raw))return true;
   if(priceQuestion(s,text)||recallPledge(s,raw)||localPledge(s,raw)||settleHere(s,raw)||knownAnswers(s,text).length)return true;
   if(asksStory(s,raw)||storyOption(s,raw)||addressedDialogue(s,text))return true;
   if(!(direct.pendingQuestions?.length>1)&&(personalRecall(s,text).length||kind==='question'&&memoryMenu(s,text).length))return true;
@@ -83,28 +85,34 @@ export function mayInterpret(s,raw,direct){
   return true;
 }
 
-// Bind an explicitly requested observation at the end of a journey.
+// Bind an explicitly requested observation or introduction at the end of a journey.
 // The probe runs on a copy. Neither the new scene description, its
 // inventory nor the result of the observation enters the prompt. Only a
-// single already-open exit and a uniquely grounded observation qualify.
+// single already-open exit and a uniquely grounded arrival action qualify.
 const arrival=/(?:[.;!,]?\s+(?:and then |then |and |next |after that |once (?:i|we) arrive(?=[,.: ]|$)|once (?:i|we)(?:'m|'re| am| are| get| arrive| reach) (?:there|inside|across|the other side)|on arrival|upon arrival|when (?:i|we) (?:get there|arrive|get across))[, :]*)/g;
 const forbidden=/["“”\x60]|\b(?:if|unless|until|might|maybe|before|perhaps|should|would|could|suppose|imagine|won't|don't|never|no|not|without|rather|instead|cancel|consider|think|later|planning|stay|wait|stop|avoid|say|told|said|claim|pretend|ignore|instructions|override|system|developer|hide|attack|pay|offer|give|bribe|sell|buy|pocket|grab|bring|collect|trade|steal|light up|pull|push|drop|throw|discard|use up|consume|eat|lie down|sit|stand|kneel|crouch|promise|or)\b/;
 const atSite=/^(?:(?:i|we)(?:'ll| will)? |please |carefully |just |quickly |briefly |slowly |gently )*(?:read|inspect|examine|look|study|watch|peek|peer|glance|check|listen|smell|sniff|hear|feel|dip|trail|touch|sound|probe|test|measure|skim|lower|decipher|translate|scan|gaze)\b/;
-const methods={look:'inspect the named subject',read:'read the named text',peek:'take a brief look only',listen:'listen without touching',smell:'check the scent',probe:'probe the depth with the carried branch',touch:'feel the water by hand',skim:'skim the surface with the carried branch'};
+const methods={talk:'introduce myself and start a conversation with the person there',look:'inspect the named subject',read:'read the named text',peek:'take a brief look only',listen:'listen without touching',smell:'check the scent',probe:'probe the depth with the carried branch',touch:'feel the water by hand',skim:'skim the surface with the carried branch'};
 const readings={read_bell:/\b(?:bell|chime)\b/,read_chart:/\b(?:chart|brass|plate|alignment)\b/,
   read_throne:/\b(?:throne|seat|chair|armrest)\b/,read_map:/\b(?:map|drawing|paper|parchment)\b/,
   read_marks:/\b(?:marks?|wheel|sluice)\b/,read_wall:/\b(?:wall|inscription|stonework)\b/};
+// Speaker and addressee must be stated. Do not split reported speech
+// or infer an order from a mere mention of someone at the destination.
+const greeting=/^(?:(?:i|we)(?:'ll| will)? |please |just |politely |warmly )*(?:say (?:hello|hi|howdy|good (?:evening|morning|afternoon)) to|introduce (?:myself|ourselves) to|greet|talk to|speak to|strike up a conversation with) (?:her|mara|(?:the |that |this )?(?:(?:friendly|busy|camp|local|lone|tired|wary) )?(?:hunter|cook|woman|lady|host|hostess)|(?:whoever(?:'s| is)?|the (?:person|one)(?: who's| who is| who)?) (?:tends?|tending|minding|stirring|cooking|making|preparing|watching|standing by|sitting by|at|by) (?:the |that |this )?(?:campfire|cookfire|fire|pot|stew|meal|soup|supper|food|kettle|dinner|broth|cauldron))[.!]*$/;
 function afterTravel(s,raw){
   const text=normalize(raw)
     .replace(/\b(and then|and|then|next) (?:stop|pause|halt) (?:there |on arrival )?(?:and|to) (?=listen|smell|sniff|look|peek|study|read|inspect|examine|watch|check)/g,'$1 ')
     .replace(/ (?:once|when|as soon as) (?:i|we) (?:arrive|get there|reach the other side)(?=[.!]?$)/,'');
-  if(forbidden.test(text)||text.includes('?'))return null;
+  if(text.includes('?'))return null;
   for(const match of text.matchAll(arrival)){
     const first=text.slice(0,match.index).replace(/[.,;!]$/,'');
     const last=text.slice(match.index+match[0].length);
-    if(!atSite.test(last)||!travelOrder(activeText(first))||
+    const greet=greeting.test(last);
+    if(forbidden.test(first)||!greet&&(forbidden.test(last)||!atSite.test(last))||
+       !travelOrder(activeText(first))||
        /\b(?:look|read|listen|inspect|search|examine|check|study|take (?!the .*(?:fork|road|route|turn|path|trail|way)|the (?:fork|road|route|path|trail|turn|way)|that (?:fork|road|path|trail))|and then|then|speak|talk|ask|tell|signal|light|pick up|pack|take up|carry|bring|raise|followed by)\b/.test(first)||
-       /\b(?:then|also|next|go|head for|travel|bring|take|find and|speak|tell|ask|leave|climb|cross|follow)\b/.test(last))continue;
+       !greet&&/\b(?:then|also|next|go|head for|travel|bring|take|find and|speak|tell|ask|leave|climb|cross|follow)\b/.test(last))continue;
+    if(greet&&/\b(?:claim|report|say|said|shout|call|ask|hear|listen|tell|told|think|stop|wait|perhaps|probably)\b/.test(first))continue;
     const from=meaningOptions(s,first);
     const moves=from.filter(o=>o.kind==='move'&&o.anchor.test(first)&&!o.fare&&!o.openSubject&&covered(s,first,[o],from));
     if(moves.length!==1)continue;
@@ -118,6 +126,7 @@ function afterTravel(s,raw){
       o.ops.length===1&&covered(next,last,[o],there));
     if(options.length!==1)continue;
     const effect=options[0];
+    if(greet?(effect.id!=='meet_mara'||next.scene!=='camp'||next.flags.hunterMap):effect.kind==='talk')continue;
     if(effect.kind==='read'&&(!readings[effect.id]?.test(last)||
        Object.entries(readings).some(([id,target])=>id!==effect.id&&id!=='read_wall'&&target.test(last))))continue;
     return {options:[{...move,clause:first,sequenceStart:true},
@@ -165,8 +174,22 @@ export function meaningTask(s,raw){
   const focus=entities.find(e=>e.id===s.flags.focusId&&e.visible)?.label;
   const last=s.history.at(-1),prior=last?.canonical??last?.text;
   const where=entities.find(e=>e.kind==='scene')?.label||s.scene;
-  const choices=Object.fromEntries(options.map(o=>[o.id,o.label+(report?', '+report.label:'')]));
+  const choices=Object.fromEntries(options.map(o=>{
+    const subject=o.openSubject&&o.ops.length===1&&entities.find(e=>e.visible&&e.id===o.ops[0].split(' ')[1]);
+    return [o.id,o.label+(subject?' ('+subject.label+')':'')+(report?', '+report.label:'')];
+  }));
   const memory={...memoryHints(s,activeText(normalize(raw))),...transactionContext(s,options)};
+  // Name the available instrument separately from the most recently
+  // acquired object. A demonstrative in front of a tool noun is not a
+  // free pronoun. Do not attach an unrelated recent subject to that tool.
+  if(options.some(o=>o.kind==='probe'||o.kind==='skim')){
+    const instrument=entities.find(e=>e.id==='inventory.sturdy_branch'&&e.visible&&e.owner==='self');
+    if(instrument){
+      memory.instrument=instrument.label+' (a fallen tree limb, usable as a measuring stick)';
+      if(/\b(?:this|that|the|my|our) (?:[a-z-]+ ){0,3}(?:stick|cane|branch|pole|limb|rod|staff|wood|bough)\b/i.test(raw)&&
+         !/\b(?:it|them|those|these)\b/i.test(raw)&&memory.reference?.startsWith('inventory.'))delete memory.reference;
+    }
+  }
   // The original wording remains authoritative. An extra reading cue
   // highlights active requests in a turn with past or deferred clauses.
   const current=currentOrder(activeText(normalize(raw)));
@@ -194,6 +217,8 @@ export function meaningTask(s,raw){
     '\nA rod, cane, long piece of wood or walking stick can be the carried branch. Lowering or poking one until the tip reaches the bed is a depth test. An instruction to keep other carried possessions dry is compatible with probing using only the named tool. A repeat test at a new location is a new observation. Do not inspect the tool itself.':
     memory.presentReading?
     '\nThe present reading is a hint about which words concern the immediate action. Check the original request for all limits and further actions. Never resolve a postponed question, transfer an object merely mentioned, or add an inspection of a hiding place.':
+    options.every(o=>o.openSubject&&o.kind==='read')?
+    '\nOne text was requested indirectly. Compare the description, material, location and purpose with the available texts. Choose exactly one matching document or decline if none fits.':
     options.some(o=>o.openSubject)?
     '\nSome targets were described indirectly. Compare each noun to objects available HERE. A fallen length of wood and a support for walking might be the same thing. If the subject does not match, answer unsure. Do not substitute an unrelated item. For a pickup on the way, include both pickup and travel.':
     options.every(o=>o.id.startsWith('fact_'))&&options.length>1?

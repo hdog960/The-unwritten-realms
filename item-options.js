@@ -115,8 +115,8 @@ export function itemOptions(s,entities,raw,hints={}){
         'Dip my fingers in the water'+(among?' among the reeds':''),['probe '+target],manual?either(touch,handInWater):touch,{method:'hand'});
     if(hasBranch&&(!among||relevant(reeds))){
       const match=among?reeds:either(water,branch);
-      add('sound_'+noun,'use stick '+site+' to probe depth','probe','Sound the '+noun+' with my branch',['probe '+target],match);
-      add('skim_'+noun,'skim stick '+site+' at surface only','skim','Skim the '+noun+' with my branch',['probe '+target],match);
+      add('sound_'+noun,'use the carried branch '+site+' to measure the depth','probe','Sound the '+noun+' with my branch',['probe '+target],match);
+      add('skim_'+noun,'skim the carried branch '+site+' at surface only','skim','Skim the '+noun+' with my branch',['probe '+target],match);
     }
   }
   // Avoid offering every routine inventory inspection on every turn.

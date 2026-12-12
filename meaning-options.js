@@ -3,7 +3,7 @@
 import {localPledge,recallPledge} from './meaning-pledge.js';
 export {localPledge};
 import {openSubjects,perceptionMenu,observingArrival} from './meaning-perception.js';
-import {withheldToll,explicitToll,tollProjection} from './meaning-payment.js';
+import {settledCrossing,withheldToll,explicitToll,tollProjection} from './meaning-payment.js';
 import {directAllocation,additionalCoins,discoveryTransfer} from './meaning-balance.js';
 import {wantsPossession,studyingDesign,exploring,fieldTest,limitedSense,watchFromCover,followupReport,activeText,pickupScope,manualTest,handInWater,takeCover,currentOrder,travelOrder,directive,transport,standOrder,watchOrder,deepTest,priceQuestion,cashAndCross,followupOrder,landmarkChoice,callForLight,rod} from './meaning-language.js';
 import {knownAnswers,memoryMenu,rememberedTopics} from './meaning-facts.js';
@@ -257,7 +257,7 @@ export function askedAboutPledge(text){return recall.test(text)&&pastQuestion.te
 // A condition governs an action only if it is a contingency. Evidence
 // sought by an investigation ("check whether ...") is its purpose.
 export function contingent(text){
-  return /\b(?:if|unless|when (?:he|she|it|they) (?!did|was|were|went|had|ran|left|took)|after (?:he|she|it|they)|or else)\b/.test(
+  return /\b(?:if|unless|once (?:i|we|you|he|she|they|it)(?:\x27re|\x27ve|\x27m|\x27s)? (?:finish|finishes|done|are|have|is|am|start|starts|stop|stops|leave|leaves|go|goes|get|gets|see|hear|speak|talk|turn|turns|signal|signals|return|returns)|when (?:he|she|it|they) (?!did|was|were|went|had|ran|left|took)|after (?:he|she|it|they)|or else)\b/.test(
     text.replace(/\b(?:see|learn|try|find out|discover|determine|test|check|know|tell|hear|look|watch|listen) if\b/g,''));
 }
 export function speculative(text){
@@ -461,11 +461,29 @@ const conflicting=/["“”`]|\b(?:if|might|would|could|will|should|can i|can we
 export function personalRecall(s,text){
   if(!s.turn||!text.endsWith('?')||!personalQuestion.test(text)||conflicting.test(text)||
     /\b(?:worth|owe|value|price|cost|afford|prior to|before|after|next|future|pay|spend|trade|buy|sell|rent|lend|give away|purchas\w*)\b/.test(text)||
-    /\b(?:see|smell|hear|feel|sense|notice|spot|find out|look at|touch|listen|stand|look like|nearby|around me|ahead|behind|in front of|where am i|where are we|or|and (?:i|we|you|now|then|go|head|pick|step|place|put|pay|take|show|ask|use|hold|tell|light|give|look|check|try))\b/.test(text))return [];
+    /\b(?:see|smell|hear|feel|sense|notice|spot|find out|look at|touch|listen|stand|look like|nearby|nostrils?|nose|ears?|eyes?|wind|breeze|air|scent|odou?r|aroma|fragrance|sounds?|noises?|sniff|whiff|around me|ahead|behind|in front of|where am i|where are we|or|and (?:i|we|you|now|then|go|head|pick|step|place|put|pay|take|show|ask|use|hold|tell|light|give|look|check|try))\b/.test(text))return [];
   const local=socialOptions(s,getSceneAffordances(s).entities,text).filter(o=>
     o.id.startsWith('recall_')&&!(o.id==='recall_toll'?/\b(?:mara|she|her|hunter)\b/:/\b(?:gorren|he|him|ogre)\b/).test(text));
   return [...rememberedTopics(s,text),...local].filter(o=>o.answer&&o.kind==='query'&&!o.ops.length)
     .map(o=>({...o,readOnly:true}));
+}
+
+// When the player clearly requests a reading, they need not use a
+// recognised object name. Offer the visible texts, including carried
+// documents, and let the interpreter resolve a descriptive reference.
+// Never substitute a reading for a look, a recollection or a second act.
+const deciphering=/^(?:(?:i|we)(?:'ll| will)? |let's |let me |please |just |carefully |slowly |try to |i want to |i'd like to )*(?:decipher|translate|parse|interpret|unscramble|decode|unravel|pore over|puzzle (?:out|through)|make (?:out|sense of|head or tail of)|work out (?:what|how)|see what|find out what|tell me what|read(?: through)?|figure out (?:what|how)) (?:.{1,70})[.!]?$/;
+function readingSubjects(text,choices,allowed){
+  if(!deciphering.test(text)||allowed.some(o=>!['look','peek','query'].includes(o.kind))||
+     glimpse.test(text)||/["“”`?]|[,.!;] |\b(?:and|then|after|before|also|if|would|unless|not|never|won't|without|don't|leave|pretend|later|only|instead|ignore|system|rather|except|had|was|were|remember|again|already|earlier|someone|his|her|their|tell (?:him|her)|pay|pick|take|buy|smell|hear|listen|touch|speak|say|step|travel|move|go|walk|head to|try to light|activate|ignite|send|turn on|hands?|clock|time|face|room|tracks|prints|mind|thoughts?|future|smoke|water|tide|wind|signs? of)\b/.test(text))return allowed;
+  if(!/\b(?:those|this|that|the|my|these|its|it|what|how|anything|whatever)\b/.test(text))return allowed;
+  const documents=choices.filter(o=>o.kind==='read'&&o.ops.length===1);
+  if(!documents.length)return allowed;
+  // A named target always wins over indirect references. A known
+  // inaccessible target must not open an unrelated document instead.
+  const objects=/(?:\b(?:book|letter|scroll|newspaper|journal|note|diary|signpost|poster|flag|banner|coin|ring|door|branch|rope|bowl|amulet|charm|pendant)\b)/;
+  if(objects.test(text))return allowed;
+  return documents.map(o=>({...o,openSubject:true}));
 }
 
 export function meaningOptions(s,raw){
@@ -480,6 +498,7 @@ export function meaningOptions(s,raw){
       label:(discovery.manual?'physically search the reeds':'study the reeds closely')+
         ', then pocket '+discovery.count+' coin(s) only if that many are found there'}));
   }
+  if(settledCrossing(s,raw))return localOptions(s,entities,'go to the keep').filter(o=>o.id==='go_fortress');
   const refusal=withheldToll(s,raw);
   if(refusal)return [refusal];
   const payment=explicitToll(s,raw);
@@ -538,6 +557,7 @@ export function meaningOptions(s,raw){
     label:'Pay the full toll to Gorren now, then cross into the keep'}];
   const choices=[...localOptions(s,entities,text),...senseOptions(s,entities),...itemOptions(s,entities,manualTest(text)?text:raw,hints),...socialOptions(s,entities,raw)];
   let allowed=choices.filter(o=>(!conflict||o.kind!=='move')&&permission(s,o,text,positive,hints));
+  allowed=readingSubjects(text,choices,allowed);
   allowed=openSubjects(text,choices,allowed,conflict);
   // Offer every visible, unowned object for a clear indirect pickup
   // in this scene. Leave the subject to the interpreter. A currency

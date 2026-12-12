@@ -246,6 +246,22 @@ function crossing(part){
   return onward.test(text)||toKeep.test(text)||departure.test(current);
 }
 
+// A settled bill can precede a direction with no verb. Check the
+// actual payment and the route rather than trusting a claim of payment.
+// This allows travel only. It cannot initiate a second transfer.
+const pastFee=/(?:(?:my|our|the) (?:bridge )?(?:toll|fee|fare)(?:'s| is| has been| was) (?:already |just )?(?:settled|paid|covered)|(?:i|we)(?:'ve| have)? (?:just |already )?(?:paid|settled)(?: (?:up|him|gorren|the (?:ogre|toll|fee|fare)))?|(?:he|gorren|the ogre)(?:'s| has) (?:already |just )?been paid)/;
+const settledLead=new RegExp('^(?:(?:now that|since) )?'+pastFee.source+'[,.!;] (?:so |then |now )?');
+const destinationChoice=new RegExp('^'+destination+'(?: for (?:me|us)| it is|,? please)$');
+const noExtra=/[,.!;]? (?:and |but )?(?:no (?:tip|extra|more coins|more crowns)|without (?:a tip|tipping|paying again|paying twice))$/;
+export function settledCrossing(s,raw){
+  if(s?.scene!=='bridge'||s.flags?.ogre!=='paid'||s.flags.bridgeApproach!=='west'||
+    routeStatus(s,'bridge','fortress')!=='open'||typeof raw!=='string'||raw.length>MAX_REQUEST)return false;
+  const text=raw.toLowerCase().replace(/’/g,"'").replace(/\s+/g,' ').trim().replace(/[.!]$/,'');
+  if(!settledLead.test(text))return false;
+  const direction=text.replace(settledLead,'').replace(noExtra,'').replace(/,? (?:thanks|thank you)$/,'');
+  return destinationChoice.test(direction)||crossing(direction);
+}
+
 function activeToll(s){
   return s?.scene==='bridge'&&s.flags?.ogre==='guarding'&&s.flags.bridgeApproach==='west'&&
     ['landing','clear'].includes(s.flags.ogrePosition)&&routeStatus(s,'bridge','fortress')==='guarded'&&

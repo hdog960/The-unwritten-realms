@@ -84,10 +84,14 @@ function obligation(notes){
   if(goals.has('toll'))return 'You promised Gorren you would pay the toll.';
 }
 
+function recentEvents(s){
+  // Some turns have no event. Bound by elapsed turns as well as record count.
+  return s.memory.events.slice(-turns).reverse().filter(e=>e.turn<=s.turn&&s.turn-e.turn<turns);
+}
+
 export function recentMeaning(s){
   if(!s?.memory)return {};
-  // Some turns have no event. Bound by elapsed turns as well as record count.
-  const events=s.memory.events.slice(-turns).reverse().filter(e=>e.turn<=s.turn&&s.turn-e.turn<turns);
+  const events=recentEvents(s);
   const received=events.map(e=>acquisition(s,e)).find(id=>id!==undefined);
   const subject=reference(s,events),promise=obligation(s.memory.commitments);
   return {...(received&&{received}),...(subject&&{reference:subject}),
@@ -95,24 +99,50 @@ export function recentMeaning(s){
 }
 
 const pronoun=/\b(?:it|its|this|that|these|those|they|them|there|the one|the thing|the rest|the others)\b/;
-const gift=/\b(?:gift|handout|gave (?:me|us)|given|handed|lent|passed (?:me|us)|drawn|drew|sketched|made for me|received|acquired|got|picked up|collected|found|obtained|borrowed|from (?:her|him|mara|gorren|the hunter)|(?:new|latest|last) (?:item|thing|addition))\b/;
+const acquired=/\b(?:received|acquired|got|picked up|collected|found|obtained|borrowed|(?:new|latest|last) (?:item|thing|addition))\b/;
+const gift=/\b(?:gift|handout|given|handed|lent|(?:gave|passed|slipped|entrusted) (?:over |along )?(?:to )?(?:me|us)|(?:put|placed|pressed|slipped) (?:in|into) (?:my|our) (?:hands?|palms?|pack)|shared with (?:me|us)|drawn|drew|sketched|made for (?:me|us)|from (?:her|mara|the (?:hunter|cook)))\b/;
+const examined=/\b(?:what|(?:thing|item|object|one)(?: that)?) (?:i|we) (?:just |last |recently )?(examined|studied|inspected|looked at|read)\b/;
+const denied=/\b(?:never|not|don't|won't|can't|avoid|without|instead|unless|would|could|might|should|if|later|pretend|imagine|said|told)\b/;
 const replay=/\b(?:same|again|repeat|as before|like (?:before|earlier|i did)|once more|this time|as well|do (?:that|this|it)|likewise)\b/;
 const water=/\b(?:water|current|flow|stream|pool|reeds?|depth|deep|bottom|surface|shallows|flood\w*|pews?|probe|sounding|dip|skim|reedbed|pews?|altar|stick|rod|branch|staff|riverbed|reading|measurement|test)\b/;
 const generic=/\b(?:same (?:way|method|thing|test|trick|approach|reading|measurement|result|depth|pull)|(?:do|try|repeat) (?:that|this|it|the same)|as i did|likewise)\b|^(?:again|once more|repeat|same)(?: here)?[.!]?$/;
+// A check without a named subject can refer back to the previous site.
+// Match the entire instruction so a different object cannot inherit it.
+const retry=/^(?:(?:i|we)(?:'ll| will)? |let's |please )?(?:(?:(?:try|run|use|perform|carry out|do|repeat) )?(?:the |that |our |my )?(?:same |earlier |previous )?(?:check|experiment|technique|procedure|drill|routine)|repeat what (?:i|we) (?:just )?did(?: outside| back there| before| earlier)?|again|as before|once more)(?: again)?(?:,? (?:right |over |in )?here| at this spot| in this spot)(?: too| as well)?[.!]*$/;
 const pledge=/\b(?:promis\w*|pledge\w*|my word|our word|oath|vow\w*|swore|sworn|commit\w*|undertak\w*|obligation\w*|owe\w*|duty|agreed|supposed to|make good|my end|bound to|said i'd)\b/;
 
 export function memoryHints(s,raw){
   if(!raw||raw.length>MAX_REQUEST)return {};
   const text=outsideQuotes(raw).toLowerCase().replace(/’/g,"'").replace(/\s+/g,' ').trim();
   const {received,reference,method,target,obligation}=recentMeaning(s);
-  const hints={};
-  if(received&&gift.test(text))hints.received=received;
+  const hints={},priorLook=examined.exec(text),fromGiver=gift.test(text);
+  if(received&&!denied.test(text)){
+    // A branch picked up after leaving camp is not something Mara gave us.
+    if(fromGiver){
+      const flag={'inventory.hemp_rope':'ropeGiven','inventory.charcoal_star_map':'hunterMap'}[received];
+      if(flag&&!/\b(?:gorren|ogre|he|him)\b/.test(text)&&recentEvents(s).some(e=>e.scene==='camp'&&
+        acquisition(s,e)===received&&e.changes.some(c=>c.field==='flags.'+flag&&!c.before&&c.after===true)))
+        hints.received=received;
+    }else if(acquired.test(text))hints.received=received;
+  }
   const person=reference==='camp.mara'?/\b(?:she|her)\b/.test(text):
     reference==='bridge.ogre'&&/\b(?:he|him|his)\b/.test(text);
-  if(reference&&!hints.received&&(pronoun.test(text)||person))hints.reference=reference;
+  if(s?.memory&&priorLook&&!denied.test(text)&&!hints.received){
+    // A display can refer to an earlier inspection, even after a gift
+    // changed the current subject. Keep the actual operation's target.
+    const operation=priorLook[1]==='read'?/^read /:/^(?:observe|read) /;
+    for(const e of recentEvents(s)){
+      if(moved(e)||e.scene!==s.scene)break;
+      const op=e.resolvedAction?.split('; ').findLast(step=>operation.test(step));
+      if(!op)continue;
+      const id=op.split(' ')[1];
+      if(e.entities.includes(id)&&getSceneEntity(s,id)?.visible)hints.reference=id;
+      break;
+    }
+  }else if(reference&&!fromGiver&&!priorLook&&!hints.received&&(pronoun.test(text)||person))hints.reference=reference;
   // A later different subject prevents a bare "do that" from silently
   // reviving a probe. An explicit repeat of the water test can still refer back.
-  if(method&&replay.test(text)&&(water.test(text)||generic.test(text)&&(!reference||reference===target)))
+  if(method&&!denied.test(text)&&replay.test(text)&&(water.test(text)||(generic.test(text)||retry.test(text))&&(!reference||reference===target)))
     Object.assign(hints,{method,target});
   if(obligation&&pledge.test(text)&&
     !(obligation.includes('Mara')?/\b(?:gorren|ogre)\b/:/\b(?:mara|hunter)\b/).test(text))
@@ -149,6 +179,8 @@ export function giftsAtCamp(s,text,commitment){
   // A specific possession check already includes the verified gift.
   if(commitment?.verifiedGift)return null;
   if(!s.visited.includes('camp')&&s.scene!=='camp')return null;
+  // In "read what she gave me", the gift is the object of the action.
+  if(/\b(?:read|inspect|examine|study|decipher|check|look at|look over|pore over|show(?: her| mara| the hunter)?|hold up) (?:closely |carefully )?what\b/.test(text))return null;
   if(!/\b(?:what|which|remind|recall|remember|list|recap)\b/.test(text)||
     !/\b(?:mara|her|she|hunter|camp|cook|woman)\b/.test(text)||
     !/\b(?:(?:give|gave|hand|handed|offer|offered|supply|supplied|pass|passed|lend|lent|provide|provided) (?:me|us)|(?:gave|given|provided|lent|handed) (?:by|to)|(?:receive|received|get|got|obtain|obtained|take|took) from|gifts?|presents?|handouts?)\b/.test(text)||

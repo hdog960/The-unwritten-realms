@@ -161,10 +161,23 @@ const availableFunds=/^(?:how (?:much (?:money |cash |gold )?|many (?:coins|crow
 // the player's own balance, with an optional exclusion and past context.
 // A past payment never supplies the amount or authorizes a new payment.
 const countVerb=/\b(?:count|tally|reckon|total|add up|calculate|check)\b/;
-const countRequest=/^(?:please |(?:can|could|would) you )?(?:just |only )?(?:(?:count|tally|reckon|total)(?: up)?|add up|calculate|check) (?:only |just )?(.+?)(?: only| for (?:me|us))?$/;
-const ownFunds=/^(?:(?:my|our) (?:current |remaining |actual |loose |spendable |available |spending ){0,2}(?:money|cash|funds|crowns|coins|change|gold|balance|purse(?: balance)?)|(?:what(?:'s| is)(?: left)?|(?:the |my |our )?(?:coins|money|crowns|cash)) in (?:my|our) (?:wallet|purse|pockets?))$/;
+const countRequest=/^(?:please |(?:can|could|would) you |let (?:me|us) |let's |(?:i|we)(?:'d like to| would like to| want to| need to|'ll| will) )?(?:just |only |first )?(?:(?:count|tally|reckon|total)(?: up)?|add up|calculate|check) (?:only |just )?(.+?)(?: only| for (?:me|us)| first)?$/;
+const ownFunds=/^(?:(?:my|our) (?:current |remaining |actual |loose |spendable |available |spending ){0,2}(?:money|cash|funds|crowns|coins|change|gold|balance|(?:purse|wallet)(?: balance)?)|(?:what(?:'s| is| (?:i|we) have)(?: left)?|(?:the |my |our )?(?:coins|money|crowns|cash)) in (?:my|our) (?:wallet|purse|pockets?))$/;
 const paidAside=/ (?:now that |since )(?:(?:i|we)(?:'ve| have)? (?:already )?(?:paid|settled)(?: (?:him|her|them|gorren|the (?:ogre|toll|fee|fare)))?|(?:he|she|gorren|the ogre)(?:'s| has)? (?:had|got|gotten|taken|received) (?:his|her|their|the) (?:share|cut|due|payment|money|fee|toll))$/;
-const heldAside=/^(?:the |that |this |my |our |those |these )?(?:(?:little|small|other|separate|old|extra|carried|remaining|three|two|one) ){0,3}(?:(?:stash|contents|money|change|crowns?|coins?) (?:in|inside|of) (?:my |the |that |this |our )?)?(?:cracked |clay |old ){0,2}(?:bowl|dish|vessel|crock|pot|cup|container|pottery)$/;
+const heldAside=/^(?:the |that |this |my |our |those |these )?(?:(?:little|small|other|separate|old|extra|carried|remaining|three|two|one) ){0,3}(?:(?:stash|contents|money|change|crowns?|coins?|what's|what is|whatever is) (?:in|inside|of) (?:my |the |that |this |our )?)?(?:cracked |clay |old ){0,2}(?:bowl|dish|vessel|crock|pot|cup|container|pottery)$/;
+
+// "Before" sets a deadline, not a second action. Consume it only at one
+// edge of a complete request, never an order to travel after counting.
+const laterTrip=/\bbefore (?:crossing|leaving|moving on|(?:i|we) (?:(?:step|walk|go|head) (?:over|across)|cross|leave|go|move on|set off|head out))(?: (?:the |this |that )?(?:bridge|span|gap|road))?(?=[,.!; ]|$)/;
+function balanceRequest(text){
+  const request=text.replace(/^(?:wait up|hold on|hang on|hold up|one moment|first things first)[,.!;—–]+ */, '')
+    .replace(/\b(?:money|coin|cash)[ -](?:pouch|bag|purse)\b/g,'purse').replace(/[?!.]+$/,'');
+  const trip=laterTrip.exec(request);
+  if(!trip)return request;
+  if(!trip.index)return request.slice(trip[0].length).replace(/^[,.!; —–]+/,'');
+  if(request.endsWith(trip[0]))return request.slice(0,trip.index).replace(/[, —–]+$/,'');
+  return request;
+}
 function purseCount(text){
   if(!countVerb.test(text))return false;
   const parts=text.replace(/[.?!]+$/,'').split(/[,;.!?—–]+ *| (?=(?:excluding|without counting|not counting|leaving out|apart from|aside from|except for)\b)/);
@@ -196,7 +209,7 @@ const historicalBalance=/\b(?:before|earlier|previously|back then|used to|what w
 const liquid=/^(?:(?:ready|hard|loose|spendable|available|spending|actual|pocket) ){0,2}(?:cash|money|gold|funds|change|crowns|coins)\b/;
 const worth=/^(?:how much|what) (?:am i|are we) worth in (.+)$/;
 const onHand=/^(?: (?:do (?:i|we) (?:still )?have|have (?:i|we) (?:still )?got|am i (?:carrying|left with)|are we (?:carrying|left with)|is|are))?(?: left| remaining)?(?: on (?:me|us|hand)| in (?:my|our) (?:purse|wallet|pockets?))?$/;
-function currentBudget(s,text){
+function currentBudget(s,text,scoped=false){
   if(!moneyQuestion.test(text))return false;
   const clean=text.replace(header,'').replace(accountingTitle,'').replace(/[?!.]+$/,'').replace(/^(?:(?:well|so|wait|hang on|okay|hey|right|sorry|quick check|please|remind me)[,.:! ]+)+/,'');
   const prefix=/^(?:after|since|now that|allowing for|accounting for|factoring in) (.+?)[, —–]+(?=how |what\b)/.exec(clean);
@@ -211,13 +224,30 @@ function currentBudget(s,text){
   if(value)return liquid.exec(value)?.[0]===value;
   const form=/^(?:what|how much) (?:have (?:i|we) (?:still )?got|do (?:i|we) (?:still )?have|am i left with|are we left with)(?: left)? in (.+)$/.exec(q)?.[1];
   if(form)return liquid.exec(form)?.[0]===form;
-  if(!context&&!separate)return false;
+  if(!context&&!separate&&!scoped&&!purse.test(q)&&!/\b(?:wallet|spend|spending|pockets?)\b/.test(q))return false;
   if(availableFunds.test(q)||q.startsWith('what is ')&&ownFunds.test(q.slice(8)))return true;
   const subject=/^(?:how much|how many|what) (.+)$/.exec(q)?.[1];
   if(!subject)return false;
   const unit=liquid.exec(subject)?.[0];
   return onHand.test(unit?subject.slice(unit.length):' '+subject)&&
     (!!unit||/\b(?:left|remaining|purse|wallet|pockets?)\b/.test(subject));
+}
+
+// Carrying a whole container changes neither the purse nor its contents.
+// Limit the counterfactual to one intact object and a question about loose
+// funds. A request for a combined total, withdrawal or sale is different.
+const carryPremise=/\b(?:suppose|assuming|imagine|say|if) (?:that )?(?:i|we) (?:were to )?(?:walk(?:ed)? (?:off|away) with|carry|carried|take|took|lift(?:ed)?|pick(?:ed)? up|bring|brought) (?:the |that |this |my |our )?(?:small |little |cracked |clay |old ){0,3}(?:bowl|dish|vessel|crock|container|pottery)(?: along| with (?:me|us))?(?: (?:intact|untouched|as is|(?:just )?as it (?:is|sits|stands)|without (?:touching|moving|taking) (?:the |its )?(?:coins|crowns|contents)))?(?=[,;.!? ]|$)/;
+function looseIfCarried(s,text){
+  if(!s.flags.reedsInspected||!s.flags.bowlTaken&&s.scene!=='valley'||!moneyQuestion.test(text))return false;
+  const premise=carryPremise.exec(text);
+  if(!premise)return false;
+  let q;
+  if(!premise.index)q=text.slice(premise[0].length).replace(/^[,;.!? ]+/,'');
+  else if(text.endsWith(premise[0]))q=text.slice(0,premise.index).replace(/[, ]+$/,'');
+  else return false;
+  if(!/\b(?:loose|spendable|spending|spend|purse|wallet|outside|excluding|apart from|without counting|not counting)\b/.test(q))return false;
+  const present=q.replace(/\bwould (i|we) (?:still )?have\b/,'do $1 have').replace(/\bwould be\b/,'is');
+  return currentBudget(s,present,true);
 }
 
 // In a count question, the sound of a hypothetical shake can refer to
@@ -249,11 +279,16 @@ function contentsTally(text){
 export function knownAnswers(s,text){
   if(!s?.flags||!text||text.length>MAX_REQUEST)return [];
   const normalized=text.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
+  // A sense can pick something up without a change in the pack.
+  if(/\bpick(?:ing)? up\b/.test(normalized)&&/\b(?:nose|nostrils?|ears?|eyes?|scent|aroma|smells?|odou?r|sounds?|noises?|(?:on|in|from|through) (?:the |this |that )?(?:wind|breeze|air))\b/.test(normalized))return [];
   const pair=carriedPair(s,normalized);
   if(pair)return [pair];
-  const budget=currentBudget(s,normalized);
-  if(budget||purseCount(normalized))return [{id:'fact_purse',kind:'query',ops:[],anchor:budget?moneyQuestion:countVerb,balanceOnly:budget,
-    label:'Count only my current spendable money, excluding any coins held separately. No payment or transfer.',answer:purseBalance(s)}];
+  const request=balanceRequest(normalized);
+  const hypothetical=looseIfCarried(s,request);
+  const budget=hypothetical||currentBudget(s,request,laterTrip.test(normalized));
+  if(budget||purseCount(request))return [{id:'fact_purse',kind:'query',ops:[],anchor:budget?moneyQuestion:countVerb,balanceOnly:true,
+    label:'Count only my current spendable money, excluding any coins held separately. No payment, movement or transfer.',
+    answer:purseBalance(s)+(hypothetical?' Carrying the bowl intact would leave that amount unchanged.':'')}];
   if(s.flags.reedsInspected&&(separateBalance(normalized)||contentsTally(normalized)))
     return answerFor(s,'how many crowns are left in the bowl');
   const stance=currentStance(s,normalized);

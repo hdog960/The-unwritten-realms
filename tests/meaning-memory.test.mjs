@@ -3,12 +3,60 @@ import assert from 'node:assert/strict';
 import {newGame,applyAction,loadGame} from '../game.js';
 import {recentMeaning,memoryHints} from '../meaning-memory.js';
 import {resolveMeaning} from '../meaning-runtime.js';
+import {mayInterpret} from '../meaning-task.js';
 
 const play=(s,...actions)=>actions.reduce((state,action)=>applyAction(state,action).state,s);
 const start=(...actions)=>play(newGame(),...actions);
 const reload=s=>loadGame(JSON.stringify({...s,history:[]}));
 const camp=()=>start('Enter the forest','Follow the smoke','Talk to Mara');
 const stream=()=>start('Enter the forest','Collect a sturdy branch','Return to the road','Follow the bell');
+function interpret(s,raw,id){
+  assert.ok(mayInterpret(s,raw,applyAction(s,raw)),raw);
+  const result=resolveMeaning(s,raw,[id]);
+  assert.ok(result?.state,raw);
+  assert.deepEqual(result.state.inventory,s.inventory);
+  assert.equal(result.state.gold,s.gold);
+  assert.equal(result.state.scene,s.scene);
+  return result;
+}
+
+test('a gift can be read, examined or displayed without asking for a list of gifts',()=>{
+  const s=camp();
+  const map=interpret(s,'I read what she just gave us.','read_map');
+  const rope=reload(play(map.state,'Ask Mara for rope'));
+  const inspect='I examine what the cook pressed into my hands.';
+  assert.equal(interpret(rope,inspect,'inspect_rope').steps[0].target,'inventory.hemp_rope');
+  for(const [raw,chosen,wrong] of [
+    ['I show her what she gave us.','show_rope','show_map'],
+    ['I show Mara what I just read.','show_map','show_rope']
+  ]){
+    assert.equal(interpret(rope,raw,chosen).steps[0].capability,'show');
+    assert.equal(resolveMeaning(rope,raw,[wrong]),null);
+  }
+  const recalled=interpret(rope,'What did she just give me?','fact_supplies');
+  assert.equal(recalled.steps.length,0);
+  for(const raw of ["I don't show her what she gave us.",'I show her what Gorren gave us.',
+    'I might show her what the hunter handed us.'])
+    assert.equal(resolveMeaning(rope,raw,['show_rope']),null,raw);
+  assert.equal(memoryHints(stream(),'Examine what she gave us.').received,undefined);
+});
+
+test('indirect local checks retain the verified technique but use the new site',()=>{
+  for(const [setup,raw,id,method] of [
+    ['Sound the water with my branch','Run that check again at this spot.','sound_water','sound'],
+    ['Skim the water with my branch','Repeat my earlier experiment here.','skim_water','dip'],
+    ['Dip my fingers in the water','Use the same technique here too.','touch_water','hand']
+  ]){
+    const here=reload(play(stream(),setup,'Enter the chapel'));
+    const r=interpret(here,raw,id);
+    assert.equal(r.steps[0].target,'chapel.water');
+    assert.equal(r.steps[0].method,method);
+    assert.equal(!!r.state.flags.probeChapel,method==='sound');
+    assert.equal(resolveMeaning(here,"Don't "+raw.toLowerCase(),[id]),null);
+    assert.equal(resolveMeaning(here,'Use the same technique on the bell.',[id]),null);
+    assert.equal(resolveMeaning(play(stream(),'Enter the chapel'),raw,[id]),null);
+  }
+});
 
 test('only real, retained acquisitions enter short-term memory, independently of the current subject',()=>{
   assert.deepEqual(recentMeaning(newGame()),{});

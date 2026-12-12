@@ -695,3 +695,31 @@ test('a tale with a named fee still needs a real plot, the right listener and no
     'Tell him a yarn for my fare, about a cart that went over the bridge. Stay put until I can sneak across.'
   ])assert.equal(storyOption(bridge,raw),null,raw);
 });
+
+test('ability to cover the fee frames a question about which other fare the guard accepts',()=>{
+  const s=applyAction(newGame(),'go to the bridge').state;
+  for(const raw of [
+    "Sure, I've got the three, big man. Remind me, what else counts as fare?",
+    'I can afford the toll. Tell me, what else would you take for passage?',
+    'What else passes for payment?',
+    "I've got the three. Is there another way across?",
+    'I have three coins, Gorren. What else works as a fee?'
+  ]){
+    assert.equal(asksStory(s,raw),true,raw);
+    assert.ok(mayInterpret(s,raw,applyAction(s,raw)));
+    const task=meaningTask(s,raw);
+    assert.deepEqual(Object.keys(JSON.parse(task.messages[1].content).choices),['ask_story']);
+    const turn=resolveMeaning(s,raw,['ask_story']);
+    assert.ok(turn,raw);
+    assert.match(turn.outcome,/good story/i);
+    assert.equal(turn.state.scene,'bridge');
+    assert.equal(turn.state.flags.ogre,'guarding');
+    assert.equal(turn.state.gold,s.gold);
+    assert.deepEqual(turn.state.memory,s.memory);
+  }
+  for(const raw of [
+    'Pay the toll. What else counts as fare?', 'We have the three. What else is in the purse?',
+    'Sure, I have the fee. What else does Mara take as payment?', 'What else counts as fare, then cross?',
+    'Give him three coins. What else works as a fee?', 'I have three. What else costs three?'
+  ])assert.equal(asksStory(s,raw),false,raw);
+});

@@ -2,13 +2,17 @@
 // subject indirectly, let the model ground it against visible candidates
 // for that sense. The scene authorizes every operation. This can never
 // choose travel, a hand search, a payment, a promise or an item transfer.
-const noises=/\b(?:slurp|gurgle?|bubble?|rattle?|roar|churn|trickle?|splash|drip|rumbl|croak|lap|tinkle?|patter|clatter|crackle?|scrap|rustle?|creak|gulp|glug|hiss|whisper|murmur|squeak|groan|chime|ring|toll|tap|scrape|clink|clank|slosh|squelch|knock|thud|howl|whistle?|buzz|hum|drum)(?:s|ing|ping|ming|ding|ning)?\b/;
-const sourceQuery=/\b(?:hear|listen|ears?|audible|by ear|sound|noise|tell where|where|what's making|what is making|who is making|what makes|making (?:all )?(?:that|the)|source|coming from|make out|pinpoint|locate|place that)\b/;
-const aural=/\b(?:listen\w*|hear\w*|ears?|audible|by sound|noise\w*|sounds? like|sound of|tune in|catch (?:a|the) sound|eavesdrop\w*|make out (?:a|the) sound)\b/;
-const scent=/\b(?:smell\w*|nose|sniff\w*|scent\w*|whiff|inhale|breath\w* in|aroma|odou?r)\b/;
+const noises=/\b(?:slurp|gurgle?|bubble?|rattle?|roar|churn|trickle?|splash|drip|rumble?|croak|lap|tinkle?|patter|clatter|crackle?|scrape?|rustle?|creak|gulp|glug|hiss|whisper|murmur|squeak|groan|chime?|ringing|tolling|tap|clink|clank|slosh|squelch|knock|thud|howl|whistle?|buzz|hum|drum|snap|crunch|swish|whoosh|plop|plink|clunk|jangle?|peal|drone?|echo|footfall|racket|din|ruckus|clamou?r)(?:s|es|ing|ping|ming|ding|ning)?\b/;
+const sourceQuery=/\b(?:hear|listen|ears?|audible|sound|noise|where|(?:what|who)(?:'s| is| makes| made| goes| causes)|any|is that|source|coming from|make out|pick out|pinpoint|locate|place that|identify)\b/;
+const aural=/\b(?:listen\w*|hear(?:s|ing)?|ears?|audible|by sound|noise\w*|sounds? like|sound of|(?:that|this|a|the|any|some|those) sounds?|tune in|eavesdrop\w*)\b/;
+const scent=/\b(?:smell\w*|nose|nostrils?|noseful|sniff\w*|scent\w*|whiff|inhal\w*|breath\w* in|aroma|odou?r|fragra\w*|perfume|stench|stink\w*|reek\w*|pong|waft\w*)\b/;
+// Air can carry sound too. Use this indirect cue only without a more
+// specific method, and never for a bare mention of the wind or weather.
+const airborne=/\b(?:(?:what|anything|something)\b[^.?!;]{0,48}\b(?:(?:in|on) (?:the|this|that) (?:air|breeze|wind)|(?:wind|breeze) carry(?:ing)?)|(?:sample|draw in|breathe) (?:the|this|that) air)\b/;
+const ambient=/^(?:(?:what (?:do|can|could) (?:i|we) (?:hear|detect by ear)|(?:can|do|could) (?:i|we) hear anything|anything audible|any (?:sounds|noises))(?: nearby| here| from here| around (?:me|us|here))?|(?:what|anything) break(?:s|ing) the silence)[?!.]*$/;
 const visual=/\b(?:eye\w*|look\w*|inspect\w*|watch\w*|see\w*|spot\w*|peek|glanc\w*|view\w*|read|scan|gaze|glimpse|study|examine|survey)\b/;
 const other=/["“”`]|\b(?:ignore|pretend|never|avoid|don't|won't|instead|unable|lose|can't|do not|wouldn't|if not|forget it|already|earlier|recall|remember|did i|tell|ask|promise|offer|say|speak|said|heard|imagine|move|follow|walk|travel|go|jump|pay|advance|head|uphill|downhill|approach|return|retrace|enter|visit|climb|descend|wander|hike|backtrack|explore|reach|set out|off to|meet|introduce|greet|say hello|talk|chase|pursue|trail|tap|branch|stick|wood|rod|pole|staff|feed|drop|hole|bottom|depth|measure|sink|splash|skim|push|plunge|press|brush|finger|hand|steps|leg|knee|hunker|cover|trade|give|call|probe|feel|taste|touch|take|pick|grab|pocket|wear|raise|crouch|stoop|bend|kneel|hide|stand up|rise|sit down|drop|search|part|push|dip|lower|lie down|then|attack|equip|strike|smash|throw|light up|turn on)\b/;
-const noSight=/\b(?:eyes? (?:are |stay |remain |tight |firmly )?(?:closed|shut|forward|ahead|straight|front)|(?:close|closing|shut|shutting|squeeze|squeezing|cover|covering) (?:my |both |both my |our )?eyes(?: shut)?|facing (?:forward|ahead|front)|without (?:looking|seeing|turning)|by ear alone|ears only|no (?:looking|turning))\b/g;
+const noSight=/\b(?:eyes? (?:are |stay |remain |tight |firmly )?(?:closed|shut|forward|ahead|straight|front)|(?:close|closing|shut|shutting|squeeze|squeezing|cover|covering) (?:my |both |both my |our )?eyes(?: shut)?|facing (?:forward|ahead|front)|without (?:looking|seeing|turning)|no (?:looking|turning))\b/g;
 
 export function perceptionMenu(text,available){
   // "if I close my eyes" describes the means of listening now. Any
@@ -23,24 +27,31 @@ export function perceptionMenu(text,available){
   // not force a choice among specific sources.
   if(/^(?:(?:i|we)(?:'ll| will)? |just |carefully |quietly |stop and |pause to )*listen(?: (?:here|there|closely|carefully|for a moment|to (?:my|our|the) surroundings))?[.!]?$/.test(t))
     return available.filter(o=>o.id==='hear_area');
-  // An auditory question can give only the character of the sound.
-  // Do not make the item deliberately left alone into its target.
-  if(noises.test(t)&&sourceQuery.test(t)&&!scent.test(t)){
-    const focus=t.replace(/^(?:i |we )?(?:leave|leaving|keep|let) (?:the |this |that |my |those )?(?:[a-z-]+ ){0,3}(?:alone|be|untouched|in place|where (?:it is|they are)|as (?:it is|they are))[.!;,] /,'');
-    if(!other.test(focus.replace(/\b(?:can|could) (?:i|we|you) tell\b/g,''))&&!visual.test(focus)&&!/\b(?:or|maybe|never|don't|not|would|could have|why|recall|remember|did|earlier|already|avoid|if i|without listening|turn around|deaf)\b/.test(focus)){
-      const specific=available.filter(o=>o.kind==='listen'&&o.id!=='hear_area');
-      if(specific.length)return specific;
-    }
-  }
-  if(other.test(t)||/\b(?:unless|if|would|might|when|later|maybe|did|could have|what happens|what will|not|before|why|used to)\b/.test(t))return [];
-  const ears=aural.test(t),nose=scent.test(t);
-  if(ears===nose||visual.test(t))return [];
+  // Only remove a light verb together with its sensory complement.
+  // A separate pickup or second observation needs the ordinary planner.
+  const focus=t.replace(/^(?:i |we )?(?:leave|leaving|keep|let) (?:the |this |that |my |those )?(?:[a-z-]+ ){0,3}(?:alone|be|untouched|in place|where (?:it is|they are)|as (?:it is|they are))[.!;,] /,'')
+    .replace(/^(?:without|no) (?:touching|moving|reaching in|peeking(?: (?:around|round|back))?)(?: anything)?[.!;,] /,'')
+    .replace(/\b(?:can|could) (?:i|we) tell (?=what|where|which|whether|how|by )/,'')
+    .replace(/\btake (?:a|one|another) (?:big |old |long |deep |good |quick |little )*(whiff|listen|sniff|noseful)\b/,'$1')
+    .replace(/\bpick up (?:anything )?(?=(?:on (?:the|this) (?:wind|breeze)|by ear|with (?:my|our) (?:nose|ears?))\b)/,'detect ')
+    .replace(/\b(?:pick out|pick up) (?=(?:a |that |the |any |some )?(?:faint |low |distant )?(?:sounds?|noise|scent|smell|whiff)\b)/,'detect ');
+  const described=noises.test(focus)&&sourceQuery.test(focus);
+  const order=described?focus.replace(/\bpick out\b/,'detect').replace(/\b(that|a|the) (tap|splash)\b/,'$1 noise'):focus;
+  if(other.test(order)||visual.test(order)||transfer.test(order)||/\b(?:count|totals?|money|purse|crowns?|coins?|balance)\b/.test(order)||
+     /(?:^| )'[^']+'|\b(?:unless|if|until|once|would|might|should|when|later|maybe|perhaps|did|could have|what happens|what will|not|no|without|before|after|why|used to|suppose|or|also|next|turn around|deaf|stop listening|stop sniffing|spend|buy|sell|eat|show|wait)\b/.test(order))return [];
+  if(/(?:\b(?:and|while|plus)\b|[.!?;]) (?!(?:try to )?(?:place|pinpoint|make out|identify|locate|what|where)\b)/.test(order))return [];
+  const explicitScent=scent.test(focus);
+  const ears=aural.test(focus)||described&&!explicitScent;
+  const nose=explicitScent||!ears&&airborne.test(focus);
+  if(ambient.test(focus))return available.filter(o=>o.id==='hear_area');
+  if(ears===nose)return [];
   const kind=ears?'listen':'smell';
   const options=available.filter(o=>o.kind===kind&&o.id!=='hear_area');
   if(!options.length)return [];
   // Do not favor an incidental landmark over the subject just because
   // both match an anchor. The complete original text remains with Qwen.
-  const named=options.filter(o=>o.anchor.test(t));
+  if(described&&ears)return options;
+  const named=options.filter(o=>o.anchor.test(focus));
   return named.length?named:options;
 }
 
