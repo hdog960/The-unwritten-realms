@@ -9,6 +9,8 @@ export function currentOrder(text){
   const parts=text.split(/[.!;]+\s+/);
   while(parts.length>1){
     const lead=parts[0];
+    if(/^(?:i|we)(?:'ve| have| had) (?:been (?:through|to)|seen|visited|crossed|tried|taken|explored|come (?:from|through))\b/.test(lead)&&
+       !uncertain.test(lead)&&!(/\b(?:and|but|then)\b/.test(lead))) {parts.shift();continue;}
     if(uncertain.test(lead)||/\b(?:then|now|and|but|though|or)\b/.test(lead))break;
     if(!/\b(?:went|gone|landed|ended up|wound up|is|sits?|sitting) (?:straight |already |safely )?(?:in|into) (?:my|our) (?:pocket|purse|pack|wallet|pouch)\b/.test(lead)&&!complete.test(lead)&&!(former.test(lead)&&pastAct.test(lead)))break;
     parts.shift();
@@ -95,7 +97,17 @@ const futurePart=/^(?:i'll|we'll|i will|we will|let's|i can|we can) (?:sort|coun
 export function activeText(text){
   text=text.replace(/\b((?:brass|engraved|etched|written|carved|star|alignment|printed)) instructions\b/g,'$1 writing');
   if(/["“”`]|\b(?:cancel|instead|unless|on second thought|forget it|only if|changed? my mind|wait until|ignore|instructions)\b/.test(text))return text;
-  text=predicates(text);
+  text=predicates(text).replace(/\b(?:swing|bear|veer|hang|bank|turn) (?:a )?(left|right)\b/g,'go $1');
+  // The endpoint of a journey is not a condition on whether to set out.
+  // Remove only an explicitly declined interaction after the arrival.
+  if(/\b(?:head|walk|trek|follow|trace|track|climb|go|travel|move|run|advance|hike)\b/.test(text))
+    text=text.replace(/\buntil (?:i|we) (?:reach|arrive at|find|get to)\b/g,'to')
+      .replace(/,? (?:then |and |but )?stop short of (?:introducing (?:myself|ourselves)|(?:talking|speaking) to (?:them|her|him|anyone|the [a-z]+)|(?:entering|going) (?:in|inside))[.!]?$/,'');
+  // A feeling explained in the first sentence doesn't cancel a fresh
+  // imperative. Only discard an attitude, never a refused act.
+  text=text.replace(/^(?:i|we) (?:don't|do not|can't|cannot) (?:trust|like|fancy|care for|believe|stand the thought of) (?:[a-z'-]+ ){0,5}[a-z'-]+[.!;] (?=(?:try|touch|feel|dip|probe|test|sound|check|inspect|listen|look|read|see|watch)\b)/,'');
+  text=text.replace(/\b(?:try|test|check|feel) ((?:the |that |this )?(?:shallows|river|pool|water|stream|current)) (?:using|with) ((?:(?:just|two|one|my|bare|own|a|open) )*(?:fingers?|palms?|thumbs?|hands?|fingertips?))\b/g,'touch $1 with $2');
+  text=text.replace(/\b(?:keeping|leaving|keep|leave) ((?:my |that |this |our |the )?(?:[a-z-]+ ){0,3}(?:stick|staff|branch|pole|rod|tool)) (?:tucked|cradled|slung|parked|resting|secure|stowed)\b/g,'keep $1 out of the water');
   const first=/(?:^before (?:i |we )?(?:choose|decide|work out|find out|know|pay|settle|commit|agree|cross|touch|start|act)\b[^,.;?!]{0,90}, )(.+)$/.exec(text);
   if(first&&/^(?:please |i |we |i'll |we'll )?(?:just |only )?(?:inspect|look|study|examine|give [^,;.!]{1,70} (?:a |an )?(?:\w+ )?(?:look|glance|inspection|once-over)|listen|read|check|peek|watch|peer)\b/.test(first[1])&&
       !/\b(?:pay|give away|take|pick|move|travel|cross|buy|steal|transfer|attack)\b/.test(first[1]))return first[1];

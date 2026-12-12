@@ -269,3 +269,27 @@ test('a fare announcement can introduce a complete anecdote without naming its g
     'I give Mara my toll. A cat chased a mouse. The mouse chased it back.'
   ])assert.equal(storyOption(bridge,raw),null,raw);
 });
+
+test('a quoted story follows a real introduction and keeps any crossing order outside the quotation',()=>{
+  const before=applyAction(newGame(),'Go to the bridge').state;
+  for(const [raw,scene] of [
+    ['I tell the ogre a fable to win passage: ‘A crow caught the sun. A butterfly stole the crow’s prize!’','bridge'],
+    ["I share a tale with Gorren. 'A fish sold the ocean.' Then I cross.",'fortress']
+  ]){
+    const turn=resolveMeaning(before,raw,['tell_story']);
+    assert.ok(turn,raw);
+    assert.equal(turn.state.scene,scene);
+    assert.equal(turn.state.gold,before.gold);
+    assert.equal(turn.state.flags.ogre,'charmed');
+    assert.deepEqual(turn.steps.map(step=>step.capability),scene==='bridge'?['tell_story']:['tell_story','move']);
+  }
+  for(const raw of [
+    "'I tell Gorren a story and walk across.'",
+    "I tell Gorren, 'I told you a story.'",
+    "I tell Gorren a story for passage: 'I already paid to cross.'",
+    "I tell him a tale: 'The watchman waved me through. We crossed yesterday.'",
+    "I tell him a story. 'A mouse hid behind a rock. Cross the bridge.'",
+    "I tell him a tale. 'A fish lost its way.",
+    "I tell him a story: 'A fox ran home.' 'Cross the bridge.'"
+  ])assert.equal(storyOption(bridge,raw),null,raw);
+});

@@ -4,6 +4,7 @@ import {answerConversation} from './conversation.js';
 import {objective,pledged,relationship} from './campaign.js';
 import {BIBLE} from './world-bible.js';
 import {inventoryDefinition} from './inventory-catalog.js';
+import {getSceneAffordances} from './world-affordances.js';
 
 // Share the same dialogue cues when offering and checking actions. The
 // player can address the local actor by name, role or pronoun. An item
@@ -23,7 +24,7 @@ export const socialIntent=words(greeting,
 
 // Deliberately turning a carried item towards a witness is distinct from
 // turning it for a personal inspection. Keep the witness in the same clause.
-const woman=/(?:mara|the (?:woman|lady|huntress|hunter|cook|chef|artist|mapmaker|cartographer))/;
+const woman=/(?:mara|the (?:woman|lady|huntress|hunter|cook|chef|artist|mapmaker|cartographer)|(?:the|my|our) host(?:ess)?)/;
 const man=/(?:gorren|the (?:ogre|guard|keeper|big guy|giant|tollkeeper|toll collector|fellow))/;
 // Only count speech addressed to the listener here. A quotation being
 // read or reported cannot deliver an introduction. Parse the words and
@@ -232,7 +233,10 @@ function displaySource(s,raw){
   }
   const phrase=/\b(?:found|salvaged|collected|got|picked up|fetched|took|recovered|lifted|fished|hauled|brought|retrieved|acquired|pulled|carried|find|thing|what i|item|object|souvenir|something|one)\b[^.!?;,]{0,45}?\b(?:in|from|out of|off|at|by|near|among|under|beside)\s+([^.!?;,]{1,46})/i.exec(raw);
   if(!phrase)return null;
-  const matches=origins.filter(([,place])=>place.test(phrase[1]));
+  return findAt(s,phrase[1]);
+}
+function findAt(s,location){
+  const matches=origins.filter(([,place])=>place.test(location));
   if(!matches.length)return null;
   const [site,place]=matches[0];
   const items=new Set();
@@ -246,6 +250,55 @@ function displaySource(s,raw){
     }
   }
   return {items,place};
+}
+
+// An invitation to look can mention the item in a preparatory clause
+// instead of the invitation itself. Bind "it" only inside that pair. A
+// separate inspection, handover or instruction must remain unconsumed.
+function presentationGrammar(listener,observer){
+  const look='(?:'+glimpse.source+' (?:at|of))';
+  const see='(?:see|read|inspect|view|study|examine|admire|look at|check out|(?:take|get|have) '+look+')';
+  const offer='(?:show '+listener+' |give '+listener+' '+look+' |let '+listener+' '+see+' |(?:invite|allow) '+listener+' to '+see+' )';
+  const hold='(?:(?:hold|lift|raise|turn|tilt|angle|display|show|unfold|spread|unroll)(?: up| out)?|(?:bring|pull|draw|take|fish) out) ';
+  const purpose=' (?:to '+listener+'|for '+listener+' to '+see+'(?: it)?|(?:so|where) '+observer+' (?:can|may) '+see+'(?: it)?)';
+  const retrieve='(?:(?:fish|pull|draw|take|bring|dig|haul|get) out|unpack|produce|retrieve|hold up|lift|raise|unfold) ';
+  const join='(?:,? (?:and |and then |then |to )|[.;] (?:then )?)(?:i |we )?';
+  const item='([a-z ]{1,100}?)';
+  return new RegExp('^(?:'+offer+item+'|'+hold+item+'(?: up| out)?'+purpose+'|'+retrieve+item+join+offer+'(?:it|that|this))$');
+}
+const presentations={
+  camp:presentationGrammar('(?:'+woman.source+'|her)','(?:'+woman.source+'|she)'),
+  bridge:presentationGrammar('(?:'+man.source+'|him)','(?:'+man.source+'|he)')
+};
+// Broad anchors in the model menu can refer to a detail. Automatic
+// binding requires a concrete noun or a unique find with a known origin.
+const objectNames={
+  rope:/^(?:(?:braided|coiled|hemp) )*(?:rope|line|coil|cord|hemp|cordage|twine)$/,
+  branch:/^(?:(?:sturdy|long|straight|ash|wooden|walking|hiking) )*(?:branch|bough|stick|staff|rod|pole|cane|limb)$/,
+  bowl:/^(?:(?:cracked|chipped|clay|ceramic|earthenware) )*(?:bowl|vessel|container|dish|cup|crock|basin|pottery|earthenware|saucer)$/,
+  charm:/^(?:(?:silver|moon) )*(?:charm|pendant|amulet|necklace|trinket|medallion|relic|talisman)$/,
+  shard:/^(?:(?:dark|moon) )*(?:shard|fragment|splinter|sliver)$/,
+  map:/^(?:(?:folded|charcoal|star) )*(?:map|drawing|sketch|diagram|copy|parchment|paper)$/
+};
+export function displayToWitness(s,raw){
+  if(!['camp','bridge'].includes(s.scene)||!raw||raw.length>800||!displayIntent.test(raw))return null;
+  const text=normalized(raw).replace(custody,'').replace(/[.,! ]+$/,'')
+    .replace(/[,.;! —-]+(?:(?:only|just) a (?:look|peek|glimpse)(?:,? (?:mind|please))?|nothing changes hands|no handover|without (?:giving it away|letting go|handing it over))$/,'')
+    .replace(/^(?:(?:i|we)(?:'ll| will)? |let me |please )/,'');
+  const match=presentations[s.scene].exec(text);
+  if(!match||/^show her (?!my |the |our |this |that )/.test(text))return null;
+  const phrase=match.slice(1).find(Boolean).trim()
+    .replace(/ (?:from|out of) (?:my|our|the) (?:pack|bag|satchel|pouch|pocket)$/,'')
+    .replace(/^(?:the|that|this|my|our) /,'').replace(/^(?:little|small|old|large|own) /,'');
+  const [name,origin,...extra]=phrase.split(/ (?:from|out of|in) (?:the )?/);
+  if(extra.length)return null;
+  const source=origin&&findAt(s,origin);
+  if(origin&&(!source||source.place.exec(origin)?.[0]!==origin))return null;
+  const generic=source&&/^(?:find|souvenir|thing|object|item)$/.test(name);
+  const shown=socialOptions(s,getSceneAffordances(s).entities,raw).filter(o=>o.kind==='show'&&
+    (!source||source.items.has(o.item.slice('inventory.'.length)))&&
+    (generic||objectNames[o.id.slice(5)]?.test(name))&&o.anchor.test(raw));
+  return shown.length===1?[shown[0].id]:null;
 }
 const query=(id,label,anchor,answer)=>({id,label,anchor,answer,kind:'query',ops:[]});
 const act=(id,label,anchor,kind,command,op)=>({id,label,anchor,kind,command,ops:[op]});

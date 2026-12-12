@@ -28,6 +28,36 @@ const payment=new RegExp('^(?:'+
 // Merely counting money does not spend it. Count out the named fare to
 // the collector, or count it for that collector and expressly proceed.
 const countOut=new RegExp('^count out '+amount+purse+' (to|for) '+collector+'$');
+// A player can earmark proceeds they actually pocketed. A reference to
+// something they saw, or coins still sitting in the bowl, is insufficient.
+const acquired='(?:i|we) (?:just |already |previously )?(?:found|picked up|collected|gathered|pocketed|took|retrieved|fished out)';
+const origin='(?:from|out of|in|among|by|at) the (?:reeds|valley|(?:clay |cracked |cracked clay )?bowl|water|waterline)';
+const proceeds='(?:the|those|my|our) (?:'+numeral+'(?: (?:old )?(?:coins|crowns))?|(?:old )?(?:coins|crowns)) '+
+  '(?:(?:that |which )?'+acquired+'(?: earlier)?(?: '+origin+')?|'+origin+')';
+const foundMoney=new RegExp('^(?:'+hand+' '+collector+' '+proceeds+'|'+
+  hand+' (?:over )?'+proceeds+' '+receiver+'|(?:pay|cover|settle) '+fare+' (?:with|using) '+proceeds+
+  ')(?: now| for (?:passage|the crossing|'+fare+'))?$');
+const budget=new RegExp('^(?:(?:my|our|the|this|that) (?:find|haul|windfall|discovery|loot|new coins)|what '+acquired+') '+
+  '(?:should|ought to|can|will|would) (?:cover|settle|match|pay for) (?:the|his|their|gorren\x27s) '+
+  '(?:price|charge|fee|fare|toll|crossing)(?: exactly| nicely| in full| perfectly)?[.!] ');
+
+function verifiedProceeds(s){
+  const {baseline,events}=s.memory??{};
+  let balance=baseline?.gold,taken=baseline?.flags?.crownsTaken;
+  if(!Number.isSafeInteger(balance)||taken!==0||!Array.isArray(events))return false;
+  for(const event of events){
+    if(!Array.isArray(event?.changes))return false;
+    const gain=event.changes.find(c=>c.field==='gold');
+    const removal=event.changes.find(c=>c.field==='flags.crownsTaken');
+    if(!gain&&!removal)continue;
+    if(event.kind!=='world-change'||event.scene!=='valley'||!event.entities?.includes('valley.coins')||
+       gain?.before!==balance||removal?.before!==taken||!Number.isSafeInteger(gain.after)||
+       !Number.isSafeInteger(removal.after)||gain.after<=balance||gain.after-balance!==removal.after-taken)return false;
+    balance=gain.after;
+    taken=removal.after;
+  }
+  return taken===price&&taken===s.flags.crownsTaken&&balance===s.gold;
+}
 // Accept a player's assent to the collector taking the fee. A bare account
 // of what the guard gets is a description, not an instruction to pay.
 const assent=/^(?:all right|alright|fine|okay|ok|fair enough|agreed|deal|so be it|very well|you win|sure|yes)(?: then)?[,.!:]? /;
@@ -49,22 +79,42 @@ function crossing(part){
   return onward.test(text)||toKeep.test(text);
 }
 
+function activeToll(s){
+  return s?.scene==='bridge'&&s.flags?.ogre==='guarding'&&s.flags.bridgeApproach==='west'&&
+    ['landing','clear'].includes(s.flags.ogrePosition)&&routeStatus(s,'bridge','fortress')==='guarded'&&
+    Number.isSafeInteger(s.gold)&&s.gold>=0&&s.gold<=9999;
+}
+
+// The price and the question about the resulting balance can be in
+// separate sentences. Neither a number nor a request to pay is required.
+export function tollProjection(s,raw){
+  if(!activeToll(s)||typeof raw!=='string'||raw.length>MAX_REQUEST||!raw.includes('?')||/["“”\x60]/.test(raw))return false;
+  const text=raw.toLowerCase().replace(/’/g,"'").replace(/\s+/g,' ').trim();
+  if(!/\b(?:toll|fee|fare|charge|costs?|price|passage|cross(?:ing)?|across|bridge|past (?:him|you|gorren|(?:this|that|the) (?:big )?(?:guy|fellow|guard|ogre|keeper)))\b/.test(text))return false;
+  if(!/\b(?:toll|fee|fare|charge|costs?|price|pay(?:ing)?|paid|coins?|crowns?|money|cash|purse|pouch|pocket|balance|afford|poorer|three|3)\b/.test(text))return false;
+  if(!/\b(?:how (?:many|much)|what(?:'s| would| do| will| does| am| is)?|would (?:i|we|that|it)|will (?:i|we|that|it)|can (?:i|we) afford)\b/.test(text)||
+     !/\b(?:left(?:over)?|leav(?:e|es|ing) (?:me|us)|remain(?:s|ing)?|balance|change|poorer|spare|afford|in (?:my|our) (?:purse|pocket|pouch))\b/.test(text))return false;
+  if(/\b(?:story|tale|already|yesterday|last time|mara|hunter|promise|owe|paid (?:him |you )?earlier|i say|i tell|i said)\b/.test(text))return false;
+  return !/(?:^|[.,;!?] | (?:then|and|but) )(?:(?:i|we)(?:'ll| will)? )?(?:please )?(?:pay|hand|give|toss|pass|take|cross|move|go|walk|step|run|look|inspect|show|drop|let's)\b/.test(text);
+}
+
 export function explicitToll(s,raw){
-  if(s?.scene!=='bridge'||s.flags?.ogre!=='guarding'||s.flags.bridgeApproach!=='west'||
-     !['landing','clear'].includes(s.flags.ogrePosition)||routeStatus(s,'bridge','fortress')!=='guarded'||
-     !Number.isSafeInteger(s.gold)||s.gold<price||s.gold>9999||
+  if(!activeToll(s)||s.gold<price||
      typeof raw!=='string'||raw.length>MAX_REQUEST||/[?"“”\x60]/.test(raw))return null;
   const text=raw.toLowerCase().replace(/’/g,"'").replace(/\s+/g,' ').trim().replace(/[.!]$/,'');
   // Every clause must be consumed. Refusals, quotations, conditions,
   // hypothetical prices, extra operations and repeated payments fall out.
-  const order=text.replace(assent,'');
+  const opening=text.replace(assent,'');
+  const order=opening.replace(budget,'');
   const clauses=order.split(/(?:[,;.!] (?:and then |and |then )?| (?:and then|and|then|but) )/);
   if(clauses.length>2||clauses.some(clause=>!clause))return null;
   const [first,second]=clauses;
   const cross=!!second&&crossing(second);
   if(second&&!cross&&!remain.test(second))return null;
-  if(consent.test(first)||order!==text&&agreed.test(first))return {cross};
   const transfer=first.replace(lead,'');
+  if(foundMoney.test(transfer))return verifiedProceeds(s)?{cross}:null;
+  if(opening!==order)return null;
+  if(consent.test(first)||order!==text&&agreed.test(first))return {cross};
   const counted=countOut.exec(transfer);
   if(!payment.test(transfer)&&!(counted&&(cross||counted[1]==='to')))return null;
   return {cross};

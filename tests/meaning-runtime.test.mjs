@@ -730,3 +730,31 @@ test('the requested new total must agree with the actual change',()=>{
   assert.equal(r.state.gold,14);
   assert.equal(r.state.flags.crownsTaken,2);
 });
+
+test('the interpreter sees the current direction and excludes individually impossible extras',()=>{
+  const s=arrive('Go to the valley','Go to the road');
+  const raw="I've explored the valley. Swing right for a change.";
+  const task=meaningTask(s,raw);
+  assert.equal(JSON.parse(task.messages[1].content).request,raw);
+  const r=pretend(s,raw,'go_bridge');
+  assert.equal(r.state.scene,'bridge');
+  assert.equal(resolveMeaning(s,raw,['go_valley']),null);
+  const low=arrive('Crouch');
+  const stand='Back up on my feet, slowly.';
+  assert.deepEqual(Object.keys(JSON.parse(meaningTask(low,stand).messages[1].content).choices),['stand']);
+  const upright=pretend(low,stand,'stand');
+  assert.equal(upright.state.flags.posture,'standing');
+  assert.ok(!upright.state.flags.noiseInvestigated);
+});
+
+test('linked actions remain eligible when neither one could fulfill the order by itself',()=>{
+  const raw='I stand upright and head directly into the woods.';
+  const s=arrive('Crouch');
+  const context=JSON.parse(meaningTask(s,raw).messages[1].content);
+  assert.ok(context.choices.stand&&context.choices.go_forest);
+  const result=pretend(s,raw,'stand','go_forest');
+  assert.equal(result.state.scene,'forest');
+  assert.equal(result.state.flags.posture,'standing');
+  assert.equal(resolveMeaning(s,raw,['stand']),null);
+  assert.equal(resolveMeaning(s,raw,['go_forest']),null);
+});

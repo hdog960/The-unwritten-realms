@@ -212,3 +212,44 @@ test('most recent duty uses the chronological ledger, not the menu order',()=>{
   assert.equal(recallPledge(other,'What was my latest errand?'),null);
   assert.equal(recallPledge(camp,'What job did I accept?'),null);
 });
+
+test('a directly spoken assurance keeps its quote and binding tag across a save',()=>{
+  const before=play(camp,'Ask Mara for rope');
+  for(const text of [
+    "‘Thank you for your help. Rely on me to light the tower’s lamp.’",
+    "'I'll ignite the beacon.' I intend this as my vow.",
+    "‘Mara, I’ll send the signal from Starwatch.’ I give you my word.",
+    "The tower lantern will glow. I mean it as our promise.",
+    "'Mara, I swear I'll set the lantern alight.'"
+  ]){
+    const result=resolveMeaning(before,text,['pledge_signal']);
+    assert.ok(result,text);
+    const after=loadGame(JSON.stringify(result.state));
+    assert.deepEqual(after.inventory,before.inventory);
+    assert.deepEqual(after.flags,before.flags);
+    assert.equal(after.scene,before.scene);
+    const speech=after.memory.events.at(-1).speech;
+    assert.equal(speech.length,1);
+    assert.equal(speech[0].text,text);
+    assert.equal(text.slice(speech[0].start,speech[0].end),text);
+    assert.equal(after.memory.commitments.at(-1).text,text);
+    assert.ok(pledged(after,'signal'));
+    const lit=play(after,'Return to forest','Go to tower','Light the lantern');
+    assert.ok(pledged(lit,'signal','fulfilled'));
+  }
+});
+
+test('reports, predictions, changes of speaker and multiple turns cannot masquerade as direct pledges',()=>{
+  for(const raw of [
+    "I repeat 'You can trust me to set the beacon ablaze.'",
+    "She says ‘I promise to light the lantern.’", "'I will light the lantern.' Mara said.",
+    "Mara wrote 'I promise I’ll send the signal.'", "'The beacon will shine.'",
+    "‘I will light the lantern.’ I am thinking about making a pledge.",
+    "‘I'll light the beacon if you let me in.’ I promise.",
+    "'I vow to light the lantern.' Take the rope.",
+    "'I promise to light the lantern.' 'I need rope.'",
+    "‘I promise to light the lantern.'", "'I promise to light the lantern.",
+    "‘Thank you. Gorren, I promise to light the lamp.’", "I’ll ignite the lantern. She swears it.",
+    "'You can rely on me to light the torch in the vault.'"
+  ])assert.equal(localPledge(camp,raw),null,raw);
+});

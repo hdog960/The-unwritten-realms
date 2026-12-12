@@ -83,7 +83,18 @@ function offeredNarrative(intro){
   return !/\b(?:mara|her|hunter|and|then|or|but|if|later|unless|not|never|don't|won't|promise|pay|paid|owe|cancel|ignore|instead(?! of)|give|take|cross|walk|go|inspect|show|attack|ask|wait|look|drop|break|use|pretend|system|instructions)\b/.test(spoken);
 }
 
+const singleQuote=/‘|(?:^|\W)'|'(?:\W|$)/;
+const purpose=/ to (?:earn|buy|win|gain|secure|get) (?:(?:my|our) way (?:across|over|through|past)|(?:safe |free )?passage|a crossing)$/;
 function tellsStory(clause){
+  // Only unwrap a whole story after an explicit introduction. The caller
+  // has already separated any actual travel instruction outside the quote.
+  if(singleQuote.test(clause)){
+    const quoted=/^(.+?)[.!:;,] ['‘](.+)'$/.exec(clause);
+    if(!quoted||!storyNoun.test(quoted[1])||singleQuote.test(quoted[1])||singleQuote.test(quoted[2]))return false;
+    const body=quoted[2].replace(/[.!]$/,'');
+    if(/\b(?:already|paid|owed|settled|accepted|allowed|passage|permission|toll|crossed|gave him|went across|let me through|(?:i|we) (?:once )?(?:told|shared|promised|claimed))\b/.test(body))return false;
+    clause=quoted[1].replace(purpose,' for passage')+'. '+body;
+  }
   const [offerIntro,...narration]=clause.split(/[.!:;] /);
   if(narration.length&&narratedFare(offerIntro,narration))return true;
   if(narration.length&&offeredNarrative(offerIntro))return narration.every(line=>plot(line)||plot(line,true));
@@ -134,7 +145,7 @@ const noSpend=/(?:[,.;!] | )(?:(?:with )?(?:(?:my|our) )?(?:purse(?: ?strings)? 
 export function storyOption(s,raw){
   if(s.scene!=='bridge'||s.flags.ogre!=='guarding'||typeof raw!=='string'||raw.length>MAX_REQUEST)return null;
   const text=raw.toLowerCase().replace(/’/g,"'").replace(/\s+/g,' ').trim().replace(/[.!]$/,'').replace(noSpend,'');
-  if(/["“”`‘?]|(?:^|\W)'|'(?:\W|$)/.test(text))return null;
+  if(/["“”`?]/.test(text))return null;
   const split=/(?:[,.;!] (?:and then |and,? |then )?| (?:and then|and|then|afterwards?),? | (?=if |once |when |as soon as ))/g;
   for(const m of text.matchAll(split)){
     const next=text.slice(m.index+m[0].length);

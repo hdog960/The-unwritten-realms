@@ -2,10 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,applyAction,loadGame} from '../game.js';
 import {BIBLE} from '../world-bible.js';
-import {explicitToll} from '../meaning-payment.js';
+import {explicitToll,tollProjection} from '../meaning-payment.js';
 
 const bridge=loadGame(applyAction(newGame(),'Go to the bridge').state);
 const fee=BIBLE.rules.toll;
+function returnFromValley(...actions){
+  return loadGame(['go to the valley','inspect the reeds',...actions,'go to the road','go to the bridge']
+    .reduce((state,action)=>applyAction(state,action).state,newGame()));
+}
 
 test('an explicit full handover alone buys passage without moving',()=>{
   const before=structuredClone(bridge);
@@ -98,4 +102,58 @@ test('an agreement cannot be inferred from a quote, question, forecast or unsupp
     'Maybe he can have my three coins.', 'No, he can have the fee.', 'He can’t have my three crowns.',
     'I promise he can have his fee.', 'The guard gets three crowns tomorrow.', 'Fine, he gets the toll, right?'
   ])assert.equal(explicitToll(bridge,text),null,text);
+});
+
+test('found money may fund an explicit transfer after a single or staggered collection',()=>{
+  for(const s of [returnFromValley('take the coins'),returnFromValley('take one crown','take two crowns','take the bowl')]){
+    assert.equal(s.gold,bridge.gold+fee);
+    for(const raw of [
+      'Our haul should settle the fee. I pass the keeper those coins we collected. Stay put.',
+      'I hand over the three old crowns I found among the reeds to the ogre.',
+      'Pay the bridge toll using the coins from the bowl.',
+      'What we pocketed can cover the fare nicely! Toss him the 3 we picked up earlier.'
+    ])assert.deepEqual(explicitToll(s,raw),{cross:false},raw);
+    assert.deepEqual(explicitToll(s,'Give him my coins from the reeds, then I cross the bridge.'),{cross:true});
+  }
+});
+
+test('naming the proceeds does not establish their ownership, amount or consent to spend',()=>{
+  const full=returnFromValley('take three crowns');
+  const claim='Give Gorren my three coins from the valley.';
+  for(const s of [bridge,returnFromValley('take the bowl'),returnFromValley('take two crowns'),
+    {...full,gold:bridge.gold},{...full,memory:undefined},{...full,memory:{...full.memory,events:[]}}])
+    assert.equal(explicitToll(s,claim),null);
+  const broken=structuredClone(full);
+  broken.memory.events.flatMap(e=>e.changes).find(c=>c.field==='flags.crownsTaken').after=2;
+  assert.equal(explicitToll(broken,claim),null);
+  for(const raw of [
+    'What I found should cover the fare.', 'Our haul will cover the price. Pay the toll.',
+    'I could hand the keeper the three crowns I found.', 'Pass the guard two crowns from the bowl.',
+    'I pass him the three I found if he agrees.', 'I pass him the three I found?',
+    'Give Gorren my three coins from the camp.', 'Pass the hunter the coins from the valley.',
+    'Do not give Gorren the coins I pocketed.', '“Toss him the coins from the bowl.”'
+  ])assert.equal(explicitToll(full,raw),null,raw);
+});
+
+test('read-only toll projections link a price or crossing to a proposed balance',()=>{
+  const before=structuredClone(bridge);
+  for(const raw of [
+    'Three to slip past the keeper, eh? What have I got left after that?',
+    'How much cash will remain if we cross the bridge?',
+    'If I paid your fee, what would I have in my purse?',
+    'What does the crossing cost and where does that leave us?',
+    'Can I afford the fare?'
+  ]){
+    assert.equal(tollProjection(bridge,raw),true,raw);
+    assert.equal(explicitToll(bridge,raw),null,raw);
+  }
+  assert.deepEqual(bridge,before);
+  for(const raw of [
+    'Pay the toll. What do I have left?', 'What remains after the fare? Then go across.',
+    'How many coins do I have left?', 'What is to the left of the bridge?',
+    'I have money left for the toll.', 'How much does the story change his price?',
+    '“How much is left after the toll?”', null
+  ])assert.equal(tollProjection(bridge,raw),false,raw);
+  for(const s of [newGame(),applyAction(bridge,'Pay the ogre three crowns').state,null])
+    assert.equal(tollProjection(s,'How much remains after the toll?'),false);
 });

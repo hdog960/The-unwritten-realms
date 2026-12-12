@@ -3,7 +3,7 @@
 import {localPledge,recallPledge} from './meaning-pledge.js';
 export {localPledge};
 import {perceptionMenu,observingArrival} from './meaning-perception.js';
-import {explicitToll} from './meaning-payment.js';
+import {explicitToll,tollProjection} from './meaning-payment.js';
 import {additionalCoins,discoveryTransfer} from './meaning-balance.js';
 import {studyingDesign,exploring,fieldTest,limitedSense,watchFromCover,followupReport,activeText,pickupScope,manualTest,handInWater,takeCover,currentOrder,travelOrder,directive,transport,standOrder,watchOrder,deepTest,priceQuestion,cashAndCross,followupOrder,landmarkChoice,callForLight,rod} from './meaning-language.js';
 import {knownAnswers,memoryMenu} from './meaning-facts.js';
@@ -11,7 +11,7 @@ import {storyOption} from './meaning-story.js';
 import {memoryHints} from './meaning-memory.js';
 import {senseOptions} from './sense-options.js';
 import {itemOptions} from './item-options.js';
-import {conversationOpener,repeatSupply,tollEstimate,wantsDirections,socialOptions,displayFocus,socialIntent,displayIntent,gift,stock,request} from './social-options.js';
+import {displayToWitness,conversationOpener,repeatSupply,tollEstimate,wantsDirections,socialOptions,displayFocus,socialIntent,displayIntent,gift,stock,request} from './social-options.js';
 import {getSceneAffordances} from './world-affordances.js';
 import {createSourceClauses,sourceClauseContent} from './action-sources.js';
 import {BIBLE,routeStatus} from './world-bible.js';
@@ -284,6 +284,7 @@ function permission(s,o,text,positive,hints){
   if(material&&!independent&&!separatedTalk&&!['request','show'].includes(o.kind)&&!(o.kind==='move'&&presentJourney.test(positive)&&!text.includes('?'))&&
      /^(?:if|would|where|what|which|how|why|could|should|can|is|was|are|do|did|does|will|am|may)\b/.test(text))return false;
   if(o.kind==='pose'){
+    if(o.id==='ready'&&/\bready for (?:a |an |the |my )?(?:food|meal|hot|drink|breakfast|lunch|dinner|stew|rest|sleep|chat|trip|change|walk|climb|journey)\b/.test(positive))return false;
     if(o.id==='ready'&&(s.flags.combatReady||/\b(?:lower|drop|ease|relax|let down|stand down)\b/.test(positive)))return false;
     if(o.id==='relax'&&(!s.flags.combatReady||!/\b(?:lower|relax|stand down|let down|ease|drop|down|off)\b/.test(positive)))return false;
     if(o.id==='stand'&&(s.flags.posture==='standing'||!standOrder.test(positive)&&!/\b(?:feet|rise|upright|standing|straighten|stand|height|back up|get up|up again|push myself up)\b/.test(positive)))return false;
@@ -361,10 +362,12 @@ function permission(s,o,text,positive,hints){
 // Do not interpret quoted content as physical instructions.
 export function addressedDialogue(s,text){
   if(!['camp','bridge'].includes(s.scene))return null;
+  const display=displayToWitness(s,text);
+  if(display)return display;
   if(conversationOpener(s,text))return ['meet_mara'];
   const again=repeatSupply(s,text);
   if(again)return [again];
-  if(s.scene==='bridge'&&tollEstimate(text))return ['ask_toll'];
+  if(s.scene==='bridge'&&(tollProjection(s,text)||tollEstimate(text)))return ['ask_toll'];
   if(s.scene==='camp'&&wantsDirections(text))return s.flags.hunterMap?['ask_map']:['meet_mara'];
   const quote=/^([^"“”]*?)["“]([^"“”]+)["”][.!]?$/.exec(text);
   if(!quote)return null;
@@ -451,6 +454,10 @@ export function meaningOptions(s,raw){
       /\b(?:leave|keep)\b[^.,;!?]{1,60}\b(?:alone|untouched|in place|behind|where|as is)\b/.test(text)&&
       !/\b(?:check|look|examine|inspect|read|study|count|hear|listen|see|notice|how many|watch|talk|show)\b/.test(positive))
     allowed=allowed.filter(o=>['take','move','pose'].includes(o.kind));
+  if(s.flags.noiseInvestigated&&allowed.some(o=>o.id==='find_tracks')&&
+     /\b(?:footprints?|prints?|tracks?|ground|marks?|dirt|soil|hooves?|hoof\w*|earth|mud|impressions?)\b/.test(positive)&&
+     !/\b(?:turn|spin|twist|shoulder|behind|glance back|look back|also|first)\b/.test(positive))
+    allowed=allowed.filter(o=>o.id==='find_tracks'||o.kind==='pose');
   const by=limitedSense(text);
   if(by==='listen')allowed=allowed.filter(o=>o.kind==='listen'&&
       !(s.scene==='crossroads'&&o.id==='hear_bell'&&!/\b(?:bell|chimes?|toll|ring)\b/.test(positive)));
@@ -509,7 +516,8 @@ export function meaningOptions(s,raw){
   // Once the traveler is committed to moving, avoid turning a reason
   // for travel into a separate perception or a question for directions.
   if(allowed.some(o=>o.kind==='move')&&travelOrder(text)&&
-      !/\b(?:peek|listen|smell|read|inspect|examine|study|look (?:at|over|into|behind)|check|search|investigate|how fresh|which way)\b/.test(positive)){
+      !/\b(?:peek|listen|smell|read|inspect|examine|study|look (?:at|over|into|behind)|check|search|investigate|how fresh|which way)\b/.test(
+        positive.replace(/\b(?:chase|pursue|trace|follow|toward|towards|after) (?:the |this |that )?(?:[a-z-]+ ){0,2}(?:smell|scent|noise|sound)\b/g,'follow'))){
     const permitted=allowed.filter(o=>['move','pose','take'].includes(o.kind));
     if(permitted.filter(o=>o.kind==='move').length===1)allowed=permitted;
   }

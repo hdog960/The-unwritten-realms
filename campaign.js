@@ -37,8 +37,32 @@ function signalResult(words,expected){
 const witness=/(?:mara|her|the hunter|the cook)/;
 const address=new RegExp('^(?:(?:i|we) )?(?:(?:tell|assure|say to) '+witness.source+'|let '+witness.source+' know)(?: that)?[,: ]+');
 const deadline=/ (?:before (?:i'm|i am|we're|we are) (?:done|through|finished)|by the time (?:i|we) finish|for (?:you|her)|later|afterwards)$/;
+// A direct quotation can be followed by the speaker explicitly declaring
+// it a promise. Keep the tag in the saved evidence. An attribution, another
+// speaker, a second quote, or an unrelated follow-up is not such a tag.
+const marked=/^(?:(?:i|we) (?:mean|intend|offer|give|make) (?:it|this|that|these words|those words) as (?:a|my|our) (?:solemn )?(?:vow|promise|pledge)|(?:that(?:'s| is)|this is) (?:a|my|our) (?:solemn )?(?:vow|promise|pledge)|(?:i|we) (?:promise|pledge|swear)(?: it)?|(?:i|we) give (?:you|mara|her|the hunter) (?:my|our) word)[.!]?$/;
+const greeting=/^(?:(?:thanks|thank you)(?: (?:mara|for (?:that|this|everything|your help|the (?:map|rope))))?|you(?:'ve| have) been (?:so |very )?(?:helpful|kind|generous)|i appreciate (?:it|your help))[.,!]+ +/;
+function declarationParts(text){
+  const quote=text.startsWith("'")?"'":text.startsWith('‘')?'’':'';
+  if(quote){
+    // Apostrophes between letters remain inside the speech. Reject any
+    // other opening or closing punctuation embedded in the quote.
+    const close=text.slice(1).search(quote==="'"?/'(?![a-z])/:/’(?![a-z])/);
+    if(close<1)return null;
+    const content=text.slice(1,close+1).trim();
+    const tail=text.slice(close+2).replace(/^[.,!]?\s*/,'');
+    if(/(?:^|[^a-z])['‘’]|['‘’](?:[^a-z]|$)/.test(content)||tail&&!marked.test(tail))return null;
+    return {content,explicit:!!tail};
+  }
+  // Equivalent unquoted first-person speech followed by the same tag.
+  const tag=/[.,!;]+ ([^.,!;]+[.!]?)$/.exec(text);
+  if(tag&&marked.test(tag[1]))return {content:text.slice(0,tag.index),explicit:true};
+  return {content:text,explicit:false};
+}
 function playerAssurance(raw){
   let words=raw.toLowerCase().replace(/[’‘]/g,"'").trim().replace(/\s+/g,' ')
+    .replace(greeting,'')
+    .replace(/\b(starwatch|tower)'s (?=(?:beacon|light|lamp|lantern|signal)\b)/g,'$1 ')
     .replace(/\b(i|we|tower|starwatch|lantern|beacon|signal|light|lamp)'ll\b/g,'$1 will')
     .replace(/\byou've\b/g,'you have').replace(/\bthat's\b/g,'that is')
     .replace(/\b(my|our) (?:solemn |sworn |sacred |personal )?word(?: of honou?r)?\b/g,'$1 word')
@@ -50,12 +74,14 @@ function playerAssurance(raw){
       .replace(/^(?:she|mara)'s got /,'you have ')
       .replace(/^(?:she|mara|the hunter) can /,'you can ');
   }
-  return words;
+  return words.replace(/^(?:you can )?(?:count on|rely on|trust) (?:me|us) to /,'you have my word i will ');
 }
 export function signalAssurance(raw){
   if(typeof raw!=='string'||raw.length>MAX_REQUEST)return false;
-  const text=playerAssurance(raw);
-  if(!vow.test(text)&&!assent.test(text)&&!ending.test(text))return false;
+  const parts=declarationParts(raw.trim().toLowerCase().replace(/\s+/g,' '));
+  if(!parts)return false;
+  const text=playerAssurance(parts.content);
+  if(!parts.explicit&&!vow.test(text)&&!assent.test(text)&&!ending.test(text))return false;
   const declaration=text.replace(vow,'').replace(assent,'').replace(ending,'')
     .replace(deadline,'');
   if(signalResult(declaration,false))return true;

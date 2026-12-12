@@ -1,3 +1,4 @@
+import {viableMenu} from './meaning-constraints.js';
 import {observingArrival} from './meaning-perception.js';
 import {explicitToll} from './meaning-payment.js';
 import {discoveryTransfer,additionalCoins} from './meaning-balance.js';
@@ -47,7 +48,7 @@ export function mayInterpret(s,raw,direct){
   // constraints. Batched knowledge questions retain the PC fact picker.
   if(s.scene==='bridge'&&/\b(?:chain|links?|loop|peg|load|slab|masonry)\b/.test(text)&&!/(?:brake|down|ravine|gap|below|underneath)/.test(text))return false;
   if(/\b(?:where am i|in (?:what|which) (?:place|location)|my location|what have i|already learned|do i remember)\b/.test(text))return false;
-  if(/\b(?:in the direction|towards?|follow|travel|hasten|rush|sprint|walk|go to|climb)\b.*[.?!] (?:how|where|in |what|which)/.test(text))return false;
+  if(!/\b(?:ear|listen|hear)\b/.test(text)&&/\b(?:in the direction|towards?|follow|travel|hasten|rush|sprint|walk|go to|climb)\b.*[.?!] (?:how|where|in |what|which)/.test(text))return false;
   if(afterInspection(s,raw)||crossingOrder(s,raw))return true;
   if(manualTest(text)&&!defer.test(text.replace(/\b(?:the drink|out of the drink)\b/g,'water'))&&
       meaningOptions(s,raw).some(o=>o.kind==='touch'))return true;
@@ -71,7 +72,8 @@ export function mayInterpret(s,raw,direct){
 
 export function meaningTask(s,raw){
   if(!raw||raw.length>MAX_REQUEST)return null;
-  const {options,report}=meaningPlan(s,raw);
+  const {options:all,action,report}=meaningPlan(s,raw);
+  const {options,requiredTogether}=viableMenu(s,action,all);
   if(!options.length||options.length>60||new Set(options.map(o=>o.id)).size!==options.length)return null;
   if(/\b(?:go to|head for|walk|hasten|rush|sprint|travel|in the direction of)\b/i.test(raw)&&
       !options.some(o=>o.kind==='move'||o.kind==='query'||o.cross||o.kind==='talk'||o.kind==='request')&&!/\b(?:look|inspect|examine|see|what|how|where|when)\b/i.test(raw))return null;
@@ -114,7 +116,9 @@ export function meaningTask(s,raw){
     '\n"Where does the staircase go?" asks for a direction. "Up the stairs we go!" actually travels. A remark about a previous route need not name the new destination.':
     options.some(o=>o.id==='meet_mara')?
     '\nA greeting introducing yourself to a stranger starts a conversation. The subject of a friendly remark is not a separate investigation.':'';
-  const tip=report?
+  const tip=requiredTogether?
+    '\nThese actions are needed together. Select them in the requested order or decline.':
+    report?
     '\nAn explicit end-of-turn check uses the updated pack and purse. Choose the action leading to that check.':
     lesson?lesson:
     active!==normalize(raw)?

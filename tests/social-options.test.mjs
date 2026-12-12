@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyAction,loadGame,newGame} from '../game.js';
 import {getSceneAffordances} from '../world-affordances.js';
-import {socialOptions,socialIntent,displayIntent,displayFocus,wantsDirections,conversationOpener,repeatSupply,tollEstimate,request,gift,stock} from '../social-options.js';
+import {socialOptions,socialIntent,displayIntent,displayFocus,displayToWitness,wantsDirections,conversationOpener,repeatSupply,tollEstimate,request,gift,stock} from '../social-options.js';
 
 const play=(s,...commands)=>commands.reduce((previous,command)=>loadGame(JSON.stringify(applyAction(previous,command).state)),s);
 const camp=play(newGame(),'Go to Thornwood','Go to camp');
@@ -264,6 +264,49 @@ test('a reported find cannot substitute for a recorded acquisition',()=>{
   const raw='I bring out my find from the valley so she gets a closer look.';
   assert.ok(displayIntent.test(raw));
   assert.ok(!socialOptions(met,getSceneAffordances(met).entities,raw).some(o=>o.kind==='show'));
+});
+
+test('preparing a carried item and offering a look bind one object and the local observer',()=>{
+  const met=play(newGame(),'Go to the valley','Inspect the reeds','Take one crown','Take the bowl',
+    'Return to the road','Go to Thornwood','Take the branch','Go to camp','Talk to Mara','Ask Mara for rope');
+  const crossing=play(met,'Return to the forest','Go to the road','Go to the bridge');
+  for(const [s,text,id] of [
+    [met,'I dig out my clay dish from the reeds, then let the cook examine it. Nothing changes hands.','show_bowl'],
+    [met,'I produce the old stick from Thornwood and give our host a better view of it. Only a peek.','show_branch'],
+    [met,'I pull out my coil from my satchel. I show the hunter this, then tuck it away.','show_rope'],
+    [met,'I unfold my charcoal star map so she can read it.','show_map'],
+    [crossing,'I take out the little container and let the guard have a quick look at it.','show_bowl'],
+    [crossing,'Give him a glimpse of the souvenir from the pines.','show_branch'],
+    [crossing,'I hold my hemp rope up for Gorren to inspect.','show_rope']
+  ]){
+    const before=structuredClone(s);
+    assert.deepEqual(displayToWitness(s,text),[id],text);
+    assert.deepEqual(s,before);
+    const shown=execute(s,option(s,id));
+    assert.deepEqual(shown.inventory,s.inventory);
+    assert.equal(shown.flags.crownsTaken,s.flags.crownsTaken);
+    if(id==='show_bowl')assert.ok(shown.flags[s.scene==='camp'?'maraSawBowl':'gorrenSawBowl']);
+  }
+});
+
+test('direct display requires a single supported possession and complete invitation to the present witness',()=>{
+  const met=play(camp,'Talk to Mara','Ask Mara for rope');
+  for(const text of [
+    'Let her inspect the bowl.', 'I give the cook a closer look at the rope from the woods.',
+    'I bring out my find from camp and show her it.', 'I pull out my rope and give him a closer look at it.',
+    'I show her the map and my rope.','I draw out my copy and give Mara a look.',
+    'I let her see it.', 'I give her my map for a look.', 'I let her take my map.',
+    'I give Mara a look at her drawing.', 'I get out my rope and take a look at it.',
+    'I give the cook a peek at my coil, then trade it.', 'I show her my rope and ask for the way.',
+    'I pull out my map and let her look at it before I study it.',
+    'If she asks I let her see the sketch.', 'I never give her a look at the sketch.',
+    'I promised to show her my map.', 'Did I let her see the map?', 'I say “Show her my map.”'
+  ])assert.equal(displayToWitness(met,text),null,text);
+  const away=play(met,'Return to the forest');
+  assert.equal(displayToWitness(away,'I show Mara my rope.'),null);
+  const missing=play(away,'Go to the road','Go to the bridge');
+  missing.flags.ogre='fled';
+  assert.equal(displayToWitness(missing,'I give the ogre a peek at my rope.'),null);
 });
 
 test('casual witness invitations and practical requests use different cues',()=>{
