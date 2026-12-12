@@ -7,12 +7,14 @@ import {directive,fieldTest} from './meaning-language.js';
 import {MAX_REQUEST} from './campaign.js';
 import {BIBLE,regionalObject} from './world-bible.js';
 import {inventoryDefinition} from './inventory-catalog.js';
+import {accessibleItem} from './item-options.js';
 import {findAt} from './social-options.js';
 import {crowns,remaining} from './region-rules.js';
 
 const question=/^(?:(?:well|wait|hang on|so|okay|hey|right|sorry|quick check|please|again|one more thing)[,.:! ]+)*(?:did|didn't|do|does|have|has|haven't|had|where|which|how|what|who|any|was|were|are|is|am|remind me|tell me whether|(?:can|could) you remind me|can i recall|i forget|i wonder|i missed|i forgot|i can't (?:remember|recall)|i don't (?:remember|recall)|i lost track of)\b/;
 const past=/\b(?:did|had|have i|have we|has|was|were|already|just|still|earlier|last|before|previous|yet|again|recall|remember|remind|learned|found|noticed|know|forgot|forget|missed|lost track|happened|gone|got|saw|told|showed|heard|sounded|left|back)\b/;
 const signal=/\b(?:signals?|signall?ed|lit|lantern|lamp|flashes|flash(?:ed)?|flare[ds]?|beacon|lights?|blink(?:ed)?|acknowledg(?:e|ed|ement|ment)|respond(?:ed)?|repl(?:y|ied)|answer(?:ed)?|response|alert(?:ed)?|notice[ds]?|sent word)\b/;
+const glimmer=/\b(?:wink|glint|gleam|glimmer|glow|spark)(?:ed|ing)?\b/;
 const chart=/\b(?:chart|brass|plate|stars?|alignment|third moon|inscription|writing|rings?)\b/;
 const toll=/\b(?:toll|passage|crossing|gorren|ogre|fee|fare|paid|payment|debt|square|settled|bargain)\b/;
 const purse=/\b(?:balance|purse|cash|gold|money|funds|crowns?|coins?|spendable|pocket change)\b/;
@@ -81,7 +83,7 @@ const possibility=/^(?:(?:could|can|may) (?:i|we)|(?:am i|are we|would (?:i|we) 
 const exclusion=/\b(?:if (?:we|i|you) (?:exclude|discount|leave out)|excluding|without counting|not counting|leaving out) (?:my |the |that )?(?:[a-z]+ ){0,3}(?:charm|trinket|bowl|relic|amulet|jewel(?:le|e)?ry|gear|other belongings)$|\bif (?:we|i|you) leave (?:my |the |that )?(?:[a-z]+ ){0,3}(?:charm|trinket|bowl|relic|amulet|gear) out(?: of (?:it|the count|that))?$/;
 // A short follow-up can refine the source of a preceding observation.
 // It cannot turn a second independent request into a one-topic question.
-const origin=/^(?:from (?:where|whom|which (?:direction|side|place))|where (?:from|did (?:it|that) come from)|which (?:direction|place|side)|who (?:was it|sent it|sent that)|who exactly)[?!.]?$/;
+const origin=/^(?:from (?:where|whom|which (?:direction|side|place|landmark))|where (?:from|did (?:it|that) come from)|which (?:direction|place|side|landmark)|who (?:was it|sent it|sent that)|who exactly)[?!.]?$/;
 const engraving=/\b(?:engravings?|marks?|markings|etchings?|diagram|script|carving|inscribed|just read|deciphered|line (?:them|it|things|the rings) up)\b/;
 function questions(raw){
   const heading=header.test(raw);
@@ -93,7 +95,7 @@ function questions(raw){
     const clauses=part.split(/(?:,|[—–]|\b(?:but|and|while|also|plus)\b)\s*/).map(x=>x.trim()).filter(Boolean);
     const content=[];
     for(const [index,phrase] of clauses.entries()){
-      if(aside.test(phrase)||postponed.test(phrase))continue;
+      if(aside.test(phrase)||postponed.test(phrase)||index&&/^mind(?: you)?$/.test(phrase))continue;
       if(restraint.test(phrase)&&!/^i don't (?:remember|recall)\b/.test(phrase))continue;
       if(index&&(families(phrase)||directive.test(phrase)||/^(?:(?:i|we)(?:'ll| will)? |please |now )?(?:show|ask|tell|send|leave|go|try|take|use|light|give|pay|begin|start|turn|feel|move|pocket(?! change)|grab|collect|stow|empty|transfer)\b/.test(phrase)))return [];
       content.push(phrase);
@@ -109,7 +111,7 @@ function questions(raw){
     const list=(heading||text.endsWith('?'))&&holdingsQuestion(q)&&
       /^(?:my |our |any )?(?:cash|money|gold|crowns?|coins?|funds|purse|pack|inventory|belongings|gear|items?|possessions?|supplies|balance)\b/.test(q);
     const subject=q.replace(/\b((?:the |that |this )?(?:chart|map|sketch|drawing|engraving|note)) (?:say|said)\b/g,'$1 show');
-    if((!question.test(q)&&!list&&!origin.test(q))||excluded.test(subject))return [];
+    if((!question.test(q)&&!list&&!origin.test(q)&&!findCount(q))||excluded.test(subject))return [];
     queries.push(subject);
   }
   return queries;
@@ -277,6 +279,34 @@ const tallyWords=new Set((
   'have got carry carrying hear left remain remains remaining contains holds loose spendable spending spend available free cash '+
   'crown crowns coin coins gold money change purse wallet pocket pockets pouch balance cracked old clay bowl dish vessel container crock pottery'
 ).split(' '));
+
+// "Of the coins I found" limits the count to the original find. Only
+// treat pickup verbs as history in an explicit past-tense question.
+const pastPickup=/\b(?:did (?:i|we) (?:already |actually )?(?:pocket|take|move|collect|transfer|put|pick up)|have (?:i|we) (?:already |actually )?(?:pocketed|taken|moved|collected|transferred|put|picked up))\b/;
+const findWords=new Set((
+  'of out from into up ended went came along stayed carried pocketed ones them found discovered uncovered recovered '+
+  'reeds rushes marsh valley find stash haul pieces one two three four five'
+).split(' '));
+function findCount(q){
+  if(!/^(?:(?:out )?of|from|how many)\b/.test(q)||!/\bhow many\b/.test(q))return false;
+  const source=/\b(?:(?:from|out of) (?:the |those )?(?:reeds|rushes|valley|marsh)|(?:my|our) (?:find|haul)|(?:i|we) (?:found|discovered|recovered|uncovered))\b/.test(q);
+  if(!source&&!(bowl.test(q)&&pastPickup.test(q)))return false;
+  if(!bowl.test(q)&&!purse.test(q)&&!/\b(?:wallet|change|pieces)\b/.test(q))return false;
+  const count=q.replace(pastPickup,'pocketed').replace(/\b(my|our) pocket\b/g,'$1 purse');
+  return /\b(?:pocketed|loose|purse|wallet|pouch|pockets|spendable)\b/.test(count)&&
+    !/\b(?:pocket|would|could|can|spend|carry|hear)\b/.test(count)&&
+    count.split(/[ ,:—–]+/).every(word=>tallyWords.has(word)||findWords.has(word)||/^\d+$/.test(word));
+}
+function findBreakdown(s){
+  // Purse spending does not undo a withdrawal. No individual crown is
+  // tracked once spent, so report the credit and current balance apart.
+  const left=remaining(s.flags),taken=BIBLE.rules.reedCrowns-left;
+  const container=s.flags.bowlTaken?'You carry the bowl with '+crowns(left)+' inside.':bowlContents(s);
+  return {id:'fact_bowl',kind:'query',ops:[],anchor:/\bhow many\b/,balanceOnly:true,
+    label:'Of the original find, count how many I pocketed and how many remain inside the bowl. Show my purse total separately. No transfer.',
+    answer:'You found '+crowns(BIBLE.rules.reedCrowns)+' in the reeds. You pocketed '+(taken?crowns(taken):'none of them')+'. '+
+      container+' '+purseBalance(s)};
+}
 // Compare amounts already known, never capacity, price or what would
 // remain after another transfer. Require both sources in one question.
 const relativeAmount=/\b(?:more|less|fewer|(?:bigger|larger|smaller|greater|higher|lower|same) (?:amount|stash|pile|sum|total|count|number|balance|share|lot)|(?:stash|pile|sum|count|balance) is (?:bigger|larger|smaller|higher|lower))\b/;
@@ -337,6 +367,8 @@ export function knownAnswers(s,text){
   const normalized=text.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
   // A sense can pick something up without a change in the pack.
   if(/\bpick(?:ing)? up\b/.test(normalized)&&/\b(?:nose|nostrils?|ears?|eyes?|scent|aroma|smells?|odou?r|sounds?|noises?|(?:on|in|from|through) (?:the |this |that )?(?:wind|breeze|air))\b/.test(normalized))return [];
+  const access=accessibleItem(s,normalized);
+  if(access)return [access];
   const pair=carriedPair(s,normalized);
   if(pair)return [pair];
   const assets=inventoryTally(s,normalized);
@@ -353,6 +385,7 @@ export function knownAnswers(s,text){
   if(stance)return [stance];
   const prompts=questions(normalized);
   if(!prompts.length||prompts.length>3)return [];
+  if(findCount(prompts.join(', ')))return s.flags.reedsInspected?[findBreakdown(s)]:[];
   const facts=[];
   for(const q of prompts){
     if(origin.test(q)&&facts.length){
@@ -396,11 +429,15 @@ function answerFor(s,q){
   // Reading a chart and sending a signal are independent. Even after a
   // reply, only the site of the light is known, never who held it.
   const implicit=/\b(?:it|that|they|anyone|anybody) (?:work(?:ed)?|answer|see|notice|hear|reply|flash|signal|get through)\b/;
+  // A guessed source is a question, never evidence of who answered.
+  // A personal gesture needs a different interpretation.
+  const distant=glimmer.test(q)&&/\b(?:back|return|answering|from|landmark|where)\b/.test(q)&&
+    !chart.test(q)&&!otherOwner.test(q)&&!/\b(?:eyes?|person|man|woman|at me|at us)\b/.test(q);
   const reply=change('flags.towerSignal')?.after&&f.towerSignal&&previous.entities.includes('tower.lantern')&&
     (implicit.test(q)||origin.test(q));
   if(visited('tower')&&(s.scene==='tower'||/\b(?:tower|starwatch|signal|lantern|keep)\b/.test(q))&&
-     (reply||signal.test(q)&&(pastQuestion||/\b(?:who|any|burning|lit|alight|out|dark|unlit)\b/.test(q)))){
-    return answer('signal','Recall tower signal and any answer',signal.test(q)?signal:origin.test(q)?origin:implicit,
+     (reply||distant&&pastQuestion||signal.test(q)&&(pastQuestion||/\b(?:who|any|burning|lit|alight|out|dark|unlit)\b/.test(q)))){
+    return answer('signal','Recall the tower signal and where any answering light came from. No new signal.',signal.test(q)?signal:distant?glimmer:origin.test(q)?origin:implicit,
       f.towerSignal?'The lantern at Starwatch burns. A matching light answered from the Ashen Keep. You couldn’t see who sent it.':
       (f.towerLore?'You read the chart. ':'')+'The tower lantern is still dark. You haven’t sent a signal or seen an answering light.');
   }
@@ -533,10 +570,10 @@ export function rememberedTopics(s,text){
     if(result)records.push(result);
   }
   offer(f.noiseInvestigated,'what made the snap earlier');
-  offer(f.towerSignal,'who answered my tower signal earlier');
+  offer(f.towerSignal&&!glimmer.test(text),'who answered my tower signal earlier');
   offer(f.towerLore,'what did i learn from the tower chart');
   offer(f.bowlStudied,'what did i see in the bowl etching');
-  offer(f.reedsInspected,'how many coins are left in the bowl');
+  offer(f.reedsInspected&&!(bowl.test(text)&&otherOwner.test(text)),'how many coins are left in the bowl');
   offer(f.ogre!=='guarding','was the toll paid');
   offer(true,'what did my water soundings reveal');
   offer(true,'what am i carrying');

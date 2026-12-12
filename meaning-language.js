@@ -114,6 +114,7 @@ const futurePart=/^(?:i'll|we'll|i will|we will|let's|i can|we can) (?:sort|coun
 // auxiliary, keeping negation, quoted speech and conditions intact.
 const stems=new Set(('grab snag pack take choose carry pocket bring pick collect keep stow lift haul scoop gather retrieve tuck claim slip fold put raise pull '+
   'walk move head follow go take climb travel march make leave enter proceed set retrace hurry pass approach return cross turn step push lower stand hide crouch lean '+
+  'hike venture stride ascend descend run sprint amble sprint jog trudge wander track trace saunter climb venture rush advance explore double backtrack loop cut stroll march follow chase trek head wend veer cross creep slip hurry '+
   'look inspect read examine study investigate try watch wait check listen smell touch search turn peek glance peer feel dip trail probe test hold show angle offer greet ask introduce talk start call light send').split(' '));
 function presentTense(text){
   return text.replace(/\b(i'm|i am|we're|we are) ((?:(?:just|now|finally|also|only|carefully|quietly|very|slowly|quickly) )*)([a-z]{2,14})ing\b/g,

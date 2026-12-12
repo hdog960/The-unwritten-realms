@@ -48,6 +48,27 @@ test('readings and responses are separate even if the player claims otherwise',(
   assert.doesNotMatch(answer(lit,'Did I decipher the chart already?','chart'),/moonlight|iron/i);
 });
 
+test('a guessed landmark in a question cannot change the source of the answering light',()=>{
+  const dark=start('Go to Thornwood','Take the branch','Go to the tower','Read the chart');
+  const lit=play(dark,'Light the signal lantern');
+  const query='Was it the chapel that winked back just then? I missed which landmark that flash came from. Once was plenty, mind.';
+  for(const q of [query,'Which landmark winked back?','Did that glimmer come from the valley?',
+    'Was that a returning flash? From which landmark?', 'Was it the keep that answered? Once was enough, mind you.']){
+    const words=verifyReadOnly(lit,q,'signal');
+    assert.match(words,/answered from the Ashen Keep.*couldn’t see who/i);
+    assert.equal(words.match(/Ashen Keep/g)?.length,1);
+    assert.doesNotMatch(words,/chapel|valley/i);
+    for(const id of ['light_lantern','read_chart','view_lantern','go_forest'])assert.equal(resolveMeaning(lit,q,[id]),null,q);
+  }
+  assert.match(verifyReadOnly(dark,query,'signal'),/still dark.*haven’t sent/);
+  assert.deepEqual(knownAnswers(newGame(),query),[]);
+  for(const q of ['Was it Mara who winked back at me?', 'Was that glimmer a reply? Send another signal.',
+    'Did the chapel wink back? Once was plenty, mind. Go to Thornwood.']){
+    assert.deepEqual(knownAnswers(lit,q),[],q);
+    assert.equal(resolveMeaning(lit,q,['fact_signal']),null,q);
+  }
+});
+
 test('only a real acquisition changes the inventory answer, including immediately after a gift',()=>{
   assert.match(answer(camp,'What did she hand me?','receipt'),/Charcoal star map/);
   const rope=play(camp,'Ask Mara for rope');
@@ -71,6 +92,32 @@ test('contents do not count as spending money and toll questions preserve the ag
   assert.match(answer(bridge,'Are we square with the ogre?','toll'),/unpaid.*12 spendable/);
   assert.match(answer(play(bridge,'Pay the toll'),'Did I already settle the fare?','toll'),/paid.*9 spendable/);
   assert.match(answer(play(bridge,'Tell Gorren a good story'),'Did he accept my bargain?','toll'),/story.*12 spendable/);
+});
+
+test('a count scoped to a discovery separates pocketed crowns, held crowns and total funds',()=>{
+  const valley=start('Go to the valley'),seen=play(valley,'Inspect the reeds');
+  const s=play(seen,'Take one crown','Take the bowl');
+  const query='Hang on, of the three I found, how many are loose in my pocket now and how many came along in the dish?';
+  for(const q of [query,'Of the four crowns I found, how many went into my wallet?',
+    'How many of the crowns we found ended up in our purse, and how many stayed in the bowl?',
+    'How many of those coins from the reeds did I pocket? How many are still in the dish?',
+    'How many did I take out of the bowl?']){
+    assert.match(verifyReadOnly(s,q,'bowl'),/three old crowns.*pocketed one old crown\..*carry the bowl with two old crowns.*13 spendable/i);
+    for(const id of ['take_bowl','pocket_1','pocket_2','study_bowl','fact_purse'])assert.equal(resolveMeaning(s,q,[id]),null,q);
+  }
+  assert.match(verifyReadOnly(seen,query,'bowl'),/pocketed none.*bowl in the reeds holds three old crowns.*12 spendable/i);
+  const two=play(seen,'Take two crowns','Take the bowl','Go to the road','Go to the bridge','Pay the ogre three crowns');
+  assert.match(verifyReadOnly(two,query,'bowl'),/pocketed two old crowns.*one old crown inside.*11 spendable/i);
+  assert.match(verifyReadOnly(play(s,'Take two crowns'),'How many coins did I take from the bowl?','bowl'),
+    /pocketed three old crowns.*no crowns inside.*15 spendable/i);
+  assert.deepEqual(knownAnswers(valley,query),[]);
+  for(const q of [query+' Pocket the rest.', 'How many did I pocket out of her bowl?',
+    'Of the coins I found, how many should I pocket and how many should I leave in the dish?',
+    'Of the coins I found, how many would be in my purse if I emptied the dish?',
+    'Of the coins I found at camp, how many are now in my purse?']){
+    assert.deepEqual(knownAnswers(s,q),[],q);
+    assert.equal(resolveMeaning(s,q,['fact_bowl']),null,q);
+  }
 });
 
 test('excluding a known container from spending money is a read-only balance check',()=>{

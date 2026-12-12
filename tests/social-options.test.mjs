@@ -671,6 +671,36 @@ test('a compliment or a call for attention can accompany a first greeting',()=>{
   }
 });
 
+test('complimenting the cook starts a conversation with the person at the fire',()=>{
+  for(const text of [
+    'Our compliments to the chef! We step over to the woman at the kettle and tell her it smells like heaven.',
+    'I tell the cook that her stew smells delicious.', 'I compliment whoever tends the pot on the soup.',
+    'We step up to the woman by the fire and compliment her cooking.',
+    'I tell Mara, “That food smells wonderful!”', '“The stew looks great,” I say to the woman by the fire.'
+  ]){
+    assert.ok(conversationOpener(camp,text),text);
+    assert.ok(mayInterpret(camp,text,applyAction(camp,text)),text);
+    const menu=JSON.parse(meaningTask(camp,text).messages[1].content);
+    assert.deepEqual(Object.keys(menu.choices),['meet_mara'],text);
+    const r=resolveMeaning(camp,text,['meet_mara']);
+    assert.equal(r?.resolvedAction,'talk camp.mara',text);
+    assert.deepEqual(r.state.inventory,[...camp.inventory,'Charcoal star map']);
+    assert.deepEqual(r.state.memory.commitments,camp.memory.commitments);
+    assert.equal(r.state.flags.stewUsed,camp.flags.stewUsed);
+    assert.equal(conversationOpener(r.state,text),false);
+    assert.equal(conversationOpener(bridge,text),false);
+  }
+  for(const text of [
+    'The food smells like heaven!', '“That stew looks great!”', 'I tell Gorren the meal smells good.',
+    'I tell the cook her stew smells divine and ask for a bowl.', 'I walk up to the pot and smell the food.',
+    'I hear the hunter say “That smells wonderful.”', 'I might compliment the chef on her stew.',
+    'My compliments to the cook! I head for the road.', 'We praise her cooking. I promise to help with the lantern.'
+  ]){
+    assert.equal(conversationOpener(camp,text),false,text);
+    assert.equal(resolveMeaning(camp,text,['meet_mara']),null,text);
+  }
+});
+
 test('a personal remark or a background sound can frame a first conversation',()=>{
   for(const text of [
     'That soup smells delicious to us. I begin a brief conversation with the hunter while the fire crackles.',
@@ -936,6 +966,47 @@ test('polite requests can describe a climbing aid by its use without authorizing
   }
   const stock=resolveMeaning(met,'Any chance you have a rope?',['ask_rope']);
   assert.deepEqual(stock.state.inventory,met.inventory);
+});
+
+test('packing what the speaker agrees to give keeps a quoted loan request subject to her limits',()=>{
+  const met=play(camp,'Talk to Mara');
+  for(const text of [
+    "'Cook, could you spare a coil of hemp for my journey?' I'll pack it if she's willing.",
+    '“Could you lend me a rope?” If she agrees, I’ll take it.',
+    '‘May we have some twine?’ We’ll stow it if she says yes.',
+    'I ask the hunter, “Could I borrow a rope?” If she gives it to me, I pack it.'
+  ]){
+    assert.ok(supplyOrder(met,text),text);
+    assert.equal(supplyOrder(bridge,text),false,text);
+    assert.ok(mayInterpret(met,text,applyAction(met,text)),text);
+    const menu=JSON.parse(meaningTask(met,text).messages[1].content);
+    assert.deepEqual(Object.keys(menu.choices),['request_rope'],text);
+    const r=resolveMeaning(met,text,['request_rope']);
+    assert.equal(r?.resolvedAction,'request camp.mara',text);
+    assert.deepEqual(r.state.inventory,[...met.inventory,'Hemp rope']);
+    assert.equal(r.state.scene,met.scene);
+    assert.equal(r.state.gold,met.gold);
+    assert.deepEqual(r.state.memory.commitments,met.memory.commitments);
+    for(const state of [camp,r.state]){
+      assert.equal(resolveMeaning(state,text,['request_rope']),null);
+      const declined=resolveMeaning(state,text,['rope_limit']);
+      assert.deepEqual(declined.state.inventory,state.inventory);
+      assert.deepEqual(declined.steps,[]);
+    }
+  }
+  for(const text of [
+    '"Do you have any rope?" If she agrees, I take it.', '“Could I borrow a rope?” If she refuses, I pack it.',
+    '“Mara, could you spare a rope?” I’ll take it if he agrees.',
+    'I read “Could you spare me a rope?” I’ll pack it if she agrees.',
+    '“Could you spare me a rope?” I’ll take it if I have enough gold.',
+    '“Could I borrow a rope?” If she agrees, I take it and leave.',
+    '“Could I have a rope and a map?” I’ll stow it if she agrees.',
+    '“Gorren, could you spare some rope?” I will take it if she agrees.',
+    '“Could I borrow a rope?” If she agrees, I take the map.'
+  ]){
+    assert.equal(supplyOrder(met,text),false,text);
+    assert.equal(resolveMeaning(met,text,['request_rope']),null,text);
+  }
 });
 
 test('a request made during conversation can name its purpose without ordering a purchase or trip',()=>{

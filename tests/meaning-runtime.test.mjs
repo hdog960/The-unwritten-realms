@@ -1643,3 +1643,48 @@ test('the request for a resulting effect retains the selected instrument',()=>{
   const t=pretend(pole,'How strong is the current? My hand will tell me.','touch_water');
   assert.equal(t.steps[0].method,'hand');
 });
+
+test('every leg of an itinerary uses the actual preceding scene and is committed together',()=>{
+  const s=arrive('go to the valley','inspect the reeds','take one crown','take the bowl','go to the road','go to the bridge');
+  const raw="Gorren's getting none of my lucky haul. I double back along Hollow Road and head into Thornwood from there.";
+  const r=pretend(s,raw,'go_crossroads','go_forest');
+  assert.deepEqual(r.steps.map(o=>o.target),['route.crossroads','route.forest']);
+  assert.equal(r.state.scene,'forest');
+  assert.equal(r.state.flags.ogre,'guarding');
+  assert.equal(r.state.gold,13);
+  assert.deepEqual(r.state.inventory,s.inventory);
+  assert.equal(r.state.memory.events.length,s.memory.events.length+1);
+  for(const acts of [['go_crossroads'],['go_forest'],['go_forest','go_crossroads'],['go_crossroads','go_valley']])
+    assert.equal(resolveMeaning(s,raw,acts),null);
+  const three='Go to the road, then walk into Thornwood, then head up to Starwatch.';
+  const other=pretend(s,three,'go_crossroads','go_forest','go_tower');
+  assert.equal(other.state.scene,'tower');
+  assert.equal(other.steps.length,3);
+  assert.equal(other.state.flags.towerSignal,s.flags.towerSignal);
+  assert.equal(resolveMeaning(s,three,['go_crossroads','go_forest']),null);
+  assert.equal(resolveMeaning(s,'I go to the road and then go to the chapel.',['go_crossroads']),null);
+  assert.equal(resolveMeaning(s,'Go to the road and if the mist clears head to the forest.',['go_crossroads','go_forest']),null);
+  assert.equal(resolveMeaning(s,'Go to the keep then go to the bridge.',['go_fortress','go_bridge']),null);
+});
+
+test('a present progressive journey is separate from observing the reason for it',()=>{
+  const s=arrive('go to Thornwood','take the branch','inspect the bootprints');
+  const raw="Fine, you've got me curious. I'm hiking up to Starwatch on the heels of whoever wore those boots.";
+  const r=pretend(s,raw,'go_tower');
+  assert.equal(r.state.scene,'tower');
+  assert.equal(r.steps.length,1);
+  assert.deepEqual(r.state.inventory,s.inventory);
+  assert.equal(resolveMeaning(s,raw,['inspect_branch']),null);
+});
+
+test('showing a find by its contents preserves ownership and suppresses no other instruction',()=>{
+  const s=arrive('go to the valley','inspect the reeds','take the bowl','go to the road','go to Thornwood','go to camp','talk to Mara');
+  const raw="I tip my find just enough for Mara to see the money nestled inside. 'Get a load of this!' Careful now, no spills.";
+  const r=pretend(s,raw,'show_bowl');
+  assert.deepEqual(r.state.inventory,s.inventory);
+  assert.equal(r.state.flags.crownsTaken,s.flags.crownsTaken);
+  assert.equal(r.state.gold,s.gold);
+  assert.equal(r.steps[0].item,'inventory.clay_bowl');
+  for(const bad of [raw.replace('Mara','Gorren'),raw.replace('Get a load of this!','I paid the ogre.'),raw+' Then hand over the coins.'])
+    assert.equal(resolveMeaning(s,bad,['show_bowl']),null);
+});

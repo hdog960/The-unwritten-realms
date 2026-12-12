@@ -25,7 +25,7 @@ export function covered(s,text,choices,catalog){
   if(catalog[0]?.introduction)return choices.length===1&&choices[0]===catalog[0];
   // Ordered travel and observation are validated separately in their
   // respective scenes. Omitting or reversing either invalidates the turn.
-  if(catalog[0]?.sequenceStart)return choices.length===2&&choices.every((c,i)=>c===catalog[i]);
+  if(catalog[0]?.sequenceStart)return choices.length===catalog.length&&choices.every((c,i)=>c===catalog[i]);
   if(catalog[0]?.sensoryOnly)return choices.length===1&&choices[0].sensoryOnly;
   if(observingArrival(s,text)||watchFromCover(s,text))return choices.length===1&&choices[0].id==='wait_watch';
   if(catalog[0]?.onDiscovery||catalog[0]?.additional)return choices.length===1&&choices[0]===catalog[0];

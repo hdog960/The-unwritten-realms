@@ -133,3 +133,22 @@ export function contextualRoles(s,text,all,allowed,conflict){
   }
   return allowed;
 }
+
+// A container can be presented by its contents. The amount is read
+// from the held item, never from what was originally discovered.
+// An invitation to look is distinct from a claim or another request.
+const invitation=/^(?:get a load of (?:this|that|these)|look(?: here| at (?:this|that|these))?|have a (?:look|peek)|take a (?:look|peek)|check (?:this|it) out|see (?:this|that|these)|what do you think|look what i found|how about (?:this|that)|see for yourself)[!?.]*$/;
+const retain=/[.,;! ]+(?:(?:careful|carefully|steady|easy)(?: now)?[, ]+)?(?:no spill(?:s|ing)?|without spill(?:ing)?(?: (?:any|anything|a thing|a single coin|it|them))?|nothing (?:spills|falls out|changes hands)|keeping (?:everything|it|them|the contents|the money|all of it) (?:inside|in place|level|safe)|hands off|look only|just (?:a peek|a look))[.!]*$/;
+
+export function exhibitContents(s,text,count){
+  if(!s.flags.bowlTaken||!count||!['camp','bridge'].includes(s.scene))return false;
+  const words=text.replace(/[“”]/g,'"').replace(/(?:^| )(['"])([^'"]{1,80})\1(?=[.!?, ]|$)/g,
+    (span,q,said)=>invitation.test(said)?' ':span).replace(/\s+/g,' ').trim().replace(retain,'');
+  if(guarded.test(words)||wrongAudience[s.scene].test(words)||/(?:^| )'|[?]|\b(?:empty|remove|pour|into|hand over|give|pocket|purse|their|hers|his|pay|belongs|offer|spill|spilling|throw|drop|out of|tell|ask|count|take|move|sell|look away|tip out|tip over|upside down|while|then|and|also|secret|out of sight|away from|claim|said|would|could|how many|one|two|three|four|\d+)\b/.test(words))return false;
+  const substance=/\b(?:money|coins?|crowns?|contents|change|what(?:'s| is) (?:in|inside)|inside|within|everything in it)\b/;
+  const held=/\b(?:bowl|container|dish|vessel|cup|find|treasure|souvenir|prize|pottery|clay|crock|earthenware|what i (?:found|took|collected)|thing i (?:found|took|collected))\b/;
+  const actor=s.scene==='camp'?'(?:her|mara|the (?:woman|lady|cook|hunter))':'(?:him|gorren|the (?:ogre|toll collector|guard))';
+  const request=new RegExp('\\b(?:show '+actor+'|let '+actor+' (?:see|look|peek|inspect)|for '+actor+' to (?:see|look|peek|inspect|view)|(?:she|he|mara|gorren) can (?:see|look|peek|inspect)|in front of '+actor+'|toward[s]? '+actor+'|to '+actor+')\\b');
+  return substance.test(words)&&held.test(words)&&request.test(words)&&
+    /^(?:(?:i|we)(?:'ll| will)? |carefully |slowly |gently |just |please |let's )*(?:show|let|tip|tilt|lift|raise|turn|rotate|angle|hold|display|present|put|bring|shift|move|position|extend)\b/.test(words);
+}

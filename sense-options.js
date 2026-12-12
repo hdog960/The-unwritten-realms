@@ -90,7 +90,7 @@ export function senseOptions(s,entities){
       add('view_altar','look','altar','Inspect the altar','inspect collapsed altar',altar);
       add('view_case','look','reliquary','Inspect the reliquary','look inside open reliquary, take nothing',caseOrContents);
       add('peek_case','peek','reliquary','Peek at the reliquary','brief peek inside reliquary',caseOrContents);
-      add('view_charm','look','charm','Inspect the charm','examine charm in place',/\b(?:charm|relic|amulet|trinket|treasure|pendant|talisman|moon|silver)\b/i);
+      add('view_charm','look','charm','Inspect the charm','look at the silver moon charm, leave it in the case',/\b(?:charm|relic|amulet|trinket|treasure|pendant|talisman|moon|silver)\b/i);
       add('view_bell','peek','bell','Peek at the bell','check bell and rope visually, no reading',anyOf(bell,/\brope\b/));
       add('read_bell','read','bell','Read the bell','read carving by bell',anyOf(bell,writing));
       add('view_water','look','water','Inspect the water','inspect chapel water visually',water);
@@ -151,6 +151,11 @@ export function observationDetail(before,after,choice){
   }
   if(choice.kind!=='look')return '';
   switch(now.focusId){
+    case 'chapel.charm':
+      if(before.scene==='chapel'&&choice.id==='view_charm'&&!prior.chapelRelic&&!now.chapelRelic&&
+        after.turn===before.turn+1&&after.history.at(-2)?.text===choice.command)
+        return 'It lies loose and within reach. You leave it there.';
+      break;
     case 'camp.pot':
       if(before.scene==='camp'&&choice.id==='view_pot'&&prior.stewUsed===now.stewUsed)
         return now.stewUsed?'The empty metal pot is cooling.':'The stew is thick and smells of fried onions.';

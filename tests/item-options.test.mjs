@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,applyAction,loadGame} from '../game.js';
 import {getSceneAffordances} from '../world-affordances.js';
-import {itemOptions,wantsSurfaceStudy} from '../item-options.js';
+import {accessibleItem,itemOptions,wantsSurfaceStudy} from '../item-options.js';
+import {meaningTask} from '../meaning-task.js';
+import {resolveMeaning} from '../meaning-runtime.js';
 import {remaining} from '../region-rules.js';
 
 const play=(s,...commands)=>commands.reduce((state,text)=>loadGame(applyAction(state,text).state),s);
@@ -74,6 +76,56 @@ test('availability and exact counts follow the visible container across location
   const empty=execute(away,find(away,'pocket_2')).state;
   assert.equal(menu(empty).some(o=>o.count),false);
   assert.match(find(empty,'bowl_contents').answer,/empty.*15 spendable/);
+});
+
+test('asking whether an item can be lifted is read-only, even alongside a decision to leave it there',()=>{
+  const one=play(found,'Take two crowns');
+  for(const [s,raw,id,words] of [
+    [chapel,"Is the little silver moon loose enough to take? Just curious, I'm leaving it in the reliquary.",
+      'fact_available_item',/loose.*within reach.*open reliquary.*lift.*leave it/i],
+    [chapel,'Can the amulet be collected?','fact_available_item',/within reach.*lift/i],
+    [play(chapel,'Inspect the charm'),'Is it removable?','fact_available_item',/moon charm/i],
+    [chapel,'Could I take the open silver case itself?','fact_fixed_item',/can’t pick up the reliquary itself/i],
+    [forest,'Can I gather the fallen wood?','fact_available_item',/ash branch.*within reach/i],
+    [found,'Does that cracked dish look portable?','fact_carry_bowl',/lift.*three old crowns.*stays/i],
+    [one,'Is the remaining coin within reach?','fact_available_item',/one old crown.*within reach.*leave it/i]
+  ]){
+    const before=structuredClone(s);
+    const task=meaningTask(s,raw);
+    assert.deepEqual(Object.keys(JSON.parse(task.messages[1].content).choices),[id],raw);
+    const r=resolveMeaning(s,raw,[id]);
+    assert.match(r.outcome,words,raw);
+    assert.deepEqual(r.steps,[]);
+    assert.equal(r.intent.kind,'question');
+    assert.deepEqual(loadGame(JSON.stringify(r.state)),r.state);
+    for(const k of ['flags','inventory','gold','journal','scene'])assert.deepEqual(r.state[k],before[k],raw);
+    assert.deepEqual(s,before);
+    for(const action of ['view_charm','take_charm','take_branch','take_bowl','pocket_1'])
+      assert.equal(resolveMeaning(s,raw,[action]),null,raw);
+  }
+});
+
+test('accessibility requires a visible, unclaimed subject and an isolated question',()=>{
+  for(const [s,raw] of [
+    [valley,'Is that clay bowl loose?'],[valley,'Could I collect the coins?'],
+    [play(valley,'Peek at the reeds'),'Is the clay dish within reach?'],
+    [play(found,'Take the bowl'),'Is the bowl loose?'],
+    [play(found,'Take the coins'),'Are the coins within reach?'],
+    [play(chapel,'Take the charm'),'Is the little moon still accessible?'],
+    [play(forest,'Take the branch'),'Is the fallen ash branch loose?'],
+    [camp,'Could I pick up the amulet?'],[camp,'Can I collect her charts?'],
+    [chapel,'Could I take it?'],[chapel,'Can I carry the silver moon and the case?'],
+    [chapel,'Is the charm loose? Take it.'],[chapel,'Is the moon accessible? I leave the chapel.'],
+    [chapel,'Is the charm loose? I leave it in the bowl.'],
+    [chapel,'She asks, “Can I take the moon?”'],[chapel,'Can I take a look at the charm?'],
+    [chapel,'If the charm is loose, take it.'],[chapel,'Take that little silver moon.']
+  ])assert.equal(accessibleItem(s,raw),null,raw);
+  for(const raw of ['Is that clay bowl loose?', 'Could I collect the coins?']){
+    const prompt=meaningTask(valley,raw)?.messages[1].content;
+    assert.doesNotMatch(JSON.stringify(prompt?JSON.parse(prompt).choices:{}),/clay bowl|coins?|crowns?/i);
+    for(const action of ['fact_available_item','fact_carry_bowl','take_bowl','pocket_1'])
+      assert.equal(resolveMeaning(valley,raw,[action]),null,raw);
+  }
 });
 
 test('inspection after acquisition uses the carried identity and preserves all coins',()=>{

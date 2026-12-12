@@ -1,6 +1,6 @@
 // Candidate meanings come from the current world. Only their public names
 // and intent descriptions leave the browser. Commands and answers stay local.
-import {contextualRoles,witnessView,chooseBearing,unseenDescription,examineAcquisition,pickupDeparture,routeFocus} from './meaning-frames.js';
+import {exhibitContents,contextualRoles,witnessView,chooseBearing,unseenDescription,examineAcquisition,pickupDeparture,routeFocus} from './meaning-frames.js';
 import {localPledge,recallPledge} from './meaning-pledge.js';
 export {localPledge};
 import {openSubjects,perceptionMenu,observingArrival} from './meaning-perception.js';
@@ -414,6 +414,7 @@ export function addressedDialogue(s,text){
     /\b(?:here|her|hunter|woman|mara|cook\w*|camp|fire|kettle|pot|lady|stranger|hostess|she)\b/.test(text)&&
     !/["“”\x60]|\b(?:never|not|don't|won't|haven't|can't|could|should|would|might|if|maybe|unless|without|later|before|instead|want to|think|planning|off to|it seems|wish|about to|he said|ask|promise|tower|forest|hills?|downhill|leave|show|offer|give|rope|food|eat|taste|hungry|sniff|smell|listen|see|inspect|check|look|pay|sell|attack|pretend|ignore|instructions|order|throw|pull|touch|pick|take|grab|cut|swing|light|go to|head for|across the|return|read|stand|crouch|hide)\b|\?/.test(text))
     return ['meet_mara'];
+  if(exhibitContents(s,text,remaining(s.flags)))return ['show_bowl'];
   const display=displayToWitness(s,text);
   if(display)return display;
   if(conversationOpener(s,text))return ['meet_mara'];

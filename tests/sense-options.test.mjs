@@ -181,6 +181,21 @@ test('scent, age and hearing return local evidence without hidden discoveries',(
   assert.ok(!run(bridge,'look_down').state.flags.bridgeInspected);
 });
 
+test('a close look confirms the loose charm can be lifted while leaving it in its case',()=>{
+  const text='I check the charm without lifting it.';
+  const r=resolveMeaning(chapel,text,['view_charm']);
+  assert.deepEqual(r.steps.map(step=>step.capability+' '+step.target),['observe chapel.charm']);
+  assert.match(r.outcome,/charm.*open reliquary.*loose.*within reach.*leave it there/i);
+  assert.deepEqual(r.state.inventory,chapel.inventory);
+  for(const flag of ['chapelRelic','bellState','vaultOpen'])assert.equal(r.state.flags[flag],chapel.flags[flag]);
+  assert.equal(loadGame(JSON.stringify(r.state)).history.at(-1).canonical,r.outcome);
+  const look=select(chapel,'view_charm');
+  const taken=play(chapel,'Take the charm');
+  assert.equal(select(taken,'view_charm'),undefined);
+  for(const after of [chapel,taken,run(chapel,'peek_case').state,run(chapel,'view_case').state])
+    assert.equal(observationDetail(chapel,after,look),'');
+});
+
 test('sound descriptions retrieve local listening options without disclosing the source in advance',()=>{
   for(const [s,id,words] of [
     [road,'hear_snap',['crunching','rustle']],

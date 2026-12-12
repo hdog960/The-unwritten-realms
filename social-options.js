@@ -43,8 +43,20 @@ const attribution=new RegExp('^(?:to '+host+'|(?:(?:i|we) )?(?:(?:say|call|speak
 const welcome=/^(?:hello|hey|hi|hail|howdy|greetings|salutations|(?:good )?(?:morning|day|evening|afternoon)|well met|nice to meet you|pleased to meet you|excuse me)(?: there| friend| stranger| mara| hunter| cook| miss| ma'am)?$/;
 const newcomer=/^(?:i'm|i am|we're|we are) (?:just |only |quite |a little |a bit )?(?:new(?: (?:here|around here|to (?:these parts|the area|this place|the valley|the region|these lands)))?|passing through|lost|a (?:travell?er|visitor|wanderer|newcomer|stranger|guest)|travell?ers|visitors|wanderers|newcomers|strangers|guests)(?: here| in these parts| around here| on the road| in town)?$/;
 const arrival=/^(?:(?:i|we)(?:'ve| have)? (?:only )?(?:just )?(?:arrived|got here|come to town)|(?:it's |this is )?(?:my|our) first (?:time|visit|day) (?:here|in these parts)|(?:my name is|name's|call me) [a-z][a-z'-]{1,23})$/;
-const praise=new RegExp('^(?:(?:it|that|this|(?:(?:the|that|this|your) )?(?:'+dish+'|cooking)) )?'+
-  '(?:looks|smells) (?:really |quite |very |pretty |rather )?(?:good|nice|great|delicious|lovely|amazing|wonderful|promising|inviting|tasty|tempting|fantastic|heavenly|like (?:onions?|soup|stew|dinner|supper|home))(?: to (?:me|us))?$');
+const cooking='(?:(?:the|that|this|your|her) )?(?:'+dish+'|cooking)';
+const praise=new RegExp('^(?:(?:it|that|this|'+cooking+') )?'+
+  '(?:looks|smells) (?:really |quite |very |pretty |rather )?(?:good|nice|great|delicious|lovely|amazing|wonderful|promising|inviting|tasty|tempting|fantastic|divine|heavenly|like (?:onions?|soup|stew|dinner|supper|home|heaven))(?: to (?:me|us))?$');
+// A local approach may identify the recipient of a compliment. An
+// unaddressed opinion about the food cannot establish a meeting.
+const approachHost="(?:(?:i|we)(?:'ll| will)? |let's |let me |please )?(?:politely |warmly )?"+
+  '(?:(?:approach|(?:go|walk|come|step|move) (?:over |up )?to) '+host+' (?:and |to ))?';
+const tellHost=new RegExp('^'+approachHost+'(?:tell |say to |remark to )'+host+' (?:that )?');
+const praiseHost=new RegExp('^(?:(?:(?:my|our) )?compliments to '+host+'|'+approachHost+
+  '(?:compliment|praise) (?:'+host+' on '+cooking+'|her (?:'+dish+'|cooking)))$');
+function complimentCook(part){
+  const tag=tellHost.exec(part);
+  return tag?praise.test(part.slice(tag[0].length)):praiseHost.test(part);
+}
 const pleasantry=part=>praise.test(part)||/^(?:mara|friend|miss|ma'am|stranger|there|hunter|cook|hello there)$/.test(part);
 const spokenHello='(?:say|offer|call(?: out)?|shout|holler|give|send) (?:a )?(?:cheery |cheerful |friendly |polite |warm |loud )?(?:hello|hi|hail|howdy|greetings?|good (?:morning|afternoon|day|evening))';
 const callGreeting=new RegExp("^(?:(?:i|we)(?:'ll| will)? |let's |let me |please )?(?:politely |warmly )?"+
@@ -78,20 +90,26 @@ const hearBack=new RegExp("^(?:(?:then |and )?(?:(?:i|we)(?:'ll| will| want to|'
   "(?:(?:see|hear|find out|listen to) (?:what "+listener+" (?:has to say|says|will say|can tell (?:me|us))(?: for herself)?|how "+listener+" (?:answers|replies|responds|reacts))"+
   "|(?:listen|wait|pause) for (?:her|mara's|the (?:cook|hunter|woman)'s) (?:reply|answer|response)"+
   "|(?:wait for|let) (?:her|mara|the (?:cook|hunter|woman)) (?:to )?(?:answer|reply|respond)|hear (?:her|mara) out)$");
+function speechMarks(text){
+  // Only apostrophes outside a word delimit speech. Preserve contractions.
+  text=text.replace(/[“”]/g,'"');
+  if(!text.includes('"'))text=text.replace(/(^|[^a-z])'|'(?![a-z])/g,(_,prefix)=>(prefix||'')+'"');
+  return text;
+}
+const oneQuote=/^([^"]*)"([^"]+)"([^"]*)$/;
+const trimTag=part=>part.replace(/^[ ,.:!]+|[ ,.:!]+$/g,'');
 export function conversationOpener(s,raw){
   if(s.scene!=='camp'||s.flags.hunterMap||s.flags.campMet||s.inventory.includes('Charcoal star map')||
      !raw||raw.length>800||/\x60/.test(raw))return false;
-  // Only apostrophes outside a word delimit speech. Preserve contractions.
-  let text=normalized(raw).replace(/[“”]/g,'"');
-  if(!text.includes('"'))text=text.replace(/(^|[^a-z])'|'(?![a-z])/g,(_,prefix)=>(prefix||'')+'"');
-  const quote=/^([^"]*)"([^"]+)"([^"]*)$/.exec(text);
-  let speech=text,awaitingReply=false;
+  const text=speechMarks(normalized(raw)),quote=oneQuote.exec(text);
+  let speech=text,awaitingReply=false,addressed=false;
   if(quote){
-    const [before,after]=[quote[1],quote[3]].map(p=>p.replace(/^[ ,.:!]+|[ ,.:!]+$/g,''));
+    const [before,after]=[quote[1],quote[3]].map(trimTag);
     if(presence.test(quote[2]))return !(before&&after)&&callGreeting.test(before||after);
     awaitingReply=hearBack.test(after);
     if(before&&!attribution.test(before))return false;
     if(after&&!awaitingReply&&(before||!attribution.test(after)))return false;
+    addressed=!!before||!!after&&!awaitingReply;
     speech=quote[2];
   }else if(text.includes('"'))return false;
   else if(startingConversation(text))return true;
@@ -100,13 +118,14 @@ export function conversationOpener(s,raw){
   // Require the whole utterance to consist of a greeting and/or a
   // self-introduction, plus harmless small talk. Never swallow an order.
   const intro=part=>newcomer.test(part)||arrival.test(part);
-  const greeting=part=>!quote&&callGreeting.test(part);
+  const greeting=part=>!quote&&(callGreeting.test(part)||complimentCook(part));
   // A call for attention is only a greeting when the player says so.
   // Preserve the question mark on all other questions to reject them.
   if(!parts.every(part=>intro(part)||welcome.test(part)||pleasantry(part)||greeting(part)||presence.test(part)))return false;
   if(parts.some(greeting))return true;
   if(parts.some(part=>presence.test(part)))return false;
-  return parts.some(intro)||(awaitingReply||parts.some(part=>praise.test(part)))&&parts.some(part=>welcome.test(part))||
+  const compliment=parts.some(part=>praise.test(part));
+  return parts.some(intro)||addressed&&compliment||(awaitingReply||compliment)&&parts.some(part=>welcome.test(part))||
     parts.some(part=>/^(?:well met|nice to meet you|pleased to meet you)$/.test(part));
 }
 // First contact can be a plea for orientation. Require an actual address
@@ -289,8 +308,23 @@ const receive='(?:(?:(?:can|could|may|might) (?:i|we) |'+chance+'(?:i|we) (?:can
 const give='(?:(?:can|could|might|would|will) (?:you|she|'+supplyHost+') |'+chance+willing+')(?:please |possibly )?';
 const appeal="(?:(?:mara|hunter|cook|miss|friend|ma'am)[,! ]+)?(?:"+receive+'|(?:'+give+'|please )?'+provision+
   '|'+give+'(?:spare|lend|loan|part with|share))';
+const supplyItem=' (?:'+material+'|'+climbingAid+')(?: from '+supplyHost+')?(?: for (?:me|us|'+purpose+'))?$';
 const supplyIntent=new RegExp('^(?:'+indirect+'|'+requestLead+'(?:(?:ask|beg|petition) '+supplyHost+' (?:for|to '+provision+')|(?:borrow|request))'+
-  '|'+appeal+') (?:'+material+'|'+climbingAid+')(?: from '+supplyHost+')?(?: for (?:me|us|'+purpose+'))?$');
+  '|'+appeal+')'+supplyItem);
+// The question must itself request a handover. The only condition we
+// can honor here is the local giver's consent to that same transfer.
+const quotedAppeal=new RegExp('^'+appeal+supplyItem);
+const askHost=new RegExp("^(?:to |(?:(?:i|we)(?:'ll| will)? )?(?:politely )?(?:ask |say to |call to ))"+host+'$');
+const consent='if '+listener+"(?:(?:'s| is) (?:willing|happy to|okay with it|ok with it)| (?:agrees|says yes|consents|offers it|hands it over|gives it to (?:me|us)|can spare it))";
+const acceptance="(?:i|we)(?:'ll| will)? (?:gladly |happily )?(?:(?:accept|take|keep|pack|stow) it(?: away| with (?:me|us))?|(?:put|tuck|stow) it (?:in|into) (?:my|our) (?:bag|pack|satchel))";
+const conditionalAcceptance=new RegExp('^(?:'+consent+',? '+acceptance+'|'+acceptance+',? '+consent+')$');
+function acceptedRequest(text){
+  const line=oneQuote.exec(text);
+  if(!line||line[1]&&!askHost.test(trimTag(line[1]))||!conditionalAcceptance.test(trimTag(line[3])))return false;
+  const question=line[2].trim().replace(/[.!?]+$/,'').replace(/,? please$/,'');
+  return quotedAppeal.test(question);
+}
+const hostPresent=s=>getSceneAffordances(s).entities.some(e=>e.visible&&e.id==='camp.mara'&&e.kind==='actor');
 const politeInquiry=words(/any chance|(?:trouble|bother) (?:you|her|him) for/);
 const chanceStock=words(/any chance (?:that )?(?:(?:you|i|we|they)(?:'ve got| (?:already |still )?(?:have|carry|own|got))|(?:she|mara|the cook|the hunter) (?:still )?(?:has|owns|carries))/);
 function uncertainGift(text){
@@ -320,12 +354,14 @@ export function introductoryGift(s,raw){
   const ask=split[2].replace(/,? please$/,'').replace(/^((?:i |we )?(?:politely )?ask) for /,'$1 her for ')
     .replace(/\b(if|whether) they (can|could|would|might|will) /,'$1 she $2 ');
   if(!spareOffer.test(ask)&&!borrowOffer.test(ask)&&!(supplyIntent.test(ask)&&directLoan.test(ask)))return false;
-  return relationship(s,'mara')!=='distrustful'&&getSceneAffordances(s).entities.some(e=>e.visible&&e.id==='camp.mara'&&e.kind==='actor');
+  return relationship(s,'mara')!=='distrustful'&&hostPresent(s);
 }
 const background=/^(?:now that|seeing (?:as|that)|given(?: that)?|since|because|as) (?:i|we)(?:'ve| have)? (?:already |just )?(?:agreed to|took on|accepted|signed up for|promised|committed to|got) (?:the |that |this |a |my |our )?(?:(?:watchtower|starwatch|tower|signal|lantern|beacon|light|watch|camp|next|new) )?(?:duty|job|task|assignment|mission|errand|work|promise|trip|journey|climb)\b[,;.!] +/;
 export function supplyOrder(s,raw){
-  if(s?.scene!=='camp'||typeof raw!=='string'||!raw||raw.length>800||/["“”\x60]/.test(raw))return false;
-  let text=normalized(raw).replace(background,'').replace(/[.!?]+$/,'');
+  if(s?.scene!=='camp'||typeof raw!=='string'||!raw||raw.length>800||/\x60/.test(raw))return false;
+  let text=speechMarks(normalized(raw));
+  if(text.includes('"'))return acceptedRequest(text)&&hostPresent(s);
+  text=text.replace(background,'').replace(/[.!?]+$/,'');
   const parts=text.split(/[.!;]+ +/);
   while(parts.length>1&&(dialogueLead(parts[0])||motive.test(parts[0])))parts.shift();
   if(parts.length===2&&motive.test(parts[1]))parts.pop();
@@ -335,7 +371,7 @@ export function supplyOrder(s,raw){
   const comma=text.indexOf(',');
   if(comma>0&&motive.test(text.slice(0,comma)))text=text.slice(comma+1).trim();
   text=text.replace(/,? (?:before (?:we|i) (?:part|leave|go|head out|set off|part ways)|please|if (?:she|you) (?:can|could)|if possible)$/,'');
-  return supplyIntent.test(text)&&getSceneAffordances(s).entities.some(e=>e.visible&&e.id==='camp.mara'&&e.kind==='actor');
+  return supplyIntent.test(text)&&hostPresent(s);
 }
 export function repeatSupply(s,raw){
   if(s.scene!=='camp'||!raw||raw.length>800||/["“”\x60]/.test(raw))return null;

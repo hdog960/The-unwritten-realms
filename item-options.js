@@ -4,6 +4,7 @@
 import {handInWater,immersion} from './meaning-language.js';
 import {letObserve} from './social-options.js';
 import {remaining,crowns} from './region-rules.js';
+import {getSceneAffordances} from './world-affordances.js';
 
 const bowl=/\b(?:bowl|dish|vessel|container|crock|cup|pottery|clay|crockery|earthenware|crockpot|ceramic|pot|thing)\b/i;
 const art=/\b(?:etch(?:ing|ings|ed)?|rim|lip|pictures?|drawings?|image|designs?|engrav(?:ed|ings?)|markings?|patterns?|carv(?:ed|ings?)|sketch|motif|illustration|grime|silt|decoration|inscriptions?|relief|figures?|workmanship)\b/i;
@@ -47,6 +48,69 @@ const waterSites=[
   ['chapel.water','beside the pews','chapel floor'],
   ['vault.pool','in the pool','pool bottom']
 ];
+
+// A question about reachability permits no pickup or extra observation.
+// Check the whole subject, so a silver case is distinct from the charm
+// inside and a walking stick is distinct from the wood of a nearby tree.
+const accessSubjects=[
+  ['chapel.charm',/^(?:(?:little|small|tiny|silver|moon|moon-shaped) ){0,4}(?:moon|charm|amulet|talisman|relic|pendant|trinket|locket)(?: (?:in|inside|from|out of) (?:the |that )?(?:open |silver )?(?:reliquary|case))?$/],
+  ['chapel.reliquary',/^(?:open )?(?:silver )?(?:reliquary|case|relic case)(?: itself)?$/],
+  ['forest.branch',/^(?:(?:fallen|straight|strong|sturdy|ash|wooden|walking|piece of|length of) ){0,3}(?:branch|stick|limb|bough|wood|deadwood|deadfall|firewood)$/],
+  ['valley.bowl',/^(?:(?:cracked|clay|old|little|whole|entire) ){0,3}(?:bowl|crock|pottery|vessel|dish|container)$/],
+  ['valley.coins',/^(?:(?:remaining|last|old) ){0,2}(?:coins?|crowns?)(?: in (?:the |that )?(?:bowl|dish|crock))?$/]
+];
+const accessQuestion=/\b(?:is|are|does|do|can|could|may|would)\b/i;
+const justAsking=/^(?:(?:i'm|we're) )?(?:just|only|strictly|merely) (?:curious|asking|checking)$/;
+const handsOff=/^(?:(?:i(?:'m| am)|we(?:'re| are)) not (?:touching|taking|moving) (?:it|them|anything)|(?:(?:i|we)(?:'ll| will)? leave|(?:i'm|i am|we're|we are) leaving|leave) (?:it|them) (?:alone|untouched|in place|there|where (?:it is|they are)|in the (reliquary|case|bowl|reeds)))$/;
+const restingPlace={reliquary:'chapel.charm',case:'chapel.charm',bowl:'valley.coins',reeds:'valley.bowl'};
+function accessSubject(q){
+  q=q.replace(/^does it (?:look|seem) like (?:i|we) can /,'can i ');
+  const active=/^(?:(?:can|could|may) (?:i|we)|would (?:i|we) be able to) (?:still |actually |just )?(?:reach|take|collect|gather|grab|pick up|lift|carry|remove|retrieve|pocket) (.+)$/.exec(q);
+  const passive=/^(?:can|could) (.+?) (?:still )?be (?:taken|collected|gathered|picked up|lifted|carried|removed|reached)$/.exec(q);
+  const state=/^(?:(?:is|are) (.+?)|(?:does|do) (.+?) (?:look|seem|appear)) (?:still |actually )?(?:within (?:my |our )?reach|accessible|reachable|removable|portable|loose|(?:loose|free|close|light) enough to (?:take|collect|lift|pick up|carry|reach|remove))$/.exec(q);
+  return (active?.[1]||passive?.[1]||state?.[1]||state?.[2])?.replace(/^(?:the|this|that|these|those|a|an) /,'');
+}
+
+export function accessibleItem(s,raw){
+  // Admit a single question and explicit assurances that the item will
+  // stay put. A separate instruction must go through the ordinary planner.
+  if(!raw||!accessQuestion.test(raw))return null;
+  const parts=raw.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim()
+    .split(/[?!.,;:]+ */).filter(p=>p&&!justAsking.test(p));
+  const questions=parts.filter(p=>!handsOff.test(p));
+  if(questions.length!==1)return null;
+  const subject=accessSubject(questions[0]);
+  if(!subject)return null;
+  const key=accessSubjects.find(([key,re])=>re.test(subject)||
+    s.flags.focusId===key&&(key==='valley.coins'?/^(?:these|those|them|they)$/:/^(?:this|that|it)$/).test(subject))?.[0];
+  if(!key)return null;
+  for(const part of parts){
+    const where=handsOff.exec(part)?.[1];
+    if(where&&restingPlace[where]!==key)return null;
+  }
+  const {entities}=getSceneAffordances(s);
+  const visible=id=>entities.find(e=>e.id===id&&e.visible);
+  const item=visible(key);
+  if(!item||item.owner)return null;
+  const fact=(noun,answer,id='fact_available_item')=>({id,kind:'query',
+    label:'Can I take the '+noun+'? Leave it in place.',ops:[],anchor:accessQuestion,answer});
+  if(!item.capabilities.includes('take')){
+    if(key==='chapel.reliquary'&&/\b(?:take|collect|carry|lift|remove|pick up|portable|taken|collected|carried|lifted|removed|picked up)\b/.test(questions[0]))
+      return fact('reliquary itself','You can’t pick up the reliquary itself. It stays open beneath the collapsed altar.','fact_fixed_item');
+    return null;
+  }
+  if(key==='chapel.charm'&&s.scene==='chapel'&&!s.flags.chapelRelic&&visible('chapel.reliquary'))
+    return fact('silver moon charm','The silver moon charm lies loose and within reach in the open reliquary. You could lift it straight out. You leave it there.');
+  if(key==='forest.branch'&&s.scene==='forest'&&!s.flags.branchFound)
+    return fact('fallen branch','The fallen ash branch lies loose on the ground within reach. You could pick it up. You leave it beside the trail.');
+  if(!s.flags.reedsInspected)return null;
+  const n=remaining(s.flags);
+  if(key==='valley.bowl'&&s.scene==='valley'&&!s.flags.bowlTaken&&(!n||visible('valley.coins')))
+    return fact('clay bowl','Yes. The bowl is within reach. You could lift it with '+(n?crowns(n):'no coins')+' inside. It stays at the waterline.','fact_carry_bowl');
+  if(key==='valley.coins'&&n&&s.gold+n<=9999&&visible(s.flags.bowlTaken?'inventory.clay_bowl':'valley.bowl'))
+    return fact(n===1?'coin':'pile of coins','The '+crowns(n)+(n===1?' is':' are')+' within reach. You leave '+(n===1?'it':'them')+' in the bowl.');
+  return null;
+}
 
 export function itemOptions(s,entities,raw,hints={}){
   // The observer is the other person. An unavailable display must not

@@ -31,7 +31,7 @@ export function mayInterpret(s,raw,direct){
   // Keep independent questions with their own sets of facts. The
   // single-answer path can still handle an informal combined stock check.
   if(direct.pendingQuestions?.length>1&&knownAnswers(s,text).some(o=>o.id==='fact_recap'))return false;
-  if(beforePromise(s,raw)||afterTravel(s,raw))return true;
+  if(beforePromise(s,raw)||itinerary(s,raw)||afterTravel(s,raw))return true;
   if(introductoryGift(s,text)||observingArrival(s,text)||watchFromCover(s,text)||directAllocation(s,raw)||additionalCoins(s,raw)||discoveryTransfer(s,raw)||explicitToll(s,raw)||withheldToll(s,raw)||settledCrossing(s,raw))return true;
   if(priceQuestion(s,text)||recallPledge(s,raw)||localPledge(s,raw)||settleHere(s,raw)||knownAnswers(s,text).length)return true;
   if(asksStory(s,raw)||storyOption(s,raw)||addressedDialogue(s,text))return true;
@@ -97,6 +97,39 @@ const readings={read_bell:/\b(?:bell|chime)\b/,read_chart:/\b(?:chart|brass|plat
 // Speaker and addressee must be stated. Do not split reported speech
 // or infer an order from a mere mention of someone at the destination.
 const greeting=/^(?:(?:i|we)(?:'ll| will)? |please |just |politely |warmly )*(?:say (?:hello|hi|howdy|good (?:evening|morning|afternoon)) to|introduce (?:myself|ourselves) to|greet|talk to|speak to|strike up a conversation with) (?:her|mara|(?:the |that |this )?(?:(?:friendly|busy|camp|local|lone|tired|wary) )?(?:hunter|cook|woman|lady|host|hostess)|(?:whoever(?:'s| is)?|the (?:person|one)(?: who's| who is| who)?) (?:tends?|tending|minding|stirring|cooking|making|preparing|watching|standing by|sitting by|at|by) (?:the |that |this )?(?:campfire|cookfire|fire|pot|stew|meal|soup|supper|food|kettle|dinner|broth|cauldron))[.!]*$/;
+// Build an itinerary by checking each leg from the previous arrival,
+// including gates and newly available exits. The player must describe
+// each leg. A distant name never supplies an unrequested shortcut.
+const segment=/(?:[,.!;]? (?:and then|then|and|next|after that|from there|afterwards|once there|once i arrive|once we arrive)[,:]? |[.!;] )(?=(?:(?:from there|i'll|we'll|we|i|let's|we're|i'm|now|straight|immediately|quickly|onwards?)[, ]+)*(?:head|double back|make (?:my way|for)|return|walk|follow|go|climb|trek|hike|march|take (?:the |that |this )?(?:[a-z-]+ ){0,2}(?:path|turn|fork|way|road|trail)|enter|leave|run|sprint|travel|set off|venture|back to|on to|off to|towards?|move|proceed|continue|ascend|descend|retrace|backtrack|step|cross)\b)/;
+const notAPath=/[?"“”`]|\b(?:ask|tell|attack|offer|trade|sell|if|only|when|unless|before|stop|pay|paid|promise|they|someone else|he|she|say|no|don't|not|did|question|still|unless|without|never|give|turn around|crouch|keep watch|hide|raise|guard|lay|read|inspect|pick|collect|grab|pocket|bring|carry|acquire|fetch|light|sound|touch|peek|listen|calling|stand|kneel|halt|use|see|investigate|examine|look|think|should|consider|pretend|imagine|cancel|thought|held|suppose|before|wait|later|instead|or|maybe|could|might|would|avoid|wonder|climb down into|through the water|also|after|beside)\b/;
+function itinerary(s,raw){
+  const text=normalize(raw);
+  if(!segment.test(text)||notAPath.test(text)||defer.test(text))return null;
+  const parts=text.split(segment);
+  // A preface refusing a bargain is not the first leg of a journey.
+  if(parts.length>2&&!travelOrder(activeText(parts[0]))&&
+    /\b(?:none of|nothing for|can wait|enough of|done with|stays? shut|stays? with me|not a penny)\b/.test(parts[0]))
+    parts.splice(0,2,parts[0]+'. '+parts[1]);
+  if(parts.length<2||parts.length>3)return null;
+  const options=[];
+  let current=loadGame(s);
+  for(const clause of parts){
+    if(!clause||/\b(?:and|then|also|next|while|with me|come with|have been|take (?:my|your|his|her|our|it|them))\b/.test(clause))return null;
+    const leg=meaningOptions(current,clause);
+    const moves=leg.filter(o=>o.kind==='move'&&!o.openSubject&&o.anchor.test(clause)&&covered(current,clause,[o],leg));
+    if(moves.length!==1||leg.some(o=>!['move','look','peek','query','smell','listen'].includes(o.kind)))return null;
+    const [move]=moves;
+    if(options.some(o=>o.id===move.id))return null;
+    const step=applyAction(current,move.command);
+    if(step.freeform||step.steps?.length!==1||!step.steps[0].succeeded||
+       step.state.scene!==move.ops[0].split('route.')[1]||step.state.hp!==s.hp||step.state.gold!==s.gold||
+       step.state.inventory.join()!==s.inventory.join()||step.state.flags.ending!==s.flags.ending)return null;
+    options.push({...move,clause,sequenceStart:options.length===0});
+    current=step.state;
+  }
+  return {action:raw,report:null,options};
+}
+
 function afterTravel(s,raw){
   const text=normalize(raw)
     .replace(/\b(and then|and|then|next) (?:stop|pause|halt) (?:there |on arrival )?(?:and|to) (?=listen|smell|sniff|look|peek|study|read|inspect|examine|watch|check)/g,'$1 ')
@@ -160,7 +193,7 @@ function beforePromise(s,raw){
 }
 
 export function planForTurn(s,raw){
-  const plan=beforePromise(s,raw)||afterTravel(s,raw)||meaningPlan(s,raw);
+  const plan=beforePromise(s,raw)||itinerary(s,raw)||afterTravel(s,raw)||meaningPlan(s,raw);
   // Offering a fare is never permission to move other money into a
   // purse. An unresolved settlement stays unresolved.
   if(s.scene==='bridge'&&/\b(?:settl(?:e|ing)(?: up)? with|settle (?:the |my |our )?(?:toll|fare|debt)|pay (?:up|off|the|my|gorren|him))\b/i.test(raw))
