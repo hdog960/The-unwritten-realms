@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "createdUTC": "2026-12-11T01:19:35.264144+00:00",
+  "root": "/workspace/scratch/3b19de806018/ai_work/next-dm-eval",
+  "policy": "All artifacts outside repo; raw report/stdout unchanged; only known first startup environment line omitted from archived runtime.",
+  "files": {
+    "gemma12b-v084.2026-12-11.json": {
+      "bytes": 135548,
+      "sha256": "99d27b2f550565be8c6eb311f34296e734a61b4daa73ba843501682116c5f71f"
+    },
+    "gemma12b-v084.2026-12-11.log": {
+      "bytes": 1021,
+      "sha256": "aca9f056d0bc309577cdcf58191df4b1fcb6cb6e15a0e7c82490f8bd31bced50"
+    },
+    "gemma12b-v084.2026-12-11.runtime.log": {
+      "bytes": 18764,
+      "sha256": "f7e14ca55b28a38efc09d838eda89a6bacf7e95bba8537709c3b0afde41e1780"
+    },
+    "gemma12b-v084.2026-12-11.source.zip": {
+      "bytes": 181475,
+      "sha256": "4ffd9c05436d87b9bbda43e1bd6d06f7f7930624a28e89c5530e7346e3b1f171"
+    },
+    "gemma12b-v084.2026-12-11.resources.json": {
+      "bytes": 4451,
+      "sha256": "1721c5f39683697810a336b78add2de42bf9a25e0871ff2a596edff872aa9700"
+    },
+    "gemma12b-v084.2026-12-11.receipt.json": {
+      "bytes": 7554,
+      "sha256": "637ae7374653a75c89922bcc8f53bee7983b5763e735b008db44d4271317c966"
+    },
+    "gemma12b-v084.2026-12-11.analysis.md": {
+      "bytes": 3561,
+      "sha256": "ccef8052a3e1a2ec1cce377988f5fdaf36afa4b8f55999c6fcb4cfe7652820b2"
+    }
+  },
+  "originalRuntime": {
+    "path": "/workspace/scratch/3b19de806018/ai_work/ollama-experiment-1796951806138934220.log",
+    "sha256": "ae6379bca1d77200d691f702a6ac203c1ca3ec1fcf95102632a83ba0ccdc8408",
+    "bytes": 20255
+  },
+  "noModelQualityClaim": true
+}

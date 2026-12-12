@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 1,
+  "createdUTC": "2026-12-11T20:48:11.514733+00:00",
+  "archive": "v094-full-pipeline-evidence.zip",
+  "bytes": 1215488,
+  "sha256": "787aafbce0950d300b71f1241c1859f211c569957cc5ea6c43e6b1e7f434a998",
+  "members": 28,
+  "allMembersReadBackVerified": true,
+  "manifest": "v094-full-pipeline-evidence.manifest.json",
+  "manifestSHA256": "1142ae0d047ad638dc31c79f582df92be8e64965b7c02feb5b2fd36509ab1f77",
+  "nestedCandidateMembers": 108,
+  "allNestedMembersReadBackVerified": true,
+  "candidateRuntimeFilesVerified": {
+    "candidates/candidate-a39b272.zip": 41,
+    "candidates/candidate-a56b937.zip": 41
+  },
+  "allInputBytesUnchangedDuringPackaging": true,
+  "finalNodeSnapshotFilesVerifiedAgainstCheckout": 94,
+  "originalRuntimeCommit": "a39b272f466caff8f08489bb9eb13aa70a0a6f8c",
+  "frozenRuntimeCommit": "a56b9378640aa0ec38a1a14e184d58fe6d7d8dd8",
+  "frozenRuntimeSourceSHA256": "bc0ceccd9b63d88a1857d5e77feae9d40c8563d754eda02ffbaf82b14f12b884",
+  "originalAssessment": {
+    "strictComplete": 7,
+    "turns": 12,
+    "freshTurns": 12,
+    "nativeCalls": 19,
+    "report": "results/v094-qwen-pipeline.json",
+    "reportSHA256": "b8eca5c90e7d7b19295e7cfa095991785ec8baad5d4a4c93980d525b5a04a216"
+  },
+  "finalAssessment": {
+    "strictComplete": 11,
+    "turns": 12,
+    "freshTurns": 0,
+    "knownRegressionTurns": 12,
+    "nativeCalls": 16,
+    "residual": "M01:1 reads the carried map, then observes the same map and repeats its landmarks; no extra resource or lore effect.",
+    "report": "results/v094-followup-pipeline.json",
+    "reportSHA256": "5e1164865dc5a0e07a36c44e40a6bee382d69c9374caa62d49ce53adb6bc49b3",
+    "independentReview": "results/independent-review-followup.md",
+    "independentReviewSHA256": "ecad0515bfe967f0beba1b099cc549a1d4db8cadf53794d05e3e99fa3d560451"
+  },
+  "nodeVerification": [
+    {
+      "receipt": "node/v094-node-verification.json",
+      "log": "node/v094-node-final.log",
+      "tests": 815,
+      "pass": 815,
+      "fail": 0
+    },
+    {
+      "receipt": "node/v094-corrected-node-verification.json",
+      "log": "node/v094-corrected-node.log",
+      "tests": 834,
+      "pass": 833,
+      "fail": 1
+    },
+    {
+      "receipt": "node/v094-final-node-verification.json",
+      "log": "node/v094-final-node.log",
+      "tests": 834,
+      "pass": 834,
+      "fail": 0
+    }
+  ],
+  "installationFromRecordedReceipts": {
+    "sourceCommit": "a56b9378640aa0ec38a1a14e184d58fe6d7d8dd8",
+    "runtimeFilesVerified": 41,
+    "hostPID": 3676,
+    "port": 8793,
+    "preservesExistingBrowserOrigin": true,
+    "browserStorageTouched": false,
+    "installedSmokePassed": true,
+    "installedSmokeNativeCalls": 1,
+    "physicalPhoneTested": false,
+    "physicalSafari": false
+  },
+  "credentialScan": {
+    "method": "Exact known credential field names in structured JSON (including encoded JSON strings), literal assignments in text, and private-key block markers. Model token metrics are not credential fields.",
+    "fieldNames": [
+      "access_token",
+      "accesstoken",
+      "api_key",
+      "apikey",
+      "auth_token",
+      "authorization",
+      "authtoken",
+      "bearer_token",
+      "bearertoken",
+      "client_secret",
+      "clientsecret",
+      "pair_code",
+      "paircode",
+      "pairing_code",
+      "pairingcode",
+      "password",
+      "private_key",
+      "privatekey",
+      "refresh_token",
+      "refreshtoken",
+      "ur_pairing_code",
+      "ur_token"
+    ],
+    "textFiles": 134,
+    "embeddedJsonValues": 683,
+    "credentialFindings": 0,
+    "reviewedNonsecretMatches": [
+      {
+        "member": "candidates/candidate-a39b272.zip!source/pc-client.js",
+        "field": "Authorization",
+        "disposition": "Static Bearer scheme prefix concatenated with a runtime variable; no stored credential."
+      },
+      {
+        "member": "candidates/candidate-a56b937.zip!source/pc-client.js",
+        "field": "Authorization",
+        "disposition": "Static Bearer scheme prefix concatenated with a runtime variable; no stored credential."
+      }
+    ]
+  },
+  "exclusions": [
+    "Private host logs and pairing credentials were not selected as inputs.",
+    "No reconstructed base64, temporary skeleton, or pipeline analysis document was included."
+  ],
+  "nativeCallsDuringPackaging": 0,
+  "operationalScriptsExecutedDuringPackaging": false,
+  "remoteAccessDuringPackaging": false,
+  "publicPushBlocked": true,
+  "productionPromoted": false,
+  "scope": "Bounded private MSI playtest evidence. The corrected run is a known-regression followup, not a fresh holdout or broad Dungeon Master qualification; no physical Safari qualification."
+}

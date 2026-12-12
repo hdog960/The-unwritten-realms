@@ -12,7 +12,7 @@ test("WebLLM 360M has small prefill, context, bounded tokens and fixed model lib
  assert.equal(model.overrides.context_window_size,1024);
  assert.equal(model.overrides.prefill_chunk_size,128);
  const request=mobileCompletionRequest([{role:"user",content:"Look at the tower"}]);
- assert.equal(request.max_tokens,64);assert.equal(request.stream,false);
+ assert.equal(request.max_tokens,256);assert.equal(request.stream,false);
 });
 test("incomplete mobile load is detected across reload with zero game save modifications",()=>{
  const mem=store();mem.setItem("unwritten-realms-save-v1",JSON.stringify({version:1,turn:5}));
@@ -48,7 +48,7 @@ test("alternative 360M creation and narration invoke real WebLLM API contract",a
  assert.equal(progress,"loading weights");
  const narration=await generateMobileText(loaded,[{role:"system",content:"A fantasy story"},{role:"user",content:"Enter tower"}]);
  assert.equal(narration,"You approach the moonlit tower.");
- assert.equal(calls[1].request.max_tokens,64);
+ assert.equal(calls[1].request.max_tokens,256);
  assert.equal(calls[1].request.stream,false);
  await assert.rejects(generateMobileText({chat:{completions:{create:async()=>({choices:[]})}}},[]),/empty output/);
 });

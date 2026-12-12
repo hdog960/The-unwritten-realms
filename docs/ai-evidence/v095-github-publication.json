@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "repository": "hdog960/The-unwritten-realms",
+  "branch": "v071-narration-recovery",
+  "pullRequest": 11,
+  "originalPublishedHead": "61163ac87982ae797a2dacf2d4c207f866d1b3cc",
+  "commitMetadataNote": "GitHub connector assigns commit metadata, so published commit IDs differ. Each Git tree was verified identical to its original tested source.",
+  "runtimeCommits": [
+    {
+      "originalCommit": "16bf410f41f759e822fa1a0f76e83b3d4f0b1dec",
+      "publishedCommit": "e3e73ad8f42ce70f55416f22dfe7ad873535e9ac",
+      "tree": "0d7a4417eec3f9c96f4522f923e28c84e2ef9d5f",
+      "treeVerified": true
+    },
+    {
+      "originalCommit": "286a8c455365f1f1997047963c064cbd25fa5285",
+      "publishedCommit": "951d35bf8f61271ff2fa5f83478a0fd1fceb0cff",
+      "tree": "8f26bedbbb01fbe4093d74fc4a8dd286d4b21d71",
+      "treeVerified": true
+    },
+    {
+      "originalCommit": "48fa75422fe6ba85685920bd609243d2567d8b9a",
+      "publishedCommit": "f6b7063392c6434223edcbea29b97f1b1fdddbc8",
+      "tree": "f89d56650364235656432a4b4eaf507c8c7a4228",
+      "treeVerified": true
+    }
+  ],
+  "testedRuntimeOriginalCommit": "48fa75422fe6ba85685920bd609243d2567d8b9a",
+  "testedRuntimePublishedCommit": "f6b7063392c6434223edcbea29b97f1b1fdddbc8",
+  "testedRuntimeTree": "f89d56650364235656432a4b4eaf507c8c7a4228",
+  "testedRuntimeSourceSHA256": "07099c5eefb233db7c1eb581a8080d248b2c9fdd52f0022dbb14d7118ece7244",
+  "independentReviewSHA256": "58b267160ec5b0418e312124f51554448aea75f13e8d65f17b225160c358df5b",
+  "status": "Development branch and PR verified at the recorded evidence checkpoint; this receipt is a subsequent documentation checkpoint.",
+  "branchUpdateVerified": true,
+  "productionPromoted": false,
+  "evidenceCommit": {
+    "originalCommit": "f0e249862b4f87f24cd6768fcfb60a69b4be02c0",
+    "publishedCommit": "94df53f4059d4cfcc0abb1e5f7877e882181648c",
+    "tree": "95773b729360822cf5ab7b9ec2a23b9ad042ca62",
+    "treeVerified": true
+  },
+  "prUpdateVerified": true,
+  "verifiedUTC": "2026-12-11T22:14:54.321024+00:00",
+  "verificationCheckpoint": "94df53f4059d4cfcc0abb1e5f7877e882181648c",
+  "verifiedPullRequest": {
+    "number": 11,
+    "title": "v0.9.5: execute contextual PC actions without repeated approval",
+    "url": "https://github.com/hdog960/The-unwritten-realms/pull/11",
+    "head": "94df53f4059d4cfcc0abb1e5f7877e882181648c",
+    "base": "2116f597b45cfefe7c7caa986e686dd9891cedb4",
+    "state": "open",
+    "merged": false
+  },
+  "evidenceArchiveSHA256": "ed81ff07bc5e69801a97bf14750a16588f20fe5d3df09d170e4635f73d74e74b",
+  "githubChecksURL": "https://github.com/hdog960/The-unwritten-realms/pull/11/checks",
+  "githubCISuccessClaimed": false
+}

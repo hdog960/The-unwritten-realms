@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101319">
+  <meta name="description" content="Test free local Dungeon Master models in your browser or on your PC without changing your adventure.">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./ai-lab.css">
+  <title>Dungeon Master Lab — The Unwritten Realms</title>
+</head>
+<body>
+<main class="lab-shell" id="ai-lab-root">
+  <header class="lab-topbar">
+    <a class="lab-brand" href="./index.html"><span aria-hidden="true">✧</span><span>The Unwritten Realms</span></a>
+    <a class="back-link" href="./index.html">Return to adventure <span aria-hidden="true">↗</span></a>
+  </header>
+  <section class="lab-intro" aria-labelledby="lab-title">
+    <p class="eyebrow">Dungeon Master Lab</p>
+    <h1 id="lab-title">Understanding.<br>Memory. A better story.</h1>
+    <p class="intro-copy">Test a local narrator on fixed situations from the world: a dangerous chain, a promise to Mara, a changed bridge. Inspect what it actually says.</p>
+    <p class="cost-label">Free local inference · No account or API key</p>
+  </section>
+  <div class="lab-layout">
+    <section class="lab-panel controls" aria-labelledby="prepare-title">
+      <div class="panel-heading"><span class="step-number" aria-hidden="true">01</span><h2 id="prepare-title">Choose a model to test</h2></div>
+      <label for="lab-profile">Local model</label>
+      <select id="lab-profile" aria-describedby="lab-profile-detail"><option>Loading model list…</option></select>
+      <p id="lab-profile-detail" class="muted"></p>
+      <p id="lab-model-note" class="muted">First use downloads model files and uses device memory. The browser may later remove cached files. Suitability for this device has to be tested.</p>
+      <div id="lab-pc-pairing" hidden>
+        <label for="lab-pc-code">PC pairing code</label>
+        <input id="lab-pc-code" type="password" inputmode="text" autocomplete="one-time-code" maxlength="128" aria-describedby="lab-pc-code-help">
+        <p id="lab-pc-code-help" class="small muted">Enter the code shown in the PC launcher. Leave this blank if you paired this browser session in the game. The code is never included in test reports.</p>
+      </div>
+      <button id="lab-load" class="primary" type="button" disabled>Load selected model</button>
+      <p id="lab-capability" class="small muted"></p>
+      <p id="lab-pc-discovery" class="small muted" hidden></p>
+      <hr>
+      <div class="panel-heading"><span class="step-number" aria-hidden="true">02</span><h2>Run the proving ground</h2></div>
+      <label for="lab-suite">Test set</label>
+      <select id="lab-suite">
+        <option value="quick">Quick — 12 cases</option>
+        <option value="extended">Extended — 25 cases</option>
+      </select>
+      <p class="muted">These public development probes test intent, facts and narration. Automatic checks flag issues; every answer still needs a careful read.</p>
+      <div class="button-row"><button id="lab-run" class="primary" type="button" disabled>Run tests</button><button id="lab-stop" class="secondary" type="button" disabled>Stop</button></div>
+      <p id="lab-status" class="lab-status" role="status" aria-live="polite">Choose a model, then load it when you are ready.</p>
+      <progress id="lab-progress" max="100" value="0" aria-label="Model loading and test progress"></progress>
+      <p id="lab-progress-label" class="small muted"></p>
+      <p class="small privacy">Only fixed test prompts are used. This page does not read or change your saved adventure, and selecting a candidate here does not switch the game's narrator.</p>
+    </section>
+    <section class="lab-panel results-panel" aria-labelledby="results-title">
+      <div class="panel-heading"><span class="step-number" aria-hidden="true">03</span><h2 id="results-title">Read the evidence</h2></div>
+      <p id="lab-summary" class="summary-text">Results will appear here as each case finishes.</p>
+      <p class="review-boundary">Passing a keyword check does not prove that the answer is correct. These raw writing probes differ from PC gameplay, which preserves confirmed answers and lets the AI select current scene details.</p>
+      <div id="lab-results" class="case-list" aria-live="off"></div>
+      <div id="lab-empty" class="empty-state"><span aria-hidden="true">✦</span><h3>No test run yet</h3><p>A useful Dungeon Master must understand the request, respect the world, and write something worth reading.</p></div>
+      <section id="lab-export-panel" class="export-panel" hidden>
+        <label for="lab-review-notes">Your review notes <span class="muted">(optional)</span></label>
+        <textarea id="lab-review-notes" rows="4" maxlength="50000" placeholder="Did the model answer the question? Did it invent an item, forget a change, or give away a secret?"></textarea>
+        <button id="lab-export" class="secondary" type="button" disabled>Download full report</button>
+        <p class="small muted">Includes the full test prompts, raw replies, errors, timing, model settings, browser/device information and your notes. Partial runs can also be exported. Nothing is sent automatically.</p>
+      </section>
+      <details class="technical-details"><summary>What this test establishes</summary><p>The corpus is small and public. Scores describe these exact probes, not general intelligence. The report never certifies a model automatically. Phone stability, longer play, and new scenarios need separate testing.</p><p>Browser-model timing begins after loading. PC connection checks establish that the model is installed and its API is available; its first reply can include loading. Reports separate connection time, browser elapsed time and PC-reported loading when available. The phone's hardware is not treated as the PC's hardware.</p><p>Output limits and quantization can differ between candidates; both requested and applied limits are retained. The lab stops after three minutes without loading progress, two minutes for a browser-model reply, or three minutes for a PC reply. A timeout describes this run and device; it does not establish the model's story quality.</p><p id="lab-runtime-detail"></p></details>
+    </section>
+  </div>
+  <footer>THE UNWRITTEN REALMS · Dungeon Master qualification · Local inference in your browser or on your PC</footer>
+  <noscript><p class="lab-status">JavaScript is required to run a local model. Your saved adventure has not been changed.</p></noscript>
+</main>
+<script type="module" src="./ai-lab.js"></script>
+</body>
+</html>

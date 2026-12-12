@@ -1,0 +1,22 @@
+{
+  "archive": "v096-full-pipeline-evidence.zip",
+  "bytes": 1468215,
+  "installationDisposition": "held",
+  "manifest": "v096-full-pipeline-evidence.manifest.json",
+  "manifestSHA256": "8cfcc7816b510a1dbd9eb390dfd292a284d680a6e1df0d5fdd73466939f27f52",
+  "members": 192,
+  "nativeCallsByBuilder": 0,
+  "reScoringPerformed": false,
+  "readbackHashesVerified": true,
+  "schemaVersion": 1,
+  "sha256": "ae408ab0654861b98c2c19a91de89456a34294e70d107a11b6d481bdd68476b9",
+  "sourceCandidatesVerified": [
+    "5d9f340a959dc0f8a31055f08466e480259955fb",
+    "75eab67173f21d189b82e723983c8773ecf2dfd7"
+  ],
+  "toolchain": {
+    "python": "3.12.16",
+    "zlibBuild": "1.3.2",
+    "zlibRuntime": "1.3.2"
+  }
+}

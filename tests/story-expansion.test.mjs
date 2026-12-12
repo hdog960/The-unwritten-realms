@@ -18,7 +18,7 @@ test("new games retain old save schema and include story milestones", () => {
   assert.deepEqual(loadGame(JSON.stringify(game)), game);
   assert.ok(game.journal.length > 0);
   assert.deepEqual(game.visited, ["crossroads"]);
-  assert.equal(Object.keys(SCENES).length, 9);
+  assert.equal(Object.keys(SCENES).length, 10);
 });
 test("legacy v0.4 saves migrate without removing the old adventure", () => {
   const old = newGame();
@@ -48,7 +48,7 @@ test("the moon quest can be completed by gathering the charm and reading vault i
 test("the beacon can be sealed without the relic after forcing the hatch", () => {
   let game = follow([
     "I head right toward the bridge", "I tell the ogre a funny story", "I cross to the keep",
-    "I force the hatch beneath the throne", "I seal the beacon"
+    "I force the hatch beneath the throne", "I descend to the vault", "I seal the beacon"
   ]);
   assert.equal(game.scene, "vault");
   assert.equal(game.flags.ending, "sealed");
@@ -91,11 +91,14 @@ test("harmless thrown objects and campfires do not count as attacking an ogre",(
   assert.equal(game.flags.ogre,"guarding");
   assert.equal(game.hp,30);
   game=move(game,"I fire an arrow at the ogre");
-  assert.equal(game.flags.ogre,"fled");
+  assert.equal(game.flags.ogre,"guarding");
+  assert.equal(game.hp,30);
 });
 test("ranged attacks don't inexplicably describe a melee sword strike",()=>{
-  const result=applyAction(toBridge(),"I fire an arrow at the ogre");
+  const equipped=toBridge();equipped.inventory.push('Hunting bow','Arrow');
+  const result=applyAction(equipped,"I fire an arrow at the ogre");
   assert.equal(result.state.flags.ogre,"fled");
+  assert.ok(!result.state.inventory.includes('Arrow'));
   assert.ok(!/blade flashing/.test(result.outcome));
   assert.ok(/ogre/.test(result.outcome));
 });
@@ -168,9 +171,11 @@ test("canonical game narration survives save reload and remains available for co
   const game = move(newGame(),"I go right toward the bridge");
   const last = game.history.at(-1);
   assert.equal(last.canonical,last.text);
+  const originalCanonical=last.canonical;
+  assert.match(originalCanonical,/chain/);
   last.text = "The moon is made of cheese, and nothing means anything.";
   const loaded = loadGame(JSON.stringify(game));
-  assert.equal(loaded.history.at(-1).canonical,"You approach the bridge. A huge moss-backed ogre bars the old bridge. Its iron-bound club scrapes the stones. Beyond it stands the Ashen Keep.");
+  assert.equal(loaded.history.at(-1).canonical,originalCanonical);
   assert.notEqual(loaded.history.at(-1).text,loaded.history.at(-1).canonical);
 });
 test("unrecognized actions still retain honest bounded outcomes", () => {

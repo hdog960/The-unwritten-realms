@@ -1,0 +1,19 @@
+{
+  "url": "https://huggingface.co/ggml-org/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q8_0.gguf",
+  "path": "ai_work/models/Qwen3.5-0.8B-Q8_0.gguf",
+  "bytes": 833590240,
+  "sha256": "49738991d8d1441056f9048043a518bf61ff8c83bb51eed9b621358f7797da30",
+  "source": "llama.cpp maintainers conversion of official Qwen/Qwen3.5-0.8B",
+  "verifiedExpectedSHA256": true,
+  "repoCommit": "1c0b5292de5ccd62235595d1557c0d70d46c3d9d",
+  "hfMetadata": {
+    "rfilename": "Qwen3.5-0.8B-Q8_0.gguf",
+    "blobId": "6cc4a2655931caa80712fd1980771164330c4ff0",
+    "size": 833590240,
+    "lfs": {
+      "sha256": "49738991d8d1441056f9048043a518bf61ff8c83bb51eed9b621358f7797da30",
+      "size": 833590240,
+      "pointerSize": 134
+    }
+  }
+}

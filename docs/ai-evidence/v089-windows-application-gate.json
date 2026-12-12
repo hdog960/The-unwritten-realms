@@ -1,0 +1,68 @@
+{
+  "startedUTC": "2026-12-11T16:44:24.173Z",
+  "sourceCommit": "b0c83c10100f8a8fa51aff46fb63cd27b339cd70",
+  "sourceSHA256": "4572bcf4696c46cf5e7a36d10d4bf497ff164a36ac5a27efc6df4518b8852a06",
+  "evaluationFreezeSHA256": "562d1db135354841154ec648ed08ebbe192f37e1d687a6b44163f2e10865a724",
+  "node": "v26.15.0",
+  "platform": "win32",
+  "nativeInferenceCalls": 0,
+  "kind": "Production application checks with explicit model doubles",
+  "nativeCallCountBasis": "Preparation and browser-smoke command scope uses explicit doubles; no native evaluation command is launched. This helper is not an Ollama traffic monitor.",
+  "gates": [
+    {
+      "name": "preparation",
+      "args": [
+        "C:\\Users\\Hunter\\AppData\\Local\\Temp\\UnwrittenRealms-v087-evaluation\\candidate-b0c83c1\\evaluation\\prepare-checks.mjs",
+        "--source-root=C:\\Users\\Hunter\\AppData\\Local\\Temp\\UnwrittenRealms-v087-evaluation\\candidate-b0c83c1\\source",
+        "--output=C:\\Users\\Hunter\\AppData\\Local\\Temp\\UnwrittenRealms-v087-evaluation\\preparation-windows-v089-b0c83c1.json"
+      ],
+      "exitCode": 0,
+      "error": null,
+      "log": "application-preparation-v089-b0c83c1.log",
+      "logSHA256": "eb1754ad2db86d196618100596fe981f7869c5dddcb131f346dc42f1c8621d4e"
+    },
+    {
+      "name": "build",
+      "args": [
+        "scripts/build-site.mjs"
+      ],
+      "exitCode": 0,
+      "error": null,
+      "log": "application-build-v089-b0c83c1.log",
+      "logSHA256": "efcf69211c849f22aa488ffac80a6b1079c3af142e88d3c141dbb32675b9de76"
+    },
+    {
+      "name": "browser",
+      "args": [
+        "tests/browser-smoke.mjs"
+      ],
+      "exitCode": 0,
+      "error": null,
+      "log": "application-browser-v089-b0c83c1.log",
+      "logSHA256": "cff8135af9022e79250746454294802c15fc4c898faffb103760930ad8ebd359"
+    }
+  ],
+  "sourceBefore": {
+    "sourceSHA256": "4572bcf4696c46cf5e7a36d10d4bf497ff164a36ac5a27efc6df4518b8852a06",
+    "fileCount": 35,
+    "manifestSHA256": "915c1d09f9bad33869a33a3869fda6bbb4b7be42a0a058580262102bb60fd2ec"
+  },
+  "evaluationBefore": {
+    "evaluationFreezeSHA256": "562d1db135354841154ec648ed08ebbe192f37e1d687a6b44163f2e10865a724",
+    "fileCount": 19,
+    "fixtureSHA256": "44e1fe196b92c1561f9151f4a52db4c4feab3f518c6be6812f6e7ce5cbc16440"
+  },
+  "browserExecutable": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+  "passed": true,
+  "sourceAfter": {
+    "sourceSHA256": "4572bcf4696c46cf5e7a36d10d4bf497ff164a36ac5a27efc6df4518b8852a06",
+    "fileCount": 35,
+    "manifestSHA256": "915c1d09f9bad33869a33a3869fda6bbb4b7be42a0a058580262102bb60fd2ec"
+  },
+  "evaluationAfter": {
+    "evaluationFreezeSHA256": "562d1db135354841154ec648ed08ebbe192f37e1d687a6b44163f2e10865a724",
+    "fileCount": 19,
+    "fixtureSHA256": "44e1fe196b92c1561f9151f4a52db4c4feab3f518c6be6812f6e7ce5cbc16440"
+  },
+  "completedUTC": "2026-12-11T16:44:31.631Z"
+}

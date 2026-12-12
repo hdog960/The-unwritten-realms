@@ -1,0 +1,27 @@
+/* The atlas sits in the existing Map panel. */
+.realm-atlas summary{display:flex;align-items:center;gap:12px;min-height:46px;list-style:none;cursor:pointer;font-size:18px;color:var(--ink)}
+.realm-atlas summary::-webkit-details-marker{display:none}
+.realm-atlas summary:after{content:"+";font:20px/1 system-ui;color:var(--gold)}
+.realm-atlas[open] summary:after{content:"−"}
+.realm-atlas summary small{margin-left:auto}
+.realm-atlas small,.realm-atlas .realm-key{color:#cbc3ae;font:600 11px/1.5 system-ui,sans-serif;letter-spacing:.045em}
+.realm-sheet{padding:4px;background:radial-gradient(ellipse at 55% 52%,#f8e7bd 0,#ebd39d 72%,#c59d66 100%);border:1px solid #977c4f;outline:1px solid #89613682;outline-offset:-5px;box-shadow:inset 0 0 18px #76522a55,0 5px 14px #04040752}
+.realm-sheet svg{display:block;width:100%;height:auto;font-family:Georgia,'Times New Roman',serif}
+.realm-key{display:flex;flex-wrap:wrap;gap:6px 18px;justify-content:center;padding:14px 0 10px}
+.realm-key span{display:flex;align-items:center;gap:6px}
+.realm-key span:before{content:"";box-sizing:border-box;width:11px;height:11px;border:1px dashed #dcc394;border-radius:50%}
+.realm-key .realm-here:before{background:#cc573a;border:1px solid #ffc99e;outline:1px solid #e6815b;outline-offset:1px}
+.realm-key .realm-visited:before{background:#dbc18c;border-style:solid}
+.realm-key .realm-charted:before{border-color:#91cacc;background:#436266}
+.realm-key .realm-channel:before{width:14px;height:6px;border:2px solid #78b2bc;border-radius:0;border-width:2px 0}
+.realm-key .realm-block:before{content:"−";color:white;background:#a73c24;font:700 10px/1 system-ui;border:none;text-align:center}
+.realm-atlas .realm-log{margin:3px 0 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:0 22px}
+.realm-log li{border-top:1px solid #786e5659;padding:11px 0}
+.realm-log strong{font:normal 17px/1.4 Georgia,serif;color:var(--ink)}
+.realm-log small{margin-left:9px;color:var(--muted)}
+.realm-log .realm-here{grid-column:1/-1}
+.realm-log .realm-here strong,.realm-log .realm-here small{color:var(--gold)}
+.realm-log .realm-charted small{color:#92cecc}
+.realm-log li p{font-size:13px;line-height:1.5;color:#ded5c4;margin:4px 0 0}
+.realm-log li .realm-exits{color:#adb6c5}
+@media(max-width:480px){.realm-atlas .realm-sheet{margin-inline:-12px}.realm-key{column-gap:12px}}

@@ -1,0 +1,163 @@
+{
+  "archivedUTC": "2026-12-11T01:03:39.435731+00:00",
+  "classification": "known-regression configuration-change diagnostic; not qualification or rescoring of old outputs",
+  "sourceReportSha256": "52936df375d46cfbe9b3580298486f7dc74d678e64af03fc837e0f294e7dc1c9",
+  "oldPackageDigest": "a837c4027bac64ba7253a9fba38745768c39baf3e4000423a4a180f09fa3bcb8",
+  "newPackageDigest": "10a121fb723f41ee43cba402ed84c95c2fbdc9255e1bfe282f794aa38b3da3ac",
+  "frozenSourcePreserved": true,
+  "nativeGenerations": 2,
+  "renderOnlyRequests": 2,
+  "requestedActionsFulfilled": 0,
+  "noRerolls": true,
+  "sourceArchive": {
+    "path": "official-config-source.2026-12-11.zip",
+    "bytes": 111393,
+    "sha256": "1ce3529cddf31908b207319cb2cc415981123a14dccd3767b5e1a05d338f288d"
+  },
+  "outputArchive": {
+    "path": "official-config-outputs.2026-12-11.zip",
+    "bytes": 59762,
+    "sha256": "673707c829349f3224826e18defefb1f685661e552d77957f0d7998542b8ff04"
+  },
+  "rawReport": {
+    "path": "results/report.json",
+    "bytes": 95116,
+    "sha256": "76a3d01731077d9c9d504b7cdaf8c2385b0a01e6ca6af3b8d84dcbc044ee94cf"
+  },
+  "assessment": {
+    "path": "assessment.json",
+    "bytes": 2380,
+    "sha256": "ac84189d0f8aaaad1f44a0a690a1df639fcfd7138920f7e7ab0ffc482c44efb8"
+  },
+  "runtimeLogs": {
+    "registration": {
+      "originalPath": "/workspace/scratch/3b19de806018/ai_work/ollama-experiment-1796950653182759635.log",
+      "originalSha256": "2ac893d976bcbed8903b70360a111b78c3b0f42d72c31d8dd091d2e8e7522b49",
+      "originalBytes": 3248,
+      "archived": {
+        "path": "registration.runtime.log",
+        "bytes": 1757,
+        "sha256": "0014fd7ac3dd2ab732e950365c0bd3cc5ca8fc368a317ba5f0fb3b3e8ef8aae6"
+      },
+      "removedLineNumbers": [
+        1
+      ],
+      "reason": "Omit only startup environment map; private execution proxy environment is unrelated to inference evidence."
+    },
+    "render": {
+      "originalPath": "/workspace/scratch/3b19de806018/ai_work/ollama-experiment-1796950678000361177.log",
+      "originalSha256": "ef4e329d644d1984da0c9bdaa59ea70d2e237e9d53fc9cf2d9447eca91ff05e7",
+      "originalBytes": 20384,
+      "archived": {
+        "path": "render.runtime.log",
+        "bytes": 18893,
+        "sha256": "7c354ab65631747c17f12aba05ddb2a6ec8a2f77317efbc6e22c1f21dfdb93d0"
+      },
+      "removedLineNumbers": [
+        1
+      ],
+      "reason": "Omit only startup environment map; private execution proxy environment is unrelated to inference evidence."
+    },
+    "generation": {
+      "originalPath": "/workspace/scratch/3b19de806018/ai_work/ollama-experiment-1796950823503680606.log",
+      "originalSha256": "10e16afb2a8dcb1162b08651d507c7326eb6642aedc2469b34f688ff948142eb",
+      "originalBytes": 27214,
+      "archived": {
+        "path": "generation.runtime.log",
+        "bytes": 25723,
+        "sha256": "076b56e534e1cbbe55b6d4923c86c52e7fce984c266ffc5c386284d4c3bb266c"
+      },
+      "removedLineNumbers": [
+        1
+      ],
+      "reason": "Omit only startup environment map; private execution proxy environment is unrelated to inference evidence."
+    }
+  },
+  "files": [
+    {
+      "path": "assessment.json",
+      "bytes": 2380,
+      "sha256": "ac84189d0f8aaaad1f44a0a690a1df639fcfd7138920f7e7ab0ffc482c44efb8"
+    },
+    {
+      "path": "diagnostic.log",
+      "bytes": 504,
+      "sha256": "8f18b12d891785fa6e35b4b9d1fc1ad82ea6998dda7d70dbc741eb1718f88f32"
+    },
+    {
+      "path": "generation.runtime.log",
+      "bytes": 25723,
+      "sha256": "076b56e534e1cbbe55b6d4923c86c52e7fce984c266ffc5c386284d4c3bb266c"
+    },
+    {
+      "path": "registration-receipt.json",
+      "bytes": 2296,
+      "sha256": "2d233f37ac73c0925af00a357368c4fe3c551001f8a5ef1c8b89328c9421e17d"
+    },
+    {
+      "path": "registration-response.json",
+      "bytes": 20,
+      "sha256": "912d0c07da7bdb22cdae025b96da26d01523aaab7362edb28544e3949deb369d"
+    },
+    {
+      "path": "registration.runtime.log",
+      "bytes": 1757,
+      "sha256": "0014fd7ac3dd2ab732e950365c0bd3cc5ca8fc368a317ba5f0fb3b3e8ef8aae6"
+    },
+    {
+      "path": "render-candidate-prompt.txt",
+      "bytes": 7755,
+      "sha256": "303ea13ca2fb6f1db1dd34986e6375358d5ce4dcb30dc162bf9308de44ce26b6"
+    },
+    {
+      "path": "render-candidate-response.json",
+      "bytes": 8442,
+      "sha256": "c060a1f1db8ee700bc120c8baf951325800836d5961201652848c3b5a7d190ec"
+    },
+    {
+      "path": "render-comparison.json",
+      "bytes": 120762,
+      "sha256": "69605001fd6b56740417e2a875023a49de75630e3114664931e793bfc6e6bd10"
+    },
+    {
+      "path": "render-original-prompt.txt",
+      "bytes": 7755,
+      "sha256": "303ea13ca2fb6f1db1dd34986e6375358d5ce4dcb30dc162bf9308de44ce26b6"
+    },
+    {
+      "path": "render-original-response.json",
+      "bytes": 8428,
+      "sha256": "833ae695f8f2a983f795954795380241d4d05189aba3586259bc1517a3959834"
+    },
+    {
+      "path": "render.runtime.log",
+      "bytes": 18893,
+      "sha256": "7c354ab65631747c17f12aba05ddb2a6ec8a2f77317efbc6e22c1f21dfdb93d0"
+    },
+    {
+      "path": "results/NEW-02.final.txt",
+      "bytes": 99,
+      "sha256": "c8e6b9f7847f8c23f244a5b9b818ae4240eaa2f915fc8869141734c9c0dfec46"
+    },
+    {
+      "path": "results/NEW-02.native-response.json",
+      "bytes": 465,
+      "sha256": "88ca1fe35d6cf0213ac8c387b2f772858ba6491efcae8c24986e9a39c125e345"
+    },
+    {
+      "path": "results/REG-H04.final.txt",
+      "bytes": 193,
+      "sha256": "d72b2806080f691090c0a249462cfc8716c04dca2906203f1553b5508f8a5a8e"
+    },
+    {
+      "path": "results/REG-H04.native-response.json",
+      "bytes": 581,
+      "sha256": "895e3325cf541d30c1794c690ac6a1c9991e5b9540fe494d2ae76fd3d8399e8b"
+    },
+    {
+      "path": "results/report.json",
+      "bytes": 95116,
+      "sha256": "76a3d01731077d9c9d504b7cdaf8c2385b0a01e6ca6af3b8d84dcbc044ee94cf"
+    }
+  ]
+}

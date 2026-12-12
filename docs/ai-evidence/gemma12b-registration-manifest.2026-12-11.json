@@ -1,0 +1,226 @@
+{
+  "archivedUTC": "2026-12-11T01:10:33.598010+00:00",
+  "classification": "verified download and metadata-only registration; no inference or model load",
+  "model": "gemma4:12b-official-text",
+  "modelDigest": "966fa243e633fabe67102ff3d00f78173f515840337e8282bef041bb571e5c63",
+  "languageSha256": "bb722270d54346adc198f213851dbe0207e87c3ecf2a0aff4d92262726215391",
+  "omittedLayers": [
+    "projector",
+    "draft"
+  ],
+  "onlyConfigChange": {
+    "removedDraftDescriptor": {
+      "model_format": "gguf",
+      "architecture": "gemma4-assistant"
+    }
+  },
+  "nativeGenerations": 0,
+  "modelLoads": 0,
+  "archive": {
+    "path": "gemma12b-registration.2026-12-11.zip",
+    "bytes": 64110,
+    "sha256": "155b4390a3b05050423773fc35f22cb115d09714d7190ed95b542213b9ad3395"
+  },
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 6674,
+      "sha256": "cdd803ef09d3318ad18681e3d785238f40fa2eb706605a294bff03d36abe0e26"
+    },
+    {
+      "path": "archive-12b-registration.py",
+      "bytes": 4028,
+      "sha256": "d6c4cacf4fc1e29a53c4d1c7f53b3203c672007d71c28b6096ca8cd151253f2b"
+    },
+    {
+      "path": "create-request.json",
+      "bytes": 10783,
+      "sha256": "7938aaa9b6a2265a775035ef7aca432b0d78fd09ec55ef425dbfade5f90b67c7"
+    },
+    {
+      "path": "download-12b-language.py",
+      "bytes": 3501,
+      "sha256": "aa6b43fabced2db6df977f5a3d649be8e77f04e65a37da9358af7f469c3d2d98"
+    },
+    {
+      "path": "download-curl.log",
+      "bytes": 11457,
+      "sha256": "ab3dfb44e7152e220d0615b647c81c7fb7ecb24e1b484c232d2a34bb26143448"
+    },
+    {
+      "path": "download-receipt.json",
+      "bytes": 1485,
+      "sha256": "6c16608c4a1b34fc4159e501fbe5c339265a63aa900984512545c573bfa450a7"
+    },
+    {
+      "path": "expected-text-config.json",
+      "bytes": 176,
+      "sha256": "059516ba541feb11b93556a292b93f3b497191ffb676e43a9d7c253458b93907"
+    },
+    {
+      "path": "google-12b-config.json",
+      "bytes": 4423,
+      "sha256": "478c46e8d2c52d5c2d85bf67e3b3e8c90e7c9d91086cee27e3c267907e936bd9"
+    },
+    {
+      "path": "google-config-receipt.json",
+      "bytes": 4345,
+      "sha256": "8627c514fcdbf3fcc70f0fb609f5333038982a588f5948c9bf8f016c5df4e1f6"
+    },
+    {
+      "path": "inspect-12b-registration.py",
+      "bytes": 1132,
+      "sha256": "9fa834f3404911d2b4bc7856eaf4597f3592f4c815e5db816cb0325abcc2c2d8"
+    },
+    {
+      "path": "inspected-loaded.json",
+      "bytes": 13,
+      "sha256": "a6fe9ec6e26a38d99fca418b69826e0238b7a2bb319ff05eb153a6fcfd1fa28d"
+    },
+    {
+      "path": "inspected-show.json",
+      "bytes": 34698,
+      "sha256": "19c0a15f36ee510698b09153cf8ec9918f0af292f73993b0a09465f2d186048f"
+    },
+    {
+      "path": "inspected-tags.json",
+      "bytes": 1459,
+      "sha256": "6e8ccfd1a7dce0f002c32e7a7f9d060eb1e399d57376c46b1f07125bacd14ea8"
+    },
+    {
+      "path": "inspected-version.json",
+      "bytes": 21,
+      "sha256": "98a09e45c74b3f5db9f16c3c80d5536c0102b24180b24fafcf89e4fb23368737"
+    },
+    {
+      "path": "inspection.log",
+      "bytes": 395,
+      "sha256": "c5f280e8c979593c589aa2d3b955b40b47ef2b4c53c0ccbe50a14e062697023c"
+    },
+    {
+      "path": "inspection.runtime.log",
+      "bytes": 1497,
+      "sha256": "c65ca7fbbb71a4471fb64e27a9d4753e63debe466c6bb2bb70f0e72137aa9b7d"
+    },
+    {
+      "path": "official-config.json",
+      "bytes": 242,
+      "sha256": "e5ca99f918964e7d5a912f974eae708ae59370883a5b182fc0660fe7adf3f0e4"
+    },
+    {
+      "path": "official-license.txt",
+      "bytes": 10174,
+      "sha256": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594"
+    },
+    {
+      "path": "official-manifest.json",
+      "bytes": 1299,
+      "sha256": "6114515d63c17436a7c0417d82820ac65ad643e2806c5a3c89cb62846436ed0b"
+    },
+    {
+      "path": "official-params.json",
+      "bytes": 64,
+      "sha256": "2365fbb6d97bf654fdda0353b7505baa2254c662122cff0f153e4b47e6220ded"
+    },
+    {
+      "path": "official-template.txt",
+      "bytes": 13,
+      "sha256": "b507b9c2f6ca642bffcd06665ea7c91f235fd32daeefdf875a0f938db05fb315"
+    },
+    {
+      "path": "ollama-LICENSE",
+      "bytes": 1058,
+      "sha256": "5934ed2ce0d15154bcdb9c85203210abac0da4314af34081e36df4599f90b226"
+    },
+    {
+      "path": "ollama-model-parsers-gemma4.go",
+      "bytes": 24590,
+      "sha256": "9eeebcc8f2519f212d25c7915e9c13eb25f775c13e1945d80c0c275481d8078d"
+    },
+    {
+      "path": "ollama-model-renderers-gemma4.go",
+      "bytes": 21165,
+      "sha256": "0fc63488813d9d542f1a3ec0b646392335ff68581b18cb4487809b1e690204b2"
+    },
+    {
+      "path": "ollama-model-renderers-renderer.go",
+      "bytes": 4483,
+      "sha256": "6febc6beb9a7e0511bf2ecf2ab9ee94ea93e8fde91d9e8a72df16c2018c6bb0a"
+    },
+    {
+      "path": "ollama-server-model_thinking.go",
+      "bytes": 3788,
+      "sha256": "8f200422cd5b083b7ec585827ff14a1715c4485b976d0266f494fe65436d570e"
+    },
+    {
+      "path": "prepare-12b-registration.py",
+      "bytes": 3036,
+      "sha256": "946372114a6ebfd97a51eaa99e8d0df12863033e8d47faf4e3ad8695ec3d8ff6"
+    },
+    {
+      "path": "register-12b-metadata.initial.py",
+      "bytes": 5803,
+      "sha256": "791d176a05b2a44b296c0a187735be546dccfa12ce490a9306efabff3a79b9bf"
+    },
+    {
+      "path": "register-12b-metadata.py",
+      "bytes": 6116,
+      "sha256": "2a149d06a91a8823b9d1e4ebb5693ad190a6e237a13227fff407dea6272ff9da"
+    },
+    {
+      "path": "registered-config.json",
+      "bytes": 176,
+      "sha256": "059516ba541feb11b93556a292b93f3b497191ffb676e43a9d7c253458b93907"
+    },
+    {
+      "path": "registered-manifest.json",
+      "bytes": 916,
+      "sha256": "966fa243e633fabe67102ff3d00f78173f515840337e8282bef041bb571e5c63"
+    },
+    {
+      "path": "registered-show.json",
+      "bytes": 34698,
+      "sha256": "19c0a15f36ee510698b09153cf8ec9918f0af292f73993b0a09465f2d186048f"
+    },
+    {
+      "path": "registration-plan.json",
+      "bytes": 1003,
+      "sha256": "f290283cb6ac21805532a972e574f998a488de21022455ce77c04932a0c0312a"
+    },
+    {
+      "path": "registration-receipt.json",
+      "bytes": 3871,
+      "sha256": "a8a0a82f8afd07cec074c732bdbcc8151ecfdcbeeedf8dd9e83c6a32bce7c7b0"
+    },
+    {
+      "path": "registration.log",
+      "bytes": 400,
+      "sha256": "0bce2e1a84a6fc2433cb9261c83002ed703e1f84c0513711c8d4778d5d2e5cec"
+    },
+    {
+      "path": "registration.runtime.log",
+      "bytes": 1756,
+      "sha256": "6f6fa38feca5d9431149b7d64c4218a5b4f0b72ba4448ce54ec1685f2240ace6"
+    },
+    {
+      "path": "renderer-resolution-receipt.json",
+      "bytes": 425,
+      "sha256": "32aeee4f95d80b625d271f68d84ab70b35bdd60d8dbb552586ad155c914e88df"
+    },
+    {
+      "path": "renderer_resolution.go",
+      "bytes": 2242,
+      "sha256": "d86864240d854d3955f7b575fbb0a7b34f27abafa5c2daa98083538cf9f6c789"
+    },
+    {
+      "path": "runtime-log-receipt.json",
+      "bytes": 1165,
+      "sha256": "c958b113fe1cce24804e17c5276086d25682b39a6c0ef078a44c15fe6c4a9a76"
+    },
+    {
+      "path": "verify-12b-existing.py",
+      "bytes": 5982,
+      "sha256": "7e48168e9823cf122f81628f43db9282ee8ab4c574411c4a3de93356f87f3fb5"
+    }
+  ]
+}

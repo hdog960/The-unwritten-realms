@@ -1,0 +1,33 @@
+{
+  "archivedUTC": "2026-12-11T01:37:03.876562+00:00",
+  "classification": "ONE-KNOWN-REGRESSION-NATIVE-CONFIGURATION-DIAGNOSTIC-NOT-QUALIFICATION",
+  "nativeCalls": 1,
+  "warmups": 0,
+  "retries": 0,
+  "rerolls": 0,
+  "wholeHTTPLatencyMs": 189430,
+  "doneReason": "length",
+  "generatedTokens": 1024,
+  "finalContentBytes": 0,
+  "rawThinkingBytes": 4027,
+  "allFrozenFilesUnchanged": true,
+  "frozenFileCount": 50,
+  "copiedSourceFileCount": 33,
+  "candidateRequestSHA256": "2bd19d51c69e7ee5405a32b4c4495e55ac8019a0110c15407eb46e936a5ac8ae",
+  "rawResponseSHA256": "6a1c8517b1841e7274a6a3cfc5fdf46840486d37dca9e8107496cb92a809815e",
+  "privateRuntimeLogSHA256": "409093f858a1453caa77733d1715859c36c6841054ad9ee26810dfc45e8e4352",
+  "sanitizedRuntimeLogSHA256": "c0b010cb616e834d0e9691b4969a791ce86ecef5e22521f0da0e9a49103ad37b",
+  "runtimeLogRemovedLines": [
+    1
+  ],
+  "runtimeLogSanitization": "Only server config startup environment line removed; private log excluded from archive.",
+  "ownedServerTerminatedAndWaited": true,
+  "serverReturnCode": 0,
+  "portClosedAfterWrapper": true,
+  "livePlayerSavesChanged": false,
+  "stateUnchanged": true,
+  "engineApplied": false,
+  "semanticReview": "pending root and independent review",
+  "modelQualified": false,
+  "productionBridgePass": false
+}

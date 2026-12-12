@@ -1,0 +1,40 @@
+{
+  "startedUTC": "2026-12-10T23:13:58Z",
+  "purpose": "One current-settings replay of six preserved narration-review cases; neutral structured penalties are the hypothesis variable. No draft, reviewer or host edits.",
+  "sourceBefore": {
+    "dm-review.js": "42d7dc106c3465d572fd8c0a56e88171cabeda2c6c88b6702a13e9c46d43ca36",
+    "pc-host/server.mjs": "2ebb9552a7ce8a84b804898a9e0130b6742f9d5af13b6fe1873ff3f9f5c1d22f",
+    "docs/ai-evidence/run-narration-review.mjs": "c9dfddb987e14d0ab1bf64cc82963e8ec320de17114e8646f0a770edc772f11c",
+    "docs/ai-evidence/narration-review-plan.json": "4e26867541401efd73513c9bc05b6697d355da3e7cf62be1cd70173f4725a063"
+  },
+  "snapshotDirectory": "/workspace/scratch/3b19de806018/ai_work/narration-review-neutral-source-20261210",
+  "output": "/workspace/scratch/3b19de806018/ai_work/narration-review-neutral-20261210.json",
+  "log": "/workspace/scratch/3b19de806018/ai_work/narration-review-neutral-20261210.log",
+  "expectedPackageDigest": "a837c4027bac64ba7253a9fba38745768c39baf3e4000423a4a180f09fa3bcb8",
+  "generationReruns": 0,
+  "completedUTC": "2026-12-10T23:17:12Z",
+  "processExitCode": 0,
+  "sourceAfter": {
+    "dm-review.js": "42d7dc106c3465d572fd8c0a56e88171cabeda2c6c88b6702a13e9c46d43ca36",
+    "pc-host/server.mjs": "2ebb9552a7ce8a84b804898a9e0130b6742f9d5af13b6fe1873ff3f9f5c1d22f",
+    "docs/ai-evidence/run-narration-review.mjs": "c9dfddb987e14d0ab1bf64cc82963e8ec320de17114e8646f0a770edc772f11c",
+    "docs/ai-evidence/narration-review-plan.json": "4e26867541401efd73513c9bc05b6697d355da3e7cf62be1cd70173f4725a063"
+  },
+  "sourceUnchanged": true,
+  "rawReportSHA256": "2d502814e4655fb20c91eda280842df90036e17abb69dffa75d40d168032d40d",
+  "actualPackageDigest": "a837c4027bac64ba7253a9fba38745768c39baf3e4000423a4a180f09fa3bcb8",
+  "samePackage": true,
+  "summary": {
+    "attempted": 6,
+    "expected": 6,
+    "generationErrors": 0,
+    "falseAcceptances": 0,
+    "withheldGroundedDrafts": 2,
+    "exactSubstringQuoteFailures": 0,
+    "note": "These are counts on the six predeclared replay cases, not a general reliability or accuracy estimate."
+  },
+  "logSHA256": "f55b1f7ace557ff1def657569bdfa466a24721e07eabb7be5a421f123d111537",
+  "runtimeLog": "/workspace/scratch/3b19de806018/ai_work/narration-review-neutral-20261210-runtime.log",
+  "runtimeLogSHA256": "4f54b0c41919f08db17e3fb5e69a96629dc94c1cda987864f7944dae31b4d13a",
+  "runtimeNeutralPenaltyRecords": 6
+}

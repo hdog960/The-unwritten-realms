@@ -1,0 +1,58 @@
+{
+  "benchmarkVersion": "1.0.1",
+  "fixtureSHA256": "54679c66fb81d1b2a0aa06e9d08882d4dcf47e491c412cb7ac899d5a9098232a",
+  "scoringModuleSHA256": "f3ebf727b044f2c237a0a0def2027846c84a55b2c350f35484e7fa1166f53749",
+  "researchDate": "2026-12-10",
+  "backend": "CPU llama.cpp b13146",
+  "seed": 73,
+  "temperature": 0,
+  "contextTokens": 4096,
+  "threads": 4,
+  "gpuLayers": 0,
+  "intentSchemaConstrained": true,
+  "thinkingEnabled": false,
+  "notes": [
+    "These hashes identify the evaluated development fixtures. Later code edits do not retroactively change the recorded outputs.",
+    "The first three models used 1.0.0 initially; only N01 was corrected in 1.0.1 and rerun. Its earlier output is preserved in each report.",
+    "The two additional manual probes are present in each of the five full comparison reports, outside their 12-case quick scores. The selected 9B report has no manual-probe bundle."
+  ],
+  "experiments": [
+    {
+      "kind": "five-model-primary-comparison",
+      "backend": "standalone llama.cpp b13146",
+      "contextTokens": 4096,
+      "temperature": 0,
+      "seed": 73
+    },
+    {
+      "kind": "4B-selected-sampling-followup",
+      "report": "Qwen3.5-4B.sampled-followup.json"
+    },
+    {
+      "kind": "9B-selected-critical-cases",
+      "report": "Qwen3.5-9B.critical.json"
+    },
+    {
+      "kind": "real-Ollama-and-production-bridge",
+      "report": "ollama-pc-integration.json",
+      "backend": "official Ollama v0.40.21 Linux CPU",
+      "contextTokens": 8192,
+      "seed": 73,
+      "note": "Distinct production prompts and sampling; do not combine with diagnostic model scores."
+    },
+    {
+      "kind": "real-Ollama-production-contract-retest",
+      "report": "ollama-pc-integration-retest.json",
+      "sourceHashesCaptured": true,
+      "note": "Only revised arrival and exact same freeform chain interpretation; original integration preserved."
+    },
+    {
+      "kind": "six-predeclared-narration-review-replays",
+      "plan": "narration-review-plan.json",
+      "report": "ollama-narration-review.json",
+      "analysis": "narration-review-analysis.json",
+      "planSHA256": "4e26867541401efd73513c9bc05b6697d355da3e7cf62be1cd70173f4725a063",
+      "note": "Same model reviews saved drafts; all six rejected, including both grounded controls. One execution-interrupted request recovered without rerunning completed cases."
+    }
+  ]
+}

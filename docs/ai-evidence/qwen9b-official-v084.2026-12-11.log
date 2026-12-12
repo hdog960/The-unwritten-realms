@@ -1,0 +1,36 @@
+Pinned local Ollama ready; runtime log /workspace/scratch/3b19de806018/ai_work/ollama-experiment-1796951984498799122.log
+F01a: applied-on-sandbox-clone; saved exchange=true; 51408ms
+F01b: applied-on-sandbox-clone; saved exchange=true; 43868ms
+F02: applied-on-sandbox-clone; saved exchange=true; 39170ms
+F03: applied-on-sandbox-clone; saved exchange=true; 37166ms
+F04a: applied-on-sandbox-clone; saved exchange=true; 54475ms
+F04b: applied-on-sandbox-clone; saved exchange=true; 42286ms
+F05: applied-on-sandbox-clone; saved exchange=true; 39828ms
+F06: applied-on-sandbox-clone; saved exchange=true; 48611ms
+F07: applied-on-sandbox-clone; saved exchange=true; 74220ms
+F08: applied-on-sandbox-clone; saved exchange=true; 52992ms
+K-H04: applied-on-sandbox-clone; saved exchange=true; 66893ms
+K-P04: applied-on-sandbox-clone; saved exchange=true; 43192ms
+{
+  "execution": "real-production-PC-bridge-real-local-planner-sequential-engine-clone",
+  "declaredModel": "qwen3.5:9b-official-text",
+  "plannedRequests": 12,
+  "freshRequests": 10,
+  "knownRegressionRequests": 2,
+  "attemptedRequests": 12,
+  "completedSamples": 12,
+  "nativeCalls": 12,
+  "bridgeResponses": 12,
+  "normalStops": 12,
+  "nativeErrors": 0,
+  "strictParsedPlans": 12,
+  "enginePlanRejections": 6,
+  "savedPlayerExchanges": 12,
+  "sequentialStages": 2,
+  "priorStateCriteriaMet": 2,
+  "unattemptedCases": [],
+  "completed": true,
+  "modelQualified": false,
+  "narrationEvaluated": false,
+  "note": "No automatic semantic pass rate. Test doubles are not inference evidence. Guard outcomes, model meaning, useful answers and memory require independent review."
+}

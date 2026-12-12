@@ -1,0 +1,35 @@
+{
+  "startedUTC": "2026-12-11T01:05:52.292555+00:00",
+  "completedUTC": "2026-12-11T01:08:18.535959+00:00",
+  "elapsedSeconds": 146.243,
+  "officialTag": "gemma4:12b-it-q4_K_M",
+  "officialManifestSha256": "6114515d63c17436a7c0417d82820ac65ad643e2806c5a3c89cb62846436ed0b",
+  "url": "https://registry.ollama.ai/v2/library/gemma4/blobs/sha256:bb722270d54346adc198f213851dbe0207e87c3ecf2a0aff4d92262726215391",
+  "path": "/workspace/scratch/3b19de806018/ai_work/models/Gemma4-12B-Ollama-Q4_K_M.gguf",
+  "blobPath": "/workspace/scratch/3b19de806018/ai_work/ollama-models/blobs/sha256-bb722270d54346adc198f213851dbe0207e87c3ecf2a0aff4d92262726215391",
+  "sameInodeHardlink": true,
+  "bytes": 7381383680,
+  "sha256": "bb722270d54346adc198f213851dbe0207e87c3ecf2a0aff4d92262726215391",
+  "expectedBytes": 7381383680,
+  "expectedSha256": "bb722270d54346adc198f213851dbe0207e87c3ecf2a0aff4d92262726215391",
+  "verifiedFullFile": true,
+  "downloadedLayers": [
+    "language"
+  ],
+  "omittedLayers": [
+    {
+      "mediaType": "application/vnd.ollama.image.projector",
+      "digest": "sha256:0cb0cd0a5c499d92942caa22fe5abb98f6e8874868d590e2b094ece4ac8e6d28",
+      "size": 175115616,
+      "from": "12b/gguf/mmproj-bf16.gguf"
+    },
+    {
+      "mediaType": "application/vnd.ollama.image.draft",
+      "digest": "sha256:7008a656050bed18f6741406a631e83fa75ee1a02308f2e4f40d978cfbb3ce4b",
+      "size": 465109152,
+      "from": "12b.gguf"
+    }
+  ],
+  "nativeGenerations": 0,
+  "modelLoads": 0
+}

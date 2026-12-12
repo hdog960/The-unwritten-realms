@@ -1,0 +1,13 @@
+Pinned local Ollama ready; runtime log /workspace/scratch/3b19de806018/ai_work/ollama-experiment-1796950138646032471.log
+{"phase":"waiting-for-native-final","callId":"01-r02-think-on-budget4096","elapsedMs":30000,"timeCeilingMs":600000,"note":"Elapsed waiting time only; no additional API request or inferred token progress."}
+{"phase":"waiting-for-native-final","callId":"01-r02-think-on-budget4096","elapsedMs":60000,"timeCeilingMs":600000,"note":"Elapsed waiting time only; no additional API request or inferred token progress."}
+{"phase":"waiting-for-native-final","callId":"01-r02-think-on-budget4096","elapsedMs":90001,"timeCeilingMs":600000,"note":"Elapsed waiting time only; no additional API request or inferred token progress."}
+{"phase":"waiting-for-native-final","callId":"01-r02-think-on-budget4096","elapsedMs":120001,"timeCeilingMs":600000,"note":"Elapsed waiting time only; no additional API request or inferred token progress."}
+{"phase":"waiting-for-native-final","callId":"01-r02-think-on-budget4096","elapsedMs":150000,"timeCeilingMs":600000,"note":"Elapsed waiting time only; no additional API request or inferred token progress."}
+{"phase":"waiting-for-native-final","callId":"01-r02-think-on-budget4096","elapsedMs":180000,"timeCeilingMs":600000,"note":"Elapsed waiting time only; no additional API request or inferred token progress."}
+{"phase":"waiting-for-native-final","callId":"01-r02-think-on-budget4096","elapsedMs":210000,"timeCeilingMs":600000,"note":"Elapsed waiting time only; no additional API request or inferred token progress."}
+{"phase":"waiting-for-native-final","callId":"01-r02-think-on-budget4096","elapsedMs":240000,"timeCeilingMs":600000,"note":"Elapsed waiting time only; no additional API request or inferred token progress."}
+{"phase":"waiting-for-native-final","callId":"01-r02-think-on-budget4096","elapsedMs":270001,"timeCeilingMs":600000,"note":"Elapsed waiting time only; no additional API request or inferred token progress."}
+{"phase":"waiting-for-native-final","callId":"01-r02-think-on-budget4096","elapsedMs":300002,"timeCeilingMs":600000,"note":"Elapsed waiting time only; no additional API request or inferred token progress."}
+{"callId":"01-r02-think-on-budget4096","transportOK":false,"finishReason":null,"finalCharacters":0,"thinkingPresent":null,"contractValid":false,"accepted":false,"latencyMs":300933}
+{"output":"/workspace/scratch/3b19de806018/ai_work/grounding-budget/results/r02-thinking-budget4096","completed":false,"sourceUnchanged":true,"summary":{"attempted":1,"results":1,"successfulTransport":0,"normalStops":0,"validContracts":0,"finalAnswerProduced":false,"accepted":false,"targetChecksMatched":false,"independentSemanticReviewRequired":true,"reviewerQualified":false}}

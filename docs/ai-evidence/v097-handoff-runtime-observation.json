@@ -1,0 +1,21 @@
+{
+  "kind": "Read-only handoff observation through the connected MSI device",
+  "checkedUTC": "2026-12-12T00:34:59.6697587Z",
+  "nativeInferenceCalls": 0,
+  "sourceCommit": "8624157d04e8c25446104a9ffd2b957a96709689",
+  "candidateManifestExists": true,
+  "nativeOutputExists": {
+    "v097-native-launch.json": false,
+    "v097-qwen-known-a.json": false,
+    "v097-qwen-known-b.json": false,
+    "v097-qwen-fresh.json": false
+  },
+  "installedV097Exists": false,
+  "listenerPort": 8793,
+  "listenerPIDAtObservation": 10784,
+  "listenerVersionFromCommand": "v0.9.5",
+  "listenerModelFromCommand": "qwen3.5:9b",
+  "replacementPerformed": false,
+  "userStorageTouched": false,
+  "limitations": "This observation checks candidate/result path existence and the current listener's process command. It does not rehash installed files, perform an HTTP/browser request, or qualify model behavior. The PID is a historical observation, not authority to terminate a future process."
+}
