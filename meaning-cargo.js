@@ -106,6 +106,9 @@ function cargoClaim(part){
 // describing its load is evidence about the world, never a withdrawal.
 const pickup='(?:take|pick up|scoop up|gather up|bring|lift|hoist|grab|collect|pack|haul|carry|retrieve)';
 const object='(?:(?:the|that|this) )?(?:(?:whole|entire|full) )?'+vessel;
+// A permission to bring the vessel is actionable only with an explicit
+// intact load. Reuse the quantity and provenance checks for an imperative.
+const accompany=new RegExp('^('+object+') (?:can|will|is going to) (?:come|ride|travel) (?:along|with (?:me|us))(?: too| as well)?(?:,? )(with .+)$');
 const carrying=new RegExp('\\b'+pickup+" (?:(?:his|her|your|their|our|my|[a-z]+'s) )?"+object+'(?=[ ,;.!?—–]|$)');
 const contentsCue=/\b(?:coins?|crowns?|money|change|cash|contents|cargo|load|freight|inside|within|included|including|and all|remaining)\b/;
 const attachedLoad=/\b(?:cargo|freight|including|included|and all|riding|aboard|in tow|as a unit)\b/;
@@ -153,6 +156,7 @@ export function explicitAccounting(s,raw){
   if(!s?.flags?.reedsInspected||typeof raw!=='string'||!raw||raw.length>MAX_REQUEST)return false;
   const text=normalize(raw);
   if(countRequest(text))return true;
+  if(accompany.test(text))return true;
   if(loadClaim(text)&&!containerOrder(s,raw))return true;
   if(raw.includes('?'))return false;
   if(!moneyOrVessel.test(raw))return false;
@@ -167,8 +171,9 @@ export function carriedBalance(s,raw){
      !Number.isInteger(s.gold)||s.gold<0||s.gold>9999||s.memory.nextId!==s.memory.events.length+1)return;
   const text=normalize(raw),query=countRequest(text);
   if(!query&&raw.includes('?'))return;
-  const parts=clauses(text);
-  const loaded=loadClaim(text);
+  const together=accompany.exec(text);
+  const parts=together?['bring '+together[1]+' '+together[2]]:clauses(text);
+  const loaded=!!together||loadClaim(text);
   const cargo=loaded||parts.some(cargoClaim);
   if(!cargo&&!query&&parts.length===1&&!/ and all$/.test(parts[0]))return;
   const taken=s.flags.crownsTaken===0?0:priorTransfers(s);
@@ -186,6 +191,7 @@ export function carriedBalance(s,raw){
   for(let i=0;i<parts.length;i++){
     const part=parts[i];
     if(loaded){
+      if(together&&!loadSpan(s,parts,i,left,original))return;
       // A tally can name both the prior credit and what is left.
       // Neither number is a new order. Reject a stale or false tally.
       const credited=creditNote.exec(part),unmoved=remainderNote.exec(part);

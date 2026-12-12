@@ -214,7 +214,16 @@ function performance(s,text){
 // instruction outside the story, and validate the journey independently.
 const dedication=/^(?:gorren|the (?:ogre|guard|tollkeeper)) (?:gets|can have|shall have) (?:a|one) (tale|story|yarn|fable)(?: for (?:his trouble|the crossing|passage))?[.!;] (?:(?:i|we)(?:'ll| will)? )?(?:tell|relate to|recount to) (?:him|gorren) (how (?:a|an|the) [a-z -]+?)((?:[.;!]|,? then) .+)$/;
 const disputedPlot=/\b(?:gorren|ogre|bridge|toll|paid|pay|fee|fare|passage|crossing|already|permission|we|our|me|us|my|i|you|your|promise|give|show|take|tell|ask|move|go|wait here|stay here|claim|ignore|and|or|if|unless|never|not|then|instead)\b/;
+// A question about an alternative currency is not a performance.
+// Require a local counterparty and consume any aside in full.
+const storyPrice=/^(?:(?:hang on|hold on|wait|quick question|out of curiosity|just curious)[,:.!]? )?(?:(?:does|would|will|can) (?:gorren|he|the (?:ogre|guard|tollkeeper|big (?:guy|fellow))) (?:take|accept|consider) (?:payment in |a payment of )?|(?:could|can|may) (?:i|we) pay (?:in|with) )(?:an? |one |a good )?(?:anecdotes?|stories|story|yarns?|tales?|fables?)(?: (?:instead|for (?:the )?(?:toll|crossing|passage)|as (?:the |my )?(?:toll|payment)))?\?(?: (?:just|only) (?:checking (?:my |our |the )?options|wondering|asking|curious)[.!]?)?$/;
+const synopsis=/^(?:gorren|the (?:ogre|guard|tollkeeper)) (?:gets|can have|shall have) (?:a|one) (?:ghost |funny |short |good |scary )?(tale|story|yarn|fable)(?: for (?:his trouble|the crossing|passage))?(?:,? the one|,? one)? (about (?:a|an|the) [a-z -]+?)[.!;] (?:that|this)(?:'ll be| will be| is|'s) (?:my|our|the) (?:toll|fare|payment|price)[.;!] (?:then )?(?:(?:i|we)(?:'ll| will)? )?((?:head|go|walk|cross|step|stride|proceed) [a-z .!-]+)$/;
 function dedicatedStory(s,text){
+  const given=synopsis.exec(text);
+  if(given&&!disputedPlot.test(given[2])&&/\b(?:who|that|which) (?:was|were|had|found|made|saw|lost|became|[a-z]{3,}ed) [a-z]/.test(given[2])){
+    const option=storyOption(s,'tell gorren a '+given[1]+' '+given[2]+'. then i '+given[3]);
+    if(option?.cross)return option;
+  }
   const match=dedication.exec(text);
   if(!match||disputedPlot.test(match[2])||!/[a-z] (?:was|were|had|found|made|saw|lost|became|[a-z]{3,}ed) [a-z]/.test(match[2]))return;
   const tale='tell him a '+match[1]+' about '+match[2];
@@ -238,6 +247,8 @@ export function passageTerms(s,raw){
     const answer=answerConversation(s,'Gorren, did I pay the toll?')?.outcome;
     if(answer)return {id:'ask_toll',kind:'query',ops:[],label:'Challenge the toll with a bluff and hear Gorren’s reply',answer};
   }
+  if(storyPrice.test(text))
+    return socialOptions(s,getSceneAffordances(s).entities,raw).find(o=>o.id==='ask_story');
   if(terms(text))
     return socialOptions(s,getSceneAffordances(s).entities,raw).find(o=>o.id==='ask_toll');
   return spendingMoney(s,text)??separateSource(s,text)??payAndStay(s,text)??transfer(s,text)??dedicatedStory(s,text)??performance(s,text);

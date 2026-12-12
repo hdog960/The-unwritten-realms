@@ -1,3 +1,6 @@
+import {travelCandidates} from './meaning-wayfinding.js';
+import {channelCandidates} from './meaning-channel.js';
+import {purposeCandidates} from './meaning-purpose.js';
 // Derive possible requests from the local person's actual offers.
 // A polite expression of need can ask for an item. Permission is local
 // to this one speaker, one item and any matching availability condition.
@@ -56,7 +59,8 @@ function repeatedTest(s,raw){
 export function scopedOffers(s,raw){
   if(!s?.flags||s.flags.ending||typeof raw!=='string'||!raw||raw.length>MAX_REQUEST)return;
   const exhibit=witnessedExhibit(s,raw);
-  const candidates=exhibit?[exhibit]:ledgerChoices(s,raw)??supply(s,raw)??repeatedTest(s,raw);
+  const candidates=exhibit?[exhibit]:ledgerChoices(s,raw)??supply(s,raw)??repeatedTest(s,raw)??
+    purposeCandidates(s,raw)??channelCandidates(s,raw)??travelCandidates(s,raw);
   if(!candidates)return;
-  return candidates.map(o=>({...o,contextBound:true,validatedRequest:true,scopedOffer:true}));
+  return candidates.map(o=>({...o,...(['listen','smell'].includes(o.kind)?{sensoryOnly:true}:{}),contextBound:true,validatedRequest:true,scopedOffer:true}));
 }

@@ -424,7 +424,9 @@ export function meaningTask(s,raw){
     '\n"Where does the staircase go?" asks for a direction. "Up the stairs we go!" actually travels. A remark about a previous route need not name the new destination.':
     options.some(o=>o.id==='meet_mara')?
     '\nA greeting introducing yourself to a stranger starts a conversation. The subject of a friendly remark is not a separate investigation.':'';
-  const tip=activeClause(normalize(raw))?
+  const tip=options.every(o=>o.kind==='query'&&o.id.startsWith('recall_'))?
+    '\nA question about what you agreed or were supposed to do asks to recall a duty. Doubt about the memory is a reason to check it. Do not carry out the duty.':
+    activeClause(normalize(raw))?
     '\nA stated purpose explains the act, while a resisted impulse is explicitly ruled out. Do not select an extra action for either. Stay within the given methods.':
     options[0]?.precedes?
     '\nTwo independent parts. Answer the initial question first, then perform the requested action. Choose the check followed by exactly one compatible act, or decline if either is unsupported.':
@@ -470,7 +472,7 @@ export function meaningTask(s,raw){
     const {acts}=JSON.parse(response.text);
     if(new Set(acts).size!==acts.length||acts.some(id=>!Object.hasOwn(choices,id)))return null;
     const selected=acts.map(id=>options.find(c=>c.id===id));
-    if(options[0]?.sequenceStart&&!covered(s,normalize(action),selected,options))return null;
+    if((options[0]?.sequenceStart||selected.length>1)&&!covered(s,normalize(action),selected,all))return null;
     return authorizedNow(s,normalize(raw),selected)?acts:null;
   }
   return {messages,options:settings,decode};

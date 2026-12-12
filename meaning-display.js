@@ -91,6 +91,7 @@ function custody(s,part,id,entities,addressed){
   const action=part.replace(/^(?:i'm|we're|i am|we are) /,'').replace(lead,'');
   // In a spoken invitation "keep it" would authorize the listener.
   if(addressed&&/^(?:keep|hold|retain|maintain)\b/.test(action)&&!/^(?:i|we)\b/.test(part))return false;
+  if(['show_map','show_rope'].includes(id)&&/^(?:keep|keeping|maintain|maintaining|hang|hanging) (?:hold of|on to|onto|a grip on) (?:my|our) (?:end|side|edge|corner|half)$/.test(action))return true;
   if(grip.test(action)||retained.test(part))return true;
   if(id==='show_rope'&&/^(?:my|our) (?:end|half) (?:stays|remains) in (?:my|our) (?:hand|grip|fist)$/.test(action))return true;
   const touch=contact.exec(action);

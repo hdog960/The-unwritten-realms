@@ -32,11 +32,43 @@ function prospective(text,choices){
   return text.slice(match[0].length);
 }
 
+// Extra observations must have their own perceptual evidence. A person
+// addressed in conversation, a tool being used, or a hoped-for reply is
+// not automatically a second object of study. Explicit sequences already
+// checked against their individual states are handled before this test.
+function independentActs(text,choices){
+  const visuals=choices.filter(o=>['look','read','peek'].includes(o.kind));
+  const social=choices.some(o=>o.kind==='talk'||o.id.startsWith('ask_')||o.id.startsWith('greet_'));
+  if(social&&choices.some(o=>o.id.startsWith('greet_'))&&
+     !/\b(?:greet|hello|hi|hail|good (?:day|morning|evening)|howdy|hey|excuse me|pardon me|introduce|meet|call out|speak to|talk (?:to|with|the (?:hunter|ogre|guard) into)|get (?:her|his|their) attention)\b/.test(text))return false;
+  const light=choices.findIndex(o=>o.id==='light_lantern');
+  const reading=choices.findIndex(o=>o.id==='read_chart');
+  if(light!==-1&&reading!==-1){
+    const chart=/\b(?:brass|pla(?:te|que)|diagram|chart|directions?|instructions?|markings?|engraving|inscription|etchings?|alignment|read|decode|decipher)\b/;
+    if(!chart.test(text))return false;
+    const parts=text.split(/\b(?:then|next|afterwards|followed by)\b/);
+    if(parts.length===2){
+      const [before,after]=parts.map(p=>chart.test(p));
+      if(before!==after&&before!==(reading<light))return false;
+    }
+  }
+  if(!visuals.length)return true;
+  const cues=text.match(/\b(?:look|watch|see|eyes?|glance|spot|study|check|inspect|examine|survey|observe|peer|peek|read|decipher|scan|view|make out|find out|what (?:is|are|does)|how (?:deep|far|old|fresh))\b/g)||[];
+  if(social&&!cues.length)return false;
+  if(visuals.length>1&&cues.length<visuals.length){
+    // A shared verb can apply to two explicitly conjoined objects.
+    if(!cues.length||!/(?:\band\b|\bboth\b| as well as )/.test(text)||
+       !visuals.every(o=>o.anchor?.test(text)))return false;
+  }
+  return true;
+}
+
 export function covered(s,text,choices,catalog){
   // A single-goal validator has already checked the bounded source
   // including any deferments. Generic word-level tests can mistake a
   // postponed journey for a second command. The learned ID alone never
   // sets this flag. It is revalidated in the live menu before the action.
+  if(catalog[0]?.scopedOffer&&!catalog[0].sequenceStart&&catalog.every(c=>c.scopedOffer))return choices.length===1&&catalog.includes(choices[0]);
   if(catalog.length===1&&catalog[0]?.validatedRequest)return choices.length===1&&choices[0]===catalog[0];
   if(catalog[0]?.precedes)return choices.length===2&&choices[0]===catalog[0]&&choices[1].clause!==choices[0].clause;
   if(catalog[0]?.singleContext)return choices.length===1&&choices[0].singleContext;
@@ -51,6 +83,7 @@ export function covered(s,text,choices,catalog){
   if(catalog.some(o=>o.speech))return choices.length===catalog.length&&choices.every((o,i)=>o===catalog[i]);
   text=activeText(text);
   const positive=affirmations(text).join(' ');
+  if(choices.length>1&&!independentActs(positive,choices))return false;
   const has=kind=>choices.some(x=>x.kind===kind);
   const physical=choices.filter(x=>x.kind!=='query');
   if(physical.some(o=>o.openSubject)&&choices.length>1&&
@@ -161,6 +194,7 @@ export function covered(s,text,choices,catalog){
 // possible list of up to three distinct actions. This checks coherence,
 // never simulates a turn and never uses an outcome as a selection hint.
 export function viableMenu(s,raw,catalog){
+  if(catalog[0]?.scopedOffer&&!catalog[0].sequenceStart&&catalog.every(c=>c.scopedOffer))return {options:catalog,maxActions:1};
   if(catalog[0]?.precedes)return {options:catalog,maxActions:2};
   if(catalog[0]?.singleContext)return {options:catalog,maxActions:1};
   if(catalog.length<2||catalog.length>8)return {options:catalog};

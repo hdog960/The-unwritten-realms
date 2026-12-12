@@ -141,11 +141,16 @@ function travellingWithFlow(text){
   return departure.test(order)&&alongFlow.test(order.replace(departure,'').replace(/^along the bank /,''));
 }
 
-function localOptions(s,entities,text){
+export function postureOptions(){
   const options=[];
   for(const [action,label,command,anchor] of poses){
     options.push({id:action,kind:'pose',label,command,anchor,ops:[action+' self']});
   }
+  return options;
+}
+
+function localOptions(s,entities,text){
+  const options=postureOptions();
   const cover=entities.find(e=>e.visible&&e.kind==='cover'&&e.capabilities.includes('conceal'));
   if(cover)options.push({id:'hide',kind:'pose',command:'Hide',ops:['conceal '+cover.id],
     label:'hide behind '+cover.label,anchor:/\b(?:(?:duck|slip|crouch|tuck|press|squeeze|crawl|drop|creep|slink) (?:down |low |myself )*(?:under|beneath)|cover|conceal\w*|hide|hiding|between|shelter|screened|out of view|amongst?|behind|hidden|out of sight|unseen|tuck|vanish|screen|shadows?|cower)\b/});
