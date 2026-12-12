@@ -1,3 +1,4 @@
+import {authorizedNow} from './meaning-permission.js';
 import {packContents} from './meaning-facts.js';
 import {reservesFunds} from './action-contracts.js';
 import {socialOptions} from './social-options.js';
@@ -55,7 +56,7 @@ export function resolveMeaning(s,raw,acts){
   if(!mayInterpret(s,raw,direct))return null;
   const {options:catalog,action,report}=planForTurn(s,raw);
   const choices=acts.map(id=>catalog.find(c=>c.id===id));
-  if(choices.some(c=>!c)||!covered(s,normalize(action),choices,catalog))return null;
+  if(choices.some(c=>!c)||!authorizedNow(s,normalize(raw),choices)||!covered(s,normalize(action),choices,catalog))return null;
   const {fare,story,cross,wait}=choices[0];
   if((fare||story)&&choices.length!==1)return null;
   // Nothing below writes to the caller's state. A refusal or a target

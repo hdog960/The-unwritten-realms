@@ -129,7 +129,9 @@ const companion=new RegExp('^(?:leave|leaving) (?:its|the) (?:lone |lonely |last
   '(?:(?:sitting|resting|lying) )?(?:in|inside|within) '+vessel+'( right here| here)?$');
 const reservedCoin=new RegExp("^(?:the|that) (?:last|other|final|remaining) (?:one|coin|crown|piece)(?:'s| is| will be| can be) "+
   "(?:(?:someone|somebody|anyone) else|"+visitor+")'s (?:luck|good luck|fortune|good fortune|windfall|lucky find|prize|share)$");
-const nextVisitor=new RegExp(' for (?:(?:someone|somebody|anyone) else|whoever (?:(?:comes|passes) next|'+arrival+'(?: next)?)|'+visitor+'(?: '+arrival+')?)$');
+const futureVisitor='(?:(?:someone|somebody|anyone) else|whoever (?:(?:comes|passes) next|'+arrival+'(?: next)?)|'+visitor+'(?: '+arrival+')?)';
+const nextVisitor=new RegExp(' for '+futureVisitor+'$');
+const visitorMention=new RegExp('\\b'+futureVisitor+'\\b');
 const unmoved=/ (?:(?:can |will )?(?:stay|remain)s?|staying|remaining) (?:put|in place|inside|in there|inside it|where (?:it is|they are))$/;
 const stays=new RegExp(' (?:(?:can |will )?(?:stays?|remains?|sits?|staying|remaining|sitting) )?(?:there|behind|in place|untouched|where (?:it is|they are)|(?:in|inside|within) '+vessel+')$');
 const setAside=new RegExp('^(?:'+vessel+' (?:stays|remains) (?:put|there|here|in place|where it is)|(?:leave|leaving) '+vessel+' (?:behind|alone|untouched|(?:(?:sitting|lying|resting) )?(?:there|here|in place|where it is|where i found it)))$');
@@ -204,6 +206,8 @@ export function unboundRemainder(text){
   return /\b(?:one|two|three|[123]|both|pair|couple|a (?:single )?(?:coin|crown)|another|the other)\b/.test(text.replace(memberCue,''));
 }
 export function unboundBalance(text){
+  // An unresolved allocation must not fall back to the first number.
+  if(visitorMention.test(text))return true;
   // A second count in another clause cannot rescue a rejected group
   // reference or make a reported order into the player's own choice.
   if(memberCue.test(text)||
@@ -628,12 +632,44 @@ function bindShare(role,left){
   const count=shareNumber(quantity,left);
   return count?{...role,count:except?left-count:count,remaining:other}:null;
 }
+const shareBreak=/(?:[.!;,]+ (?:and |but |then )?| (?:and|then) |(?<!all) but )/g;
+const visitorClaim=new RegExp('^'+futureVisitor+' (?:gets|can have|can keep|will get|will have|can take) ');
+const withVessel=new RegExp('^'+vessel+' and | and '+vessel+'$');
+const personalShare=new RegExp(' (?:for (?:me|myself|us|ourselves|'+ownPurse+')|(?:into|to) '+ownPurse+')$');
+
+// A future finder can only claim what remains on site. A coordinated
+// vessel belongs to that same clause and contributes nothing to the count.
+function visitorRoles(s,text){
+  if(s.flags.bowlTaken)return null;
+  const breaks=[...text.matchAll(shareBreak)];
+  if(breaks.length>2)return null;
+  for(const boundary of breaks){
+    const a=text.slice(0,boundary.index),b=text.slice(boundary.index+boundary[0].length);
+    const [later,now]=visitorMention.test(a)?[a,b]:[b,a];
+    if(now.search(shareBreak)!==-1)continue;
+    let reserve;
+    if(visitorClaim.test(later))reserve=later.replace(visitorClaim,'');
+    else if(nextVisitor.test(later))reserve=later.replace(nextVisitor,'').replace(/^(?:leave|leaving) /,'');
+    else continue;
+    // Merely leaving a dish for someone cannot re-establish a stale
+    // referent for a bare number in the player's share.
+    if(!namedVessel.test(now)&&!focusedFind(s))continue;
+    const explicit=splitRole(s,now);
+    const take=explicit||personalShare.test(now)&&{
+      take:true,amount:now.replace(personalShare,'').replace(takeSite,''),singular:null
+    };
+    if(!take?.take)continue;
+    return [take,{take:false,amount:reserve.replace(withVessel,''),singular:null}];
+  }
+  return null;
+}
 function dividedPickup(s,text,left){
-  const parts=text.replace(/[.!]+$/,'').split(/(?:[.!;,]+ (?:and |but |then )?| (?:and|then) |(?<!all) but )/);
-  if(parts.length>2)return null;
+  const order=text.replace(/[.!]+$/,'');
+  const roles=visitorMention.test(order)?visitorRoles(s,order):order.split(shareBreak).map(part=>splitRole(s,part));
+  if(!roles||roles.length>2)return null;
   let take,keep;
-  for(const part of parts){
-    const role=splitRole(s,part),share=role&&bindShare(role,left);
+  for(const role of roles){
+    const share=role&&bindShare(role,left);
     if(!share||(share.take?take:keep))return null;
     if(share.take)take=share;
     else keep=share;

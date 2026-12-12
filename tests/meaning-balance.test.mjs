@@ -1187,3 +1187,68 @@ test('a prediction cannot supply a missing share, stale source, mixed owner or d
     [packed,'Two of the three go into my wallet. The other two stay in the bowl.']
   ])for(const id of ['pocket_1','pocket_2','pocket_3'])assert.equal(learnedWithdrawal(s,raw,id),null,raw);
 });
+
+test('a future finder leaves a counted share and its container on site',()=>{
+  for(const [s,text,n] of [
+    [seen,'A pair for our pouch. Whoever passes by next gets the last coin and the dish.',2],
+    [seen,'The next traveller gets the other two and the bowl. One for my purse.',1],
+    [seen,'One for me and the next visitor can have the bowl and the other two crowns.',1],
+    [seen,'Whoever comes along gets one of the three. The rest into my wallet.',2],
+    [seen,'Two for my purse, leave the remaining crown and the clay vessel for the next pilgrim.',2],
+    [seen,'Two coins from the dish for my purse. The next wanderer can keep the rest.',2],
+    [one,'One for us. Whoever comes next gets the other one and the crock.',1],
+    [one,'The next passerby gets the dish and one crown. Pocket the other.',1]
+  ]){
+    const prior=structuredClone(s);
+    for(const id of ['pocket_1','pocket_2','pocket_3','take_bowl','view_bowl'])
+      assert.equal(learnedWithdrawal(s,text,id),id==='pocket_'+n?id:null,text+' / '+id);
+    assert.deepEqual(s,prior);
+  }
+});
+
+test('reserving a vessel for a future visitor executes only the player’s withdrawal',()=>{
+  const text='Two for my purse. Whoever comes by next gets the last one and the dish.';
+  assert.ok(mayInterpret(seen,text,applyAction(seen,text)));
+  assert.deepEqual(Object.keys(JSON.parse(meaningTask(seen,text).messages.at(-1).content).choices),['pocket_2']);
+  const result=resolveMeaning(seen,text,['pocket_2']);
+  assert.deepEqual(result.steps.map(step=>[step.capability,step.target]),[['take','valley.coins']]);
+  assert.equal(result.state.flags.bowlTaken,false);
+  assert.equal(result.state.flags.bowlStudied,false);
+  assert.equal(result.state.flags.crownsTaken,2);
+  assert.equal(result.state.gold,14);
+  assert.deepEqual(result.state.inventory,seen.inventory);
+  const reloaded=loadGame(JSON.stringify(result.state));
+  assert.deepEqual(reloaded,result.state);
+  assert.equal(learnedWithdrawal(reloaded,text,'pocket_2'),null);
+  for(const id of ['pocket_1','pocket_3','take_bowl','view_bowl'])
+    assert.equal(resolveMeaning(seen,text,[id]),null,id);
+});
+
+test('visitor allocations require exact shares and never transfer, drop or award goods to another actor',()=>{
+  const text='Two for my wallet. Whoever comes next gets the last one and the bowl.';
+  for(const s of [one,two,play(seen,'Take the bowl'),play(seen,'Inspect the water'),
+    play(seen,'Go to the road'),play(newGame(),'Go to the valley'),{...seen,gold:9998}])
+    for(const id of ['pocket_1','pocket_2','pocket_3'])assert.equal(learnedWithdrawal(s,text,id),null);
+  for(const raw of [
+    'One for my purse. The next visitor gets the last one and the bowl.',
+    'Two for my purse. The next traveler gets the other two.',
+    'Three for my wallet. The next visitor gets the rest.',
+    'One of the two for my purse. Whoever comes by gets the others.',
+    'Two in my purse. The next visitor gets the other one.',
+    'Some for me. The next visitor gets one.',
+    'The rest for me. Whoever passes by gets the rest.',
+    'Two for her purse. Whoever comes by gets the last one.',
+    'Two for me. Gorren gets the remaining coin and the bowl.',
+    'Two for my purse. Give the last one and the dish to the next visitor.',
+    'Two for me. The next visitor gets the last coin and the rope.',
+    'Two for me. The next visitor gets the last coin and I take the dish.',
+    'Two for me and the bowl. The next visitor gets the other coin.',
+    'Two for my pocket. Whoever comes by gets the last one if I agree.',
+    'Maybe one for me. The next visitor gets the remaining two.',
+    'The next visitor gets one and the dish.',
+    'The next visitor gets one. The next traveller gets two.'
+  ])for(const id of ['pocket_1','pocket_2','pocket_3','take_bowl']){
+    assert.equal(learnedWithdrawal(seen,raw,id),null,raw);
+    assert.equal(resolveMeaning(seen,raw,[id]),null,raw);
+  }
+});

@@ -2,6 +2,8 @@ import {applyAction,loadGame} from './game.js';
 import {meaningOptions,normalize} from './meaning-options.js';
 import {covered} from './meaning-constraints.js';
 import {getSceneAffordances} from './world-affordances.js';
+import {describedObjects,landmarkReading} from './scene-language.js';
+import {localRoute} from './route-language.js';
 import {remaining} from './region-rules.js';
 import {MAX_REQUEST} from './campaign.js';
 
@@ -10,6 +12,8 @@ import {MAX_REQUEST} from './campaign.js';
 const boundary=/(?:[,;.!]? (?:and then|and|then|next|after that|afterwards|from there),? |[,;.!] )/;
 const prefix=/^(?:please |now |i |we |i'll |we'll |i will |we will |let's |let me |carefully |slowly |quickly |gently |quietly )*/;
 const pose=/^(?:crouch(?: down)?|kneel(?: down)?|squat(?: down)?|hunker down|drop to (?:one knee|my knees)|get low|lie (?:flat|down)|go prone|stand(?: back)? up|rise to my feet|hide|take cover|raise my guard|lower my guard|brace myself|relax)$/;
+const movement=/^(?:(?:go|head|walk|travel|return|move|hike|step) (?:back )?(?:to|into|towards?|for|up|down)|enter|climb|follow(?= (?:(?:the|these|those|that) (?:[a-z-]+ ){0,2})?[a-z-]+(?: (?:up|down)(?:hill)?)?$)) /;
+const reference=/^(?:it|them|that|this|those|these|there)(?: (?:up|down)(?:hill)?)?$/;
 const commands=[
   ['peek',/^(?:peek|glance|take a (?:quick )?(?:peek|glance)) (?:at |into |inside |through )?/],
   ['look',/^(?:inspect|examine|study|watch|observe|check|survey|look(?: at| over| into| inside)?|take a (?:closer )?look at) /],
@@ -18,7 +22,7 @@ const commands=[
   ['read',/^(?:read|decipher|decode|translate) /],
   ['search',/^(?:search|comb|part|spread|push aside|separate) /],
   ['take',/^(?:take|pick up|grab|collect|retrieve|pocket|lift|stow|snag) /],
-  ['move',/^(?:(?:go|head|walk|travel|return|move|hike|step) (?:back )?(?:to|into|towards?|for|up|down)|enter|climb|follow(?= (?:the |these |those |that )?(?:tracks|footprints|prints|smoke|trail|path|road)$)) /]
+  ['move',movement]
 ];
 const tool='(?:my |the |this )?(?:sturdy |wooden |walking |ash )?(?:branch|stick|staff|pole|rod|limb|cane|bough)';
 const site='(?:the |these |those )?(water|stream|pool|shallows|current|reeds|rushes|stalks)';
@@ -40,14 +44,78 @@ function evidence(clause){
   for(const [kind,verb] of commands){
     if(!verb.test(body))continue;
     const subject=body.replace(verb,'').replace(/^(?:the|a|my|this|that|these|those) /,'');
-    if(!/^[a-z-]+(?: [a-z-]+){0,5}$/.test(subject))return;
+    if(!/^[a-z-]+(?: [a-z-]+){0,5}$/.test(subject)||reference.test(subject))return;
     return {kind,subject};
   }
+}
+
+// An anchor retrieves possibilities. Only a whole name, authored description
+// or synonym for that particular entity can identify the requested object.
+const synonyms={
+  'tower.chart':/^(?:(?:brass|star) )?(?:diagram|map|astrolabe)$/,
+  'tower.lantern':/^(?:signal )?beacon$/,
+  'forest.tracks':/^(?:boot tracks|sole marks|footsteps)$/,
+  'forest.smoke':/^(?:woodsmoke|cookfire|camp fire|campfire smoke|smoky slope)$/,
+  'forest.branch':/^(?:wooden |walking )?(?:stick|pole|staff|branch)$/,
+  'inventory.sturdy_branch':/^(?:ash |wooden |walking )?(?:stick|pole|staff|branch|limb|bough)$/,
+  'route.forest':/^(?:wood|trees|(?:black )?pines|pine trees)$/,
+  'route.camp':/^campsite$/,
+  'route.tower':/^stone tower$/
+};
+const literal=(entity,subject)=>entity.aliases.includes(subject)||normalize(entity.label)===subject;
+const names=(entity,subject)=>literal(entity,subject)||describedObjects([entity],subject).length>0||synonyms[entity.id]?.test(subject);
+
+function travelGoal(state,body,entities){
+  const route=localRoute(state,body,entities);
+  if(route)return route.target;
+  // An ascent, an entrance and a journey toward a visible cue are distinct.
+  if(/^(?:enter|climb) /.test(body))return;
+  const text=body.replace(/^(?:hike|travel|return|step) /,'go ').replace(/^(\w+) back /,'$1 ')
+    .replace(/ (up|down)(?: the slope)?(?= |$)/g,' $1hill');
+  const clue=landmarkReading(text,entities);
+  if(clue)return clue.target;
+  const trip=/^(?:go|head|walk|move|follow) (?:(uphill|downhill) )?(?:(?:to|for|towards?) )?(?:the |that |these |those |this )?(.+?)(?: (uphill|downhill))?$/.exec(text);
+  if(!trip)return;
+  const [,first,noun,last]=trip;
+  const targets=new Set();
+  for(const e of entities){
+    if(!e.visible||!names(e,noun))continue;
+    if(e.kind==='route'&&!first&&!last&&!text.startsWith('follow '))targets.add(e.id);
+    if(!e.routeTarget)continue;
+    const cue=e.id.split('.')[1];
+    const matched=landmarkReading(['follow',first,cue,last].filter(Boolean).join(' '),entities);
+    if(matched?.target===e.routeTarget)targets.add(e.routeTarget);
+  }
+  if(targets.size===1)return [...targets][0];
+}
+
+// Other planners may also propose a trip or just one half of a pair. Check
+// explicit goals against the same scene before either proposal can commit.
+export function mismatchedTravelGoal(state,raw,target){
+  if(typeof raw!=='string'||raw.length>MAX_REQUEST)return false;
+  const text=normalize(raw).replace(/^first,? /,'').replace(/[.!]+$/,'')
+    .replace(/\b(?:the other way|the opposite way|the other direction), (?=(?:up |down |over |back )?(?:to|towards?|for|into) )/,'');
+  for(const clause of text.split(boundary)){
+    const body=clause.replace(prefix,'').replace(/ (?:instead of|rather than) .+$/,'');
+    if(/^(?:go|head|walk|travel|move|hike|step) (?:away|around|past|north|south|east|west|anywhere|nowhere|no closer|in (?:a circle|any direction|the opposite direction))\b/.test(body))return true;
+    if(!movement.test(body)||reference.test(body.replace(movement,'')))continue;
+    // Relative clauses such as "where the tracks lead" are resolved by the
+    // discourse planner. Here we only veto an explicit nominal destination.
+    if(/^(?:climb (?:in|along|after) |(?:go|head|walk|travel|return|move|hike|step) (?:back )?(?:(?:up|down) )?(?:(?:to|for|towards?) )?(?:where(?:ver)?|whoever|whichever) )/.test(body))continue;
+    const entities=getSceneAffordances(state).entities;
+    const goal=travelGoal(state,body,entities);
+    // Walking up to a present speaker can introduce a conversation in place.
+    const approach=/^(?:walk|step) up to (?:the )?(.+)$/.exec(body);
+    if(!target&&approach&&entities.some(e=>e.visible&&e.kind==='actor'&&names(e,approach[1])))continue;
+    if(!goal||target&&target!==goal)return true;
+  }
+  return false;
 }
 
 function resolveClause(state,clause,{kind,subject,site}){
   const menu=meaningOptions(state,clause);
   const entities=getSceneAffordances(state).entities;
+  const goal=kind==='move'&&travelGoal(state,clause.replace(prefix,''),entities);
   const exact=new Set();
   const candidates=menu.filter(o=>{
     if(o.kind!==kind||o.ops.length!==1||!o.command||o.answer||o.count||o.speech||o.openSubject||
@@ -59,20 +127,18 @@ function resolveClause(state,clause,{kind,subject,site}){
     if(kind==='take'&&id==='valley.bowl'&&remaining(state.flags))return false;
     const entity=entities.find(e=>e.visible&&e.id===id);
     if(!entity||kind==='take'&&entity.owner||/\bmy\b/.test(clause)&&entity.owner!=='self')return false;
+    if(kind==='move')return id===goal;
     if(kind==='search')return /^(?:reeds?|rushes|stalks?|stems?|reed ?bed|marsh grass|bulrushes|cattails)$/.test(subject);
     if(kind==='take')return ({
       take_branch:/^(?:(?:fallen|old|sturdy|wooden|ash|walking) )*(?:branch|stick|bough|limb|pole)$/,
       take_charm:/^(?:(?:silver|moon|little) )*(?:charm|pendant|amulet|relic)$/,
       take_bowl:/^(?:(?:cracked|clay|old) )*(?:bowl|dish)$/
     })[o.id]?.test(subject);
-    if(entity.aliases.includes(subject)||normalize(entity.label)===subject){
+    if(literal(entity,subject)){
       exact.add(o);
       return true;
     }
-    // Unambiguous synonyms can still use the local option's own anchor.
-    const noun=subject.replace(/^(?:(?:fallen|sturdy|old|wooden|ash|silver|moon|little|distant|brass|star|marsh|shallow|cracked|clay) )+/,'');
-    if(!/^[a-z]+$/.test(noun)||!o.anchor.test(noun))return false;
-    return !/^(?:it|its|them|that|those|these|this|there|him|her|thing|one|what|why|where|when|how|which|if|never|no|not|later|again)$/.test(noun);
+    return names(entity,subject)||kind==='smell'&&subject==='air';
   });
   const matches=exact.size?[...exact]:candidates;
   if(matches.length!==1)return;

@@ -1,3 +1,4 @@
+import {strongestLocal,directGoal} from './meaning-evidence.js';
 // The learner ranks each request and clause. Check each hypothesis against its
 // own evidence and state, without assuming that the first is the right
 // one. If two candidates survive leave resolution to the existing planner.
@@ -37,29 +38,52 @@ function core(text){
   }
   return last;
 }
-const askRead=/^(?:please |i |we |i'll |we'll |let's |carefully |closely |now |really |slowly )*(?:read|decipher|translate|interpret|decode|study|pore over|piece together|make sense of|go (?:back )?over|work (?:through|out)|figure out|take in|pick (?:out|through)|parse|take a close look at) (.+)$/;
-const inscription=/\b(?:text|lettering|inscription|markings?|message|scratches|words?|letters?|script|writing|written|carvings?|engraving|symbols?|chart|diagram|lines?|map|sketch|directions?|instructions?|marks?)\b/;
-const forbiddenObject=/\b(?:and|then|while|also|or|except|another|other|again later|if|unless|before|after|first|wait|only|avoid|without|not|never|don't|instead|to see|leave|try|pay|take|grab|put|move|turn|go|fire|light|lantern|throw|jump|pass|show|someone|his|her|your|their|made of|appearance|color|brief|quick|skim|glance|just look|look for)\b/;
+const readVerb='(?:read(?: through)?|decipher|translate|interpret|decode|study|pore over|piece together|make sense of|go (?:back )?over|work (?:through|out)|figure out|take in|pick (?:out|through)|parse|take a close look at)';
+const askRead=new RegExp("^(?:please |i |we |i'll |we'll |let's |carefully |closely |now |really |slowly )*"+readVerb+' (.+)$');
+const inscription=/\b(?:text|lettering|inscriptions?|markings?|message|scratches|words?|letters?|script|writing|written|carvings?|engravings?|symbols?|lines?|directions?|instructions?|marks?)\b/;
+
+// The writing must belong to the source. A nearby object, a homonym or
+// a description of another document does not identify the local text.
+const article='(?:the |that |this )?';
+const writing='(?:(?:the|this|that|these|those|every|each|all the) )?(?:(?:carved|written|engraved|etched|old|faded) )?'+
+  '(?:'+inscription.source+'|alignment|patterns?|runes?|glyphs?|landmarks?)';
+const detail="(?:"+writing+"(?: carved| engraved| etched)?|what(?:ever)?(?: is|'s) (?:written|carved|engraved|etched)) (?:on|in|into|from|of) ";
+const detailPrefix=new RegExp('^'+detail);
+const chair=article+'(?:(?:old|stone|ruined|royal|fancy|carved) ){0,2}(?:throne|seat|chair)';
+const throne='(?:'+chair+"(?:'s arm(?:rest)?s?)?|"+article+'arm(?:rest)?s?(?: of '+chair+')?)';
+const chart=article+'(?:(?:old|geared|shiny|brass|metal|tower|star|sky|astronomical|celestial|alignment) ){0,3}'+
+  '(?:chart|diagram|plate|astrolabe)(?: of (?:the )?(?:stars|night sky|heavens))?';
+const map='(?:the |that |this |my |our )?(?:(?:charcoal|star|paper|folded|hand-drawn) ){0,3}'+
+  '(?:map|sketch|drawing|parchment)(?: (?:of (?:the )?(?:stars|night sky|heavens)|from (?:mara|camp|the hunter)|(?:mara|the hunter) gave (?:me|us)))?';
+const manner='(?:,? (?:carefully|closely|slowly|properly|in detail|again|now|please))?';
+function readable(source){
+  return new RegExp('^(?:'+detail+')?'+source+"(?:'s "+writing+')?(?: here| up here| over there)?'+manner+'$');
+}
+const documents={read_throne:readable(throne),read_chart:readable(chart),read_map:readable(map)};
 function closeReading(clause,id,available){
   const subject=askRead.exec(clause)?.[1];
-  if(!subject||!inscription.test(subject)||forbiddenObject.test(subject)||subject.includes(','))return;
-  const texts=available.filter(o=>o.kind==='read'&&o.anchor.test(subject));
-  const same= texts.length===1&&texts[0].id===id;
-  if(!same)return;
-  const names={read_throne:/\b(?:throne|chair|seat|armrests?)\b/,read_chart:/\b(?:brass|chart|diagram|astrolabe|stars?)\b/,
-    read_map:/\b(?:map|sketch|charcoal|paper|parchment|drawing)\b/};
-  if(!names[id]?.test(subject)||Object.entries(names).some(([other,test])=>other!==id&&test.test(subject)))return;
-  return texts[0];
+  if(!subject||!documents[id]?.test(subject)||!inscription.test(subject)&&!/\b(?:chart|diagram|map|sketch)\b/.test(subject))return;
+  return available.find(o=>o.kind==='read'&&o.id===id&&o.anchor.test(subject));
 }
 
-const destination='(?:(?:the |that |our )?(?:keep|fortress|castle|citadel|battlements|watchers|sentries|guards)|(?:whoever|anyone|the (?:person|people|folk|ones?))(?:(?: is|\x27s)? (?:on watch|watching|waiting|standing guard|keeping watch))?(?: (?:over |up |down )?(?:by |at |in |on )?(?:the |that )?(?:keep|fortress|walls|castle|battlements|watchtower|other end|there))?)';
-const flash='(?:a |one |the |our |my )?(?:(?:bright|quick|single|brief|little|clear|friendly|good) )*(?:flash|light signal|signal|blink|wink|glint|beam|flicker)';
+const destination='(?:(?:the |that |our |those )?(?:keep|fortress|castle|citadel|battlements|watchers|sentries|guards)|(?:whoever|anyone|the (?:person|people|folk|ones?))(?:(?: is|\x27s)? (?:on watch|watching|waiting|standing guard|keeping watch))?(?: (?:over |up |down )?(?:by |at |in |on )?(?:the |that )?(?:keep|fortress|walls|castle|battlements|watchtower|other end|there))?)';
+const flash='(?:a |one |the |our |my )?(?:(?:bright|quick|single|brief|little|clear|friendly|good) )*(?:flash|light signal|signal|blink|wink|glint|beam|flicker)(?: of light)?';
+const lamp="(?:the |this |that |our )?(?:tower |tower's |starwatch's )?(?:signal )?(?:lamp|lantern|beacon|light)";
+const means='(?:from|with|using|via|by means of) '+lamp;
 const send=new RegExp('^(?:(?:please|now|i|we|i\x27ll|we\x27ll|let\x27s|time to|let me|let us) )*(?:'+
   '(?:give|send|show|flash|throw|beam) '+destination+' '+flash+'|(?:send|flash|beam|direct|shine) '+flash+' (?:over |out )?(?:to|at|towards?) '+destination+
-  ')(?: (?:from |with |using )(?:up here|here|the (?:lantern|tower|signal lamp|light|beacon)|this (?:lamp|lantern|beacon)))?$');
+  ')(?: from (?:up here|here|the tower)| ('+means+'))?$');
 const response=/(?:,? (?:and )?(?:to )?(?:see|check|watch|find out|wait) (?:if|whether) (?:they|anyone|somebody|someone|the guards|the watchers) (?:notice|respond|answer|see|reply|signal|blink|flash|react)(?:s)?(?: it| back| us| me| anything)?|,? (?:and )?(?:look|watch|wait) for (?:a |an |their )?(?:response|reply|answer))$/;
-function sendLight(s,clause){
-  return s.scene==='tower'&&!s.flags.towerSignal&&send.test(clause.replace(response,''));
+const gesture=/\b(?:wink|blink)\b/;
+function sendLight(clause){
+  const message=clause.replace(response,'');
+  const match=send.exec(message);
+  // Watching for an answer or standing high up cannot turn a facial
+  // expression into a lamp signal. Require an explicit light source.
+  if(!match)return false;
+  if(match[1])return true;
+  if(gesture.test(message))return /\b(?:wink|blink) of light\b/.test(message);
+  return /\b(?:flash|light|glint|beam|flicker|shine|keep|fortress|castle|citadel|battlements)\b/.test(message);
 }
 
 // Look for an active goal in each sentence as well as in the whole
@@ -84,6 +108,7 @@ export function intentFamilies(scene,text,terms=rankedIntents(scene,text)){
   return ids;
 }
 const alternatives=[
+  [['valley'],['bowl_contents','pocket_1','pocket_2','pocket_3']],
   [['valley','chapel','vault'],['touch_water','sound_water','skim_water','view_water','hear_water']],
   [['valley'],['part_reeds','study_reeds','glance_reeds','hear_reeds']],
   [['bridge'],['ask_toll','pay_here','pay_cross','go_fortress']],
@@ -97,14 +122,58 @@ const alternatives=[
 const farSide='(?:the |that )?(?:keep|fortress|castle|citadel|ruins|battlements|far bank|far side|other side|(?:broken |old |damaged )?(?:bridge|span))';
 const people='(?:(?:the |those )?(?:guards|sentries|watchers|people|folk|folks)|whoever(?: is|\\x27s)? (?:there|on watch)|someone|anyone)';
 const audience=new RegExp("^(?:from (?:here|up here|this height|the tower) )?(?:i|we) (?:might|could|can|should be able to) (?:probably |just |maybe )?(?:get the attention of|alert|contact|hail|reach|signal|warn) ("+people+" (?:over |up |down )?(?:at|in|on|by|across|beyond|over|past) "+farSide+")$");
-const greeting=new RegExp("^(?:please |i |we |i'll |we'll |let's |now )*(?:flash|send|give|show|beam) (them|"+people+' (?:over |up |down )?(?:at|in|on|by|across|beyond|over|past) '+farSide+") (?:my |our |a |one )?(?:(?:friendly|quick|little|short|bright) )?(?:hello|greetings?|signal|light signal|flash|message|blink|wink) (?:with|using|via|by means of) (?:the |this |that )?(?:(?:tower|signal) )?(?:lamp|lantern|beacon|light)$");
-function directedGreeting(s,text){
-  if(s.scene!=='tower'||s.flags.towerSignal)return false;
+const greeting=new RegExp("^(?:please |i |we |i'll |we'll |let's |now )*(?:flash|send|give|show|beam) (them|"+people+' (?:over |up |down )?(?:at|in|on|by|across|beyond|over|past) '+farSide+") (?:my |our |a |one )?(?:(?:friendly|quick|little|short|bright) )?(?:hello|greetings?|signal|light signal|flash|message|blink|wink) "+means+'$');
+function directedGreeting(text){
   const parts=text.replace(/[.!]+$/,'').split(/[.!;]+ +/);
   const command=greeting.exec(parts.pop().replace(response,''));
   if(!command)return false;
   if(command[1]==='them')return parts.length===1&&audience.test(parts[0]);
   return !parts.length;
+}
+
+// A less restrictive menu can nominate the same operation after ranked
+// validation abstains. Check the original named object there too. Leave
+// indirect references and separate instructions to their own validators.
+const reading=new RegExp('\\b(?:'+readVerb+'|puzzle out|sound out|make out|unravel) (.+)$');
+const boundary=/[.!?;]+ +|,? (?:and(?: only)? then|then|and|before (?:i|we)|so (?:i|we)) /;
+const textNames={read_chart:/\b(?:chart|diagram|astrolabe)\b/,read_throne:/\b(?:throne|chair|seat|armrests?)\b/,
+  read_map:/\b(?:map|sketch|parchment)\b/};
+const otherSurface=/\b(?:above|below|beneath|beside|under|behind|near|next to|back of|reverse of|in front of|underneath)\b/;
+const qualification=/\b(?:chart|diagram|map|sketch|parchment|throne|seat|chair) (?:of|on|in|from|belonging to|i|we|that i|that we)\b/;
+const plainObject=/^(?:(?:the|this|that|a|my|our|your|his|her|their) (?:[a-z-]+ ){1,3}|[a-z-]+ )(?:chart|diagram|map|sketch|throne|seat|chair)$/;
+const trailingManner=new RegExp(manner+'$');
+const instrument=/\b(?:use|using|with|via|by means of) ([^,.!?;]+?)(?= to | and |[,.;!?]|$)/;
+function conflictingSignal(text){
+  for(const part of text.replace(/[.!?]+$/,'').split(/[.!?;]+ +/)){
+    const action=part.replace(response,'');
+    if(!/\b(?:give|show|send|flash|signal|beam|direct|shine|throw|transmit|hail|contact|alert|warn|reach out)\b/.test(action))continue;
+    if(/\b(?:hand|finger|arm|flag|smoke) signals?\b/.test(action))return true;
+    if(gesture.test(action)&&!/\b(?:lamp|lantern|light|beacon)\b/.test(action))return true;
+    const tool=instrument.exec(action)?.[1];
+    if(tool&&/\b(?:signal|flash|wink|blink|beam|glint|flicker|hello|greeting|message)\b/.test(action)&&
+       !/\b(?:lamp|lantern|beacon|light|kit|equipment|device)\b/.test(tool))return true;
+  }
+  return false;
+}
+export function conflictingObject(text,id){
+  const lantern=id==='light_lantern'||id==='view_lantern';
+  if((lantern||id==='wait_watch')&&conflictingSignal(text))return true;
+  if(!lantern&&!/^(?:read_|view_(?:chart|throne)$|inspect_map$)/.test(id))return false;
+  const candidate=id.replace(/^(?:view|inspect)_/,'read_');
+  for(const part of text.replace(/[.!?]+$/,'').split(boundary)){
+    const subject=reading.exec(part)?.[1];
+    if(!subject)continue;
+    const object=subject.replace(detailPrefix,'').replace(trailingManner,'');
+    // A new named document is not an oblique name for the nearest text.
+    if(documents[candidate]&&/^(?:(?:a|an|my|the|this|that|our|her|his) )?(?:[a-z-]+ ){0,3}(?:report|newspaper|magazine|novel|diary|contract|receipt|invoice|pamphlet|textbook|prescription|passport|certificate|letter|ledger|scroll|book)$/.test(object))return true;
+    if(documents[candidate]&&object!==subject&&/^(?:my|our|your|his|her|their) /.test(object)&&!documents[candidate].test(object))return true;
+    for(const [name,pattern] of Object.entries(textNames)){
+      if(!pattern.test(subject))continue;
+      if(!lantern&&candidate!==name)return true;
+      if(!documents[name].test(subject)&&(otherSurface.test(subject)||qualification.test(subject)||plainObject.test(object)))return true;
+    }
+  }
+  return false;
 }
 
 // A change of preference can choose the other exit by its landmark.
@@ -153,13 +222,18 @@ export function rankedOptions(s,raw,text,menu,exits){
       if(id==='sound_water')return repeatedSounding(s,text,recentMeaning(s),entities);
     }
     if(id.startsWith('read_'))return closeReading(core(text),id,[...senses,...items]);
-    if(id==='light_lantern'&&(sendLight(s,core(text))||directedGreeting(s,text)))return named(id);
+    if(id==='light_lantern'&&s.scene==='tower'&&!s.flags.towerSignal&&(sendLight(core(text))||directedGreeting(text)))return named(id);
     if(id.startsWith('go_'))return preferredExit(s,text,id,exits);
   }
   const options=[...nominated].map(candidate).filter(Boolean);
   // Two unrelated independent changes need a source-aware plan. Do not
   // give either of them a way to commit a prefix by itself.
   if(options.length===1)return [{...options[0],retrieved:true,validatedRequest:true}];
+  if(!options.length){
+    const lookup=id=>named(id)||(id==='hide'?exits():id==='meet_mara'?socialOptions(s,entities,raw):[]).find(o=>o.id===id);
+    const grounded=directGoal(s,text,terms,lookup)||strongestLocal(s,text,terms,menu,lookup);
+    if(grounded&&!conflictingObject(text,grounded.id))return [{...grounded,retrieved:true,validatedRequest:true,groundedLocal:true}];
+  }
   const [first,second]=terms;
   if(!preserve&&!options.length&&first.score>=-25&&first.evidence>=20&&first.score-second.score>=9&&
      first.id.startsWith('go_')&&!['go_fortress','go_vault'].includes(first.id)&&

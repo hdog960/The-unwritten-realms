@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyAction,newGame} from '../game.js';
-import {orderedIntent} from '../meaning-pair.js';
+import {mismatchedTravelGoal,orderedIntent} from '../meaning-pair.js';
 import {covered,viableMenu} from '../meaning-constraints.js';
 import {normalize} from '../meaning-options.js';
 
@@ -46,6 +46,70 @@ test('the second command is checked after a discovery, pickup or change in postu
   pair(pole,'Dip my branch in the water then part the reeds','skim_water','part_reeds');
   pair(valley,'Dip my hand in the water then part the reeds','touch_water','part_reeds');
   pair(pole,'Probe the reeds with my stick and then listen to the water','sound_reeds','hear_water');
+});
+
+test('a whole visible landmark or named exit must agree with the route and direction',()=>{
+  for(const [s,raw,first,second] of [
+    [wood,'Take the branch then go to the footprints','take_branch','go_tower'],
+    [wood,'Take the branch then follow the boot prints uphill','take_branch','go_tower'],
+    [wood,'Take the branch then walk up to the stone watchtower','take_branch','go_tower'],
+    [wood,'Take the branch then head for the faint smoke','take_branch','go_camp'],
+    [wood,'Follow the campfire smoke then inspect the hunter','go_camp','view_hunter'],
+    [road,'Kneel then head to the distant bell','crouch','go_valley'],
+    [road,'Kneel then go to the trees','crouch','go_forest']
+  ]){
+    const move=pair(s,raw,first,second).find(o=>o.kind==='move');
+    const target=move.ops[0].split(' ')[1];
+    assert.equal(mismatchedTravelGoal(s,raw,target),false,raw);
+    assert.equal(mismatchedTravelGoal(s,raw,'route.crossroads'),true,raw);
+  }
+});
+
+test('unrelated nouns cannot trigger an exit or license just the first command',()=>{
+  for(const [s,first,requests] of [
+    [wood,'Take the branch',[
+      ...['cookbook','smokehouse','smoker','campers','cooking','fingerprints','handprints','pawprints',
+        'hoofprints','blueprints','old boots','silver prints','wooden tower','footprints of a rabbit']
+        .map(noun=>'go to the '+noun),
+      'climb the tree','climb the smoke','walk down the tracks','walk up the smoke','follow the hunting trail'
+    ]],
+    [road,'Kneel',['go to the mistletoe','go to the foghorn','go to the wooden bridge','go to the ash tree']]
+  ])for(const travel of requests){
+    const raw=first+' then '+travel,prior=structuredClone(s);
+    assert.equal(orderedIntent(s,raw),undefined,raw);
+    assert.equal(mismatchedTravelGoal(s,raw),true,raw);
+    assert.equal(mismatchedTravelGoal(s,travel,'route.camp'),true,travel);
+    assert.deepEqual(s,prior);
+  }
+});
+
+test('a changed plan cannot use a landmark near the intended destination as the goal',()=>{
+  const lead="I was going to follow the boot trail but I've changed my mind. ";
+  const next='Go the other way, down to the camp.';
+  assert.equal(mismatchedTravelGoal(wood,lead+next,'route.camp'),false);
+  assert.equal(mismatchedTravelGoal(wood,lead+next,'route.tower'),true);
+  for(const trip of ['Go to the other camp','Go to the pond by the camp','Go around camp','Go past camp',
+    'Go away from camp','Go south of camp','Go in the opposite direction from camp'])
+    assert.equal(mismatchedTravelGoal(wood,lead+trip+'.','route.camp'),true,trip);
+});
+
+test('the travel veto leaves relative clauses to their own planner',()=>{
+  for(const [trip,target] of [
+    ['Pick up the stick and head up where the tracks lead','route.tower'],
+    ['Go down to the cookfire instead of following those prints','route.camp'],
+    ['Head for wherever the smoke comes from','route.camp'],
+    ['Climb in the footsteps of whoever made the tracks','route.tower']
+  ])assert.equal(mismatchedTravelGoal(wood,trip,target),false,trip);
+  assert.equal(mismatchedTravelGoal(wood,'Go down to the cookbook instead of following those prints','route.camp'),true);
+});
+
+test('inspection and reading bind adjectives to their own scene objects',()=>{
+  pair(wood,'Inspect the faint plume then take the branch','study_smoke','take_branch');
+  pair(high,'Read the brass star chart then kneel','read_chart','crouch');
+  for(const [s,first] of [[wood,'Inspect the fingerprints'],[wood,'Inspect the silver branch'],
+    [wood,'Inspect the campground'],[high,'Read the medical chart'],[high,'Read the clay chart'],
+    [high,'Read the chartreuse']])
+    assert.equal(orderedIntent(s,first+' then kneel'),undefined,first);
 });
 
 test('decline incomplete, hypothetical, mixed, unsafe or unsupported sequences atomically',()=>{

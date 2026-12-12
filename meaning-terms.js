@@ -2,7 +2,8 @@
 // and a performance are distinct speech acts. Consume the whole turn.
 import {MAX_REQUEST} from './campaign.js';
 import {routeStatus} from './world-bible.js';
-import {explicitToll} from './meaning-payment.js';
+import {explicitToll,learnedPassage} from './meaning-payment.js';
+import {answerConversation} from './conversation.js';
 import {storyOption} from './meaning-story.js';
 import {getSceneAffordances} from './world-affordances.js';
 import {socialOptions} from './social-options.js';
@@ -22,16 +23,27 @@ function terms(text){
 
 // A declared bluff about a past handover can elicit a response. No
 // assertion by the player changes the account, even in direct speech.
-const listener='(?:him|gorren|the (?:guard|ogre|tollkeeper|bridge guard))';
-const bluff=new RegExp("^(?:(?:i|we)(?:'ll| will)? )?(?:try (?:to bluff|bluffing)|bluff|lie to) "+listener+"[.!,;:] ");
+const listener='(?:him|gorren|the (?:guard|ogre|tollkeeper|bridge guard|big (?:guy|fellow|fella|ogre)))';
+const speaker="(?:(?:i|we)(?:'ll| will)? )?";
+const gesture='(?:(?:pat|tap) (?:my|our) (?:pockets?|purse|pouch|wallet) and )?';
+const bluff=new RegExp('^'+speaker+gesture+'(?:try (?:to bluff|bluffing)|bluff|lie to) '+listener+'[.!,;:] ');
+const tell=new RegExp('^'+speaker+gesture+'(?:tell|say to) '+listener+'[,:]? ');
+const admission=/^(?:(?:(?:a )?bit of |just |only )?a bluff|(?:i'm|i am|we're|we are) (?:just |only )?bluffing|(?:i|we) (?:bluff|lie))(?:[.!] |[.!]?$)/;
+const pockets=/^(?:(?:my|our) hands (?:stay|remain)|(?:i|we) (?:keep|leave) (?:my|our) hands) in (?:my|our) pockets[.!]?$/;
 const reaction=/^(?:(?:i|we)(?:'ll| will)? )?(?:(?:keep|leave) (?:the|my|our) (?:purse|wallet|pouch) (?:shut|closed)(?: and )?)?(?:see (?:how (?:that goes|he reacts|he responds)|if he buys it|what he says))?[.!]?$/;
 const alleged=/^(?:(?:gorren|ogre|guard|mate|friend|sir), ){0,2}(?:i|we)(?:'ve| have)? (?:already |just )?(?:paid(?: you)?|gave you|handed (?:you|over)|passed you) (?:(?:those |the |your |my |our )?(?:three|3) (?:coins|crowns)|(?:your|the|my|our) (?:fee|fare|toll))(?: already| yesterday| earlier| before| last time| this morning)?[.!]?$/;
+const assurance=/^(?:(?:gorren|sir|friend), )?(?:the|your|my|our) (?:(?:three|3) (?:coins|crowns) are|(?:fee|fare|toll) is) (?:as good as |already )?(?:settled|paid|covered)[.!]?$/;
 function disputed(text){
-  if(!bluff.test(text))return false;
-  const quote=/^(?:"([^"“”]+)"|“([^"“”]+)”|'([^']+)'|‘([^']+)')(.*)$/.exec(text.replace(bluff,''));
-  if(!quote||!alleged.test(quote[1]??quote[2]??quote[3]??quote[4]))return false;
-  const rest=quote[5].replace(/^[.!]? /,'');
-  return !rest||reaction.test(rest);
+  const declared=bluff.test(text);
+  if(!declared&&!tell.test(text))return false;
+  const quote=/^(?:"([^"“”]+)"|“([^"“”]+)”|['‘]((?:[^']|'(?=ve\b))+)')(.*)$/.exec(text.replace(declared?bluff:tell,''));
+  if(!quote)return false;
+  const claim=quote[1]??quote[2]??quote[3];
+  if(!alleged.test(claim)&&!assurance.test(claim))return false;
+  const rest=quote[4].replace(/^[.!]? /,'');
+  if(!declared&&!admission.test(rest))return false;
+  const ending=rest.replace(admission,'');
+  return !ending||reaction.test(ending)||pockets.test(ending);
 }
 
 // Bind a plural receipt to a single explicit present transfer. The
@@ -39,11 +51,21 @@ function disputed(text){
 const receipt=/[.!;,] (?:once|when|after|as soon as) (?:he|gorren|the (?:ogre|guard))(?:(?:'s| has) (?:got|received|taken)| (?:gets|has|receives)) them,? /;
 const payout=/ (?:can have|gets) (?:his|the|my|our) (?:[a-z]+|[0-9]+)(?: coins| crowns)?$/;
 const direction=new RegExp("^((?:(?:i|we)(?:'ll| will)? )?)(make|head|set out|set off|go|walk) (for|to) ("+destination+")(?: (?:across|over) the (?:span|bridge))?$");
+// Counting into a hand delivers the agreed sum. Counting in a hand
+// merely checks it. Preserve the agreement, source and onward clause
+// for the ordinary fare validator, including a named recipient.
+const counted=/([.!;] (?:i|we) )count (it|them)(?: out)? (?:into|onto) (his|gorren's|the (?:guard|ogre|tollkeeper)'s) (?:open |outstretched |waiting )?(?:palm|hands?)\b/;
 function transfer(s,text){
-  const parts=text.replace(/^(?:oh|ah|well)[,!]? /,'').replace(/[.!]$/,'').split(receipt);
-  if(parts.length!==2||/\b(?:fare|fee|toll)\b/.test(parts[0])||!payout.test(parts[0])||explicitToll(s,parts[0])?.cross!==false)return;
-  const route=parts[1].replace(direction,(_,actor,verb,prep,goal)=>actor+(verb==='make'?'head':verb)+' '+prep+' '+goal);
-  if(explicitToll(s,parts[0]+'. '+route)?.cross)return {id:'pay_cross',kind:'fare',fare:true,cross:true,ops:[],
+  const delivery=text.replace(counted,(_,lead,object,owner)=>lead+'hand '+object+' to '+(owner==='his'?'him':owner.slice(0,-2)));
+  if(delivery!==text){
+    if(!learnedPassage(s,delivery,'pay_cross'))return;
+  }else{
+    const parts=text.replace(/^(?:oh|ah|well)[,!]? /,'').replace(/[.!]$/,'').split(receipt);
+    if(parts.length!==2||/\b(?:fare|fee|toll)\b/.test(parts[0])||!payout.test(parts[0])||explicitToll(s,parts[0])?.cross!==false)return;
+    const route=parts[1].replace(direction,(_,actor,verb,prep,goal)=>actor+(verb==='make'?'head':verb)+' '+prep+' '+goal);
+    if(!explicitToll(s,parts[0]+'. '+route)?.cross)return;
+  }
+  return {id:'pay_cross',kind:'fare',fare:true,cross:true,ops:[],
     label:'Pay the full current toll to Gorren now, then cross to the keep'};
 }
 
@@ -94,7 +116,11 @@ export function passageTerms(s,raw){
     !['landing','clear'].includes(s.flags.ogrePosition)||!Number.isSafeInteger(s.gold)||s.gold<0||s.gold>9999||
     typeof raw!=='string'||raw.length>MAX_REQUEST||routeStatus(s,'bridge','fortress')!=='guarded')return;
   const text=raw.toLowerCase().replace(/’/g,"'").replace(/\s+/g,' ').trim();
-  if(terms(text)||disputed(text))
+  if(disputed(text)){
+    const answer=answerConversation(s,'Gorren, did I pay the toll?')?.outcome;
+    if(answer)return {id:'ask_toll',kind:'query',ops:[],label:'Challenge the toll with a bluff and hear Gorren’s reply',answer};
+  }
+  if(terms(text))
     return socialOptions(s,getSceneAffordances(s).entities,raw).find(o=>o.id==='ask_toll');
   return transfer(s,text)??performance(s,text);
 }

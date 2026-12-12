@@ -1,3 +1,4 @@
+import {authorizedNow} from './meaning-permission.js';
 import {personalQuestion} from './meaning-personal.js';
 import {passageTerms} from './meaning-terms.js';
 import {orderedIntent} from './meaning-pair.js';
@@ -46,7 +47,7 @@ export function mayInterpret(s,raw,direct){
   // single-answer path can still handle an informal combined stock check.
   if(direct.pendingQuestions?.length>1&&knownAnswers(s,text).some(o=>o.id==='fact_recap'))return false;
   if((direct.freeform||direct.recordedClarification||kind==='ambiguous'||kind==='unsupported'||kind==='statement'||kind==='question')&&
-     meaningOptions(s,raw).some(o=>o.retrieved&&(!['question','statement'].includes(kind)||['request','talk','query'].includes(o.kind))))return true;
+     meaningOptions(s,raw).some(o=>o.retrieved&&(o.groundedLocal||!['question','statement'].includes(kind)||['request','talk','query'].includes(o.kind))))return true;
   if(continuedWatch(s,text)||(activeClause(normalize(raw))||observationAfterAside(normalize(raw)))&&direct.freeform)return true;
   if(containerOrder(s,raw)||initialCheck(s,raw)||paidJourney(s,raw)||afterQuestion(s,raw))return true;
   if((kind==='question'||direct.freeform)&&inquiry(s,raw)||revisiting(s,text))return true;
@@ -451,7 +452,7 @@ export function meaningTask(s,raw){
       !/^\s*\{\s*"acts"\s*:\s*\[\s*"[a-z0-9_]+"(?:\s*,\s*"[a-z0-9_]+"){0,2}\s*\]\s*\}\s*$/.test(response.text))return null;
     const {acts}=JSON.parse(response.text);
     if(new Set(acts).size!==acts.length||acts.some(id=>!Object.hasOwn(choices,id)))return null;
-    return acts;
+    return authorizedNow(s,normalize(raw),acts.map(id=>options.find(c=>c.id===id)))?acts:null;
   }
   return {messages,options:settings,decode};
 }
