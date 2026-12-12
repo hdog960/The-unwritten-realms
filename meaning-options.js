@@ -631,6 +631,10 @@ export function meaningOptions(s,raw){
      !/\b(?:look|study|inspect|examine|peek|glance|survey)\b/.test(positive))
     allowed=allowed.filter(o=>['smell','talk','pose','request','show'].includes(o.kind));
   const deliberate=/\b(?:inspect|inspect\w*|look|examin\w*|check|study|read|investigate|peer|glance|scrutin\w*|peek|count|more closely|figure out|what does|can i see)\b/.test(positive);
+  if(allowed.some(o=>o.id==='take_charm')&&/\b(?:place|pack|slide|pocket|slip|stash|stow|retrieve|secure|bring|take|lift|put|tuck)\b/.test(positive)&&
+    /\b(?:in|into|with|among) (?:with )?(?:my|our) (?:other |own )?(?:gear|bag|pouch|pack|pockets?|equipment|belongings|things|possessions|collection)\b/.test(positive)&&
+    !/\b(?:take a look|look at|peek|look inside|examine|inspect|investigate|check|study|watch|read|compare|listen|feel|also|then|what else)\b/.test(positive))
+    allowed=allowed.filter(o=>o.kind==='pose'||o.kind==='move'||o.id==='take_charm');
   if(!deliberate&&allowed.some(o=>o.id==='take_bowl')&&pickupScope(positive).whole&&
     !/\b(?:count|also|then|listen|hear|smell|wait|look|search|how many|what is(?! left)|what's(?! left)|show|compare|read|find out|identify)\b/.test(positive))
     allowed=allowed.filter(o=>o.kind==='pose'||o.kind==='move'||o.id==='take_bowl');

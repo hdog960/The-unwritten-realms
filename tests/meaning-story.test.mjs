@@ -496,3 +496,43 @@ test('an announced tale still requires delivery and a separate travel instructio
     body+'. Pay him three crowns.',body+', then tell him to let me through.'
   ])assert.equal(storyOption(bridge,opening+ending),null,ending);
 });
+
+test('a guard receiving a story as the fare enables an explicit onward journey',()=>{
+  const before=applyAction(newGame(),'Go to the bridge').state;
+  for(const raw of [
+    'The guard receives a comic fable instead of coins. After he has heard it, we are stepping across the span.',
+    'In place of money, the toll keeper gets my best story. Once he’s accepted the story, I’m crossing the bridge.',
+    "The ogre hears a tall tale as my fee. We're walking over to the fortress when Gorren has heard our tale.",
+    'Gorren is told a short legend for passage. When he has had the story I am heading across.'
+  ]){
+    const turn=resolveMeaning(before,raw,['tell_story']);
+    assert.ok(turn,raw);
+    assert.equal(turn.state.scene,'fortress');
+    assert.equal(turn.state.gold,before.gold);
+    assert.equal(turn.state.flags.ogre,'charmed');
+    assert.equal(turn.state.turn,before.turn+1);
+    assert.deepEqual(turn.steps.map(step=>step.capability),['tell_story','move']);
+    assert.deepEqual(loadGame(turn.state),turn.state);
+  }
+});
+
+test('an exchange grants no unrequested journey, second payment or extra activity',()=>{
+  const before=applyAction(newGame(),'Go to the bridge').state;
+  const offer='The ogre gets my funniest legend in lieu of cash.';
+  const turn=resolveMeaning(before,offer,['tell_story']);
+  assert.equal(turn.state.scene,'bridge');
+  assert.equal(turn.state.gold,before.gold);
+  assert.equal(turn.state.flags.ogre,'charmed');
+  assert.deepEqual(turn.steps.map(step=>step.capability),['tell_story']);
+  for(const raw of [
+    'Gorren got a tale for passage.', 'The guard will receive a fable for passage later.',
+    'The guard refuses a tale for passage.', 'The guard gets no story in place of money.',
+    'The guard gets a story.', 'The guard gets a fable and three crowns as his fee.',
+    'Gorren gets three coins instead of a story.', 'Mara gets a story for passage.',
+    'If Gorren gets my story instead of money, I go over.',
+    offer+' Once he has had it, I cross.',offer+' When the storm has cleared, I cross.',
+    offer+' After he hears it, I might cross.',
+    offer+' Once he hears it, he walks across.', offer+' I am not crossing.',
+    offer+' Then I cross and read the message.',offer+' I pay him too.'
+  ])assert.equal(storyOption(before,raw),null,raw);
+});

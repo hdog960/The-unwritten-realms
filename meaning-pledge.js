@@ -2,6 +2,7 @@
 // settlement after reload, and keep any preceding supply request separate.
 import {MAX_REQUEST,objective,pledged,signalAssurance} from './campaign.js';
 import {gift,stock,socialOptions} from './social-options.js';
+import {BIBLE} from './world-bible.js';
 
 const normalize=raw=>raw.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
 const handover=/^(?:(?:i|we) )?(?:give (?:her|mara|the hunter) (?:my|our) word|(?:promise|swear|pledge) (?:to )?(?:mara|the hunter))\b/;
@@ -35,7 +36,7 @@ const future=/(?:i|we)(?:'d|'ll| would| will| should| shall)\b(?! (?:been|got|se
 const remembered=new RegExp('\\b'+actor.source+'(?:(?:'+words.source+') (?:that )?'+future.source+'|(?:agree|sign up|volunteer|undertake|swear|vow|commit myself|commit ourselves)\\b)');
 // An exchange can be recalled from the player's side without naming
 // its terms. The other person's part and a prospective price are distinct.
-const exchange=/\b(?:(?:what|which) (?:favou?r|service) (?:(?:do|did) )?(?:i|we) (?:still )?owe|(?:my|our) (?:side|end|part|half|share) (?:of|in) (?:that|this|the|our) (?:arrangement|agreement|deal|bargain|exchange|pact)|(?:i|we) (?:still )?owe (?:her|him|mara|gorren|the (?:hunter|cook|ogre|guard)) (?:one(?=[.?!,;:]|$)|a favou?r)|(?:was i|were we|am i|are we|(?:do|did) (?:i|we) (?:have|need)) to do (?:for (?:her|him|mara|gorren) )?in (?:return|exchange))\b/;
+const exchange=/\b(?:(?:what|which) (?:favou?r|service) did (?:i|we) (?:take on|accept|undertake|agree to|sign up for)|(?:what|which) (?:favou?r|service) (?:(?:do|did) )?(?:i|we) (?:still )?owe|(?:my|our) (?:side|end|part|half|share) (?:of|in) (?:that|this|the|our) (?:arrangement|agreement|deal|bargain|exchange|pact)|(?:i|we) (?:still )?owe (?:her|him|mara|gorren|the (?:hunter|cook|ogre|guard)) (?:one(?=[.?!,;:]|$)|a favou?r)|(?:was i|were we|am i|are we|(?:do|did) (?:i|we) (?:have|need)) to do (?:for (?:her|him|mara|gorren) )?in (?:return|exchange))\b/;
 const task=new RegExp(obligation.source+'|'+remembered.source+'|'+exchange.source);
 const otherSpeaker=/\b(?:mara|gorren|hunter|cook|ogre|guard|she|he|they) (?:just |already |actually )?(?:agree[ds]?|say|said|tell|told|swear|swore|promise[ds]?|pledge[ds]?|vow(?:ed)?|commit(?:ted)?|undertook|signed up|volunteered)\b/;
 const unrelated=/["“”\x60]|\b(?:if|unless|suppose|pretend|imagine|withdraw|renounce|ignore|break my|break our|what would|i'll now|then|and (?:i|we|go|take|tell|pay|walk|light|ask|read|inspect|show|head|make)|(?:her|his|their) (?:word|promises?|pledges?|oath|vow))\b/;
@@ -109,29 +110,62 @@ const supply=/(?:(?:a|the|that|my|our|this|some) )?(?:(?:charcoal )?(?:star )?(?
 const reference=new RegExp('\\b'+giver.source+'(?:,? (?:who|whom|that))? (?:'+
   obtained.source+' '+supply.source+' from|from whom '+obtained.source+' '+supply.source+'|'+
   handed.source+' '+supply.source+')(?=$|[.,!?;]| (?:again|earlier|before|back at camp|at camp)\\b)');
+const mapName='Charcoal star map',ropeName='Hemp rope';
+function receivedAtCamp(s,item){
+  const flag=item===ropeName?'flags.ropeGiven':'flags.hunterMap';
+  return s.memory.events.some(e=>e.scene==='camp'&&e.turn<=s.turn&&e.entities.some(id=>id==='mara'||id==='camp.mara')&&
+    e.changes.some(c=>c.field===flag&&c.after===true&&c.before!==true)&&
+    e.changes.some(c=>c.field==='inventory'&&c.before&&!c.before.includes(item)&&c.after.includes(item)));
+}
 function resolveGiver(s,text){
   if(!relative.test(text))return text;
   const match=reference.exec(text);
   if(!match)return null;
-  const rope=/\b(?:rope|cord|line|coil)\b/.test(match[0]);
-  const item=rope?'Hemp rope':'Charcoal star map',flag=rope?'flags.ropeGiven':'flags.hunterMap';
-  const delivered=s.memory.events.some(e=>e.scene==='camp'&&e.entities.some(id=>id==='mara'||id==='camp.mara')&&
-    e.changes.some(c=>c.field===flag&&c.after===true&&c.before!==true)&&
-    e.changes.some(c=>c.field==='inventory'&&c.before&&!c.before.includes(item)&&c.after.includes(item)));
-  if(!delivered)return null;
+  const item=/\b(?:rope|cord|line|coil)\b/.test(match[0])?ropeName:mapName;
+  if(!receivedAtCamp(s,item))return null;
   const resolved=text.replace(reference,'mara');
   return relative.test(resolved)?null:resolved;
 }
 
+// A second question can concern the same promise via a gift. Require
+// a complete, read-only question about a known item. Its text does not
+// supply a listener or objective for an otherwise ambiguous commitment.
+const paper=/(?:(?:the|this|that|my|our|her|mara's|the hunter's) )?(?:charcoal )?(?:star )?(?:map|chart|sketch|drawing|diagram)(?: (?:that )?(?:she|mara|the hunter) (?:gave|handed|passed) (?:me|us))?/;
+const destination=/(?:it|that|there|where (?:i|we) (?:have|need|am supposed|are supposed) to go|(?:(?:that|the|this|our|my) )?(?:starwatch(?: tower)?|tower|destination|location|place|spot|site|landmark)(?: (?:in question|involved|for (?:it|that)|i need to reach|we need to reach))?)/;
+const shows=new RegExp('^(?:does|did) '+paper.source+' (?:also |actually |even )?(?:show|cover|include|mark|indicate|depict|plot|label|point out) '+destination.source+'$');
+const markedOn=new RegExp('^(?:is|was) '+destination.source+' (?:(?:shown|marked|charted|drawn|indicated|included|plotted|labelled|labeled) )?(?:on|in) '+paper.source+'$');
+const carriedGift=new RegExp('^(?:do (?:i|we) (?:still )?(?:have|carry)|have (?:i|we) (?:still )?got|did (?:she|mara|the hunter) (?:hand|give|lend) (?:me|us)) '+supply.source+'$');
+function giftQuestion(text){
+  const boundary=/(?:[.!?;,—] *(?:(?:and|plus|also) )?| (?:and|plus) )(?=(?:does|did|do|have|is|was)\b)/g;
+  const split=[...text.matchAll(boundary)].at(-1);
+  if(!split)return null;
+  const question=text.slice(split.index+split[0].length).replace(/[?.!]$/,'');
+  const coverage=shows.test(question)||markedOn.test(question);
+  if(!coverage&&!carriedGift.test(question))return null;
+  const item=coverage||!/\b(?:rope|cord|line|coil)\b/.test(question)?mapName:ropeName;
+  return {main:text.slice(0,split.index).trim(),item,coverage};
+}
+function includeGift(s,option,related){
+  if(!related)return option;
+  const {item,coverage}=related;
+  if(option.id!=='recall_signal'||!s.inventory.includes(item)||!receivedAtCamp(s,item))return null;
+  if(coverage&&!BIBLE.chart.includes('tower'))return null;
+  const label=coverage?'confirm the destination on the map':'confirm I carry the '+item.toLowerCase();
+  const detail=coverage?'Yes. The charcoal map Mara gave you marks '+BIBLE.locations.tower.name.replace(/^The /,'the ')+'.':
+    'Mara gave you a '+item.toLowerCase()+'. You still carry it.';
+  return {...option,label:'Recall my promise to Mara, its status and '+label,answer:option.answer+' '+detail};
+}
+
 export function recallPledge(s,raw){
   if(!raw||raw.length>MAX_REQUEST||!s.memory.commitments.length)return null;
-  const text=resolveGiver(s,dutyText(normalize(raw)));
+  const request=normalize(raw),related=giftQuestion(request);
+  const text=resolveGiver(s,dutyText(related?related.main:request));
   if(!text||!recall.test(text)||!quest(text)||unrelated.test(text)||otherSpeaker.test(text)||speculation.test(text)||extraAct.test(text))return null;
   if(!asksAboutDuty(text))return null;
   const subject=recallSubject(text);
   if(!subject)return null;
   const focus=subject.text;
-  const indirect=exchange.test(focus);
+  const indirect=exchange.test(focus)||!!related;
   if(indirect&&(!inquiry.test(text)||/\b(?:(?:their|his|her|your) (?:end|side|part|share|half)|both|every|whose|how much|how many|instead|price|cost|reward|new deal)\b/.test(focus)||otherSubject.test(focus)))return null;
   if(work.test(focus)){
     if(!/\b(?:what|which|remind|recall|remember|forgot|forget|memory|recap|refresh|my|our|accepted|agreed|signed up|took on|still|already|did i|have i)\b/.test(text))return null;
@@ -140,7 +174,8 @@ export function recallPledge(s,raw){
   if(/\b(?:i|we) (?:promise|swear|pledge|vow|agree)\b/.test(text)&&
      !/\b(?:did|didn't) (?:i|we) (?:promise|swear|pledge|vow|agree)\b/.test(text))return null;
   if(/[?!.;] (?:please |now |let's |i |we )?(?:go|take|pay|head|cross|give|light|read|try|tell|do it|pick|walk|inspect|promise|show|ask)\b/.test(text))return null;
-  const signal=mara.test(focus)||/\b(?:tower|starwatch|signal|beacon|lantern)\b/.test(focus);
+  const campSource=/\b(?:at|in|by|beside|near) (?:the )?(?:camp|campsite|campfire|cookfire|stew ?pot|kettle)\b/.test(focus);
+  const signal=mara.test(focus)||campSource||/\b(?:tower|starwatch|signal|beacon|lantern)\b/.test(focus);
   const toll=gorren.test(focus)||/\b(?:bridge|toll|pay|payment|crowns?|coins?)\b/.test(focus);
   if(signal&&toll)return null;
   // The most recent matching entry determines a temporal reference.
@@ -148,7 +183,7 @@ export function recallPledge(s,raw){
   const audience=signal?'mara':toll?'ogre':null;
   const notes=s.memory.commitments.filter(note=>!audience||note.audience.includes(audience));
   const recent=notes.at(-1);
-  if(!recent)return null;
+  if(!recent||campSource&&s.memory.events[recent.eventId-1]?.scene!=='camp')return null;
   const goal=objective(recent);
   if((subject.ordered||work.test(focus)||indirect)&&!goal)return null;
   if((work.test(focus)||indirect)&&!subject.ordered&&notes.some(n=>objective(n)!==goal))return null;
@@ -156,5 +191,6 @@ export function recallPledge(s,raw){
   // description. With no visible entities the only options are obligations.
   const matches=socialOptions(s,[]).filter(o=>o.id.startsWith('recall_')&&
     (!signal||o.id==='recall_signal')&&(!toll||o.id==='recall_toll')&&(!subject.ordered||o.id==='recall_'+goal));
-  return matches.length===1?{...matches[0],anchor:task.test(focus)?task:work}:null;
+  if(matches.length!==1)return null;
+  return includeGift(s,{...matches[0],anchor:task.test(focus)?task:work},related);
 }

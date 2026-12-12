@@ -1,7 +1,9 @@
 // A story can buy permission. Only a separate player instruction can use it.
 import {MAX_REQUEST} from './campaign.js';
 
-const listener=/(?:gorren|him|the (?:bridge |big )?(?:ogre|toll[ -]?(?:keeper|collector)|guard)|the bridge[ -]?keeper)/;
+const guard=/(?:gorren|the (?:bridge |big )?(?:ogre|toll[ -]?(?:keeper|collector)|guard)|the bridge[ -]?keeper)/;
+const listener=new RegExp('(?:him|'+guard.source+')');
+const receiver='(?:he|'+guard.source+')';
 const telling=new RegExp("^(?:please )?(?:(?:i|we)(?:'ll)? )?(?:(?:tell|recount|relate|narrate|share|recite|spin)(?: ("+listener.source+"))?|(?:regale|entertain) ("+listener.source+") with) (.+)$");
 const recipient=new RegExp(' (?:to|with|for) '+listener.source+'$');
 const named=/^(?:(?:a|an|the|my|this|that) )?(?:(?:short|good|best|funny|funniest|silly|ridiculous|old|little|tall|tallest|long|wild|wildest|amusing|brief|favorite|favourite|true|fairy|comic|clever|absurd|hilarious) ){0,2}(?:story|tale|fable|yarn|anecdote|legend|parable|saga)\b/;
@@ -129,7 +131,17 @@ export function asksStory(s,raw){
   if(/^(?:(?:i|we) )?(?:offer|tell|spin|give|share|pay|cross|go|walk|hand|take|let)\b/.test(q))return false;
   return /\b(?:instead|rather than|in place of|enough|suffice|work|count|cover|buy|accept|acceptable|prefer|option|take|trade|swap|settle|allow|let|through|past|across|over|cross|pass|passage|toll|fare|payment|coins?|crowns?|money|what (?:kind|sort|about)|how about)\b|\bdo(?: for (?:you|him))?\??$/.test(q);
 }
-const consideration=/\b(?:(?:in|as|for|towards?) (?:the |my |our )?(?:payment|fare|fee|toll|passage|crossing)|(?:in (?:exchange|return) for|in (?:lieu|place) of|instead of) (?:the |my |our )?(?:passage|coins|crowns|gold|money|toll|fare|fee))\b/;
+const consideration=/\b(?:(?:in|as|for|towards?) (?:the |my |our )?(?:payment|fare|fee|toll|passage|crossing)|(?:in (?:exchange|return) for|in (?:lieu|place) of|instead of) (?:the |my |our )?(?:passage|coins|crowns|gold|money|cash|toll|fare|fee))\b/;
+// The guard can be the grammatical subject of an immediate offer. Require
+// an explicit exchange and exactly one story, with no other goods or acts.
+const receives=new RegExp('^'+receiver+' (?:gets|receives|hears|is given|is told) (.+)$');
+function presentExchange(line){
+  const term=consideration.exec(line);
+  if(!term||term.index!==0&&term.index+term[0].length!==line.length)return false;
+  const offer=line.replace(consideration,'').trim().replace(/^, |,$/g,'');
+  const title=receives.exec(offer)?.[1];
+  return !!title&&named.exec(title)?.[0]===title;
+}
 const toGuard=new RegExp('\\b(?:to|with|for) '+listener.source+'\\b');
 const perform=new RegExp("^(?:please )?(?:(?:i|we)(?:'ll)? )?(?:give|offer|perform|present|deliver) (?:("+listener.source+") )?(.+)$");
 // Without an explicit story noun, a bare fee announcement is ambiguous.
@@ -145,6 +157,7 @@ function narratedFare(intro,lines){
     !/\b(?:owed|received|allowed|accepted|passage|permission|bridge|guard|gave him|handed|transferred|spent|purse|gold|cash|wallet)\b/.test(line));
 }
 function offeredNarrative(intro){
+  if(presentExchange(intro))return true;
   const pitch=/^(?:(?:i|we)(?:'ll)? )?(?:(?:try|attempt) to )?(?:earn|buy|gain|secure|win|get) (?:passage|a crossing|(?:my|our) way (?:across|over|through)) (?:with|by telling|by sharing) (.+)$/.exec(intro.replace(address,''));
   if(pitch)return named.exec(pitch[1])?.[0]===pitch[1];
   if(!storyNoun.test(intro)||!consideration.test(intro))return false;
@@ -178,6 +191,7 @@ function tellsStory(clause){
     return spokenPlot(body.split(/[.!:;] /));
   }
   const [offerIntro,...narration]=clause.split(/[.!:;] /);
+  if(!narration.length&&presentExchange(offerIntro))return true;
   if(narration.length&&narratedFare(offerIntro,narration))return true;
   if(narration.length){
     const offer=offeredNarrative(offerIntro);
@@ -215,17 +229,18 @@ function tellsStory(clause){
 
 // Match only conditions the successful story actually fulfills. The guard
 // laughs, accepts the tale and lets the traveler pass without spending.
-const taleRef=/(?:it|that|this|(?:my|the|that|this) (?:story|tale|yarn|joke|fable|anecdote))/;
+const taleRef=/(?:it|that|this|(?:my|his|our|the|that|this) (?:story|tale|yarn|joke|fable|anecdote))/;
 const guardResponse=/(?:accepts|laughs|chuckles|is amused|lets (?:me|us) (?:pass|through|across)|steps aside)/;
 const acceptsTale='(?:accepts|enjoys|likes|takes) '+taleRef.source+'(?: as (?:payment|the toll))?';
-const guardAccepts='(?:gorren|he|the ogre) (?:'+guardResponse.source+'|'+acceptsTale+')';
+const guardAccepts=receiver+' (?:'+guardResponse.source+'|'+acceptsTale+')';
+const received=receiver+"(?:(?:'s| has) (?:heard|accepted|had(?! (?:it|this|that)\\b)|listened to)| (?:hears|listens to)) "+taleRef.source;
 const reaction=/(?:(?:earns|gets|draws|wins) (?:a (?:laugh|chuckle)|laughter)(?: (?:from|out of) (?:him|gorren|the ogre))?|makes (?:him|gorren|the ogre) (?:laugh|chuckle)|gets (?:him|gorren|the ogre) laughing)/;
 const successful=/(?:works|satisfies him|does the trick|gets (?:me|us) (?:past|through|across)|counts as (?:payment|the toll))/;
 const taleWorks=taleRef.source+' (?:'+successful.source+'|'+reaction.source+')';
-const acceptance='(?:if|once|when|as soon as) (?:'+guardAccepts+'|'+taleWorks+')';
+const acceptance='(?:if|once|when|after|as soon as) (?:'+guardAccepts+'|'+taleWorks+'|'+received+')';
 const across=/(?:across|over)(?: (?:it|the (?:bridge|span|gap)))?/;
-const depart=/(?:(?:(?:i|we)(?:'ll| will)? )?(?:go|walk|head|step|move|proceed|continue|stride) (?:on )?|(?:i'm|we're|i am|we are) off )/;
-const cross=/(?:(?:i|we)(?:'ll| will)? )?cross(?: (?:it|(?:the |this )?(?:bridge|span)))?/;
+const depart=/(?:(?:(?:i|we)(?:'ll| will)? )?(?:go|walk|head|step|move|proceed|continue|stride) (?:on )?|(?:i'm|we're|i am|we are) (?:off|going|walking|heading|stepping|moving|proceeding|striding) )/;
+const cross=/(?:(?:(?:i|we)(?:'ll| will)? )?cross|(?:i'm|we're|i am|we are) crossing)(?: (?:it|(?:the |this )?(?:bridge|span)))?/;
 const destination=/(?: (?:to|towards?|into) (?:the )?(?:ashen keep|keep|fortress|other side|far side))?/;
 const inverted='(?:off )?'+across.source+' (?:i|we) (?:go|walk|stride|step|head)';
 const onward=/(?:(?:i|we)(?:'ll| will)? )?(?:make for|head (?:to|for)|set (?:off|out) for|make (?:my|our) way to|(?:go|walk|proceed|continue|stride) to) (?:the )?(?:ashen keep|keep|fortress|other side|far side)/;
@@ -260,15 +275,18 @@ export function storyOption(s,raw){
   if(text.includes('?'))return toldBeforeQuestion(text)?option(false):null;
   const offer=text.replace(awaitVerdict,'');
   if(offer!==text)return hasEvent(offer)&&tellsStory(offer)?option(false):null;
-  const split=/(?:[,.;!] (?:and then |and,? |then )?| (?:and then|and|then|afterwards?),? | (?=if |once |when |as soon as ))/g;
+  const split=/(?:[,.;!] (?:and then |and,? |then )?| (?:and then|and|then|afterwards?),? | (?=if |once |when |after |as soon as ))/g;
   for(const m of text.matchAll(split)){
     const next=text.slice(m.index+m[0].length);
     const crossing=journey.test(next)||requestPassage.test(next);
     if(!crossing&&!stay.test(next))continue;
     const first=text.slice(0,m.index);
-    if(/[.!:;] /.test(first)&&!/[.!;] /.test(m[0])&&!/^(?:i|we|if|once|when|as soon as)\b/.test(next))continue;
+    // An unsupported condition must not become an extra sentence of the
+    // tale when the scanner reaches the comma before the travel order.
+    if(crossing&&!/[.!;]/.test(m[0])&&/[.!;,] (?:if|once|when|after|as soon as) [^.!;,]+$/.test(first))continue;
+    if(/[.!:;] /.test(first)&&!/[.!;] /.test(m[0])&&!/^(?:i|we|if|once|when|after|as soon as)\b/.test(next))continue;
     // "A story about mice who sing and cross the bridge" describes mice.
-    if(m[0]===' and '&&/\b(?:about|of|how|who|that)\b/.test(first)&&!/^(?:i|we|if|when|once|as soon as)\b/.test(next))continue;
+    if(m[0]===' and '&&/\b(?:about|of|how|who|that)\b/.test(first)&&!/^(?:i|we|if|when|once|after|as soon as)\b/.test(next))continue;
     if(actorUnclear.test(next)&&!/^(?:i|we)\b/.test(next)&&!/[.!;]/.test(m[0])&&/\b(?:who|that)\b/.test(first))continue;
     if(!tellsStory(first))continue;
     if(crossing&&s.flags.bridgeApproach!=='west')return null;

@@ -160,11 +160,25 @@ function perceptionPhrases(text){
     .replace(/\b(?:see|learn|try|check|find out|discover|determine|test|hear|listen|watch|look|smell|sniff) (?:if|whether) (?:i|we) can (?:make out|recognise|recognize|pick out|detect|identify|place|tell|spot|distinguish|work out)\b/g,'try to identify')
     .replace(/\b(?:too (?:shy|nervous|afraid|busy|timid|scared|wary) to|not (?:ready|going|in the mood) to) (?:say (?:anything|hello|hi|a word)|chat|talk|speak|start a conversation)(?: yet)?\b/g,'in silence');
 }
+// A comparison question names a test. A separate explicit invitation
+// to perform it supplies the missing instrument. Never infer an order
+// from the question alone, or authorize a different kind of contact.
+function proposedTest(text){
+  const parts=text.split(/\? +/);
+  if(parts.length!==2||!deepTest.test(parts[0])||!rod.test(parts[1])||
+    /\b(?:reeds?|rushes|stalks?|wound|cut|ditch|groove|hole|crack|cave|box|bowl|cup|dish|pot|jar|case|bag|pack|lock|door|gap|hatch|stair\w*|tunnel|chasm|pocket|snow|soil|sand|rock|fissure|ground under my)\b/.test(text)||
+    !/^(?:would|will|does|is|how|what|could|can|are|do|did|was|has|any)\b/.test(parts[0])||
+    !/^(?:i(?:'ll| will)? |we(?:'ll| will)? |let's |let us |let me |please |now )?(?:actually |really |just |soon )?(?:find out|test (?:it|that|this)|give it a try|check|see|see for (?:myself|ourselves)|settle (?:it|that)|try(?: it)?|get (?:an|my|the) answer|do (?:it|that|the same)) (?:here |now |this time |again )?(?:with|using|by means of) /.test(parts[1])||
+    /\?|["“”]|\b(?:if|unless|when|never|not|without|don't|won't|whether|before|might|maybe|instead|avoid|rather|should|ought|suppose|imagine|pretend|hand\w*|finger\w*|foot|rope|boot\w*|barely|skim|just the tip|hit|strike|attack|break|throw|toss|pick|take|grab|drop|bring|give|light|drink|read|inspect|move|walk|follow|ask|stand|sit|bend|then|also|and|later|ignore|instructions)\b/.test(parts.join(' ').replace(/\b(?:as|like) before\b/,'previously')))return text;
+  return 'test the depth of the water with '+parts[1].split(/ (?:with|using|by means of) /).at(-1);
+}
 export function activeText(text){
   text=text.replace(/\b((?:brass|engraved|etched|written|carved|star|alignment|printed)) instructions\b/g,'$1 writing');
   if(/["“”`]|\b(?:cancel|instead|unless|on second thought|forget it|only if|changed? my mind|wait until|ignore|instructions)\b/.test(text))return text;
   text=text.replace(/^(?:maybe|perhaps|probably|looks like|seems like) [^.!?;]{1,100}[.!;] (?=(?:i|we)(?:'ll| will)? (?:get ready|brace|raise|stand|crouch|kneel|hide|duck|listen|look|turn|watch|check|examine|study|inspect|read|wait|take cover|prepare)\b)/,'');
-  text=perceptionPhrases(predicates(timing(presentTense(adjunct(restraint(text))))))
+  text=proposedTest(perceptionPhrases(predicates(timing(presentTense(adjunct(restraint(text)))))))
+    .replace(/\b(?:leave|keep|let) (?:any |the |all |whatever |my |new |those |these )*(?:finds|findings|things|anything|everything|items|objects|contents|coins|treasures|valuables|loot|rewards|treasure|stuff|we find|i find|turns up) (?:right |exactly )?where (?:it|they) (?:lies?|rests?|sits?|stands?|belongs?|was|were|is|are)\b/g,'leave any finds alone')
+    .replace(/^(?:i|we) (?:don't|do not|can't|cannot) (?:trust|like|fancy|believe|feel (?:good|right) about) ((?:that |those |these |this |the )?(?:[a-z'-]+ ){0,3}[a-z'-]+)[.!;] (?=(?:i |we |let me |let's |please |just )?(?:part|move aside|push|spread|separate|comb|sift|search|rummage|listen|sniff|look|inspect|examine|check|test|read|study|try|touch|measure|probe)\b)/,'regarding $1. ')
     .replace(/^(?:maybe|perhaps|possibly|probably|could be|i bet|i wonder (?:if|whether)) ([^.!?;]{1,90})[.!;] (?=(?:now |so |then )?(?:(?:we|i)(?:'ll| will)? |let me |let's )?(?:give|read|inspect|look|listen|take a (?:look|peek)|show|let (?:her|him|them) see|examine|smell|sniff|glance|peek|watch|study|see|check|try|decipher|trace|follow up|find out|compare|investigate)\b)/,
       (match,context)=>/\b(?:if|unless|instead|not|later|cancel|without|never|won't|don't|offer|promise|say|pay|spend|should|would|might)\b/.test(context)?match:'regarding '+context+'. ')
     .replace(/\b(?:take|follow|head (?:for|along|down|up)|select|choose|use|pick) (?:which(?:ever)?|whatever|the) (?:one|path|trail|route|road|way|fork|branch|turn|turning|track) (?:that |which )?(?:goes|leads|runs|takes (?:me|us)|points|heads|winds|passes|gets (?:me|us)) (?:(?:up |down |back |straight |out |over )?(?:to|toward|towards|past|by|through|into|along|after|near) )/g,'head toward ')

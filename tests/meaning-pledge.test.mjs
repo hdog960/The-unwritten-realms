@@ -509,3 +509,52 @@ test('asserting a current fact or accepting blame for the past cannot create a n
     'Mara, I swear to ensure the tower shines. Then take the map.'
   ])assert.equal(localPledge(camp,raw),null,raw);
 });
+
+test('a follow-up about the map uses the promised destination and the verified gift',()=>{
+  const both=play(assigned,'Return to forest','Go to the road','Go to the bridge','I promise Gorren to pay the toll');
+  const before=structuredClone(both);
+  for(const raw of [
+    'What did I promise the hunter, and is the destination marked on my star chart?',
+    'Which favour did I take on at the campsite? Does that sketch indicate the location?',
+    'Remind me of my pledge to Mara. Was the tower shown on her map?',
+    'What was my task beside the kettle and does the charcoal map include where I need to go?'
+  ]){
+    const result=resolveMeaning(both,raw,['recall_signal']);
+    assert.ok(result,raw);
+    assert.match(result.outcome,/promised Mara.*signal lantern.*still stands.*charcoal map.*Starwatch Tower/);
+    assert.equal(result.steps.length,0);
+    assert.deepEqual(result.state.memory,both.memory);
+    assert.deepEqual(result.state.inventory,both.inventory);
+    assert.deepEqual(result.state.flags,both.flags);
+    assert.equal(result.state.scene,both.scene);
+    assert.equal(resolveMeaning(both,raw,['recall_toll']),null);
+  }
+  assert.deepEqual(both,before);
+  const lit=play(assigned,'Return to forest','Go to tower','Light the lantern');
+  const answer=recallPledge(lit,'Did I keep my word to the cook? Is that place on the chart?');
+  assert.match(answer.answer,/kept your word.*map.*Starwatch Tower/);
+  const rope=resolveMeaning(assigned,'Remind me of my side of the deal. Do I still have the coil of rope?',['recall_signal']);
+  assert.match(rope.outcome,/still stands.*hemp rope.*still carry/);
+});
+
+test('ambiguous references, unverified gifts and unrelated questions do not receive a combined answer',()=>{
+  const both=play(assigned,'Return to forest','Go to the road','Go to the bridge','I promise Gorren to pay the toll');
+  const raw='What did I promise her? Does my chart show that place?';
+  const noProof=structuredClone(assigned);
+  noProof.memory.events=noProof.memory.events.filter(e=>!e.changes.some(c=>c.field==='flags.hunterMap'));
+  const absent=structuredClone(assigned);
+  absent.inventory=absent.inventory.filter(item=>item!=='Charcoal star map');
+  for(const state of [camp,noProof,absent])assert.equal(recallPledge(state,raw),null);
+  assert.equal(recallPledge(both,'Which task did I accept? Is the site on that sketch?'),null);
+  const noRope=play(camp,'I promise Mara to light the signal lantern');
+  assert.equal(recallPledge(noRope,'What was my task? Do I still have the rope?'),null);
+  for(const q of [
+    'What was my task for the ogre? Is the destination on my chart?',
+    'What did I promise Mara? Does the map show a shortcut?',
+    'What did I promise her? Which way should I go?',
+    'What did I promise her? Is the spot on the map? Then go there.',
+    'Which favor did I accept at camp? Does the chart show the vault?',
+    'My errand can wait. Is the location shown on the drawing?',
+    'I made a promise. Is the destination on my chart?'
+  ])assert.equal(recallPledge(both,q),null,q);
+});

@@ -1009,3 +1009,33 @@ test('an accepted story gets a response to its characters without spending money
   assert.equal(r.state.scene,'bridge');
   assert.equal(r.state.flags.ogre,'charmed');
 });
+
+test('a visible open case can identify its only accessible item, never the money in another vessel',()=>{
+  const raw="The open reliquary caught my attention. Stow what's inside with my belongings.";
+  const a=pretend(shrine,raw,'take_charm');
+  assert.ok(a.state.flags.chapelRelic);
+  assert.equal(a.state.gold,shrine.gold);
+  assert.equal(resolveMeaning(a.state,raw,['take_charm']),null);
+  for(const text of ['Pocket the case itself.','Forget the case. Take what is inside my bowl.',
+    'What if I pack the contents of the reliquary?', 'Leave the contents of the open case alone.'])
+    assert.equal(resolveMeaning(shrine,text,['take_charm']),null,text);
+});
+
+test('a speculative comparison needs a separate present instruction to make a test',()=>{
+  const s=arrive('Enter forest','Take the branch','Go to the road','Go to the valley','Sound the water with my branch','Go to the chapel');
+  const compare='Would the bottom feel the same as before?';
+  const r=pretend(s,compare+" Let's check with that walking stick.",'sound_water');
+  assert.match(r.outcome,/Bellrace/);
+  for(const raw of [compare,compare+' Maybe we could check with the branch.',
+     compare+" Let's check with the branch later.", "How deep is this crack? Let's check with the stick."])
+    assert.equal(resolveMeaning(s,raw,['sound_water']),null,raw);
+});
+
+test('expressing distrust can supply the subject for a later search',()=>{
+  const raw="We don't trust these rushes. Push them aside and search, but leave everything where it lies.";
+  const r=pretend(valley,raw,'part_reeds');
+  assert.ok(r.state.flags.reedsInspected);
+  assert.equal(r.state.gold,12);
+  assert.deepEqual(r.state.inventory,valley.inventory);
+  assert.equal(r.state.flags.posture,valley.flags.posture);
+});

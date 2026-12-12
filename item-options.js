@@ -77,7 +77,15 @@ export function itemOptions(s,entities,raw,hints={}){
   }
 
   pickup('forest.branch','branch',branch,'inventory.sturdy_branch',false);
-  pickup('chapel.charm','charm',charm,'inventory.silver_moon_charm',true);
+  // A definite reference to a visible container can identify its
+  // sole accessible occupant. Do not turn the container itself into
+  // something portable, or carry this relation to other locations.
+  const receptacle=/\b(?:reliquary|relic case|silver case|open case|case|shrine box)\b/i;
+  const occupant=/\b(?:what(?:'s| is|ever is|ever's)|the (?:thing|object|item|piece|trinket|contents?)|something|whatever) (?:sitting |lying |resting |tucked |stored |left )?(?:in|inside|within|held in)\b|\b(?:its|the|s) contents?\b/i;
+  const inCase=visible.has('chapel.reliquary')&&raw&&occupant.test(raw)&&
+    (receptacle.test(raw)||s.flags.focusId==='chapel.reliquary')&&
+    !/\b(?:bowl|dish|cup|pot|jar|vessel|bag|backpack|box of|key|note|cloak|rope|altar|pouch|other box|coin|coins?|crowns?|wallet|purse|money|whatever else|no matter|the rest|another|also|two|both|behind|under)\b/i.test(raw);
+  pickup('chapel.charm','charm',inCase?either(charm,occupant):charm,'inventory.silver_moon_charm',true);
   if(can('tower.lantern','light')&&!s.flags.towerSignal)
     add('light_lantern','ignite the signal lantern','light','Light the signal lantern',['light tower.lantern'],anchor('tower.lantern',lantern));
   if(carried('inventory.charcoal_star_map')&&can('inventory.charcoal_star_map','read'))
