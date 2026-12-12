@@ -119,3 +119,25 @@ export function memoryHints(s,raw){
     hints.obligation=obligation;
   return hints;
 }
+
+// Ground indirect requests in verified changes, including possessions no
+// longer in focus. Do not interpret claims in the conversation as facts.
+export function transactionContext(s,options){
+  const context={};
+  if(options.some(o=>o.id==='rope_limit'||o.id==='request_rope'||o.id==='map_status'||o.id==='request_map')){
+    const received=s.memory.events.filter(e=>e.scene==='camp').map(e=>acquisition(s,e))
+      .filter(id=>id==='inventory.hemp_rope'||id==='inventory.charcoal_star_map');
+    if(received.length)context.receivedAtCamp=[...new Set(received)].slice(-2);
+  }
+  if(options.some(o=>o.count||o.id==='bowl_contents'||o.id.includes('bowl'))&&
+      s.flags.reedsInspected&&(s.flags.bowlTaken||s.scene==='valley')){
+    context.container=s.flags.bowlTaken?'carried':'in place';
+    context.coinsTaken=s.flags.crownsTaken;
+    context.purse=s.gold;
+  }
+  if(options.some(o=>o.kind==='move'||o.id.startsWith('way_'))){
+    const path=s.memory.events.filter(moved).slice(-3).map(e=>e.changes.find(c=>c.field==='scene')?.before).filter(Boolean);
+    if(path.length)context.recentDepartures=path;
+  }
+  return context;
+}

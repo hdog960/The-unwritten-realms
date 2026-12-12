@@ -1,0 +1,80 @@
+// Resolve a *further* withdrawal from the three-crown find. A remembered
+// transfer requires both sides of the transaction in the same world event.
+// Neither a reported quantity nor a change in the purse alone is evidence.
+import {MAX_REQUEST} from './campaign.js';
+import {remaining} from './region-rules.js';
+import {recentMeaning} from './meaning-memory.js';
+
+function priorTransfers(s){
+  const f=s?.flags;
+  if(!f?.reedsInspected||!Number.isInteger(f.crownsTaken)||f.crownsTaken<1||remaining(f)<1||
+     f.bowlTaken!==s.inventory.includes('Cracked clay bowl')||(!f.bowlTaken&&s.scene!=='valley'))return null;
+  let taken=0;
+  for(const event of s.memory?.events??[]){
+    const pile=event.changes.find(c=>c.field==='flags.crownsTaken');
+    if(!pile)continue;
+    const purse=event.changes.find(c=>c.field==='gold');
+    if(event.turn>s.turn||!event.entities.includes('valley.coins')||
+       !event.resolvedAction?.split('; ').includes('take valley.coins')||
+       pile.before!==taken||pile.after<=taken||!purse||purse.after-purse.before!==pile.after-taken)return null;
+    taken=pile.after;
+  }
+  return taken&&taken===f.crownsTaken?taken:null;
+}
+
+const number=word=>({one:1,two:2,1:1,2:2})[word];
+const past=/^(?:i|we)(?:'ve| have)? (?:already |previously )?(?:took|taken|pocketed|collected|got|grabbed|stashed) (one|two|1|2)(?: (?:old )?(?:crowns?|coins?))?(?: earlier| already| before)?$/;
+const shortfall=/^(?:my|our|the) (one|two|1|2) (?:loose |spare |old |collected )?(?:finds?|crowns?|coins?|pieces?) (?:(?:won't|will not|can't|cannot|don't|doesn't) (?:cover|satisfy|pay for) (?:that|it|him|the (?:fee|fare|toll|price|crossing))|(?:aren't|isn't|won't be|are not|will not be) enough)$/;
+const order=/^(?:please )?(?:(?:i|we)(?:'ll| will)? |let's )?(?:(?:now|just|only|also|finally|quietly|carefully) )?(pocket|take(?: out)?|grab|pull|pick up|pick out|extract|retrieve|tuck|slip|slide|put|pop|move|transfer|pluck|fish|scoop|collect|stash|stow|snag|claim|remove|lift out|dig) (?:just |only |exactly )?(.+)$/;
+const purse=/ (?:in|into|to) (?:my|our) (?:money |coin )?(?:pouch|wallet|purse|pocket|pockets|funds|spending money)$/;
+const source=/ (?:from|out of|from inside) (the|that|this|my|our) (?:clay |cracked |little |ceramic )?(bowl|dish|vessel|pottery|container|crock|cup|souvenir|keepsake|find)$/;
+const indefinite=/^((?:one|1|two|2) (?:more|extra|additional|further)|another(?: (?:one|two|1|2))?|an (?:extra|additional)|a further)(?: (?:old )?(coin|crown|piece|coins|crowns|pieces)| of (?:them|these|those)(?: (?:little |old |shiny |gold |gleaming )?(?:coins|crowns|pieces|ones|things|beauties|finds))?)?$/;
+const ordinal=/^(?:a |the |that |this )?(second|third|2nd|3rd|last|final|lone|remaining)(?: (?:old )?(?:coin|crown|piece|one))?$/;
+const rest=/^(?:the (?:rest|remainder)(?: of (?:them|the (?:coins|crowns)))?|both of them|(?:both(?: remaining)?|(?:the )?(?:other|last|remaining|final) (?:two|2|pair))(?: (?:old )?(?:coins|crowns|ones|pieces))?|(?:the )?remaining (?:coins|crowns|pieces|ones))$/;
+const leaveOne=/^(?:(?:someone|somebody|anyone) else|the next (?:travell?er|person|wanderer)) can have the (?:last|other|remaining|final) (?:one|coin|crown|piece)$|^(?:leave|leaving) (?:the )?(?:other |last |final |remaining )?(?:one|1|a (?:single )?(?:coin|crown))(?: (?:there|alone|behind|untouched|in (?:the |my )?(?:bowl|dish)|where it is))?$/;
+const deferred=/^(?:i|we)(?:'ll| will) (?:haggle|bargain|negotiate|decide|talk|count|deal with (?:him|that|it)) (?:later|another time|afterwards|tomorrow)$/;
+
+export function additionalCoins(s,raw){
+  if(typeof raw!=='string'||!raw||raw.length>MAX_REQUEST||/[?"“”`]/.test(raw))return null;
+  const taken=priorTransfers(s);
+  if(!taken)return null;
+  const text=raw.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
+  const parts=text.split(/(?:[.!;,]+ | and (?=leave |leaving ))/).map(x=>x.replace(/[.!]+$/,''));
+  const earlier=past.exec(parts[0])||shortfall.exec(parts[0]);
+  if(earlier){
+    if(number(earlier[1])!==taken)return null;
+    parts.shift();
+  }
+  const command=order.exec(parts.shift());
+  if(!command||parts.length>1)return null;
+  const [,verb,object]=command;
+  const personal=object.replace(/ for (?:me|myself|us|ourselves)$/,'');
+  const from=source.exec(personal.replace(purse,''));
+  const to=purse.test(personal.replace(source,''));
+  if(!to&&/^(?:put|slide|tuck|slip|pop|transfer|move)$/.test(verb))return null;
+  const {reference,received}=recentMeaning(s);
+  const focused=['valley.coins','inventory.clay_bowl','valley.bowl'].includes(reference);
+  if(from){
+    if(/^(?:my|our)$/.test(from[1])&&!s.flags.bowlTaken)return null;
+    if(/^(?:souvenir|keepsake|find)$/.test(from[2])&&
+       (!s.flags.bowlTaken||received!=='inventory.clay_bowl'||reference&&!focused))return null;
+  }
+  const amount=personal.replace(purse,'').replace(source,'').replace(purse,'');
+  if(!from&&!focused&&!/\b(?:coins?|crowns?)\b/.test(amount))return null;
+  const left=remaining(s.flags);
+  const position=ordinal.exec(amount)?.[1],relative=indefinite.exec(amount);
+  let count;
+  if(position){
+    // Ordinals refer to the original find, never a fraction of the pile.
+    if((/^(?:second|2nd)$/.test(position)?taken!==1:left!==1)||/^(?:a third|a 3rd)$/.test(amount))return null;
+    count=1;
+  }else if(relative){
+    count=/\b(?:two|2)\b/.test(relative[1])?2:1;
+    if(relative[2]&&relative[2].endsWith('s')!==(count>1))return null;
+  }else if(rest.test(amount)){
+    if(/\b(?:both|two|2|pair)\b/.test(amount)&&left!==2)return null;
+    count=left;
+  }else return null;
+  if(parts.length&&!deferred.test(parts[0])&&!(leaveOne.test(parts[0])&&left-count===1))return null;
+  return count<=left&&s.gold+count<=9999?count:null;
+}

@@ -619,3 +619,42 @@ test('a wait in cover and a hearing-only investigation have distinct outcomes',(
   assert.doesNotMatch(heard.outcome,/deer/i);
   assert.equal(resolveMeaning(road,raw,['look_back']),null);
 });
+
+test('selecting a route is not picking up cargo, and a change of posture still counts',()=>{
+  const s=arrive('Enter forest','Inspect the bootprints');
+  const route=pretend(s,"Those marks can pick our path. I'll follow them all the way up.",'go_tower');
+  assert.equal(route.state.scene,'tower');
+  assert.deepEqual(route.state.inventory,s.inventory);
+  const low=arrive('Crouch');
+  const raw='Straighten my legs and head directly into the woods.';
+  assert.equal(resolveMeaning(low,raw,['stand']),null);
+  assert.equal(resolveMeaning(low,raw,['go_forest']),null);
+  const gone=pretend(low,raw,'stand','go_forest');
+  assert.equal(gone.state.scene,'forest');
+  assert.equal(gone.state.flags.posture,'standing');
+});
+
+test('a physical investigation keeps its subject even after a recent acquisition',()=>{
+  const here=['Inspect the reeds','Take the bowl'].reduce((s,a)=>applyAction(s,a).state,pole);
+  const raw='I plant my staff in the water to find solid ground. Which direction does it pull?';
+  const r=pretend(here,raw,'sound_water');
+  assert.match(r.outcome,/chapel/);
+  assert.ok(r.state.flags.probeValley);
+  assert.equal(resolveMeaning(here,raw,['study_bowl']),null);
+  assert.equal(resolveMeaning(here,'Would planting the staff here reach solid ground?',['sound_water']),null);
+});
+
+test('a repeat request uses the real gift history and a carried container retains its own count',()=>{
+  const here=arrive('Enter forest','Go to camp','Talk to Mara','Ask Mara for rope');
+  const again='Could she spare one more coil of rope for me?';
+  const task=meaningTask(here,again);
+  assert.ok(JSON.parse(task.messages[1].content).memory.receivedAtCamp.includes('inventory.hemp_rope'));
+  const s=arrive('Go to the valley','Inspect the reeds','Take one crown','Take the bowl','Go to the road');
+  const raw='Remove a second coin from my bowl.';
+  const info=JSON.parse(meaningTask(s,raw).messages[1].content).memory;
+  assert.deepEqual([info.container,info.coinsTaken,info.purse],['carried',1,13]);
+  const result=pretend(s,raw,'pocket_1');
+  assert.equal(result.state.gold,14);
+  assert.equal(result.state.flags.crownsTaken,2);
+  assert.equal(result.state.scene,'crossroads');
+});

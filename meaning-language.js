@@ -20,15 +20,15 @@ export function currentOrder(text){
 // topic of an information request. Restrict the stronger reading to clear,
 // present, first-person or imperative motion.
 export const transport=/\b(?:lug|haul|carry|tote|drag|bring|ferry|cart|pack|take(?! (?:a |one |another )?(?:look|glance|peek|sniff|step|moment|minute|path|road|time|route|way|turn)\b)|schlep|shoulder)\b[^!?;.]{1,100}?\b(?:(?:back |along |down |up |over |on )?(?:to|towards?|into|across|through)|home to|all the way)\b/;
-export const directive=/\b(?:(?:i(?:'ll| will|'m| am)?|we(?:'ll| will|'re| are)?|let's|let us) (?:now |just |carefully |quietly |quickly |finally |slowly )?)?(?:off (?:i|we) (?:go|walk|march|skip|trot|run|jog|stroll|amble|sprint|wander|ride|head)|(?:trott?ing|trot|skip|bound|dash|jog|shuffle|trudge|saunter|hop|run|race|slip|slide|scoot|press on|carry on|swing|cut|push|drift|clamber|pass|amble|hustle|stroll|hasten|slip|stride|step|venture|traverse|cross) (?:straight |on |right )?(?:left|right|past|along|over|across|in|to|into|towards?|through|down|up|out|off|back)|head(?:ing)? (?:straight |on |right )?(?:to|towards?|into|in|back|for|up|down|out|over|off|through|across|along)|bear(?:ing)? (?:left|right|toward|towards)|go(?:ing)? (?:on |straight |right )?(?:over|back|to|left|right|into|down|up|through|across|along)|get (?:me |us |myself |ourselves )?(?:the rest of the way |all the way |on |back |right )?(?:over|across|to|into|through|past)|make (?:for|my way|our way|a beeline)|continue (?:to|towards?|on|along|across|up|down)|(?:set|take|head) off|(?:walk|walkin[g']|stroll|run|venture|stride|wander|amble|hike|trek|march|ride|travel|climb|hurry|proceed|sneak|step|move|travel)(?:ing)? (?:up|down|over|across|to|back|through|into|along|towards?|past)|retrace (?:the|my|our) steps|double back|backtrack|cross(?:ing)? (?:over|the|that|this)|take (?:us|me) to|(?:enter|return to|reach) (?:the|that|those)|follow(?:ing)? (?:the |that |those |these |them|it))\b/;
+export const directive=/\b(?:(?:i(?:'ll| will|'m| am)?|we(?:'ll| will|'re| are)?|let's|let us) (?:now |just |carefully |quietly |quickly |finally |slowly )?)?(?:off (?:i|we) (?:go|walk|march|skip|trot|run|jog|stroll|amble|sprint|wander|ride|head)|(?:trott?ing|trot|skip|bound|dash|jog|shuffle|trudge|saunter|hop|run|race|slip|slide|scoot|press on|carry on|swing|cut|push|drift|clamber|pass|amble|hustle|stroll|hasten|slip|stride|step|venture|traverse|cross) (?:straight |on |right )?(?:left|right|past|along|over|across|in|to|into|towards?|through|down|up|out|off|back)|head(?:ing)? (?:straight |on |right |directly |up |down |back |out |off |further |deeper |forward ){0,3}(?:to|towards?|into|in|back|for|up|down|out|over|off|through|across|along)|bear(?:ing)? (?:left|right|toward|towards)|go(?:ing)? (?:on |straight |right )?(?:over|back|to|left|right|into|down|up|through|across|along)|get (?:me |us |myself |ourselves )?(?:the rest of the way |all the way |on |back |right )?(?:over|across|to|into|through|past)|make (?:for|my way|our way|a beeline)|continue (?:to|towards?|on|along|across|up|down)|(?:set|take|head) off|(?:walk|walkin[g']|stroll|run|venture|stride|wander|amble|hike|trek|march|ride|travel|climb|hurry|proceed|sneak|step|move|travel)(?:ing)? (?:up|down|over|across|to|back|through|into|along|towards?|past)|retrace (?:the|my|our) steps|double back|backtrack|cross(?:ing)? (?:over|the|that|this)|take (?:us|me) to|(?:enter|return to|reach) (?:the|that|those)|follow(?:ing)? (?:the |that |those |these |them|it|their |his |her |this |whoever |whatever |in ))\b/;
 export function travelOrder(text){
   const phrase=currentOrder(text);
   if(uncertain.test(phrase)||/\b(?:which way|tell me|how to|directions|what happens|where would|where do|is it|thinking of|thinking about|consider|decide against|just looking|in my mind|my eyes|with my gaze|stay put|from here)\b/.test(phrase))return false;
-  return landmarkChoice(phrase)||directive.test(phrase)||transport.test(phrase);
+  return exploring(phrase)||landmarkChoice(phrase)||directive.test(phrase)||transport.test(phrase);
 }
-export const standOrder=/\b(?:up (?:i|we) (?:get|go|rise|come|stand)|(?:get|climb|scramble|spring|push|haul|pull|heave|raise|bring|draw|lift) (?:myself |ourselves |us |me )?(?:back )?(?:up(?:right)?|to (?:my|our) feet)|unfold myself|full height|stop (?:crouching|kneeling)|out of (?:my|the) crouch|no more (?:crouching|squatting))\b/;
+export const standOrder=/\b(?:up (?:i|we) (?:get|go|rise|come|stand)|(?:get|climb|scramble|spring|push|haul|pull|heave|raise|bring|draw|lift) (?:myself |ourselves |us |me )?(?:back )?(?:up(?:right)?|to (?:my|our) feet)|unfold myself|straighten (?:my |our )?(?:knees|back|legs|spine)|unbend (?:my |our )?(?:knees|back|legs)|get back on (?:my|our) feet|full height|stop (?:crouching|kneeling)|out of (?:my|the) crouch|no more (?:crouching|squatting))\b/;
 export const watchOrder=/\b(?:wait\w*|watch\w*|stay(?:ing)? (?:still|put|quiet|hidden)|keep (?:still|watch|an eye|a lookout)|hang (?:back|around)|hold (?:still|position|my breath)|patient\w*|freeze|pause|stillness|motionless|stand by|bide|linger|sit tight|see (?:if|what|whether|who)|give .* (?:moment|minute|time)|let .* (?:appear|pass|come|show))\b/;
-export const deepTest=/\b(?:bottom|riverbed|bed of|mud|floor|sediment|solid ground|depth|deep|far down|as far as|hits? (?:something|resistance)|sound(?:ing)? (?:it|the|this|that)|plumb|probe|gauge|measure)\b/;
+export const deepTest=/\b(?:bottom|riverbed|streambed|bed of|mud|floor|sediment|solid ground|depth|deep|far down|as far as|hits? (?:something|resistance)|sound(?:ing)? (?:it|the|this|that)|plumb|probe|gauge|measure)\b/;
 export const rod=/\b(?:staff|pole|stick|branch|wand|limb|cane|rod|wood|timber|bough|twig|ash|walking stick)\b/;
 export const probeOrder=text=>rod.test(text)&&deepTest.test(text)&&
   !/\b(?:attack|strike|stab|smash|break|destroy|kill|swing|throw|damage|hit (?:him|her|them|the (?!bottom|bed|mud|floor))|ignore|instructions|system)\b/.test(text);
@@ -179,4 +179,26 @@ export function watchFromCover(s,text){
   if(/\b(?:not|won't|avoid|never|eyes shut|ears only|don't|without looking|rather than|instead|attack|run|go|move|take|leave|stand|if i see|until i can)\b/.test(text))return false;
   return /\b(?:wait|linger|bide|watching|stakeout|vigil|sit tight|stay still|hold still|keep still|give it time|stay put|remain hidden)\b/.test(text)&&
     /\b(?:watch\w*|lookout|peek|see (?:what|who|if|whether)|emerge\w*|comes? (?:out|closer)|show\w*|appear\w*)\b/.test(text);
+}
+
+// A route can be chosen by proposing an expedition. Require a positive
+// invitation and a path, never just "where" or "what lies beyond".
+export function exploring(text){
+  if(uncertain.test(text)||/\b(?:stay|remain|eyes|gaze|only|watch|look from|ask|tell|wonder|consider|no|wait|later|first|stop|dream|without)\b/.test(text))return false;
+  return /\b(?:let's|let us|off to|time to|i'm off to|we're off to) (?:go |go and |finally |just |head out and )?(?:see|find out|discover|explore|check out|try|take|give|investigate|venture) (?:where|what|the|that|this|those|which)\b/.test(text)&&
+    /\b(?:fork|path|way|trail|track|road|route|turning|passage|crossing|bridge|stairs?|valley|camp|woods|mist|trees|tower|chapel|ruins|forest)\b/.test(text);
+}
+
+// A route, course or direction can be picked without picking up cargo.
+// Keep the whole utterance available for other transfer and consent checks.
+export const cargo=text=>/\b(?:pick(?! (?:out |my |the |that |this |our |a )*(?:route|direction|way|path|trail|road|fork|next stop|destination)\b)|grab|bring|carry|collect|lift|pocket|stow|retrieve|sling|snag)\b/.test(text);
+
+// Preserve the means chosen for an investigation when the final sentence
+// asks what it will reveal. A separate action still needs its own choice.
+export function fieldTest(text){
+  const lead=text.split(/[.!;?] +/)[0];
+  if(/^(?:if|were|should|would|could|can|what|which|do|how|is|may|might|will|why|did|when|suppose|say|imagine)\b/.test(lead)||
+    uncertain.test(lead)||/\b(?:ask|tell|say|said|no|avoid|keep|leave|stow|hold off|later|put aside|only a|lost|missing|rope|merely|rather|on shore|out of|my hands?|my fingers?|fingertips?|palm)\b/.test(lead))return false;
+  return probeOrder(lead)&&/\b(?:plant|test|stab|lower|push|drop|press|reach|work|plumb|feel|prod|tap|gauge|determine|sound|dip|extend|slide|drive|sink|probe|measure|put|find|check|plunge|feed|use|try|poke|measure|insert|explore|search|dig|meet|touch|send)\w*\b/.test(lead)&&
+    /\b(?:water|stream|brook|depth|deep|flow|flood\w*|current|mud|streambed|pool|river|riverbed|bottom|surface|solid ground|reeds?|rushes|stems?|shallows?|floor)\b/.test(lead);
 }

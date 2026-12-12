@@ -195,3 +195,32 @@ test('personal memories and prior toll claims do not license unrelated acts',()=
     'I tell Gorren a tale for passage. I found a flower. We cross if the fog lifts.'
   ])assert.equal(storyOption(bridge,raw),null,raw);
 });
+
+test('a laugh can satisfy a separate crossing order after an anecdote, without paying twice',()=>{
+  const before=applyAction(newGame(),'Go to the bridge').state;
+  for(const raw of [
+    'I tell the ogre the one about a baker who baked a cloud. If it earns a chuckle from him, across the span we go.',
+    'I recount a comic fable about a snail racing the sun to Gorren. I cross if my fable makes him laugh.',
+    'I tell him a joke about a frog that won a singing contest. As soon as the joke draws laughter, we head over.',
+    'I spin Gorren a clever tale of a count who lost his name. When this gets him laughing, I walk across to the fortress.'
+  ]){
+    const turn=resolveMeaning(before,raw,['tell_story']);
+    assert.ok(turn,raw);
+    assert.deepEqual(turn.steps.map(s=>s.capability),['tell_story','move']);
+    assert.equal(turn.state.flags.ogre,'charmed');
+    assert.equal(turn.state.scene,'fortress');
+    assert.equal(turn.state.gold,before.gold);
+    assert.equal(turn.state.turn,before.turn+1);
+    assert.match(turn.outcome,/laughs/);
+  }
+});
+
+test('amusement alone does not authorize crossing and unmet conditions cannot be assumed',()=>{
+  const tale='I tell the ogre the one about a baker who baked a cloud.';
+  assert.equal(storyOption(bridge,tale)?.cross,false);
+  for(const ending of [
+    'If he gives me a coin, we cross.', 'If the hunter laughs, I cross.',
+    'Unless he laughs, I cross.', 'If it earns a laugh from Mara, I walk across.',
+    'I cross if he laughs and lowers the bridge.', 'If he laughs, I stay here and pay.'
+  ])assert.equal(storyOption(bridge,tale+' '+ending),null,ending);
+});

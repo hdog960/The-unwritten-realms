@@ -25,6 +25,35 @@ export const socialIntent=words(greeting,
 // turning it for a personal inspection. Keep the witness in the same clause.
 const woman=/(?:mara|the (?:woman|lady|huntress|hunter|cook|chef|artist|mapmaker|cartographer))/;
 const man=/(?:gorren|the (?:ogre|guard|keeper|big guy|giant|tollkeeper|toll collector|fellow))/;
+// Only count speech addressed to the listener here. A quotation being
+// read or reported cannot deliver an introduction. Parse the words and
+// their attribution separately so either can come first.
+const host='(?:'+woman.source+'|her|the (?:stranger|host|person|one|camp cook))'+
+  '(?: (?:by|at|beside|near|over) (?:the |her )?(?:campfire|fire|pot|stew)| (?:who is |who\\x27s )?(?:cooking|stirring|preparing|tending|making|doing) (?:the |a |her )?(?:pot|soup|stew|fire|meal|dinner|supper|cooking|food))?';
+const attribution=new RegExp('^(?:to '+host+'|(?:(?:i|we) )?(?:(?:say|call|speak|remark|announce|call out|introduce (?:myself|ourselves)) to |(?:tell|greet|address) )'+host+')$');
+const welcome=/^(?:hello|hey|hi|hail|howdy|greetings|salutations|good (?:morning|day|evening|afternoon)|well met|nice to meet you|pleased to meet you|excuse me)(?: there| friend| stranger| mara| hunter| miss| ma'am)?$/;
+const newcomer=/^(?:i'm|i am|we're|we are) (?:just |only |quite |a little |a bit )?(?:new(?: (?:here|around here|to (?:these parts|the area|this place|the valley|the region|these lands)))?|passing through|lost|a (?:travell?er|visitor|wanderer|newcomer|stranger|guest)|travell?ers|visitors|wanderers|newcomers|strangers|guests)(?: here| in these parts| around here| on the road| in town)?$/;
+const arrival=/^(?:(?:i|we)(?:'ve| have)? (?:only )?(?:just )?(?:arrived|got here|come to town)|(?:it's |this is )?(?:my|our) first (?:time|visit|day) (?:here|in these parts)|(?:my name is|name's|call me) [a-z][a-z'-]{1,23})$/;
+const pleasantry=/^(?:(?:it |that |this |that (?:stew|soup|meal) |your (?:stew|soup|cooking) )?(?:looks|smells) (?:really |quite |very )?(?:good|nice|great|delicious|lovely|amazing|wonderful|like (?:onions?|soup|stew|dinner|supper|home))|(?:mara|friend|miss|ma'am|stranger|there|hunter|cook|hello there))$/;
+export function conversationOpener(s,raw){
+  if(s.scene!=='camp'||s.flags.hunterMap||s.flags.campMet||s.inventory.includes('Charcoal star map')||
+     !raw||raw.length>800||/[?\x60]/.test(raw))return false;
+  const text=normalized(raw).replace(/[“”]/g,'"');
+  const quote=/^([^"]*)"([^"]+)"([^"]*)$/.exec(text);
+  let speech=text;
+  if(quote){
+    const framing=[quote[1],quote[3]].map(p=>p.replace(/^[ ,.:!]+|[ ,.:!]+$/g,'')).filter(Boolean);
+    if(framing.length>1||framing.length===1&&!attribution.test(framing[0]))return false;
+    speech=quote[2];
+  }else if(text.includes('"'))return false;
+  const parts=speech.split(/[,.!:;]+/).map(x=>x.trim()).filter(Boolean);
+  if(!parts.length||parts.length>5)return false;
+  // Require the whole utterance to consist of a greeting and/or a
+  // self-introduction, plus harmless small talk. Never swallow an order.
+  const intro=part=>newcomer.test(part)||arrival.test(part);
+  if(!parts.every(part=>intro(part)||welcome.test(part)||pleasantry.test(part)))return false;
+  return parts.some(intro)||parts.some(part=>/^(?:well met|nice to meet you|pleased to meet you)$/.test(part));
+}
 // First contact can be a plea for orientation. Require an actual address
 // to the local speaker. Wondering about a route or seeing a landmark alone
 // is not a conversation. Leave multi-action orders to the normal interpreter.
@@ -229,9 +258,9 @@ function camp(s,carried){
   const f=s.flags,options=[];
   if(!f.hunterMap&&!carried('charcoal_star_map')){
     options.push(act('request_map','Ask Mara to give me a map to carry',map,'request','Ask Mara for a map','talk camp.mara'));
-    options.push(act('meet_mara','Greet or talk to Mara for the first time, get her map',hunter,'talk','Introduce myself to Mara','talk camp.mara'));
+    options.push(act('meet_mara','Introduce myself and start a conversation with the hunter',hunter,'talk','Introduce myself to Mara','talk camp.mara'));
   }else{
-    options.push(query('map_status','Ask for another copy of Mara’s map',map,
+    options.push(query('map_status','Request another copy of the map from Mara now',map,
       'Mara shakes her head. “I already gave you a copy. Keep it out of the rain.”'));
   }
   // Having a coil, being willing to give it up, and actually giving it
@@ -240,7 +269,7 @@ function camp(s,carried){
   const ropeLimit=hasRope?'“You’ve already had my only coil,” Mara says.':
     relationship(s,'mara')==='distrustful'?'“I trusted you once,” Mara says. “The rope stays here.”':
     !f.hunterMap?'Mara rests a hand on the coil of hemp. “We’ve hardly met. Sit and talk with me first.”':null;
-  options.push(ropeLimit?query('rope_limit','Ask Mara to lend me a length of rope',rope,ropeLimit):
+  options.push(ropeLimit?query('rope_limit',hasRope?'Ask Mara for a second length of rope now':'Request a length of rope from Mara now',rope,ropeLimit):
     act('request_rope','Request rope from Mara to take or borrow',rope,'request','Ask Mara for rope','request camp.mara'));
   options.push(query('ask_rope','Ask if Mara has rope, without requesting it',rope,
     hasRope?ropeLimit:'“One coil of hemp rope,” Mara says, patting her pack.'));

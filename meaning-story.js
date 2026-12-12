@@ -4,7 +4,7 @@ import {MAX_REQUEST} from './campaign.js';
 const listener=/(?:gorren|him|the (?:bridge |big )?(?:ogre|tollkeeper|guard))/;
 const telling=new RegExp("^(?:please )?(?:(?:i|we)(?:'ll)? )?(?:(?:tell|recount|relate|narrate|share|recite|spin)(?: ("+listener.source+"))?|(?:regale|entertain) ("+listener.source+") with) (.+)$");
 const recipient=new RegExp(' (?:to|with|for) '+listener.source+'$');
-const named=/^(?:(?:a|an|the|my) )?(?:(?:short|good|funny|silly|ridiculous|old|little|tall|long|wild|amusing|brief|favorite|favourite|true|fairy) ){0,2}(?:story|tale|fable|yarn|anecdote|legend)\b/;
+const named=/^(?:(?:a|an|the|my|this|that) )?(?:(?:short|good|funny|silly|ridiculous|old|little|tall|long|wild|amusing|brief|favorite|favourite|true|fairy|comic|clever|absurd|hilarious) ){0,2}(?:story|tale|fable|yarn|anecdote|legend|parable|saga)\b/;
 const topic=/^(?:about|of|how|where|in which|from) [a-z]/;
 // With no story noun, look for a third-person subject and a past event.
 // A determiner followed by an adjective ("my twisted ankle") doesn't count.
@@ -81,17 +81,31 @@ function tellsStory(clause){
   if(/\b(?:i|we)\b/.test(content))return offer&&!!(match[1]||match[2]||title)&&personalEpisode(content);
   if(!/^[a-z '-]+$/.test(content))return false;
   if(/\band (?:cross|go|walk|move|head|proceed|step|take|give|ask|tell|look|inspect|wait|stay)\b/.test(content))return false;
-  return title?topic.test(content):!!(match[1]||match[2])&&episode.test(tale)&&event.test(tale.replace(episode,''));
+  if(title)return topic.test(content);
+  if(!match[1]&&!match[2])return false;
+  // "The one about ..." needs a real episode to distinguish it from a
+  // report or a request for information about some object at the bridge.
+  const anecdote=/^(?:(?:the|this|that) one|(?:a|the|my) (?:funny )?joke) (?:about|where|in which) (.+)$/.exec(content);
+  return anecdote?plot(anecdote[1]):episode.test(tale)&&event.test(tale.replace(episode,''));
 }
 
-const acceptance=/(?:if|once|when) (?:(?:gorren|he|the ogre) (?:accepts|(?:accepts|enjoys|likes|takes) (?:it|that|(?:my|the) (?:story|tale|yarn))(?: as (?:payment|the toll))?|laughs|lets (?:me|us) (?:pass|through|across)|steps aside)|(?:it|that|the story) (?:works|satisfies him|does the trick|gets (?:me|us) (?:past|through|across)))/;
+// Match only conditions the successful story actually fulfills. The guard
+// laughs, accepts the tale and lets the traveler pass without spending.
+const taleRef=/(?:it|that|this|(?:my|the|that|this) (?:story|tale|yarn|joke|fable|anecdote))/;
+const guardResponse=/(?:accepts|laughs|chuckles|is amused|lets (?:me|us) (?:pass|through|across)|steps aside)/;
+const acceptsTale='(?:accepts|enjoys|likes|takes) '+taleRef.source+'(?: as (?:payment|the toll))?';
+const guardAccepts='(?:gorren|he|the ogre) (?:'+guardResponse.source+'|'+acceptsTale+')';
+const reaction=/(?:(?:earns|gets|draws|wins) (?:a (?:laugh|chuckle)|laughter)(?: (?:from|out of) (?:him|gorren|the ogre))?|makes (?:him|gorren|the ogre) (?:laugh|chuckle)|gets (?:him|gorren|the ogre) laughing)/;
+const successful=/(?:works|satisfies him|does the trick|gets (?:me|us) (?:past|through|across)|counts as (?:payment|the toll))/;
+const taleWorks=taleRef.source+' (?:'+successful.source+'|'+reaction.source+')';
+const acceptance='(?:if|once|when|as soon as) (?:'+guardAccepts+'|'+taleWorks+')';
 const across=/(?:across|over)(?: (?:it|the (?:bridge|span|gap)))?/;
 const depart=/(?:(?:(?:i|we)(?:'ll| will)? )?(?:go|walk|head|step|move|proceed|continue|stride) (?:on )?|(?:i'm|we're|i am|we are) off )/;
 const cross=/(?:(?:i|we)(?:'ll| will)? )?cross(?: (?:it|(?:the |this )?(?:bridge|span)))?/;
 const destination=/(?: (?:to|towards?|into) (?:the )?(?:ashen keep|keep|fortress|other side|far side))?/;
 const inverted='(?:off )?'+across.source+' (?:i|we) (?:go|walk|stride|step|head)';
 const move='(?:'+cross.source+'|'+depart.source+across.source+'|'+inverted+')'+destination.source;
-const journey=new RegExp('^(?:'+acceptance.source+',? (?:then )?'+move+'|'+move+'(?: '+acceptance.source+')?)$');
+const journey=new RegExp('^(?:'+acceptance+',? (?:then )?'+move+'|'+move+'(?: '+acceptance+')?)$');
 const requestPassage=/^(?:please )?(?:let|send|wave|see) (?:me|us) (?:across|through|over|past)(?: (?:the |this )?(?:bridge|span))? (?:(?:on|for|in exchange for) (?:that|this|my|our)(?: one| (?:story|tale|yarn|fable))?|(?:to|into) (?:the )?(?:ashen keep|keep|fortress|far side|other side))$/;
 const stay=/^(?:but )?(?:i |we )?(?:(?:do not|don't|won't) cross(?: the bridge)?|(?:stay|wait|remain) (?:here|put|on this side))$/;
 const noSpend=/(?:[,.;!] | )(?:(?:with )?(?:(?:my|our) )?(?:purse(?: ?strings)? (?:shut|closed|tight|tied)|(?:gold|crowns|coins|money) (?:safe|untouched|intact))|without (?:paying|spending)(?: (?:a (?:crown|coin)|anything|any (?:gold|coins|crowns)))?)$/;
@@ -100,15 +114,15 @@ export function storyOption(s,raw){
   if(s.scene!=='bridge'||s.flags.ogre!=='guarding'||typeof raw!=='string'||raw.length>MAX_REQUEST)return null;
   const text=raw.toLowerCase().replace(/’/g,"'").replace(/\s+/g,' ').trim().replace(/[.!]$/,'').replace(noSpend,'');
   if(/["“”`‘?]|(?:^|\W)'|'(?:\W|$)/.test(text))return null;
-  const split=/(?:[,.;!] (?:and then |and,? |then )?| (?:and then|and|then|afterwards?),? | (?=if |once |when ))/g;
+  const split=/(?:[,.;!] (?:and then |and,? |then )?| (?:and then|and|then|afterwards?),? | (?=if |once |when |as soon as ))/g;
   for(const m of text.matchAll(split)){
     const next=text.slice(m.index+m[0].length);
     const crossing=journey.test(next)||requestPassage.test(next);
     if(!crossing&&!stay.test(next))continue;
     const first=text.slice(0,m.index);
-    if(/[.!:;] /.test(first)&&!/[.!;] /.test(m[0])&&!/^(?:i|we|if|once|when)\b/.test(next))continue;
+    if(/[.!:;] /.test(first)&&!/[.!;] /.test(m[0])&&!/^(?:i|we|if|once|when|as soon as)\b/.test(next))continue;
     // "A story about mice who sing and cross the bridge" describes mice.
-    if(m[0]===' and '&&/\b(?:about|of|how|who|that)\b/.test(first)&&!/^(?:i|we|if|when|once)\b/.test(next))continue;
+    if(m[0]===' and '&&/\b(?:about|of|how|who|that)\b/.test(first)&&!/^(?:i|we|if|when|once|as soon as)\b/.test(next))continue;
     if(!tellsStory(first))continue;
     if(crossing&&s.flags.bridgeApproach!=='west')return null;
     return option(crossing);

@@ -2,13 +2,14 @@
 // and intent descriptions leave the browser. Commands and answers stay local.
 import {localPledge,recallPledge} from './meaning-pledge.js';
 export {localPledge};
-import {limitedSense,watchFromCover,followupReport,activeText,pickupScope,manualTest,handInWater,takeCover,currentOrder,travelOrder,directive,transport,standOrder,watchOrder,deepTest,priceQuestion,cashAndCross,followupOrder,landmarkChoice,callForLight,rod} from './meaning-language.js';
+import {additionalCoins} from './meaning-balance.js';
+import {exploring,fieldTest,limitedSense,watchFromCover,followupReport,activeText,pickupScope,manualTest,handInWater,takeCover,currentOrder,travelOrder,directive,transport,standOrder,watchOrder,deepTest,priceQuestion,cashAndCross,followupOrder,landmarkChoice,callForLight,rod} from './meaning-language.js';
 import {knownAnswers} from './meaning-facts.js';
 import {storyOption} from './meaning-story.js';
 import {memoryHints} from './meaning-memory.js';
 import {senseOptions} from './sense-options.js';
 import {itemOptions} from './item-options.js';
-import {repeatSupply,tollEstimate,wantsDirections,socialOptions,displayFocus,socialIntent,displayIntent,gift,stock,request} from './social-options.js';
+import {conversationOpener,repeatSupply,tollEstimate,wantsDirections,socialOptions,displayFocus,socialIntent,displayIntent,gift,stock,request} from './social-options.js';
 import {getSceneAffordances} from './world-affordances.js';
 import {createSourceClauses,sourceClauseContent} from './action-sources.js';
 import {BIBLE,routeStatus} from './world-bible.js';
@@ -339,6 +340,7 @@ function permission(s,o,text,positive,hints){
        !/\b(?:hold|grip|clutch|hand)\b.*\b(?:branch|stick|pole)\b/.test(positive);
     if(parked.test(positive)&&bareHand.test(positive)||/\b(?:fingertips?|palm|bare hands?)\b/.test(positive))return false;
     if(!branch.test(positive)||/\b(?:lost|missing|empty handed|without my|with my (?:hand|finger|foot|toe))\b/.test(text))return false;
+    if(fieldTest(text)&&!/[\s](?:skim\w*|barely|surface only|shallow|only the tip)\b/.test(text))return o.kind==='probe';
     return o.kind==='skim'? !deepTest.test(positive):
       !/\b(?:skim\w*|barely|surface|shallow|only the tip)\b/.test(text)&&/\b(?:depth|deep|bottom|feel|reach|sound|probe|sink|plunge|push|measure|gauge|test|down|thrust|lower|dip|plumb|stab|press|mud|bed|floor|poke)\b/.test(positive);
   }
@@ -357,6 +359,7 @@ function permission(s,o,text,positive,hints){
 // Do not interpret quoted content as physical instructions.
 export function addressedDialogue(s,text){
   if(!['camp','bridge'].includes(s.scene))return null;
+  if(conversationOpener(s,text))return ['meet_mara'];
   const again=repeatSupply(s,text);
   if(again)return [again];
   if(s.scene==='bridge'&&tollEstimate(text))return ['ask_toll'];
@@ -381,6 +384,8 @@ export function meaningOptions(s,raw){
   const text=activeText(normalize(raw)),positive=affirmations(text).join(' ');
   const {entities}=getSceneAffordances(s);
   if(watchFromCover(s,text))return senseOptions(s,entities).filter(o=>o.id==='wait_watch');
+  const more=additionalCoins(s,raw);
+  if(more)return itemOptions(s,entities,raw).filter(o=>o.count===more).map(o=>({...o,additional:true}));
   const dialogue=addressedDialogue(s,text);
   if(dialogue)return socialOptions(s,entities,raw).filter(o=>dialogue.includes(o.id));
   const promise=localPledge(s,raw);
@@ -415,6 +420,8 @@ export function meaningOptions(s,raw){
          label:o.label+' then pay the full toll'+(fare.wait?' and wait here':''),
          fare:true,wait:fare.wait}));
   }
+  if(exploring(text)&&allowed.filter(o=>o.kind==='move').length===1)
+    allowed=allowed.filter(o=>['move','pose','take'].includes(o.kind));
   const by=limitedSense(text);
   if(by==='listen')allowed=allowed.filter(o=>o.kind==='listen'&&
       !(s.scene==='crossroads'&&o.id==='hear_bell'&&!/\b(?:bell|chimes?|toll|ring)\b/.test(positive)));

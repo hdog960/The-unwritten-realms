@@ -1,6 +1,6 @@
 import {displayFocus} from './social-options.js';
 import {inventoryDefinition} from './inventory-catalog.js';
-import {limitedSense,watchFromCover,activeText,takeCover,transport,standOrder,travelOrder,lookAround,followupOrder} from './meaning-language.js';
+import {cargo,limitedSense,watchFromCover,activeText,takeCover,transport,standOrder,travelOrder,lookAround,followupOrder} from './meaning-language.js';
 // An interpreter can suggest IDs only. Resolve each against the live scene,
 // verify the authored operation and its effects, then rebuild one event using
 // the player's words. No model text or canonical paraphrase enters the save.
@@ -32,6 +32,7 @@ const perceptual=new Set(['listen','smell','peek','look','read','search','wait']
 
 function covered(s,text,choices,catalog){
   if(watchFromCover(s,text))return choices.length===1&&choices[0].id==='wait_watch';
+  if(catalog[0]?.additional)return choices.length===1&&choices[0]===catalog[0];
   if(catalog[0]?.kind==='fare')return choices.length===1&&choices[0]===catalog[0];
   if(catalog.some(o=>o.speech))return choices.length===catalog.length&&choices.every((o,i)=>o===catalog[i]);
   text=activeText(text);
@@ -56,8 +57,10 @@ function covered(s,text,choices,catalog){
   if(!positive||scopeDeny.test(text)&&!(renewed&&physical.every(c=>perceptual.has(c.kind)))||contingent(text)&&!immediatePose&&!(has('request')&&/\bask\b.*\bif\b/.test(text)))return false;
   if(/\b(?:show|give|hand|throw|bring|offer|pass|toss) (?:it|the |my |him|her|them|these|those)/.test(positive)&&
      !has('show')&&!has('request')&&!has('take')&&!/\b(?:(?:closer?|careful|quick|good|proper|thorough|detailed|long) (?:look|inspection|examination)|look at|once.over)\b/.test(positive))return false;
-  if(has('move')&&/\b(?:and|then|next|while|also) (?:i |we )?(?:talk|call(?! (?:a )?(?:halt|stop))|take|pay|ask|greet|shout|tell|inspect|check|read|study|show|examine|search|pick|give|say|look|watch|listen|speak|use|enter|walk)\b/.test(text))return false;
-  if(has('move')&&!has('take')&&(/\b(?:pick|grab|bring|carry|collect|lift|pocket|stow|retrieve|sling|snag)\b.*\b(?:then|and|before)\b/.test(text)||inTransit.test(text)&&/\b(?:pick|grab|bring|carry|collect|lift|pocket|stow|retrieve|sling|snag)\b/.test(positive)))return false;
+  if(has('move')&&/\b(?:and|then|next|while|also) (?:i |we )?(?:talk|call(?! (?:a )?(?:halt|stop))|take|pay|ask|greet|shout|tell|inspect|check|read|study|show|examine|search|pick|give|say|look|watch|listen|speak|use)\b/.test(text))return false;
+  if(has('move')&&/\b(?:walk|enter|climb|travel|go|head|follow)\b.*\b(?:and|then|next) (?:i |we )?(?:walk|enter|climb|travel|go|head|follow)\b/.test(positive))return false;
+  if(has('move')&&!has('take')&&(cargo(text.split(/\b(?:then|and|before)\b/)[0])&&/\b(?:then|and|before)\b/.test(text)||
+    inTransit.test(text)&&cargo(positive)))return false;
   if(has('move')&&choices.at(-1).kind!=='move')return false;
   const costly=choices.filter(x=>costs.has(x.kind));
   // A final move may follow a separately requested local inspection

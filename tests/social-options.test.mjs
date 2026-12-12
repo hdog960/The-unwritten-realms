@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyAction,loadGame,newGame} from '../game.js';
 import {getSceneAffordances} from '../world-affordances.js';
-import {socialOptions,socialIntent,displayIntent,displayFocus,wantsDirections,repeatSupply,tollEstimate,request,gift,stock} from '../social-options.js';
+import {socialOptions,socialIntent,displayIntent,displayFocus,wantsDirections,conversationOpener,repeatSupply,tollEstimate,request,gift,stock} from '../social-options.js';
 
 const play=(s,...commands)=>commands.reduce((previous,command)=>loadGame(JSON.stringify(applyAction(previous,command).state)),s);
 const camp=play(newGame(),'Go to Thornwood','Go to camp');
@@ -381,4 +381,49 @@ test('colloquial crossing estimates quote the prospective cost without charging 
     'Three covers passage? Then I pay him.', 'Did I already pay three at the bridge?',
     'Where is the far bank?', 'Why would someone leave a story at the bridge?'])
     assert.equal(tollEstimate(text),false,text);
+});
+
+test('an introduction can precede or follow the first-person speech tag',()=>{
+  const met=play(camp,'Talk to Mara');
+  for(const words of [
+    '"Good morning, I am just a visitor," I tell the cook.',
+    'I call out to the person by the fire, “Hello there! I just arrived.”',
+    '“That stew looks lovely. We are passing through,” we say to the hunter.',
+    'To the woman tending the pot: "Well met, friend!"',
+    "Greetings, Mara! My name is Juniper.",
+    "“Hi there. It's my first day here!”"
+  ]){
+    assert.ok(conversationOpener(camp,words),words);
+    const menu=socialOptions(camp,getSceneAffordances(camp).entities,words);
+    const meeting=menu.find(o=>o.id==='meet_mara');
+    const after=execute(camp,meeting);
+    assert.deepEqual(after.inventory,[...camp.inventory,'Charcoal star map']);
+    assert.equal(after.memory.testimony.length,0);
+    assert.equal(after.memory.commitments.length,0);
+    assert.equal(conversationOpener(met,words),false,words);
+    assert.equal(conversationOpener(bridge,words),false,words);
+  }
+});
+
+test('questions, testimony and additional acts are never reduced to one greeting',()=>{
+  for(const words of [
+    '“I am a traveler,” Mara says.', 'I said to the hunter, "Greetings, I just arrived."',
+    'I read "I am new here."', '"I am a guest," I tell Gorren.', 'I tell Mara I already paid the toll.',
+    '“I am new here. Can you spare some rope?” I say to her.',
+    'I tell the cook, “I am a visitor and the signal is lit.”',
+    '"I am passing through." I say to the cook and head to the road.',
+    '"Hello there!"', 'I announce to Mara, "I am a visitor. Give me the map!"',
+    'I claim “This is my first visit here.”', '“I am new here,” I tell her. “Light the lantern.”',
+    'I tell Mara "I am passing through." Then I take the rope.', 'I promise to help the hunter.',
+    'I introduce myself to the woman, "Hi." I will light the beacon.'
+  ])assert.equal(conversationOpener(camp,words),false,words);
+});
+
+test('repeat supply choices distinguish asking again from inspecting available stock',()=>{
+  const supplied=play(camp,'Talk to Mara','Ask Mara for rope');
+  const retry=option(supplied,'rope_limit');
+  assert.match(retry.label,/ask .*second.*rope/i);
+  assert.match(retry.answer,/only coil/);
+  assert.match(option(supplied,'map_status').label,/request another/i);
+  assert.match(option(supplied,'ask_rope').label,/without requesting/i);
 });

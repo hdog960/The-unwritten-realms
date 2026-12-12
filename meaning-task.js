@@ -1,8 +1,9 @@
+import {additionalCoins} from './meaning-balance.js';
 import {watchFromCover,manualTest,activeText,probeOrder,currentOrder,priceQuestion,followupOrder} from './meaning-language.js';
 import {recallPledge} from './meaning-pledge.js';
 import {knownAnswers} from './meaning-facts.js';
 import {storyOption} from './meaning-story.js';
-import {memoryHints} from './meaning-memory.js';
+import {transactionContext,memoryHints} from './meaning-memory.js';
 import {meaningPlan,meaningOptions,normalize,addressedDialogue,askedAboutPledge,speculative,inTransit,afterInspection,crossingOrder,settleHere,localPledge} from './meaning-options.js';
 import {getSceneAffordances} from './world-affordances.js';
 import {selectLessons} from './dm-lessons.js';
@@ -24,7 +25,7 @@ export function mayInterpret(s,raw,direct){
   // Keep independent questions with their own sets of facts. The
   // single-answer path can still handle an informal combined stock check.
   if(direct.pendingQuestions?.length>1&&knownAnswers(s,text).some(o=>o.id==='fact_recap'))return false;
-  if(watchFromCover(s,text))return true;
+  if(watchFromCover(s,text)||additionalCoins(s,raw))return true;
   if(priceQuestion(s,text)||recallPledge(s,raw)||localPledge(s,raw)||settleHere(s,raw)||knownAnswers(s,text).length)return true;
   if(storyOption(s,raw)||addressedDialogue(s,text))return true;
   if(askedAboutPledge(text)&&s.memory.commitments.length&&
@@ -76,7 +77,7 @@ export function meaningTask(s,raw){
   const last=s.history.at(-1),prior=last?.canonical??last?.text;
   const where=entities.find(e=>e.kind==='scene')?.label||s.scene;
   const choices=Object.fromEntries(options.map(o=>[o.id,o.label+(report?', '+report.label:'')]));
-  const memory=memoryHints(s,raw);
+  const memory={...memoryHints(s,raw),...transactionContext(s,options)};
   const context={where,...(Object.keys(memory).length?{memory}:{}),posture:s.flags.posture,...(s.flags.combatReady?{guard:'up'}:{}),focus,
     carried:s.inventory,...(s.turn&&prior?{previous:prior}:{}),choices,request:raw};
   if(s.scene==='crossroads')context.behind=s.flags.noiseInvestigated?'animal gone':'unidentified snap';
@@ -90,8 +91,21 @@ export function meaningTask(s,raw){
   const directions=options.every(o=>o.id.startsWith('way_'));
   const kinds=new Set(options.map(o=>o.kind));
   const active=currentOrder(normalize(raw));
+  // Transfer patterns between unrelated situations. Demonstrations never
+  // contain the current scene, the outcome, or a candidate action ID.
+  const lesson=options.some(o=>o.id==='rope_limit'||o.id==='map_status')?
+    '\nAt a bakery, "Any more of what you just gave me?" asks again for the same item. Choose the request even if the character cannot supply more.':
+    options.some(o=>o.count)?
+    '\nAt a market, "I have a pair already. Bag a third" moves ONE more. Counts can describe what stays behind. Never add the container unless requested.':
+    options.some(o=>o.kind==='probe'||o.kind==='touch'||o.kind==='skim')?
+    '\nIn "I poke the snow with my cane. How thick is it?" the cane is a tool, the snow is the target and the question is the goal of the test. No separate look is needed.':
+    options.some(o=>o.kind==='move')&&options.some(o=>o.id.startsWith('way_'))?
+    '\n"Where does the staircase go?" asks for a direction. "Up the stairs we go!" actually travels. A remark about a previous route need not name the new destination.':
+    options.some(o=>o.id==='meet_mara')?
+    '\nA greeting introducing yourself to a stranger starts a conversation. The subject of a friendly remark is not a separate investigation.':'';
   const tip=report?
     '\nAn explicit end-of-turn check uses the updated pack and purse. Choose the action leading to that check.':
+    lesson?lesson:
     active!==normalize(raw)?
     '\nEarlier events supply context. Resolve only the new instruction at the end. Do not count previous transfers a second time.':
     kinds.has('peek')&&kinds.has('listen')?
