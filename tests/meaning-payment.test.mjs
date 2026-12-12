@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,applyAction,loadGame} from '../game.js';
 import {BIBLE} from '../world-bible.js';
-import {explicitToll,priceInquiry,tollProjection,withheldToll,settledCrossing,acknowledgedToll,paidJourney} from '../meaning-payment.js';
+import {explicitToll,priceInquiry,tollProjection,withheldToll,settledCrossing,acknowledgedToll,paidJourney,learnedPassage} from '../meaning-payment.js';
 import {resolveMeaning} from '../meaning-runtime.js';
 import {meaningTask,mayInterpret} from '../meaning-task.js';
 
@@ -604,6 +604,77 @@ test('naming the proceeds does not establish their ownership, amount or consent 
     'Give Gorren my three coins from the camp.', 'Pass the hunter the coins from the valley.',
     'Do not give Gorren the coins I pocketed.', '“Toss him the coins from the bowl.”'
   ])assert.equal(explicitToll(full,raw),null,raw);
+});
+
+// At this boundary the proposed class is untrusted, even for a clear turn.
+function checkPassage(s,raw,expected=null){
+  for(const id of ['pay_here','pay_cross','go_fortress','ask_toll','go_crossroads','PAY_HERE',null,undefined])
+    assert.equal(learnedPassage(s,raw,id),id===expected?expected:null,String(raw)+' / '+id);
+}
+
+test('a proposed toll needs an exact agreement, a delivery and the correct travel decision',()=>{
+  const paid=applyAction(bridge,'Pay the ogre three crowns').state;
+  const before=structuredClone(bridge);
+  for(const [raw,id] of [
+    ['Gorren, three it is. I hand it over, then I hang back on the near bank for now.','pay_here'],
+    ['3 crowns then! We give them to the bridge guard and wait here.','pay_here'],
+    ['Three for passage it is. I hand it over from my purse.','pay_here'],
+    ['Three it is, big guy. We pass it over and hang back on this side.','pay_here'],
+    ['Three coins it is, bridge guard. We hand them over and walk across to the keep.','pay_cross'],
+    ['3 crowns is fair. Give them to the keeper. Onward to the far bank.','pay_cross']
+  ]){
+    checkPassage(bridge,raw,id);
+    checkPassage(paid,raw);
+    checkPassage({...bridge,gold:fee-1},raw);
+    checkPassage({...bridge,flags:{...bridge.flags,bridgeApproach:'east'}},raw);
+    checkPassage(newGame(),raw);
+  }
+  assert.deepEqual(bridge,before);
+});
+
+test('a payment prediction cannot supply consent, reference, terms or missing actions',()=>{
+  for(const raw of [
+    'Three it is, Gorren.', 'Three it is, Gorren. Hand it over.',
+    'Three it is. I hand it over.', 'Three coins it is. I hand them over.',
+    'Three it is, Mara. I hand it over.', 'Three it is, Gorren. I pass it to Mara.',
+    'Four it is, Gorren. I hand it over.', '2 crowns then. I hand them to him.',
+    'Three stories it is, Gorren. I hand it over.', 'Three it is, Gorren. I hand it over from her purse.',
+    'Three it is, Gorren. I hand it over from my bowl.', 'Three it is, Gorren. He hands it over.',
+    'Three it is, Gorren. I handed it over.', 'Three it is, Gorren. I could hand it over.',
+    'Three it is, Gorren. I offer it to him.', 'Three it is, Gorren. I do not hand it over.',
+    'Three it is, Gorren. I hand it over?', 'Three it is, Gorren. I hand it over if he agrees.',
+    '“Three it is, Gorren. I hand it over.”', 'I say three it is, Gorren. I hand it over.',
+    'Three it is, Gorren. I hand it over and cross tomorrow.',
+    'Three it is, Gorren. I hand it over and hang back at the camp.',
+    'Three it is, Gorren. I hand it over and cross to the keep or go back to the road.',
+    'Three it is, Gorren. I hand it over and wait here. Then cross.',
+    'Three it is, Gorren. I hand it over and pay again.', null
+  ])checkPassage(bridge,raw);
+});
+
+test('a proposed free crossing needs real paid access and one immediate route',()=>{
+  const paid=applyAction(bridge,'Pay the ogre three crowns').state,before=structuredClone(paid);
+  for(const raw of [
+    'Now that we’re all square with Gorren, on to the fortress.',
+    'All even with him now. Off to the far bank!',
+    'We’re paid up. I go across the span.',
+    'Onwards to the other side.'
+  ]){
+    checkPassage(paid,raw,'go_fortress');
+    for(const s of [null,newGame(),bridge,...[{ogre:'waived'},{ogre:'guarding'},{bridgeApproach:'east'},
+      {ogrePosition:'landing'},{ending:'lost'}].map(flags=>({...paid,flags:{...paid.flags,...flags}}))])
+      checkPassage(s,raw);
+  }
+  for(const raw of [
+    'All square with Gorren.', 'All square with Gorren. Which way to the far side?',
+    'If we’re square, on to the keep.', 'All square with Mara. On to the keep.',
+    'He says we are square. On to the far bank.', 'All square. Off to the camp.',
+    'All square. On to the far bank later.', 'All square. Not on to the keep.',
+    '“All square. On to the keep.”', 'All square. On to the far bank and back.',
+    'All square. Pay him again and cross.', 'All square. On to the far bank with a tip for Gorren.',
+    'All square. Look down and go across.', 'All square. On to the far bank. Inspect the throne.', null
+  ])checkPassage(paid,raw);
+  assert.deepEqual(paid,before);
 });
 
 test('cash questions and disputed fees get a live quote without changing the account',()=>{

@@ -10,6 +10,61 @@ const play=(s,...moves)=>moves.reduce((s,move)=>loadGame(JSON.stringify(applyAct
 const camp=play(newGame(),'Enter the forest','Follow the smoke','Talk to Mara');
 const assigned=play(camp,'I promise Mara to light the signal lantern','Ask Mara for rope');
 
+test('an oath can bind the emphatic future action in the next sentence',()=>{
+  const before=play(camp,'Ask Mara for rope');
+  for(const raw of [
+    'I give my word to the cook. Come rain or shine, I’ll kindle the tower light for her.',
+    'We give the hunter our word. No matter what happens, we shall fire up Starwatch’s beacon.',
+    'I swear to Mara. Come what may, I will personally ensure the lantern shines.',
+    'You have my word. I will, without fail, send the signal.',
+    '“You have our word, Mara. We’ll raise the signal, whatever happens.”',
+    'I pledge to the hunter. I’ll definitely get the beacon lit.'
+  ]){
+    const vow=localPledge(before,raw);
+    assert.equal(vow?.speech.text,raw,raw);
+    assert.equal(vow.prefix,'');
+    assert.deepEqual(Object.keys(JSON.parse(meaningTask(before,raw).messages[1].content).choices),['pledge_signal'],raw);
+    const result=resolveMeaning(before,raw,['pledge_signal']);
+    assert.ok(result,raw);
+    assert.deepEqual(result.steps,[]);
+    const saved=loadGame(JSON.stringify(result.state));
+    assert.deepEqual(saved.flags,before.flags);
+    assert.deepEqual(saved.inventory,before.inventory);
+    assert.equal(saved.memory.commitments.length,1);
+    const [note]=saved.memory.commitments;
+    assert.deepEqual(note.audience,['mara']);
+    assert.equal(note.text,raw);
+    assert.equal(objective(note),'signal');
+    assert.ok(pledged(saved,'signal'));
+    assert.equal(localPledge(saved,raw),null);
+    assert.ok(pledged(play(saved,'Return to forest','Go to tower','Light the lantern'),'signal','fulfilled'));
+  }
+});
+
+test('emphasis supplies neither a pledge nor permission to skip parts of its objective',()=>{
+  for(const raw of [
+    'Whatever happens, I will send the signal.',
+    'I gave my word to Mara. Rain or shine, I shall light the lamp.',
+    'I give the guard my word. Without fail, I will light the lamp.',
+    'I give the hunter my word. Come what may, she will light the beacon.',
+    'She gives me her word. I’ll definitely kindle the lantern.',
+    'You have my word. No matter what happens, I might light the beacon.',
+    'You have my word. Rain or shine, I will not light the beacon.',
+    'You have my word. If it rains, I’ll definitely light the lantern.',
+    'I promise Mara. Come what may, I’ll light the signal unless she leaves.',
+    'I swear to the hunter. I will, without fail, ignite the beacon if you lend me a rope.',
+    'I give her my word. No matter what she says, I will take the lamp.',
+    'I give her my word. Whatever happens, I will fire up the stove.',
+    'I give my word. I will light the lantern and pay the toll, whatever happens.',
+    'I give my word. The rain has stopped. I’ll definitely light the lantern.',
+    'I give my word. Come rain or shine, I’ll light the lamp. Give me the map.'
+  ]){
+    assert.equal(localPledge(camp,raw),null,raw);
+    assert.equal(objective({text:raw,audience:['mara']}),null,raw);
+    assert.equal(resolveMeaning(camp,raw,['pledge_signal']),null,raw);
+  }
+});
+
 test('taking responsibility for a signal names both the player and a specific result',()=>{
   for(const raw of [
     '“Rely on us for the light up at the tower,” we say to Mara.',

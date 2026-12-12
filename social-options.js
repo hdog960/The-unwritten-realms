@@ -499,6 +499,58 @@ export function localExchange(s,raw){
   return quotedQuestion(s,quote);
 }
 
+// A ranked topic supplies neither the speaker nor permission to transfer
+// an item. Account for the whole turn, including who hears the reason for
+// a request. A prospective journey explains a need without starting it.
+const familiarHost=/\b(?:(?:my|our) (?:new |recent )?acquaintance|the (?:woman|hunter|cook|person) (?:i|we) (?:just )?met)\b/g;
+const confide=new RegExp('^(?:i|we) (?:tell |(?:explain|mention|say|remark) to )(?:'+host+'|'+supplyHost+') (?:that )?');
+const expedition='(?:journey|trip|climb|hike|descent|ascent|trek|crossing|scramble|walk)';
+const futureTrip=new RegExp('^about (?:my|our|the) (?:planned|next|coming|upcoming) '+expedition+'$');
+const plannedTrip=new RegExp("^(?:(?:i|we)(?:'ve got| have(?: got)?| face| need to make| plan to make)|(?:i'm|i am|we're|we are) (?:facing|planning|preparing for)) "+
+  "(?:a|an|the|my|our) (?:(?:long|hard|tough|rough|dangerous|steep|difficult|tricky|uphill|downhill|next|upcoming|short|mountain) ){0,2}"+
+  expedition+'(?: ahead(?: of (?:me|us))?| (?:before|in front of) (?:me|us)| (?:coming up|to make|to do))?$');
+const purposeReference=/ (?:for|on|to help (?:me |us )?with) (?:it|this|that)$/;
+const extraCoil=new RegExp('\\b'+moreSupply+' (?='+cordage+'\\b)');
+const inviteTalk=new RegExp('^(?:(?:could|may|can|might) (?:i|we) (?:please )?(?:have '+chat+'|(?:talk|speak|chat)) (?:to|with) (?:you|'+host+')'+
+  '|(?:would|could|will|can) (?:you|'+listener+') (?:please )?(?:have '+chat+'|chat|talk|speak) (?:to|with) (?:me|us))$');
+function requestedConversation(text){
+  const question=text.replace(localAddress,'');
+  return meeting.test(text)||beginChat.test(text)||inviteTalk.test(question)||askForSketch.test(question);
+}
+export function learnedRequest(s,raw,id){
+  if(s?.scene!=='camp'||!['meet_mara','request_rope','rope_limit'].includes(id)||
+     typeof raw!=='string'||!raw||raw.length>800)return null;
+  let text=speechMarks(normalized(raw));
+  if(/["\x60]/.test(text))return null; // Quotation and attribution belong to localExchange.
+  if(s.flags.campMet)text=text.replace(familiarHost,'the hunter');
+  const clauses=text.replace(/[?!.]+$/,'').split(/[.!;]+ +|,? (?:and |so )(?=(?:i |we )?ask )/);
+  let request=clauses.pop().replace(/,? please$/,'');
+  if(clauses.length&&salutation.test(clauses[0])){
+    if(id!=='meet_mara'&&!s.flags.campMet)return null; // Preserve a possible introduction plus request.
+    clauses.shift();
+  }
+  if(clauses.length>1)return null;
+  if(id==='meet_mara'){
+    if(s.flags.campMet||!requestedConversation(request))return null;
+    if(clauses.length&&!newcomer.test(clauses[0])&&!orientationMotive.test(clauses[0]))return null;
+  }else{
+    if(clauses.length){
+      const reason=clauses[0].replace(confide,'');
+      if(!plannedTrip.test(reason)&&!motive.test(reason)&&!(reason!==clauses[0]&&futureTrip.test(reason)))return null;
+      request=request.replace(purposeReference,'');
+    }
+    // A second coil presupposes an earlier handover. Never turn a
+    // request for a duplicate into the player's first grant.
+    if(extraCoil.test(request)&&!/\ba spare\b/.test(request)){
+      if(!s.flags.ropeGiven&&!s.inventory.includes('Hemp rope'))return null;
+      request=request.replace(extraCoil,'another ');
+    }
+    if(!supplyIntent.test(request)&&!spareOffer.test(request))return null;
+  }
+  const options=sceneOptions(s,getSceneAffordances(s).entities,raw);
+  return options.some(o=>o.id===id)?id:null;
+}
+
 // A conversational price check may lead with the amount instead of a
 // question word. It must concern passage and must not include an order.
 const route=words(/far (?:side|bank|end)|other (?:side|bank|end)|passage|through|across|over the (?:span|gap|bridge)|past (?:you|him|the guard|gorren)|cross(?:ing)?|bridge|toll|fare|fee|gorren/);

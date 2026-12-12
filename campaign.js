@@ -4,7 +4,6 @@ export const MAX_REQUEST=800;
 // Spoken assurances can put their binding words before or after the
 // undertaking. Parse the entire sentence. A plan, report, conditional
 // or incomplete pledge must never become a settleable commitment.
-const future=/^(?:i|we) (?:(?:personally|myself|ourselves) )?(?:will|shall) /;
 const vow=/^(?:i |we )?(?:hereby )?(?:(?:solemnly|personally) )?(?:pledge|promise|vow|swear)(?: (?:to )?(?:you|mara|the hunter|the cook|her)(?! (?:will|shall) ))?(?: that)?[,.! :]+/;
 const assurance=/(?:you (?:can (?:count on|trust|rely on) (?:me|us)|have (?:got )?(?:my|our) word)|(?:count on|trust|rely on) (?:me|us)|(?:i |we )?give (?:her|you|mara|the hunter|the cook) (?:my|our) word|(?:on )?(?:my|our) (?:word|honou?r)(?: on it)?|that is (?:my |our |a )?(?:promise|pledge|vow))/;
 // A formal declaration may frame either end of a pledge, including an
@@ -233,6 +232,19 @@ const ownAgency=/,? (?:by (?:my|our) (?:own )?hands?|with (?:my|our) (?:own )?(?
 // that person, a future act, and an independently expressed assurance.
 const speakerFocus=/^(?:i(?:'m| am| will be| shall be) the one|we(?:'re| are| will be| shall be) the ones) (?:(?:who|that)(?:'ll| will| shall)|to) /;
 const personalEnd=new RegExp(' '+personal.source+'$');
+// An oath can stand in its own sentence. Resolve the following duty
+// only under the player's future modal. Unconditional emphasis can
+// surround that clause, but never erase a condition inside its objective.
+const certainty=/(?:certainly|definitely|surely|absolutely)/;
+const future=new RegExp('^(?:i|we) (?:(?:'+personal.source+'|'+certainty.source+') )?(?:will|shall) (?:'+certainty.source+' )?');
+const unconditional=/(?:(?:come )?rain or shine|come what may|whatever (?:happens|the weather)|regardless of the weather|no matter what(?: happens| comes| it takes)?|without fail|one way or another)/;
+const beforeDuty=new RegExp('^'+unconditional.source+'[,—]? ');
+const duringDuty=new RegExp('^((?:i|we) (?:will|shall)), '+unconditional.source+', ');
+const afterDuty=new RegExp(',? '+unconditional.source+'$');
+function futureDuty(words){
+  const duty=words.replace(beforeDuty,'').replace(duringDuty,'$1 ').replace(afterDuty,'');
+  return future.test(duty)?duty:words;
+}
 // Accept responsibility for a signal as a result. A bare light, a piece
 // of equipment or a place to visit does not identify that undertaking.
 const responsibleFor=/^(?:you can )?(?:count on|rely on) (?:me|us) for (.+)$/;
@@ -245,7 +257,7 @@ export function signalAssurance(raw){
   if(duty)return /\b(?:light|signal|beacon)\b/.test(duty[1])&&signalLamp(duty[1]);
   if(!parts.explicit&&!vow.test(text)&&!assent.test(text)&&!ending.test(text)&&!accountable.test(text))return false;
   const core=text.replace(assent,'');
-  const declaration=core.replace(vow,'').replace(assent,'').replace(ending,'')
+  const declaration=futureDuty(core.replace(vow,'').replace(assent,'').replace(ending,''))
     .replace(deadline,'').replace(ownAgency,'').replace(speakerFocus,'i will ');
   if(signalResult(declaration,false))return true;
   if(accountable.test(declaration)){

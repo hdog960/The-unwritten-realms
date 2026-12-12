@@ -648,6 +648,59 @@ test('a trade still needs a delivered episode and cannot swallow other instructi
   assert.equal(storyOption(before,trade+episode+' Then I cross.')?.cross,true);
 });
 
+test('a punchline can borrow the subject of a past or present episode',()=>{
+  const before=['go to the valley','inspect the reeds','take one crown','go to the road','go to the bridge']
+    .reduce((s,cmd)=>applyAction(s,cmd).state,newGame());
+  for(const raw of [
+    'I offer the guard a story for passage. A tailor sold a coat to a mouse. The sleeves vanished in the rain. Left him in stitches!',
+    'I give Gorren a yarn for my fare. A witch rented out her broom. A cat returned it in pieces. Charged him double!',
+    'I trade a fable for passage. A goose finds a coin. She pays a mouse for directions. Costs her a feather!',
+    'I offer Gorren a parable for passage. A tailor measures a frog, but it jumps. The cloth lands in the pond. Saves him a bath!',
+    'I tell him a tale. A duck walks into a shop. It buys a bill. Costs it a fortune!',
+    'I tell Gorren a story for passage: “A goose crosses a bridge. She drops her coin. Sends it swimming!” I wait here for his verdict.',
+    'I tell the guard a tale: “A sparrow paid a penny. She crossed the river. Left it behind!”'
+  ]){
+    assert.ok(mayInterpret(before,raw,applyAction(before,raw)),raw);
+    const task=meaningTask(before,raw);
+    assert.ok(task,raw);
+    assert.deepEqual(Object.keys(JSON.parse(task.messages[1].content).choices),['tell_story'],raw);
+    const turn=resolveMeaning(before,raw,['tell_story']);
+    assert.deepEqual(turn.steps.map(s=>s.capability),['tell_story'],raw);
+    assert.equal(turn.steps[0].source,raw);
+    assert.equal(turn.state.scene,'bridge');
+    assert.equal(turn.state.flags.ogre,'charmed');
+    assert.equal(turn.state.gold,before.gold);
+    assert.deepEqual(turn.state.inventory,before.inventory);
+    assert.equal(turn.state.turn,before.turn+1);
+    assert.deepEqual(loadGame(turn.state),turn.state);
+    assert.equal(resolveMeaning(before,raw,['greet_gorren']),null);
+  }
+});
+
+test('an omitted subject cannot introduce an order or authenticate a prior payment',()=>{
+  const before=applyAction(newGame(),'Go to the bridge').state;
+  const opening='I offer Gorren a tale for passage. ';
+  const episode='A fox finds a boat. It springs a leak. ';
+  for(const ending of [
+    'Saved him a swim!', '“He paid the guard.”', '“We crossed the river.”', '“The guard paid a sailor.”',
+    episode+'Read it!',episode+'Put it down.',episode+'Set it aside.',episode+'Toss him the purse.',
+    episode+'Pass him the map.',episode+'Paid him three crowns.',episode+'Saved him a swim and inspect the brake.',
+    episode+'It sinks, but I grab the map.',episode+'It floats and hand him a coin.',episode+'It floats or hand him the map.',
+    '“'+episode+'I cross the bridge.”','“'+episode+'Pay him.”','“'+episode+'Cross the bridge!”',
+    '“'+episode+'Saved him a swim!” I look down.',episode+'Saved him a swim! Then I pay him.'
+  ]){
+    const raw=opening+ending;
+    assert.equal(storyOption(before,raw),null,raw);
+    assert.equal(resolveMeaning(before,raw,['tell_story']),null,raw);
+  }
+  const tale=opening+'“A fox pays three coins. It crosses the bridge.”';
+  for(const [ending,scene] of [[' I wait here.','bridge'],[' Then I cross.','fortress']]){
+    const turn=resolveMeaning(before,tale+ending,['tell_story']);
+    assert.equal(turn.state.scene,scene);
+    assert.equal(turn.state.gold,before.gold);
+  }
+});
+
 test('a personal episode offered directly or referenced as the means of crossing can earn passage',()=>{
   const before=applyAction(newGame(),'Go to the bridge').state;
   for(const [raw,cross] of [

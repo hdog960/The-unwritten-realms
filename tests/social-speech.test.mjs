@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyAction,loadGame,newGame} from '../game.js';
-import {localExchange} from '../social-options.js';
+import {learnedRequest,localExchange} from '../social-options.js';
 import {meaningTask,mayInterpret} from '../meaning-task.js';
 import {resolveMeaning} from '../meaning-runtime.js';
 
@@ -10,6 +10,85 @@ const camp=play(newGame(),'Go to Thornwood','Go to camp');
 const met=play(camp,'Talk to Mara');
 const equipped=play(met,'Ask Mara for rope');
 const bridge=play(newGame(),'Go to the bridge');
+
+function checkRequest(s,text,expected=null){
+  const before=structuredClone(s);
+  for(const id of ['meet_mara','request_rope','rope_limit','ask_rope','request_map',undefined]){
+    assert.equal(learnedRequest(s,text,id),id===expected?id:null,text+' ('+id+')');
+  }
+  assert.deepEqual(s,before);
+}
+test('a ranked request accounts for the listener and the purpose without authorizing travel',()=>{
+  for(const text of [
+    'We explain to our acquaintance that we’ve got a rough journey ahead of us. Would the hunter lend us a coil for that?',
+    'I tell the hunter I have an uphill trek coming up and ask her for a length of cord.',
+    'I tell the cook about my upcoming trip. Could she give me a coil for it?',
+    'I mention to the woman I just met that I face a tricky descent. Could she equip me with some rope for it?',
+    'We’re planning a long trip. Could I borrow a rope for it?',
+    'I ask the cook if she could spare me a rope.',
+    'Mara, can you lend me a length of line?'
+  ]){
+    checkRequest(met,text,'request_rope');
+    checkRequest(equipped,text,'rope_limit');
+    checkRequest(bridge,text);
+  }
+  checkRequest(camp,'I tell my acquaintance I have a long journey ahead. Can she lend me a rope?');
+  checkRequest(camp,'Could you lend me a rope?','rope_limit');
+  checkRequest(camp,'Hello, Mara! Could you lend me a rope?');
+  const second='I tell Mara I have a descent before me. Could she spare me one more coil?';
+  checkRequest(equipped,second,'rope_limit');
+  checkRequest(met,second);
+});
+
+test('a present handover question can follow an explanation without recording testimony',()=>{
+  const text='I tell the woman I just met that I face a tricky descent. Could she equip me with some rope for it?';
+  assert.ok(mayInterpret(met,text,applyAction(met,text)));
+  const menu=JSON.parse(meaningTask(met,text).messages[1].content);
+  assert.deepEqual(Object.keys(menu.choices),['request_rope']);
+  const r=resolveMeaning(met,text,['request_rope']);
+  assert.equal(r.resolvedAction,'request camp.mara');
+  assert.deepEqual(r.state.inventory,[...met.inventory,'Hemp rope']);
+  assert.equal(r.state.gold,met.gold);
+  assert.equal(r.state.scene,met.scene);
+  assert.deepEqual(r.state.memory.commitments,met.memory.commitments);
+  assert.deepEqual(r.state.memory.testimony,met.memory.testimony);
+  assert.deepEqual(loadGame(JSON.stringify(r.state)),r.state);
+});
+
+test('a proposed meeting needs a first encounter and a deliberate conversation',()=>{
+  for(const text of [
+    'Could we have a word with the woman by the pot?',
+    'I am new here. Could I have a chat with you, Mara?',
+    'Would you sketch us a rough map of these parts?',
+    'I introduce myself to the cook.',
+  ]){
+    checkRequest(camp,text,'meet_mara');
+    for(const s of [met,equipped,bridge])checkRequest(s,text);
+  }
+  for(const text of [
+    'The hunter is having a chat.', 'I am new here.', 'I notice the hunter.', 'Is she alone?',
+    'I might introduce myself to her.', 'I ask who Mara is.', 'Hello there!', 'Could we speak to the guard?',
+    'Mara, would you talk with Gorren?', 'Mara, could we talk and then I head out?',
+    'How could I ask her to draw a map?', 'I tell her about my trip.', 'I greet Mara and ask her for rope.'
+  ])checkRequest(camp,text);
+});
+
+test('even a confident request label cannot turn stock, reports, history or extra acts into a loan',()=>{
+  for(const text of [
+    'Mara has spare rope.', 'Does she still have a spare coil?', 'I ask the hunter whether she has cord.',
+    'I tell the cook I have a trek ahead. Is there any rope?', 'Do you know who could lend us some rope?',
+    'She could lend me a length of cord.', 'Could she have lent me a rope?', 'Did I ask Mara for a rope?',
+    'I told Mara I had a trip ahead. Would she lend me a rope?', 'I think she might spare some rope.',
+    'Mara asks, “Can you spare me a coil?”', '‘Could I borrow a rope?’ I read from the map.',
+    'We ask the guard to lend us rope.', 'I tell him I have a journey ahead. Could she spare a coil?',
+    'Could Mara lend him some rope?', 'I tell my friend I have a trip ahead. Will she lend me some cord?',
+    'Suppose we need rope. Could Mara spare some?', 'If I were to ask her for rope, could she give me some?',
+    'I tell her I heard a story. Would she give me a length of cord?', 'I promise to help. Can I have a rope?',
+    'I begin the ascent. Could she spare some rope?', 'Can you give me a rope? I hold up the map.',
+    'I start a climb and ask her for a rope.', 'Could she spare me a rope for it and a map?',
+    'I tell her I have a hard climb ahead. Would she give me a rope for it? Then I leave.'
+  ])for(const s of [camp,met,equipped])checkRequest(s,text);
+});
 
 function exchange(s,text,id){
   const before=structuredClone(s);

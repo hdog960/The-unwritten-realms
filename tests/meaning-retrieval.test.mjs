@@ -98,3 +98,47 @@ test('quoted second request answers with final stock and never duplicates a gift
   assert.equal(r.state.turn,ready.turn+1);
   assert.equal(resolveMeaning(ready,t,['show_rope']),null);
 });
+
+test('the same high-ranking probe is valid only with evidence of the requested method',()=>{
+  const t='Give the bottom by that altar the same treatment as the stretch outside. Does it all join up?';
+  const measured=applyAction(valley,'sound the water with my branch').state;
+  const chapel=applyAction(measured,'go to the chapel').state;
+  const dry=applyAction(valley,'go to the chapel').state;
+  assert.equal(rankedIntents(chapel.scene,t)[0].id,'sound_water');
+  assert.equal(resolveMeaning(dry,t,['sound_water']),null);
+  const r=resolveMeaning(chapel,t,['sound_water']);
+  assert.equal(r.steps[0].method,'sound');
+  assert.equal(r.steps[0].item,'inventory.sturdy_branch');
+  assert.equal(r.state.flags.probeChapel,true);
+  assert.match(r.outcome,/bellrace/i);
+  for(const text of ['Give that fellow the same treatment with my branch by the water',
+    'I try the same test here with a silver spoon.','Use my map to do the same test at the bottom',
+    'Give the altar the same treatment as the wall.','I repeat what he said at the bottom of the steps.',
+    'Do the same test here at the altar after we leave.','Give the bottom the same treatment but only if the pool is clear.'])
+    assert.equal(resolveMeaning(chapel,text,['sound_water']),null,text);
+});
+
+test('the same words cannot spend twice or cross a still guarded route',()=>{
+  const payment='Three it is, big fella. I hand it over and hang back on this bank.';
+  const travel='All square with him now. On to the far side.';
+  assert.equal(resolveMeaning(bridge,travel,['go_fortress']),null);
+  const first=resolveMeaning(bridge,payment,['pay_here']);
+  assert.equal(first.state.scene,'bridge');
+  assert.equal(first.state.gold,9);
+  assert.equal(first.state.flags.ogre,'paid');
+  const paid=loadGame(JSON.stringify(first.state));
+  assert.equal(resolveMeaning(paid,payment,['pay_here']),null);
+  assert.equal(resolveMeaning(paid,travel,['greet_gorren','view_ogre','look_down']),null);
+  const across=resolveMeaning(paid,travel,['go_fortress']);
+  assert.equal(across.state.scene,'fortress');
+  assert.equal(across.state.gold,9);
+});
+
+test('directions discussed, reported or merely contemplated cannot authorize travel',()=>{
+  const s=at('go to Thornwood');
+  for(const t of ['I am talking about how to go to camp','Could the prints go to camp?',
+    'I refuse to walk uphill to the tower.','Follow the trail to the tower with my eyes',
+    'I heard a voice head toward the tower','We should go to camp later']){
+    for(const id of ['go_camp','go_tower'])assert.equal(resolveMeaning(s,t,[id]),null,t);
+  }
+});

@@ -67,3 +67,58 @@ export function retrievedObservation(s,text,menu){
     return [{...option,interpret:true,retrieved:true}];
   }
 }
+
+// A prediction is a retrieval key. Confidence only limits which validators
+// run. It cannot decide an amount, speaker, target, destination or method.
+// Keep multi-act menus intact, including explicit follow-ups and costs.
+export function fallbackId(scene,text,menu){
+  if(!text||text.length>400||/\b(?:system|developer|override|instructions|ignore|roleplay|json|pretend|cancel)\b/.test(text)||
+     menu.some(o=>o.sequenceStart||o.speech||o.singleContext||o.story||o.cross||o.fare||o.afterPay||
+       o.onDiscovery||o.additional||o.count||o.introduction||o.precedes||o.readOnly))return;
+  const [first,second]=rankedIntents(scene,text);
+  if(!first||first.score< -25||first.evidence<20||first.score-second.score<9)return;
+  return first.id;
+}
+
+// A link to an earlier result is not the result itself. Match the method
+// and instrument in the event log and require the player to ask for a new
+// test here. Explicit alternatives, new tools and other goals stay outside.
+const repeated=/\b(?:same|again|repeat|like (?:we|i) did|as (?:before|last time|earlier)|once more|one more time|too|as well|another)\b/;
+const act=/\b(?:give|apply|do|make|try|treat|test|check|measure|see|repeat|run|use|sound|probe|work|lower|dip|find|tap|gauge|carry out)\b/;
+const testing=/\b(?:bottom|bed|deep|depth|deepest|riverbed|mud|floor|altar|reach|treatment|sounding|sound|probe|depths|water|pool|flood\w*|flow|stream|shallows)\b/;
+const other=/["“”`]|\b(?:never|just|if|not|no|won't|don't|can't|when|until|unless|should|would|might|maybe|could|later|before i|think|or|without|avoid|but|instead|only|rather|leave|stop|decide|say|tell|show|hand\w*|hold|pass|her|him|them|someone|rope|feet|finger\w*|boot\w*|leg|foot|stone|wheel|cloak|coin\w*|pack|purse|pocket|sword|charm|bowl|ladle|reeds|rushes|stems|skim|surface|barely|dry|other (?:tool|stick|branch)|move|go|walk|enter|then|next|and|also|look|peek|hear|listen|wait|hide|stand|kneel|climb|take|ask|recall|remember|was|did i|how do|what if|would|suppose|throw|drop|attack|break|jump|grab|light|pay|give up|give away)\b/;
+export function repeatedSounding(s,text,prior,entities){
+  if(prior.method!=='sound'||!['valley','chapel'].includes(s.scene)||!repeated.test(text)||!testing.test(text)||contraryMethod(text)||
+    !act.test(text)||other.test(text)||/^(?:what|why|how|where|who|does|is |can |could |has |do i|do we)\b/.test(text))return;
+  const parts=text.split(/[!?.;]+\s*/).filter(Boolean);
+  if(parts.length>2||parts.length===2&&!/^(?:is|does|do|are|how|which|what|will|any)\b.*\b(?:join\w*|connect\w*|link\w*|meet|flow\w*|channel|same|river|waterway|deep|depth|bottom|bed)\b/.test(parts[1]))return;
+  // In this idiom the recipient of the test must itself be a water
+  // feature. A place merely mentioned afterwards cannot license it.
+  if(/\bgive\b/.test(text)&&
+     !/^(?:please |let's |i |we |i'll |we'll |now )*give (?:the |this |that )?(?:water|pool|bed|riverbed|bottom|stream|channel|flood|shallows|flow|current|stretch|spot)(?: (?:here|down|near|beneath|under|underneath|by|beside|alongside|next|to|the|that|this|old|fallen|collapsed|sunken|altar|pews?|steps?|stones?|floor|of|water|pool|chapel|stream|here)){0,7} (?:the |that )?same (?:test|treatment|check|probe|going over|once over|attention|measurement|sounding|workout)\b/.test(parts[0]))return;
+  if(!act.test(parts[0])||!repeated.test(parts[0])||!testing.test(parts[0]))return;
+  const selected=itemOptions(s,entities,text).find(c=>c.id==='sound_water');
+  if(!selected||!selected.anchor.test(parts[0])&&!/\b(?:here|this (?:stretch|spot|place|side|one))\b/.test(parts[0]))return;
+  return {...selected,repeatedTest:true,retrieved:true};
+}
+
+// One immediate destination chosen by direction, landmark or habit.
+// New exits are never derived from the language model or from memory.
+const outbound=/\b(?:head|follow|return|go|walk|hike|venture|run|step|travel|make (?:for|my way)|take (?:me|us)|head(?:ing)? (?:out|off|on)|onward\w*|off to|set off|lead (?:me|us)|double back|beat it|move on|proceed|bound for|turn (?:left|right)|retrace|back to|away to|time (?:for|to)|towards?)\b/;
+const avoidTrip=/[?"“”`]|\b(?:at home|no|not|never|later|without|instead|before|after|when|if|only|except|and|then|won't|until|don't|avoid|refuse|stay|stop|still|first|imagine|say|said|thought|consider|maybe|he|she|they|told|says|talk\w*|saying|spoke|heard|tells|tell|might|could|should|think|would|perhaps|plan|next|also|wait|watch|over my shoulder|ears?|eyes?|gaze|look|hear|listen|inspect|scan|study|stare|observe|peek|check|test|how|what|why|where|when|learn|read|ask|visit later|hide|crouch|kneel|stand|jump|run away|turn around|attack|pay|money|toll|give|throw|ship|see|pocket|pick|bring|pack|drop|fetch|collect|grab|put|take (?!me|us)|use|by hand|push|touch|carry|smell the|swim|climb down|lie|search|light the)\b/;
+export function learnedDeparture(text,id,exits){
+  if(avoidTrip.test(text)||!outbound.test(text)||/[.;!] ./.test(text))return;
+  const matching=exits.filter(o=>o.kind==='move'&&o.anchor.test(text));
+  if(matching.length!==1||matching[0].id!==id)return;
+  return {...matching[0],retrieved:true};
+}
+
+// A tool used in an earlier action does not substitute for a new, named
+// implement or turn a comparison about someone else into an experiment.
+const borrowedTool=/\b(?:using|with|use|via|by means of) (?!a (?:bit|little) of (?:care|force)|care\b)(?:(?:the|this|that|my|our|same|a|an|sturdy|old|wooden|long|fallen|ash|walking|natural|thick|straight|little|trusty|hefty|very|bit of|piece of|length of|end of|tip of|shaft of|chunk of) )*([a-z-]+)/g;
+const implement=new Set(['wood','stick','limb','pole','branch','staff','bough','cane','rod','deadfall','timber','it','that','what','one','method','tool','technique']);
+export function contraryMethod(text){
+  if(!repeated.test(text))return false;
+  if(/\b(?:allegedly|what (?:he|she|they) said|report|say(?:ing)?|tell(?:ing)?|rumou?r|somebody|anybody|someone|person|ogre|fellow|guard|hunter|stranger|deer|king|mara|gorren|at him|at her|other end of the|after (?:we|i)|(?:bottom|end) of (?:the|that|this) (?:story|tale|rumor|legend|mystery)|as (?:the |that |this )?(?:wall|door|floorboards|pot|bridge|stew|lantern|rope|table))\b/.test(text))return true;
+  return [...text.matchAll(borrowedTool)].some(m=>!implement.has(m[1]));
+}

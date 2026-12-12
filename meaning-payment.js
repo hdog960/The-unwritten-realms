@@ -366,6 +366,54 @@ function activeToll(s){
     Number.isSafeInteger(s.gold)&&s.gold>=0&&s.gold<=9999;
 }
 
+// A suggested passage must account for the whole turn. Keep the route
+// separate from the fare so a direction can never imply consent to pay.
+const settledAccount=new RegExp("^(?:now (?:that )?)?(?:(?:i'm|i am|we're|we are) )?(?:all )?"+
+  '(?:square|even|paid up|settled up)(?: with '+collector+')?(?: now)?[.,;!] (?:so |then )?');
+const onwardLead=new RegExp('^(?:now )?(?:on|off|onwards?) (?=(?:to|into|towards?) '+destination+'$)');
+function crossingRoute(part){
+  const route=part.replace(onwardLead,'');
+  return directCourse.test(route)||crossing(route)?route:null;
+}
+
+// An agreed number must be the live price. A collector addressed in
+// that agreement can supply the missing unit in a short reply. Otherwise
+// require actual currency or explicit terms, and a known recipient.
+const agreement=new RegExp('^(?:('+addressee+')[,!] )?'+numeral+'(?: ('+coins+'))?'+
+  '(?: (?:for|as) ('+fare+'|passage|the crossing))? (?:it is|then|is fair|is fine)'+
+  '(?:, ('+addressee+'))?[.!;] (.+)$');
+const tenderDelivery=new RegExp('^(?:(i|we) )?(?:now |just )?(?:hand|pass|give|toss|slide) (?:it|them) (?:over|('+receiver+'))'+purse+'$');
+const hangBack=new RegExp('^hang back (?:right )?'+local+'(?: for now|'+duration+')$');
+function agreedPayment(text){
+  const terms=agreement.exec(text);
+  if(!terms)return null;
+  const [,prefix,unit,fee,suffix,instructions]=terms;
+  if(prefix&&suffix)return null;
+  const addressed=prefix||suffix;
+  if(!addressed&&!unit&&!fee)return null;
+  const clauses=instructions.split(/(?:[,;.!] (?:and then |and |but |then )?| (?:and then|and|then|but) )/);
+  if(clauses.length>2||clauses.some(part=>!part))return null;
+  const [action,next]=clauses;
+  // A bare imperative addressed to Gorren could ask him to surrender
+  // something. Bind the payer or require a transfer to the collector.
+  const delivery=tenderDelivery.exec(action);
+  if(!delivery)return null;
+  const [,payer,recipient]=delivery;
+  if(!recipient&&(!payer||!addressed&&!fee))return null;
+  if(!next||remain.test(next)||hangBack.test(next.replace(lead,'')))return 'pay_here';
+  return crossingRoute(next)?'pay_cross':null;
+}
+export function learnedPassage(s,raw,id){
+  if(s?.scene!=='bridge'||s.flags?.ending||typeof raw!=='string'||raw.length>MAX_REQUEST)return null;
+  const text=raw.toLowerCase().replace(/’/g,"'").replace(/\s+/g,' ').trim().replace(/[.!]$/,'');
+  if(id==='go_fortress'){
+    const route=crossingRoute(text.replace(settledAccount,''));
+    return route&&s.flags?.ogrePosition==='clear'&&paidJourney(s,route)?id:null;
+  }
+  if((id!=='pay_here'&&id!=='pay_cross')||!activeToll(s)||s.gold<price)return null;
+  return agreedPayment(text)===id?id:null;
+}
+
 // A spoken question can ask about the monetary alternative, or dispute
 // a charge on the strength of an alleged earlier payment. Neither form
 // authorizes a transfer. Keep the quoted text local to this query.

@@ -1,4 +1,4 @@
-import {retrievedObservation} from './meaning-retrieval.js';
+import {contraryMethod,retrievedObservation,repeatedSounding,fallbackId,learnedDeparture} from './meaning-retrieval.js';
 // Candidate meanings come from the current world. Only their public names
 // and intent descriptions leave the browser. Commands and answers stay local.
 import {exhibitContents,contextualRoles,witnessView,chooseBearing,unseenDescription,examineAcquisition,pickupDeparture,routeFocus} from './meaning-frames.js';
@@ -9,15 +9,15 @@ import {interpretationSubjects} from './meaning-scope.js';
 import {conversationChoices} from './meaning-conversation.js';
 import {initialCheck} from './meaning-confirmation.js';
 import {instrumentMenu,revisiting,pastRoutes,inquiry,sensorySubjects} from './meaning-context.js';
-import {priceInquiry,paidJourney,acknowledgedToll,settledCrossing,withheldToll,explicitToll,tollProjection} from './meaning-payment.js';
+import {learnedPassage,priceInquiry,paidJourney,acknowledgedToll,settledCrossing,withheldToll,explicitToll,tollProjection} from './meaning-payment.js';
 import {containerOrder,permittedWithdrawal,unboundBalance,directAllocation,additionalCoins,discoveryTransfer} from './meaning-balance.js';
 import {wantsPossession,studyingDesign,exploring,fieldTest,limitedSense,watchFromCover,followupReport,activeText,pickupScope,manualTest,handInWater,takeCover,currentOrder,travelOrder,directive,transport,standOrder,watchOrder,deepTest,priceQuestion,cashAndCross,followupOrder,landmarkChoice,directedSignal,callForLight,rod} from './meaning-language.js';
 import {knownAnswers,memoryMenu,rememberedTopics} from './meaning-facts.js';
 import {asksStory,storyOption} from './meaning-story.js';
-import {giftsAtCamp,memoryHints} from './meaning-memory.js';
+import {recentMeaning,giftsAtCamp,memoryHints} from './meaning-memory.js';
 import {senseOptions} from './sense-options.js';
 import {wantsSurfaceStudy,itemOptions} from './item-options.js';
-import {localExchange,viewInvite,introductoryGift,findAt,supplyOrder,displayToWitness,conversationOpener,repeatSupply,tollEstimate,wantsDirections,socialOptions,displayFocus,socialIntent,displayIntent,gift,stock,request} from './social-options.js';
+import {learnedRequest,localExchange,viewInvite,introductoryGift,findAt,supplyOrder,displayToWitness,conversationOpener,repeatSupply,tollEstimate,wantsDirections,socialOptions,displayFocus,socialIntent,displayIntent,gift,stock,request} from './social-options.js';
 import {getSceneAffordances} from './world-affordances.js';
 import {createSourceClauses,sourceClauseContent} from './action-sources.js';
 import {BIBLE,routeStatus} from './world-bible.js';
@@ -512,9 +512,45 @@ export function socialInquiry(s,raw){
   return conversationChoices(s,raw,socialOptions(s,getSceneAffordances(s).entities,raw));
 }
 
+// Reconstruct a proposed action from the live subjects, never from
+// learned text. The normal adjudicator will verify it a second time.
+function recoverIntent(s,raw,text,menu){
+  const id=fallbackId(s.scene,text,menu);
+  if(!id)return;
+  const {entities}=getSceneAffordances(s);
+  if(s.scene==='camp'&&['request_rope','rope_limit','meet_mara'].includes(id)&&
+     learnedRequest(s,raw,id)===id){
+    const request=socialOptions(s,entities,raw).find(o=>o.id===id);
+    if(request)return {...request,retrieved:true};
+  }
+  if(menu.some(c=>!['look','peek','listen','read','query','wait','smell','probe'].includes(c.kind)&&
+     !c.id.startsWith('greet_')))return;
+  if(s.scene==='bridge'&&learnedPassage(s,raw,id)===id){
+    if(id==='go_fortress'){
+      const goal=localOptions(s,entities,'go to the keep').find(o=>o.id===id);
+      if(goal)return {...goal,retrieved:true};
+    }else if(id==='pay_cross'||id==='pay_here'){
+      return {id,kind:'fare',ops:[],fare:true,cross:id==='pay_cross',retrieved:true,
+        label:'Pay the full current toll to Gorren now'+(id==='pay_cross'?', then cross to the keep':', stay on this side')};
+    }
+  }
+  if(id==='sound_water')return repeatedSounding(s,text,recentMeaning(s),entities);
+  if(id.startsWith('go_')&&id!=='go_fortress'&&id!=='go_vault'&&
+     !routeConflict(s,text,entities)&&!speculative(text)&&!contingent(text))
+    return learnedDeparture(text,id,localOptions(s,entities,'walk to'));
+}
+
 export function meaningOptions(s,raw){
-  const menu=literalOptions(s,raw);
-  return retrievedObservation(s,normalize(raw),menu)||menu;
+  const menu=literalOptions(s,raw),text=normalize(raw);
+  // A subject heard or seen in motion does not transfer the movement
+  // to the observer. Leave independently phrased later instructions intact.
+  if(/\b(?:talking|speaking|asking|wondering) about (?:how|whether|where|when)\b/.test(text)||
+    /^(?:i |we )?(?:saw|heard|watched|noticed|spotted|overheard) [^.!?;,]{1,56} (?:head|go|walk|move|leave|travel|run|make|hike|pass|turn|climb|cross)\w*\b[^.!?;,]*[.?!]*$/.test(text)&&
+    !/\b(?:then|so i|and i|now i|follow)\b/.test(text))return menu.filter(o=>o.kind==='query');
+  if(contraryMethod(text))return menu.filter(o=>!['probe','skim'].includes(o.kind));
+  const recovered=recoverIntent(s,raw,text,menu);
+  if(recovered)return [recovered];
+  return retrievedObservation(s,text,menu)||menu;
 }
 
 function literalOptions(s,raw){

@@ -52,8 +52,8 @@ const hasEvent=line=>narrated.test(line)||pastPerfect.test(line);
 const plotNoun=/\b((?:a|an|the|each|every|its|his|her|my|your|our|their) (?:(?!(?:and|but|then|or|to|i|we) )[a-z-]+ )?)(?:head|offer|look|promise|walk|run|step|jump)\b/g;
 // A player instruction needs its own parse, even if the surrounding
 // sentences describe the past.
-function plot(sentence,personal=false,reflection=false){
-  if(!/^[a-z ,'-]+$/.test(sentence)||!reflection&&!hasEvent(sentence))return false;
+function plot(sentence,personal=false,eventInContext=false){
+  if(!/^[a-z ,'-]+$/.test(sentence)||!eventInContext&&!hasEvent(sentence))return false;
   const actions=sentence.replace(plotNoun,'$1');
   if(!personal&&/\b(?:i|we|me|us|my|our)\b/.test(sentence))return false;
   if(personal&&/\b(?:paid|promised|swore|debt|charge|fee|coins?|crowns?|crossed|already|will|i'll|we'll)\b/.test(sentence))return false;
@@ -65,7 +65,7 @@ function plot(sentence,personal=false,reflection=false){
 // Another predicate after a story event may be an independent order.
 // A first-person narrator must recount an event, not just describe
 // having, planning, or mentioning a story.
-const clauseBreak=/,? (?:and then|then|and|but|so) |, /;
+const clauseBreak=/,? (?:and then|then|and|or|but|so) |, /;
 function pastNarration(line){
   if(/\b(?:i|we)\b/.test(line)){
     if(storyInquiry.test(line)||/\b(?:mentioned|offered|planned|claimed|promised|proposed)\b/.test(line))return false;
@@ -77,12 +77,33 @@ function pastNarration(line){
   return line.split(clauseBreak).slice(1).every(part=>continued.test(part)||hasEvent(part)||
     /^(?:a|an|the|his|her|its|their|our|my) /.test(part));
 }
-// A storyteller may finish a past episode with a present-day observation.
-// The observation cannot stand alone or introduce another operation.
-function spokenPlot(lines){
+// A third-person telling may use the historical present. Bind its subject
+// and check every coordinated verb, including after a contrast.
+const character=/^(?:(?:once|one day|then) )?(?:he|she|it|(?:a|an|the|his|her|its) (?!guard |tollkeeper |collector |few )[a-z-]+) /;
+// A final double s can be part of an imperative such as "pass" or "toss".
+const presentVerb=/^(?!(?:his|hers|its|this|was|coins|crowns)\b)[a-z]{2,}(?<!s)s\b/;
+function presentScene(line){
+  return line.split(clauseBreak).every((part,i)=>{
+    const actor=character.exec(part);
+    return (actor||i>0)&&presentVerb.test(part.slice(actor?.[0].length??0));
+  });
+}
+const hasStoryEvent=text=>hasEvent(text)||text.split(/[.!:;] /).slice(1).some(line=>presentScene(line.replace(/^['‘"“]/,'')));
+// A punchline can omit the preceding character's subject. Require an
+// inflected verb and a reference back to the episode. Bare imperatives,
+// ambiguous verb forms and claims about the crossing stay out.
+function punchline(line){
+  if(clauseBreak.test(line)||priorDeal.test(line)||/^(?:beat|put|read|set|saw)\b/.test(line))return false;
+  return (continued.test(line)||presentVerb.test(line))&&
+    /^[a-z]+ (?:him|her|it|them|his|its|their|himself|herself|itself|themselves)\b/.test(line);
+}
+// An ending cannot stand alone or introduce another operation.
+function spokenPlot(lines,personal=true){
   return lines.every((line,i)=>{
-    const reflection=i>0&&i===lines.length-1&&/^(?:(?:i )?(?:reckon|guess|bet|think)|apparently|turns out|to this day|ever since|these days)\b/.test(line);
-    return (reflection||pastNarration(line))&&(plot(line,false,reflection)||plot(line,true,reflection));
+    const ending=i>0&&i===lines.length-1;
+    if((ending&&punchline(line))||(lines.length>1&&presentScene(line)))return plot(line,false,true);
+    const reflection=ending&&/^(?:(?:i )?(?:reckon|guess|bet|think)|apparently|turns out|to this day|ever since|these days)\b/.test(line);
+    return (reflection||pastNarration(line))&&(plot(line,false,reflection)||personal&&plot(line,true,reflection));
   });
 }
 
@@ -232,7 +253,7 @@ function tellsStory(clause,usedForTravel=false){
   // A performance detail can decorate an actual episode, never supply it.
   if(declared||usedForTravel||consideration.test(clause)){
     const story=clause.replace(finale,'').replace(embellishment,'');
-    if(story!==clause&&!hasEvent(story))return false;
+    if(story!==clause&&!hasStoryEvent(story))return false;
     clause=story;
   }
   // Only unwrap a whole story after an explicit introduction. The caller
@@ -241,10 +262,21 @@ function tellsStory(clause,usedForTravel=false){
     const quoted=trailingQuote(clause);
     if(!quoted||!storyNoun.test(quoted[1])||singleQuote.test(quoted[1])||singleQuote.test(quoted[2]))return false;
     const body=quoted[2].replace(/[.!]$/,'').replace(address,'');
-    if(/\b(?:already|paid|owed|settled|accepted|allowed|passage|permission|toll|crossed|gave him|went across|let me through|(?:i|we) (?:once )?(?:told|shared|promised|claimed))\b/.test(body))return false;
+    if(/\b(?:already|owed|settled|accepted|allowed|passage|permission|toll|gave him|went across|let me through|(?:i|we) (?:once )?(?:told|shared|promised|claimed))\b/.test(body))return false;
     const intro=quoted[1].replace(purpose,' for passage');
     if(/["“”]/.test(intro)||!offeredNarrative(intro)&&!presentsTale(intro)&&!tellsStory(intro))return false;
-    return spokenPlot(body.split(/[.!:;] /));
+    const lines=body.split(/[.!:;] /);
+    // Only an identified character can have spent or travelled in the
+    // quoted fiction. A player's assertion cannot settle the actual fare.
+    let introduced=false;
+    for(const line of lines){
+      const actor=character.exec(line)?.[0];
+      if(actor&&/\b(?:a|an|the)\b/.test(actor))introduced=true;
+      for(const action of line.matchAll(/\b(?:paid|crossed)\b/g)){
+        if(!introduced||action.index!==actor?.length)return false;
+      }
+    }
+    return spokenPlot(lines);
   }
   const [offerIntro,...narration]=clause.split(/[.!:;] /);
   if(!narration.length&&presentExchange(offerIntro))return true;
@@ -258,7 +290,7 @@ function tellsStory(clause,usedForTravel=false){
   clause=clause.replace(address,'');
   const offer=declared||asFare.test(clause)||fareIntro.test(clause);
   const [intro,...body]=clause.replace(fareIntro,'').replace(asFare,'').split(/[.!:;] /);
-  if(body.length&&presentsTale(intro))return body.every(line=>plot(line));
+  if(body.length&&presentsTale(intro))return spokenPlot(body,false);
   const match=telling.exec(intro);
   // The exchange can sit between the title and the actual plot.
   // Keep the listener and the whole past episode bound to the same
@@ -288,7 +320,7 @@ function tellsStory(clause,usedForTravel=false){
   if(offer&&episode.test(match[3])&&!/\b(?:i|we|me|my|our|us)\b/.test(match[3]))
     return body.every(line=>plot(line))&&recountedPlot(match,body);
   const tale=match[3].replace(recipient,''),title=named.exec(tale);
-  if(body.length&&(!title||!body.every(line=>plot(line))))return false;
+  if(body.length&&(!title||!spokenPlot(body,false)))return false;
   const content=(title?tale.slice(title[0].length).trim():tale).replace(/, (?=who |when |how |where )/g,' ');
   if(!content)return !!title;
   if(title&&offer&&(match[1]||match[2]||recipient.test(match[3]))&&/\b(?:me|us)\b/.test(content))
@@ -346,7 +378,7 @@ function toldBeforeQuestion(text){
   const parts=/^([^?]+?)(?:[.!;] |(?<=['"”]) )([^.!;?]+)\?$/.exec(text);
   if(!parts)return false;
   const [,offer,question]=parts;
-  return (asksVerdict.test(question)||asksPermission.test(question))&&hasEvent(offer)&&tellsStory(offer);
+  return (asksVerdict.test(question)||asksPermission.test(question))&&hasStoryEvent(offer)&&tellsStory(offer);
 }
 const stay=/^(?:but )?(?:(?:(?:i|we) )?(?:do not|don't|won't) cross(?: the bridge)?(?: (?:just )?yet)?|(?:(?:i|we)(?:'ll| will)? )?(?:stay|wait|remain|linger) (?:put|(?:right )?here(?: on this (?:side|bank))?|on this (?:side|bank)))(?: for now| for a (?:bit|moment|while))?$/;
 const notCrossing=/^(?:but )?(?:i'm|we're|i am|we are) not crossing(?: the bridge)?(?: (?:just )?yet| for now)?$/;
@@ -363,7 +395,7 @@ export function storyOption(s,raw){
   if(/`/.test(text))return null;
   if(text.includes('?'))return toldBeforeQuestion(text)?option(false):null;
   const offer=text.replace(awaitVerdict,'');
-  if(offer!==text)return hasEvent(offer)&&tellsStory(offer)?option(false):null;
+  if(offer!==text)return hasStoryEvent(offer)&&tellsStory(offer)?option(false):null;
   // A player can announce both actions before speaking the story. Search
   // only the player's instructions for travel and keep the entire quoted
   // speech attached to the offer for validation.
@@ -374,7 +406,7 @@ export function storyOption(s,raw){
     const next=frame.slice(m.index+m[0].length);
     const crossing=journey.test(next)||requestPassage.test(next);
     const first=frame.slice(0,m.index);
-    if(!crossing&&!stay.test(next)&&!(notCrossing.test(next)&&hasEvent(first)))continue;
+    if(!crossing&&!stay.test(next)&&!(notCrossing.test(next)&&hasStoryEvent(first)))continue;
     // An unsupported condition must not become an extra sentence of the
     // tale when the scanner reaches the comma before the travel order.
     if(crossing&&!/[.!;]/.test(m[0])&&/[.!;,] (?:if|once|when|after|as soon as) [^.!;,]+$/.test(first))continue;

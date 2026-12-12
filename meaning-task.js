@@ -39,8 +39,8 @@ export function mayInterpret(s,raw,direct){
   // Keep independent questions with their own sets of facts. The
   // single-answer path can still handle an informal combined stock check.
   if(direct.pendingQuestions?.length>1&&knownAnswers(s,text).some(o=>o.id==='fact_recap'))return false;
-  if((direct.freeform||direct.recordedClarification||kind==='ambiguous'||kind==='unsupported')&&
-     meaningOptions(s,raw).some(o=>o.retrieved))return true;
+  if((direct.freeform||direct.recordedClarification||kind==='ambiguous'||kind==='unsupported'||kind==='statement')&&
+     meaningOptions(s,raw).some(o=>o.retrieved&&(kind!=='statement'||['request','talk','query'].includes(o.kind))))return true;
   if(activeClause(normalize(raw))&&direct.freeform)return true;
   if(containerOrder(s,raw)||initialCheck(s,raw)||paidJourney(s,raw)||afterQuestion(s,raw))return true;
   if((kind==='question'||direct.freeform)&&inquiry(s,raw)||revisiting(s,text))return true;
