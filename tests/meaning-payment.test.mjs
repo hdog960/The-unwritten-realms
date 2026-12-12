@@ -138,6 +138,63 @@ test('a named fare can be settled from loose funds while leaving a carried vesse
   assert.deepEqual(explicitToll(s,'Count out his fare from my loose crowns. Cross the span after we are even.'),{cross:true});
 });
 
+test('settling with the collector spends purse money and respects a separately counted reserve',()=>{
+  const full=returnFromValley('take the bowl');
+  const two=returnFromValley('take one crown','take the bowl');
+  const one=returnFromValley('take two crowns','take the bowl');
+  for(const [s,raw,cross] of [
+    [full,'We settle up with the keeper out of our pouch and take the crossing. The three in our keepsake are off-limits.',true],
+    [full,'Leave all three in my memento alone. Settle with Gorren from my purse and make the crossing to the keep.',true],
+    [full,'The 3 in my souvenir stay untouched. I settle with the guard using my cash. I will take the crossing later.',false],
+    [two,'Leave both in my dish alone. We settle up with the toll collector out of our wallet. Then we take the crossing.',true],
+    [one,'The one in my keepsake stays untouched. I settle with him using my loose money and stay put.',false]
+  ]){
+    const before=structuredClone(s);
+    assert.deepEqual(explicitToll(s,raw),{cross},raw);
+    assert.ok(mayInterpret(s,raw,applyAction(s,raw)),raw);
+    const task=meaningTask(s,raw),id=cross?'pay_cross':'pay_here';
+    assert.deepEqual(Object.keys(JSON.parse(task.messages.at(-1).content).choices),[id],raw);
+    const result=resolveMeaning(s,raw,[id]);
+    assert.equal(result?.state.gold,s.gold-fee,raw);
+    assert.equal(result.state.flags.ogre,'paid');
+    assert.equal(result.state.scene,cross?'fortress':'bridge');
+    assert.equal(result.state.flags.crownsTaken,s.flags.crownsTaken);
+    assert.equal(result.state.flags.bowlTaken,true);
+    assert.deepEqual(result.state.inventory,s.inventory);
+    assert.deepEqual(result.steps.map(step=>step.capability),cross?['pay','move']:['pay']);
+    assert.deepEqual(loadGame(result.state),result.state);
+    assert.equal(explicitToll(result.state,raw),null);
+    assert.equal(resolveMeaning(s,raw,[cross?'pay_here':'pay_cross']),null);
+    assert.deepEqual(s,before);
+  }
+});
+
+test('an unsupported settlement cannot spend the fare or divert protected coins into the purse',()=>{
+  const s=returnFromValley('take the bowl');
+  const order='Settle with Gorren from my pocket. The three in my souvenir are off limits.';
+  for(const wrong of [bridge,{...s,gold:fee-1},{...s,inventory:[]},{...s,memory:undefined},
+    returnFromValley('take one crown','take the bowl'),
+    returnFromValley('take the bowl','go to the chapel','take the silver moon charm','go to the valley')])
+    assert.equal(explicitToll(wrong,order),null);
+  for(const raw of [
+    'Settle up with the keeper out of my purse and take the crossing. The three in my purse are off limits.',
+    'Settle up with Gorren from my purse. The money in my purse is off limits.',
+    'Settle up with him from my bowl. The three in my dish are off limits.',
+    'Settle with him from her purse and make the crossing.',
+    'Settle up with Mara from my pocket. Take the crossing.',
+    'I might settle with the guard from my purse. The three in my souvenir stay intact.',
+    'Settle up with the keeper from my purse if he agrees. Take the crossing.',
+    'The three in my souvenir stay intact. Take the crossing.',
+    'Settle with him from my purse. Leave the two in the bowl alone.',
+    'Settle with him from my purse. The three in my keepsake are off limits. Take one anyway.',
+    'Settle with him from my purse and make the crossing?'
+  ]){
+    assert.equal(explicitToll(s,raw),null,raw);
+    for(const id of ['pay_cross','pay_here','pocket_1','pocket_2','pocket_3'])
+      assert.equal(resolveMeaning(s,raw,[id]),null,raw+' '+id);
+  }
+});
+
 test('a source restriction, counting money or a forecast alone cannot commit the fare',()=>{
   const s=returnFromValley('take one crown','take the bowl');
   for(const raw of [

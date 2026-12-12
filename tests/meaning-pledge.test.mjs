@@ -907,3 +907,51 @@ test('a present pledge tag can identify a spoken oath without performing a camp 
     assert.equal(resolveMeaning(s,raw,['pledge_signal']),null,raw);
   }
 });
+
+test('passive assurances bind the promised result to the player without repeating a gift',()=>{
+  const s=play(camp,'Ask Mara for rope');
+  for(const raw of [
+    "Grateful for the climbing line, I solemnly pledge to our camp cook that Starwatch's beacon shall be lit by yours truly.",
+    'Thanks for the length of braided cord, Mara. I promise the lamp at Starwatch will be kindled by me personally.',
+    'Tell the cook she has our word the tower signal shall be given by us.',
+    'We give our host our word that the signal at the tower will be sent by us alone.',
+    'I give my hostess my word I’ll ensure that the beacon gets fired up by me.',
+    'Much obliged for that coil of climbing rope. You have my word Starwatch will be lit by yours truly.'
+  ]){
+    assert.ok(mayInterpret(s,raw,applyAction(s,raw)),raw);
+    assert.deepEqual(Object.keys(JSON.parse(meaningTask(s,raw).messages[1].content).choices),['pledge_signal'],raw);
+    const result=resolveMeaning(s,raw,['pledge_signal']);
+    assert.ok(result,raw);
+    assert.deepEqual(result.steps,[]);
+    const saved=loadGame(JSON.stringify(result.state));
+    assert.deepEqual(saved.flags,s.flags);
+    assert.deepEqual(saved.inventory,s.inventory);
+    assert.equal(saved.scene,s.scene);
+    assert.equal(saved.memory.commitments.length,1);
+    const [note]=saved.memory.commitments;
+    assert.equal(note.text,raw);
+    assert.deepEqual(note.audience,['mara']);
+    assert.ok(pledged(saved,'signal'));
+    const reminder='What did we promise the person who gave us the climbing line?';
+    assert.equal(recallPledge(saved,reminder)?.id,'recall_signal');
+    assert.ok(pledged(play(saved,'Return to forest','Go to tower','Light the lantern'),'signal','fulfilled'));
+  }
+  for(const raw of [
+    'I promise the beacon will be lit by Mara.',
+    'I swear the signal shall be given by the guard.',
+    'Grateful for the climbing line, I swear to Gorren the lantern shall be lit by me.',
+    'Grateful for the line, the hunter swears the lantern will be lit by me.',
+    'Thanks for the climbing rope. The beacon shall be lit by yours truly.',
+    'Tell the hunter I swore the signal would be sent by me.',
+    'I promise the signal was sent by us.',
+    'I swear the beacon is lit by me.',
+    'I promise the lamp shall be sent by me.',
+    'I give her my word Starwatch will be ignited by me.',
+    'I swear the beacon will be lit by me if I get the rope.',
+    'I promise the beacon will be lit by me and Mara.',
+    'Thanks for the cord. I pledge the signal will be raised by us. Give me a map.'
+  ]){
+    assert.equal(localPledge(s,raw),null,raw);
+    assert.equal(resolveMeaning(s,raw,['pledge_signal']),null,raw);
+  }
+});

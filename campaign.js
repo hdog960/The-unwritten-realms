@@ -47,7 +47,11 @@ const emitter=/^(.+?) ((?:will|shall|burns|blazes|is|gets|shines|glows|gleams|fl
 // Ongoing effects count under a future modal or a promise to bring
 // them about. A plain account of the present still describes testimony.
 const ongoingSignal=/^(?:shining|glowing|flashing|gleaming|lighting up|(?:sending|giving|flashing) (?:its|the|a) signal)$/;
-const lightEffect=/^(?:shine|glow|flash|gleam|light up|be (?:lit|lighted|ignited|alight|shining)|send (?:its|the|a) signal)$/;
+const lightEffect=/^(?:shine|glow|flash|gleam|light up|be (?:alight|shining)|send (?:its|the|a) signal)$/;
+// Keep the agent attached to the passive verb. An unnamed actor or
+// the player can fulfill this assurance, never a specified third party.
+const passiveResult=/^((?:will|shall) be|is|gets) (lit|lighted|ignited|kindled|fired up|set alight|sent|raised|flashed|given)(?: by (?:yours truly|(?:me|us|myself|ourselves)(?: personally| alone)?))?$/;
+const signalOnly=/^(?:(?:the|that|this) )?(?:(?:tower|starwatch) )?signal$/;
 // With an explicit pledge, the future result can be expressed from
 // the recipient's perspective. Merely seeing an object is not proof that
 // it is lit, and a burning building is not an illuminated signal.
@@ -72,6 +76,12 @@ function signalResult(words,expected){
   const [,subject,verb]=result;
   const hasLamp=signalLamp(subject);
   if(!hasLamp&&!stationGoal.test(subject))return false;
+  const passive=passiveResult.exec(verb);
+  if(passive){
+    if(!expected&&!passive[1].endsWith(' be'))return false;
+    if(/^(?:sent|raised|flashed|given)$/.test(passive[2]))return signalOnly.test(subject.replace(location,''));
+    return hasLamp||/^(?:lit|lighted)$/.test(passive[2]);
+  }
   if(/^(?:will|shall) /.test(verb)){
     const effect=verb.replace(/^(?:will|shall) /,'');
     if(lightEffect.test(effect)||effect.startsWith('be ')&&ongoingSignal.test(effect.slice(3)))return true;
@@ -80,7 +90,7 @@ function signalResult(words,expected){
   if(!expected)return false;
   if(/^is /.test(verb)&&ongoingSignal.test(verb.slice(3)))return true;
   if(hasLamp&&/^(?:burns|blazes|is (?:burning|blazing|ablaze|alight))$/.test(verb))return true;
-  return /^(?:(?:is|gets) (?:lit|lighted|ignited)|shines|glows|gleams|flashes|lights up|(?:sends|gives|flashes) (?:its|the|a) signal)$/.test(verb);
+  return /^(?:shines|glows|gleams|flashes|lights up|(?:sends|gives|flashes) (?:its|the|a) signal)$/.test(verb);
 }
 // A present instruction to address the hunter can contain an assurance
 // in indirect speech. Normalize the listener only inside that construction.
@@ -127,7 +137,8 @@ const vocative=/(?:(?:dear|good|kind) )?(?:mara|hunter|cook|the hunter|the cook)
 const addressed=new RegExp('^'+vocative.source+'[,!.—]+ *');
 // A salutation can precede the thanks, follow them or separate them
 // from a past gift. The gift is context, never a new supply request.
-const favour=/(?:it|this|that|everything|(?:your|her|the) (?:help|kindness|generosity|hospitality)|(?:the|that|this|your|her) (?:(?:coil of )?(?:hemp )?(?:rope|cord|line)|(?:charcoal )?(?:star )?(?:map|chart)))/;
+export const cordGift=/(?:(?:coil|length|hank) of )?(?:(?:sturdy|spare|climbing|braided|hemp) ){0,2}(?:rope|cord|line)|coil/;
+const favour=new RegExp('(?:it|this|that|everything|(?:your|her|the) (?:help|kindness|generosity|hospitality)|(?:the|that|this|your|her) (?:'+cordGift.source+'|(?:charcoal )?(?:star )?(?:map|chart)))');
 const thanks=/(?:(?:many )?thanks|thank you|(?:(?:i(?:'m| am)|we(?:'re| are)) )?(?:much obliged|(?:very |so )?grateful))/;
 const greeting=new RegExp('^(?:'+thanks.source+'(?:,? '+vocative.source+'(?:,(?= for ))?)?(?: for '+favour.source+')?|(?:i|we) appreciate '+favour.source+')[.,!;—]+ *(?:(?:and )?so |and )?');
 // A sequence marker can introduce this speech act. Match only a local

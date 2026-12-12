@@ -1,3 +1,4 @@
+import {packContents} from './meaning-facts.js';
 import {reservesFunds} from './action-contracts.js';
 import {socialOptions} from './social-options.js';
 import {itemOptions} from './item-options.js';
@@ -10,7 +11,7 @@ import {observationDetail} from './sense-options.js';
 import {BIBLE} from './world-bible.js';
 import {applyAction,loadGame} from './game.js';
 import {recordWorldEvent,materialSnapshot} from './world-memory.js';
-import {meaningOptions,normalize,localPledge} from './meaning-options.js';
+import {departureOptions,meaningOptions,normalize,localPledge} from './meaning-options.js';
 import {mayInterpret,planForTurn} from './meaning-task.js';
 import {remaining} from './region-rules.js';
 
@@ -62,7 +63,7 @@ export function resolveMeaning(s,raw,acts){
   let state=loadGame(s),source='PC semantic interpretation';
   const steps=[],trail=[],lines=[];
   for(const choice of choices){
-    const local=choice.speech?[]:meaningOptions(state,choice.clause||action);
+    const local=choice.speech?[]:choice.destination?departureOptions(state,choice.destination):meaningOptions(state,choice.clause||action);
     const available=choice.speech?localPledge(state,choice.pledgeClause||action):local.find(c=>c.id===(choice.localId||choice.id));
     if(choice.clause&&(!available||!covered(state,normalize(choice.clause),[available],local)))return null;
     if(!available||available.command!==choice.command||available.kind!==choice.kind)return null;
@@ -81,7 +82,7 @@ export function resolveMeaning(s,raw,acts){
       const item=state.inventory.find(name=>'inventory.'+inventoryDefinition(name)?.id===available.item);
       if(!item)return null;
       const witness=turn.steps[0].target==='camp.mara'?'Mara':'Gorren';
-      if(!turn.outcome.toLowerCase().includes(available.id.slice(5)))
+      if(!turn.outcome.toLowerCase().includes(available.id.slice(5))||/^Mara points to the tower/.test(turn.outcome))
         lines.push('You hold up your '+item.toLowerCase()+' for '+witness+' to see.');
     }
     const detail=observationDetail(state,turn.state,available);
@@ -166,8 +167,9 @@ export function resolveMeaning(s,raw,acts){
   }
   if(report){
     if(report.pack){
-      if(state.inventory.some(item=>!inventoryDefinition(item)))return null;
-      lines.push(state.inventory.length?'You carry '+state.inventory.join(', ')+'.':'Your pack is empty.');
+      const contents=packContents(state);
+      if(!contents)return null;
+      lines.push(contents);
     }
     if(report.balance)lines.push('You have '+state.gold+' spendable '+(state.gold===1?'crown':'crowns')+' in your purse.');
   }

@@ -1,6 +1,6 @@
 // A pledge records the player's exact words. Reuse the objective parser for
 // settlement after reload, and keep any preceding supply request separate.
-import {MAX_REQUEST,objective,pledged,signalAssurance} from './campaign.js';
+import {MAX_REQUEST,objective,pledged,signalAssurance,cordGift} from './campaign.js';
 import {gift,stock,socialOptions} from './social-options.js';
 import {BIBLE} from './world-bible.js';
 
@@ -118,7 +118,7 @@ const giver=/(?:(?:the|that) (?:person|one|woman|lady|hunter|cook|stranger|trave
 const obtained=/(?:i|we) (?:got|received|borrowed|took|acquired)/;
 const handed=/(?:gave|lent|handed|passed) (?:me|us)/;
 const relative=new RegExp('\\b(?:'+giver.source+'|gorren|the ogre|the guard|the man)(?:,? (?:who|whom|from whom|that))? (?:'+obtained.source+'|'+handed.source+')\\b');
-const supply=/(?:(?:a|the|that|my|our|this|some) )?(?:(?:charcoal )?(?:star )?(?:map|chart|sketch|drawing)|(?:coil of )?(?:hemp )?(?:rope|cord|line)|coil)/;
+const supply=new RegExp('(?:(?:a|the|that|my|our|this|some) )?(?:(?:charcoal )?(?:star )?(?:map|chart|sketch|drawing)|'+cordGift.source+')');
 const reference=new RegExp('\\b'+giver.source+'(?:,? (?:who|whom|that))? (?:'+
   obtained.source+' '+supply.source+' from|from whom '+obtained.source+' '+supply.source+'|'+
   handed.source+' '+supply.source+')(?=$|[.,!?;]| (?:again|earlier|before|back at camp|at camp)\\b)');

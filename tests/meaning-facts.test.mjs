@@ -219,6 +219,70 @@ test('a count can compare the crock with loose money without moving or inspectin
   assert.deepEqual(knownAnswers(s,'How much money is in her crock compared to my purse?'),[]);
 });
 
+test('comparing two stashes identifies the larger amount without acting on either',()=>{
+  const valley=start('Go to the valley');
+  const s=play(valley,'Inspect the reeds','Take one crown','Take the bowl','Go to the chapel');
+  const query="Where's the bigger stash right now, loose in my purse or riding in the dish? Just checking, leave both lots be.";
+  for(const q of [
+    query,
+    'Which holds more, the bowl or my purse?',
+    'How many more coins are in my wallet than in the vessel?',
+    'Does the crock have fewer crowns than our pouch?',
+    'Which pile is larger, the loose coins or the ones in the bowl?'
+  ]){
+    const words=verifyReadOnly(s,q,'bowl');
+    assert.match(words,/purse holds 11 more crowns.*13 spendable crowns.*bowl holds two old crowns/i);
+    for(const id of ['take_charm','pocket_1','pocket_2','study_bowl'])assert.equal(resolveMeaning(s,q,[id]),null,q);
+  }
+  assert.match(JSON.parse(meaningTask(s,query).messages[1].content).choices.fact_bowl,/which holds more/i);
+  assert.match(verifyReadOnly({...s,gold:1},query,'bowl'),/bowl holds 1 more crown\..*1 spendable crown /i);
+  assert.match(verifyReadOnly({...s,gold:2},query,'bowl'),/same amount.*2 spendable crowns/i);
+  assert.match(verifyReadOnly(play(s,'Take two crowns'),query,'bowl'),/15 more crowns.*bowl is empty/i);
+  assert.deepEqual(knownAnswers(valley,query),[]);
+  for(const q of [
+    query+' Take the silver charm.',
+    'Which has more, her purse or the bowl?',
+    'Which would have more if I emptied the bowl into my purse?',
+    'Which can hold more coins, my purse or the bowl?',
+    'Which holds more, my purse or the bowl? Pocket one coin.'
+  ]){
+    assert.deepEqual(knownAnswers(s,q),[],q);
+    assert.equal(resolveMeaning(s,q,['fact_bowl']),null,q);
+  }
+});
+
+test('a review of valuables includes the new item and contents of a previously carried bowl',()=>{
+  const valley=start('Go to the valley','Inspect the reeds');
+  const s=play(valley,'Take the bowl','Go to the chapel');
+  const query="I fancy starting a collection. Add that moon-shaped bit of silver to my spoils and let's see what valuables I'm carrying now.";
+  const check='What valuables am I carrying now?';
+  assert.doesNotMatch(verifyReadOnly(valley,check,'possession'),/bowl|crowns|charm/i);
+  assert.doesNotMatch(verifyReadOnly(s,check,'possession'),/charm/i);
+  for(const q of [query,'Add the pendant to our loot and review our spoils.','Grab the charm then check what treasures I carry.']){
+    assert.ok(mayInterpret(s,q,applyAction(s,q)),q);
+    const menu=JSON.parse(meaningTask(s,q).messages[1].content).choices;
+    assert.deepEqual(Object.keys(menu),['take_charm'],q);
+    assert.match(menu.take_charm,/charm.*report.*possessions/i);
+    const turn=resolveMeaning(s,q,['take_charm']);
+    assert.deepEqual(turn.steps.map(z=>z.capability),['take']);
+    assert.deepEqual(turn.state.inventory,[...s.inventory,'Silver moon charm']);
+    assert.equal(turn.state.gold,12);
+    assert.equal(turn.state.flags.crownsTaken,s.flags.crownsTaken);
+    const report=verifyReadOnly(loadGame(turn.state),check,'possession');
+    assert.match(report,/cracked clay bowl.*silver moon charm.*bowl holds three old crowns/i);
+    assert.ok(turn.outcome.endsWith(report));
+    for(const id of ['take_study_charm','fact_possession','study_bowl','pocket_3'])assert.equal(resolveMeaning(s,q,[id]),null,q);
+  }
+  const one=play(s,'Take two crowns');
+  assert.match(resolveMeaning(one,'Take the charm, then list my valuables and coins.',['take_charm']).outcome,
+    /bowl holds one old crown\.\s+You have 14 spendable crowns/i);
+  assert.match(verifyReadOnly(play(one,'Take one crown'),check,'possession'),/bowl is empty/i);
+  assert.equal(resolveMeaning(play(valley,'Go to the chapel'),query,['take_charm']).outcome.includes('bowl'),false);
+  assert.equal(resolveMeaning(s,'If I took the charm, what valuables would I have?',['take_charm']),null);
+  assert.equal(resolveMeaning(play(s,'Take the charm'),query,['take_charm']),null);
+  assert.deepEqual(knownAnswers(s,'How much are the valuables in my pack worth?'),[]);
+});
+
 test('a composite inventory question preserves the named item and both separate balances',()=>{
   const s=start('Go to the valley','Inspect the reeds','Take one crown','Take the bowl','Go to the chapel','Take the silver moon charm');
   const query='Have I got that little moon on me now? And how much cash is rattling around in the crock as opposed to my purse?';

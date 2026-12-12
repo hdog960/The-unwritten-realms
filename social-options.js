@@ -176,11 +176,11 @@ const recipient=words(woman,man,/her|him|them|you/);
 const glimpse=/a (?:closer |quick |proper |good |better |clear )?(?:look|peek|view|glimpse)/;
 const view=words(/see|read|look|inspect|study|examine|view|check|recognize|recognise|make out|admire|appraise|assess|identify|take in|judge|size up|give an opinion on/,new RegExp('get '+glimpse.source));
 // A gesture simultaneous with speech can be expressed as a participle.
-const gestures={holding:'hold',lifting:'lift',raising:'raise',turning:'turn',tilting:'tilt',angling:'angle',
+const gestures={stretching:'stretch',flattening:'flatten',holding:'hold',lifting:'lift',raising:'raise',turning:'turn',tilting:'tilt',angling:'angle',
   displaying:'display',showing:'show',unfolding:'unfold',spreading:'spread',unrolling:'unroll',
   dangling:'dangle',presenting:'present',extending:'extend',rotating:'rotate',flipping:'flip',orienting:'orient'};
 const gesturing=words(new RegExp(Object.keys(gestures).join('|')));
-const displayVerb=/(?:flip|angle|point|turn|tilt|lift|rotate|raise|unroll|spread|open|unfold|orient|lay out|face|so|hold|dangle|present|wave|position|spin|twirl|swing|waggle|flaunt|brandish|parade|extend|display|pass|bring|put|place|set|keep)/;
+const displayVerb=/(?:stretch|flatten|smooth|flip|angle|point|turn|tilt|lift|rotate|raise|unroll|spread|open|unfold|orient|lay out|face|so|hold|dangle|present|wave|position|spin|twirl|swing|waggle|flaunt|brandish|parade|extend|display|pass|bring|put|place|set|keep)/;
 const whose='(?:her|his|your|their|(?:'+woman.source+'|'+man.source+")['’]s)";
 const closeUp='(?:under|beneath|in front of|before|right by) '+whose+' (?:eyes?|nose|face)';
 const inSight='(?:(?:in|into|within|across) '+whose+' (?:view|sight|eyeline|line of sight|field of (?:view|vision))|'+closeUp+')';

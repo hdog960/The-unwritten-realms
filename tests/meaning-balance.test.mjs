@@ -649,3 +649,51 @@ test('a fallback count cannot reinterpret an unsupported goal as the entire pile
   for(const text of ['one of the three crowns','two coins for me','one extra piece for our purse','take both coins'])
     assert.equal(unboundBalance(text),false,text);
 });
+
+test('a relative selection from a described group keeps the separately protected portion in place',()=>{
+  const held=play(one,'Take the bowl');
+  for(const text of [
+    "I'll pocket one more of the ones rattling about in there. The last one's staying in the dish for luck.",
+    'Collect another of the loose coins bouncing around in there. Leave the other coin in my vessel as a keepsake.',
+    'Take one more of those clinking inside it. The remaining crown stays in my bowl for good luck.',
+    'One stays in my crock as a memento. I pocket one of the old crowns sitting in there.',
+    'I slide one of the ones rolling around inside my dish into my pouch. The other one remains in my dish.'
+  ]){
+    const prior=structuredClone(held);
+    assert.equal(directAllocation(held,text),1,text);
+    assert.ok(mayInterpret(held,text,applyAction(held,text)),text);
+    assert.deepEqual(Object.keys(JSON.parse(meaningTask(held,text).messages.at(-1).content).choices),['pocket_1']);
+    const r=resolveMeaning(held,text,['pocket_1']);
+    assert.deepEqual(held,prior);
+    assert.equal(r.steps.length,1);
+    assert.equal(r.state.turn,held.turn+1);
+    assert.equal(r.state.gold,14);
+    assert.equal(r.state.flags.crownsTaken,2);
+    assert.equal(r.state.flags.bowlTaken,true);
+    assert.deepEqual(r.state.inventory,held.inventory);
+    assert.deepEqual(loadGame(JSON.stringify(r.state)),r.state);
+    assert.equal(directAllocation(r.state,text),null);
+    assert.equal(resolveMeaning(held,text,['pocket_2']),null);
+  }
+});
+
+test('a described group needs an available source and a consistent, unconditional withdrawal',()=>{
+  const held=play(one,'Take the bowl');
+  const ask='Pocket one more of the ones rattling around in there. The last one stays in my bowl for luck.';
+  for(const s of [play(seen,'Take the bowl'),play(held,'Go to the chapel','Take the silver moon charm'),play(two,'Take the bowl')])
+    assert.equal(directAllocation(s,ask),null);
+  for(const text of [
+    "I'll pocket two more of the ones in there. The last one's staying in the dish for luck.",
+    "I'll pocket one more of the ones in there. Both stay in the dish for luck.",
+    'Pocket another of the gems inside it. The other one stays in my bowl for luck.',
+    'Pocket one more of the ones rattling about in her dish. Leave the other coin in my bowl for luck.',
+    'Collect another of the ones inside it if I can. The other one remains in my bowl for luck.',
+    "I won't pocket one more of those in there. The last one's staying in the bowl for luck.",
+    'Do I pocket one more of the ones in there? Leave one in the bowl for luck.',
+    'Take another of the coins in there. The other coin stays in the dish for luck. Go to the chapel.'
+  ]){
+    assert.equal(directAllocation(held,text),null,text);
+    assert.equal(additionalCoins(held,text),null,text);
+    for(const id of ['pocket_1','pocket_2'])assert.equal(resolveMeaning(held,text,[id]),null,text);
+  }
+});

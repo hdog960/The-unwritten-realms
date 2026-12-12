@@ -4,6 +4,7 @@
 import {BIBLE,routeStatus} from './world-bible.js';
 import {MAX_REQUEST} from './campaign.js';
 import {remaining} from './region-rules.js';
+import {recentMeaning} from './meaning-memory.js';
 
 const named='(?:gorren|the (?:bridge |toll |big |mossy |moss-backed )?(?:ogre|guard|keeper|tollkeeper|collector|fellow|guy))';
 const collector='(?:him|'+named+')';
@@ -14,7 +15,7 @@ const cash='(?:the |his |my |our |your )?(?:full |exact |required |agreed )?'+nu
 const amount='(?:'+fare+'|'+cash+')';
 const personalSource=' (?:only )?(?:my|our) (?:own )?';
 const loose='(?:loose |spendable |ready |pocket )?(?:coins|crowns|money|cash|change|funds)';
-const source=' (?:(?:from|out of)'+personalSource+'(?:coin |money )?(?:purse|pouch|pocket|bag)'+
+const source=' (?:(?:from|out of)'+personalSource+'(?:coin |money )?(?:purse|pouch|pockets?|wallet|bag)'+
   '|(?:from|out of|with|using)'+personalSource+loose+')(?: only)?';
 const purse='(?:'+source+')?';
 const hand='(?:hand|give|send|pass|slide|toss|flip|pay)';
@@ -29,6 +30,9 @@ const payment=new RegExp('^(?:'+
   // an identified collector as well as the complete currency or fee.
   'pay(?: up)? '+fare+purse+
   '|(?:settle|cover) '+fare+purse+
+  // Without an amount, settling with someone needs both the collector
+  // and an explicit source of spendable money.
+  '|settle(?: up)? with '+collector+source+
   '|(?:pay|cover|settle) (?:the |his )?(?:bridge |crossing )?(?:toll|fee|fare) in full'+
   '|'+hand+' '+collector+' '+amount+purse+
   '|'+hand+' (?:over )?'+amount+purse+' '+receiver+
@@ -52,27 +56,35 @@ const afterReceipt=new RegExp('^'+settlement+' ');
 
 // A carried container is independent of the purse. Recognize a whole
 // sentence preserving it, never a fragment of a second action.
-const container='(?:the|this|that|my|our) (?:cracked |clay |cracked clay )?(?:bowl|dish|vessel|cup|pot)';
+const keepsake=/(?:my|our) (?:souvenir|keepsake|memento|find)/;
+const container='(?:(?:the|this|that|my|our) (?:cracked |clay |cracked clay )?(?:bowl|dish|vessel|cup|pot)|'+keepsake.source+')';
 const contents="(?:its contents|(?:the )?(?:coins|crowns|money|everything|anything|what's) (?:in it|inside(?: it)?))";
-const reserved=new RegExp('\\b(?:(?:the|that|those|my|our|these) )?(?:(?:last|only|remaining|final) )?'+
-  '(?:(one|1|lone|single|two|2|both|three|3) )?(?:remaining |last )?(?:old )?(coins?|crowns?) (?:still )?(?:in|inside|within) '+container+'\\b');
+const cardinal='(?:one|1|two|2|both|three|3)';
+const reserved=new RegExp('\\b(?:all )?(?:(?:the|that|those|my|our|these) )?(?:(?:last|only|remaining|final) )?'+
+  '(?:(?:('+cardinal+'|lone|single) )?(?:remaining |last )?(?:old )?(coins?|crowns?)|('+cardinal+')) '+
+  '(?:still )?(?:in|inside|within) '+container+'\\b');
 const protectedItem='(?:'+container+'(?: and '+contents+')?|(?:the )?(?:money|contents|everything) (?:in|inside|of) '+container+'|'+reserved.source+')';
-const preserve=new RegExp('^(?:'+protectedItem+' (?:is|are|stays?|remains?) (?:off[- ]limits|untouched|off the table|out of bounds)'+
+const preserve=new RegExp('^(?:'+protectedItem+' (?:(?:must |will )?(?:stays?|remains?)|is|are) (?:off[- ]limits|untouched|intact|unspent|off the table|out of bounds)'+
   '|(?:leave|keep) '+protectedItem+' (?:alone|intact|untouched|out of it|as is)'+
   "|(?:do not|don't|never) (?:touch|use|spend|dip into) "+protectedItem+')$');
 // A player can explicitly keep the contents of a carried vessel separate
 // from loose money. Check the entire named amount, including singulars.
 const amounts={one:1,lone:1,single:1,two:2,both:2,three:3};
+function heldBowl(s,part){
+  // An indirect name must refer to the actual recent acquisition.
+  return s.flags.bowlTaken&&s.inventory?.includes('Cracked clay bowl')&&
+    (!keepsake.test(part)||recentMeaning(s).received==='inventory.clay_bowl');
+}
 function heldContents(s,part){
   const item=reserved.exec(part);
-  if(!item||!s.flags.bowlTaken||!s.inventory?.includes('Cracked clay bowl')||
-     !Number.isInteger(s.flags.crownsTaken)||s.flags.crownsTaken<0)return false;
-  const left=remaining(s.flags);
-  const count=item[1]?(amounts[item[1]]??Number(item[1])):left;
-  return left>0&&count===left&&item[2].endsWith('s')===(left>1);
+  if(!item||!heldBowl(s,part)||!Number.isInteger(s.flags.crownsTaken)||s.flags.crownsTaken<0)return false;
+  // An amount can stand alone when the player omits "coins" or "crowns".
+  const left=remaining(s.flags),number=item[1]??item[3];
+  const count=number?(amounts[number]??Number(number)):left;
+  return left>0&&count===left&&(!item[2]||item[2].endsWith('s')===(left>1));
 }
 function preserved(s,part){
-  return preserve.test(part)&&(!reserved.test(part)||heldContents(s,part));
+  return preserve.test(part)&&(reserved.test(part)?heldContents(s,part):heldBowl(s,part));
 }
 // A player can earmark proceeds they actually pocketed. A reference to
 // something they saw, or coins still sitting in the bowl, is insufficient.
@@ -205,7 +217,8 @@ const reason="(?:i|we)(?:(?:'ve| have) (?:still )?got | (?:still )?(?:have|got) 
 const unfinished=new RegExp('^'+reason+',? so ');
 const trailingReason=new RegExp('^(?:because |since )?'+reason+'$');
 const trip='(?:(?:the )?crossing'+bridge+'|(?:going|walking|heading|stepping) '+course+')';
-const journey='(?:cross'+bridge+'|(?:go|walk|head|step) '+course+')';
+const traverse='(?:cross'+bridge+'|(?:make|take) the crossing)';
+const journey='(?:'+traverse+'|(?:go|walk|head|step) '+course+')';
 const delay=' (?:yet|just yet|for (?:now|later|a while|a bit|a moment)|until later|right now)';
 const later=new RegExp("^(?:(?:i|we)(?:'ll| will)? )?(?:"+
   '(?:hold off(?: on)?|put off|delay|postpone|defer|skip|save) '+trip+'(?:'+delay+')?'+
@@ -227,7 +240,7 @@ function staying(part){
   return remain.test(text.replace(orientation,''))||later.test(text)||scenicPause.test(text);
 }
 const move='(?:walk|head|stride|step|make (?:my|our) way|go|hike|travel|move|continue|march|stroll|proceed|run|carry on|get (?:me|us)|take (?:me|us))';
-const onward=new RegExp('^(?:cross'+bridge+'|'+move+' (?:straight |right |on )?(?:'+course+'|past (?:him|gorren|the ogre)))(?: (?:to|into|towards?|for) '+destination+')?$');
+const onward=new RegExp('^(?:'+traverse+'|'+move+' (?:straight |right |on )?(?:'+course+'|past (?:him|gorren|the ogre)))(?: (?:to|into|towards?|for) '+destination+')?$');
 const toKeep=new RegExp('^(?:'+move+'|set (?:off|out)|make tracks) (?:straight |right )?(?:to|into|towards?|for) '+destination+'$');
 const departure=new RegExp("^(?:i'm|i am|we're|we are) (?:now )?(?:"+
   '(?:bound|making|setting out) for '+destination+
@@ -317,7 +330,7 @@ export function explicitToll(s,raw){
   const sentences=priced.split(/[.;!] /);
   const acts=sentences.filter(line=>!preserved(s,line));
   const limited=acts.length!==sentences.length;
-  if(limited&&(sentences.length-acts.length!==1||pair||!s.flags.bowlTaken||!s.inventory?.includes('Cracked clay bowl')))return null;
+  if(limited&&(sentences.length-acts.length!==1||pair))return null;
   const instructions=limited?acts.join('. '):priced;
   const addressed=pair?instructions:instructions.replace(addressedTender,'pay the toll');
   const clauses=addressed.split(/(?:[,;.!] (?!so )(?:and then |and |then )?| (?:and then|and|then|but) | (?=without crossing\b))/);

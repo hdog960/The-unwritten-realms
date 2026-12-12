@@ -1508,3 +1508,64 @@ test('an explicit tactile test is not a gaze or a depth measurement',()=>{
   assert.equal(r.steps.length,1);
   for(const act of ['sound_water','skim_water','view_current'])assert.equal(resolveMeaning(pole,raw,[act]),null,act);
 });
+
+test('a pickup and a return can name their targets in separate clauses',()=>{
+  for(const raw of ['That chunk of deadfall will do nicely as a walking stick. Taking it with me, then back to the fork.',
+      'Grabbing that ash limb, then off to the road.']){
+    const r=pretend(wood,raw,'take_branch','go_crossroads');
+    assert.equal(r.state.scene,'crossroads');
+    assert.equal(r.state.inventory.includes('Sturdy branch'),true);
+    for(const ids of [['take_branch'],['go_crossroads'],['go_crossroads','take_branch'],['take_branch','go_camp']])
+      assert.equal(resolveMeaning(wood,raw,ids),null);
+  }
+  assert.equal(resolveMeaning(wood,'If the tree looks sound, taking the branch then back to the road.',['take_branch','go_crossroads']),null);
+});
+
+test('the last acquisition can be inspected without repeating the acquisition or investigating the scene',()=>{
+  const s=arrive('Go to the valley','Inspect the reeds','Take the bowl');
+  const raw='Turn my find over slowly and study the workmanship, minding the loose change.';
+  const r=pretend(s,raw,'study_bowl');
+  assert.deepEqual(r.state.inventory,s.inventory);
+  assert.equal(r.state.gold,s.gold);
+  assert.match(r.outcome,/figure/);
+  assert.equal(resolveMeaning(s,raw,['view_water']),null);
+  assert.equal(resolveMeaning(bowl,raw,['study_bowl']),null);
+  const other=arrive('Go to the forest','Take the branch','Go to the road');
+  assert.equal(pretend(other,'Inspect my latest acquisition in detail.','inspect_branch').steps[0].target,'inventory.sturdy_branch');
+});
+
+test('a limit on one sense permits a separate request for another',()=>{
+  const s=arrive('Hide'),raw='No peeking. Just prick up my ears for a clue about that racket behind us.';
+  const r=pretend(s,raw,'hear_snap');
+  assert.equal(r.state.flags.coverId,s.flags.coverId);
+  assert.equal(r.state.flags.noiseInvestigated,s.flags.noiseInvestigated);
+  assert.equal(resolveMeaning(s,raw,['look_back']),null);
+});
+
+test('a witnessed display keeps a gift in hand without confusing the giver with the object',()=>{
+  const s=arrive('go to Thornwood','go to camp','talk to Mara','ask Mara for rope');
+  const raw='I stretch her drawing flat between my hands for Mara to see, keeping a firm pinch on both edges.';
+  const r=pretend(s,raw,'show_map');
+  assert.match(r.outcome,/map for Mara to see/i);
+  assert.deepEqual(r.state.inventory,s.inventory);
+  assert.equal(resolveMeaning(s,raw,['show_rope']),null);
+});
+
+test('taking an established route does not assess the age of the tracks a second time',()=>{
+  const s=arrive('go to Thornwood','inspect the bootprints');
+  const raw="Those tracks have me curious. I'll see where they end, all the way up.";
+  assert.equal(pretend(s,raw,'go_tower').steps.length,1);
+  assert.equal(resolveMeaning(s,raw,['age_tracks','go_tower']),null);
+});
+
+test('unknown descriptions can select one subject of the specified sense without revealing the discovery',()=>{
+  const raw='I examine those tall green things.';
+  const task=meaningTask(valley,raw);
+  const data=JSON.parse(task.messages[1].content);
+  assert.ok(data.choices.study_reeds&&data.choices.view_chapel);
+  assert.doesNotMatch(task.messages[1].content,/bowl|crown/);
+  assert.equal(pretend(valley,raw,'study_reeds').state.flags.reedsInspected,true);
+  for(const bad of [['study_reeds','view_water'],['part_reeds'],['take_bowl'],['sound_water']])
+    assert.equal(resolveMeaning(valley,raw,bad),null);
+  assert.equal(resolveMeaning(valley,'I only glance at those tall green things.',['study_reeds']),null);
+});

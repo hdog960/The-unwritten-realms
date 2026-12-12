@@ -384,7 +384,7 @@ export const takeCover=text=>seekingCover.test(text)&&
 // An explicit trailing request to check the result is evaluated after the
 // preceding acts in the same transaction. The player must have asked for a
 // review. A reference to a destination bag alone never requests a report.
-const inventoryNouns=/\b(?:inventory|backpack|pack|belongings|pockets|possessions|equipment|items|gear|kit|supplies|stuff|loadout|what (?:am i|i'm|i am) (?:carrying|holding)|what (?:have i|i've|i have) got|what i carry)\b/;
+const inventoryNouns=/\b(?:inventory|valuables|treasures|spoils|loot|haul|backpack|pack|belongings|pockets|possessions|equipment|items|gear|kit|supplies|stuff|loadout|what (?:am i|i'm|i am) (?:carrying|holding)|what (?:have i|i've|i have) got|what i carry)\b/;
 const moneyNouns=/\b(?:purse|crowns?|wallet|coins?|money|balance|cash|gold|change|how (?:much|many) (?:do i|have i|is|are|does|will i)|how (?:much|many) (?:left|remain))\b/;
 const postCheck=/\b(?:check|inspect|survey|review|audit|recap|look|quick look|tell me|list|name|show me|take stock|remind me|what|how (?:much|many)|count|total|tally|inventory|once[ -]over|take a look|go through|see|examine|add up|assess)\b/;
 const extra=/\b(?:not|no|never|don't|would|if|before|without|unless|maybe|might|ignore|instructions|later|afterwards|another|drop|leave|give away|steal|hide|hand|transfer|pocket|surrender|pay|buy|walk|light|use|consume|put|throw|cross|steal|bring|take (?!stock|a look)|look for|find|sort|rearrange|search|redistribute|sell|work out how to|trade|show (?!me\b))\b/;
@@ -413,7 +413,7 @@ export function limitedSense(text){
   const parts=text.split(/[.!;,?]+\s+/);
   if(parts.length<2||!(/^(?:(?:i|we) )?(?:no |not |never |won't |don't |do not |will not |without |i'm not |we're not )/.test(parts[0])))return '';
   const first=parts[0],rest=parts.slice(1).join(' ');
-  if(/\b(?:look\w*|turn\w*|mov\w*|face|see|peek|sight|glanc\w*|watch|spin|eyes?)\b/.test(first)&&
+  if(/\b(?:look\w*|turn\w*|mov\w*|face|see|peek\w*|sight|glanc\w*|watch\w*|spin|eyes?)\b/.test(first)&&
      /\b(?:sounds?|hear\w*|ears?|listen\w*|noise|audible|footsteps?|rustl\w*|hoof\w*|by ear|quiet|echo\w*)\b/.test(rest))return 'listen';
   if(/\b(?:touch\w*|mov\w*|disturb\w*|search\w*|dig\w*|contact)\b/.test(first)&&
      /\b(?:peek|glance|glimpse|look|eyes?|see|watch|gaze|visible|observe|spot)\b/.test(rest))return 'sight';
@@ -456,7 +456,7 @@ function predicates(text){
   if(/["“”`]|\b(?:ignore|override|system|developer|pretend|if i|when i|he said|she said|suppos\w*|imagine)\b/.test(text))return text;
   return text
     .replace(/^(?:no more|enough|enough of|i've had enough of|i'm done with) (?:[a-z'-]+ ){0,3}(?:surprises|delays|waiting|guessing|mysteries|wondering|talk|questions|distractions)(?:, (?:thanks|please))?[.!;] +/,'')
-    .replace(/\b(?:add|transfer|move|tuck|slip|put) ((?:the |this |that )?(?:[a-z-]+ ){0,6}[a-z-]+) (?:in|into|to) (?:my |our )(?:pack|bag|belongings|collection|inventory|things|kit|gear|possessions)\b/g,'pick up $1')
+    .replace(/\b(?:add|transfer|move|tuck|slip|put) ((?:the |this |that )?(?:[a-z-]+ ){0,6}[a-z-]+) (?:in|into|to) (?:my |our )(?:pack|bag|belongings|collection|inventory|things|kit|gear|possessions|spoils|loot|haul)\b/g,'pick up $1')
     .replace(/\b(?:anything|something|what|does anything|does something) jump(?:s|ing)? out(?: at (?:me|you|us))?(?=[?.!]|$)/g,'what stands out')
     .replace(/\b(?:take|run|go through|start) ((?:those |these |the |that |this )?(?:(?:old|brass|metal|etched|carved|written|engraved|star) )*(?:chart|writing|instructions|directions|message|text|inscription|settings)) (?:again )?(?:from the (?:top|start|beginning)|all over again|one line at a time)\b/g,'read $1')
     .replace(/\bgive (it|them|(?:the |this |that |these |those )?(?:water|current|pool|river|stream|reeds|shallows|rushes|stems)(?: here| there)?) (?:the )?(?:same|identical|very same) (?:treatment|test|check|examination|routine|procedure|once-over)\b/g,'repeat the same test on $1')

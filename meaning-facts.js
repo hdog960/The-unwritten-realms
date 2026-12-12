@@ -193,6 +193,20 @@ function purseCount(text){
   return !!object&&ownFunds.test(object);
 }
 const purseBalance=s=>'You have '+s.gold+' spendable '+(s.gold===1?'crown':'crowns')+' in your purse.';
+function bowlContents(s){
+  const n=remaining(s.flags);
+  return (s.flags.bowlTaken?'The bowl':'The bowl in the reeds')+(n?' holds '+crowns(n)+'.':' is empty.');
+}
+
+// Use the same inventory for a question and for a review after an action.
+// Only a held container belongs in the pack. Its contents remain separate
+// from spendable money even when the player calls everything valuables.
+export function packContents(s){
+  if(s.inventory.some(name=>!inventoryDefinition(name)))return null;
+  if(!s.inventory.length)return 'Your pack is empty.';
+  const held=s.flags.reedsInspected&&s.flags.bowlTaken&&s.inventory.includes('Cracked clay bowl');
+  return 'You carry '+s.inventory.join(', ')+'.'+(held?' '+bowlContents(s):'');
+}
 
 // In a balance question, past credits and debits can qualify the time
 // without being the subject. Match the entire qualifier against completed
@@ -263,6 +277,22 @@ const tallyWords=new Set((
   'have got carry carrying hear left remain remains remaining contains holds loose spendable spending spend available free cash '+
   'crown crowns coin coins gold money change purse wallet pocket pockets pouch balance cracked old clay bowl dish vessel container crock pottery'
 ).split(' '));
+// Compare amounts already known, never capacity, price or what would
+// remain after another transfer. Require both sources in one question.
+const relativeAmount=/\b(?:more|less|fewer|(?:bigger|larger|smaller|greater|higher|lower|same) (?:amount|stash|pile|sum|total|count|number|balance|share|lot)|(?:stash|pile|sum|count|balance) is (?:bigger|larger|smaller|higher|lower))\b/;
+const comparisonWords=new Set((
+  "where where's which does has one ones hold holding contain containing of or than more less fewer bigger larger smaller greater "+
+  'higher lower same amount stash pile sum number share lot sitting riding kept stored currently'
+).split(' '));
+function compareFunds(s,q){
+  if(!s.flags.reedsInspected||/\b(?:can|could|would|spend|hear)\b/.test(q)||
+     !q.split(/[ ,:—–]+/).every(word=>tallyWords.has(word)||comparisonWords.has(word)||coinNoise.test(word)))return null;
+  const n=remaining(s.flags);
+  const difference=Math.abs(s.gold-n);
+  const result=difference?(s.gold>n?'Your purse':'The bowl')+' holds '+difference+' more '+(difference===1?'crown':'crowns')+'.':
+    'Your purse and the bowl hold the same amount.';
+  return result+' '+purseBalance(s)+' '+bowlContents(s);
+}
 function contentsTally(text){
   if(!bowl.test(text)||!/\b(?:how (?:many|much)|what(?:'s| is))\b/.test(text)||
     !/\b(?:cash|crowns?|coins?|change|purse|pockets?|money|wallet|pouch|spendable|loose|spend)\b/.test(text))return false;
@@ -297,11 +327,9 @@ function inventoryTally(s,text){
   }
   if(!held.length||!contentsTally(counts.join('? ')))return null;
   const items=[...new Set(held)].map(name=>name.toLowerCase()).join(' and the ');
-  const n=remaining(s.flags);
-  const container=(s.flags.bowlTaken?'The bowl':'The bowl in the reeds')+(n?' holds '+crowns(n)+'.':' is empty.');
   return {id:'fact_assets',kind:'query',ops:[],anchor:bowl,possessionsOnly:true,
     label:'Confirm the named items I carry and report both counts separately, bowl and spendable purse. No action or transfer.',
-    answer:'You still carry the '+items+'. '+container+' '+purseBalance(s)};
+    answer:'You still carry the '+items+'. '+bowlContents(s)+' '+purseBalance(s)};
 }
 
 export function knownAnswers(s,text){
@@ -350,7 +378,7 @@ function answerFor(s,q){
   const pastQuestion=past.test(q);
   if(possibility.test(q))return capability(s,q,answer);
   const items=s.inventory.filter(name=>inventoryDefinition(name));
-  const contents=items.length?'You carry '+items.join(', ')+'.':'Your pack is empty.';
+  const contents=packContents(s);
 
   // The named object can precede a more recent gift. Resolve the subject
   // before interpreting a relative clause such as “that she handed me”.
@@ -362,7 +390,7 @@ function answerFor(s,q){
     return answer('map','Recall landmarks shown on my carried map',map,
       'Your charcoal map shows '+names.slice(0,-1).join(', ')+' and '+names.at(-1)+'.');
   }
-  if(holdingsQuestion(q)&&items.length===s.inventory.length)
+  if(holdingsQuestion(q)&&contents)
     return answer('assets','Check both spendable crowns and carried items',purse,balance+' '+contents);
 
   // Reading a chart and sending a signal are independent. Even after a
@@ -393,6 +421,10 @@ function answerFor(s,q){
     return answer('etching','Recall the marks on the clay bowl',finds,f.bowlStudied?
       'On the bowl a line joins the reeds to a low arch. A figure at each end dips a stick in the water.':
       'You haven’t studied the surface of the bowl yet.');
+  if(bowl.test(q)&&relativeAmount.test(q)&&/\b(?:purse|pouch|wallet|pockets?|loose|spendable)\b/.test(q)){
+    const comparison=compareFunds(s,q);
+    return comparison?answer('bowl','Compare both counts and say which holds more money, my purse or the bowl. No transfer.',bowl,comparison):[];
+  }
   if(bowl.test(q)&&/\b(?:many|left|remain\w*|inside|contents|hold\w*|coins?|crowns?|money|cash)\b/.test(q)){
     if(!f.reedsInspected||/\b(?:his|hers?|their|theirs|your|mara|gorren|ogre|hunter)\b/.test(q))return [];
     const n=remaining(f);
@@ -412,7 +444,7 @@ function answerFor(s,q){
        !/\b(?:he|gorren|ogre|they|you)\b/.test(q)&&(!/\b(?:mara|she|hunter)\b/.test(q)||previous.scene==='camp'))
       return answer('receipt','Recall what just entered my pack',pack,'You just added '+added.join(', ')+' to your pack.');
     if(/\b(?:she|he|they|mara|gorren|gave|handed|ogre|hunter|you)\b/.test(q))return [];
-    if(items.length===s.inventory.length&&!/\b(?:did|before|earlier|previously|was|were)\b/.test(q))
+    if(contents&&!/\b(?:did|before|earlier|previously|was|were)\b/.test(q))
       return answer('possession','Check what I carry now',pack,contents);
   }
 

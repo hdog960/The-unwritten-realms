@@ -1,5 +1,6 @@
 // Candidate meanings come from the current world. Only their public names
 // and intent descriptions leave the browser. Commands and answers stay local.
+import {unseenDescription,examineAcquisition,pickupDeparture,routeFocus} from './meaning-frames.js';
 import {localPledge,recallPledge} from './meaning-pledge.js';
 export {localPledge};
 import {openSubjects,perceptionMenu,observingArrival} from './meaning-perception.js';
@@ -487,6 +488,13 @@ function readingSubjects(text,choices,allowed){
   return documents.map(o=>({...o,openSubject:true}));
 }
 
+// Recheck the bound exit against the new scene without looking
+// for a ground item that just entered the player's pack.
+export function departureOptions(s,destination){
+  return localOptions(s,getSceneAffordances(s).entities,'go to '+destination)
+    .filter(o=>o.kind==='move'&&o.anchor.test(destination));
+}
+
 export function meaningOptions(s,raw){
   const text=activeText(normalize(raw)),positive=affirmations(text).join(' ');
   const {entities}=getSceneAffordances(s);
@@ -542,6 +550,8 @@ export function meaningOptions(s,raw){
   // possession. A recently mentioned item cannot displace that origin.
   const find=inspectionOfFind(s,text,entities);
   if(find)return find;
+  const acquired=examineAcquisition(s,text,entities);
+  if(acquired)return acquired;
   if(facts.length)return facts;
   const history=personalRecall(s,text);
   if(history.length)return history;
@@ -559,6 +569,8 @@ export function meaningOptions(s,raw){
   if(crossingOrder(s,raw))return [{id:'pay_cross',kind:'fare',fare:true,cross:true,ops:[],
     label:'Pay the full toll to Gorren now, then cross into the keep'}];
   const choices=[...localOptions(s,entities,text),...senseOptions(s,entities),...itemOptions(s,entities,manualTest(text)?text:raw,hints),...socialOptions(s,entities,raw)];
+  const departure=!conflict&&pickupDeparture(text,choices);
+  if(departure)return departure;
   let allowed=choices.filter(o=>(!conflict||o.kind!=='move')&&permission(s,o,text,positive,hints));
   allowed=readingSubjects(text,choices,allowed);
   allowed=openSubjects(text,choices,allowed,conflict);
@@ -785,7 +797,7 @@ export function meaningOptions(s,raw){
   // as an extra way to investigate a specific named subject.
   if(allowed.length>1&&!/\b(?:surroundings|everything|around me|survey|look around|nearby|all around|area|anything else)\b/.test(positive))
     allowed=allowed.filter(o=>o.id!=='survey');
-  return allowed;
+  return unseenDescription(text,routeFocus(text,allowed),choices);
 }
 
 // The suffix is part of every candidate in this turn. It cannot be
@@ -793,6 +805,10 @@ export function meaningOptions(s,raw){
 export function meaningPlan(s,raw){
   if(/["“”]/.test(raw)&&displayToWitness(s,normalize(raw)))return {options:meaningOptions(s,raw),report:null,action:raw};
   const report=followupReport(raw);
+  // Never drop a separately requested appraisal or another person's
+  // accounts when a pack report cannot answer that question.
+  if(!report&&/\b(?:then|and|also|next)\b[^.?!;]*\b(?:worth|value|his|her|their)\b/i.test(raw)&&
+     /\b(?:valuables|treasures|spoils|loot|haul)\b/i.test(raw))return {options:[],report:null,action:raw};
   if(report&&knownAnswers(s,activeText(normalize(raw))).length)return {options:meaningOptions(s,raw),report:null,action:raw};
   if(report&&!followupReport(report.action)){
     const options=meaningOptions(s,report.action).filter(o=>['take','show','request','talk','move','fare','light','read','look','pose','probe','touch','skim','search'].includes(o.kind));
