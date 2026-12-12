@@ -12,6 +12,7 @@ test('a story buys permission independently of walking across',()=>{
     'I tell Gorren how my aunt once won a cheese race.',
     'I’ll tell him about a cobbler who got paid in shells.',
     'I tell the ogre how a juggler earned a silver coin.',
+    'I tell Gorren of my cousin’s adventures, how she won a brass crown.',
     'Tell Gorren about a sparrow that outsmarted a wolf.',
     'I tell the ogre about my cousin’s exploits when she rode a whale.',
     'I tell Gorren a story for passage, but I do not cross.',
@@ -24,6 +25,7 @@ test('an explicit follow-up can depend on acceptance',()=>{
   for(const raw of [
     'I tell him a story, then cross the bridge.',
     'Tell a tale to Gorren and walk across.',
+    'I tell Gorren a tale, and then if he accepts, I cross.',
     'I tell him how a sailor won a purse of gold. If it gets us through, we’re off across the bridge.',
     'I tell Gorren about a mouse that beat a cat. If he likes it, I proceed across the bridge.',
     'I tell him a fable and, if Gorren accepts the story, cross.',
@@ -41,7 +43,7 @@ test('claims, hypotheticals and unrelated or ambiguous orders stay out',()=>{
     'I promise to tell Gorren a tale.', 'I will tell him a fable later.',
     'I tell Gorren I paid three crowns.', 'I tell Gorren how I rescued my dog.',
     'I tell Gorren about my twisted ankle.', 'I tell him about the girl who paid the toll.',
-    'I tell Gorren about how I got paid.', 'I tell him a tale about mice who sing and cross the bridge.',
+    'I tell Gorren about how I got paid.', 'I tell him how my debt was paid.', 'I tell him a tale about mice who sing and cross the bridge.',
     'I tell Mara a story about Gorren.', 'I ask him to tell me a story.',
     'I tell him a story if he opens the gate.', 'I tell him a story, then cross if the sun sets.',
     'Tell him a story and take the map.', 'I tell him a story. Actually, cancel that.'

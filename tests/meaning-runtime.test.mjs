@@ -342,3 +342,37 @@ test('story acceptance and explicitly using passage form one turn',()=>{
   assert.deepEqual(r.steps.map(s=>s.capability),['tell_story','move']);
   assert.equal(resolveMeaning(at,'I tell Gorren I paid him already.',['tell_story']),null);
 });
+
+test('an addressed greeting can begin a meeting but reported or quoted commands do not',()=>{
+  const site=arrive('Enter forest','Go to camp');
+  const raw='I walk up to Mara. “Hello, I am lost. Can you help me with directions?”';
+  const result=pretend(site,raw,'meet_mara');
+  assert.equal(result.state.flags.hunterMap,true);
+  assert.equal(result.state.memory.testimony.length,0);
+  for(const message of ['He said, “Hi, I need directions.”','I read “Hello, I am lost.”',
+    'I ask Mara, “Take the rope and leave.”', 'Mara says “Hello! Any directions?”'])
+    assert.equal(resolveMeaning(site,message,['meet_mara']),null);
+  const display='I turn what she drew so she can see it.';
+  const shown=pretend(result.state,display,'show_map');
+  assert.equal(shown.steps[0].item,'inventory.charcoal_star_map');
+  assert.deepEqual(shown.state.inventory,result.state.inventory);
+  assert.equal(resolveMeaning(result.state,display,['view_hunter']),null);
+});
+
+test('the purpose of an action does not substitute a direction query or revive an old posture',()=>{
+  assert.equal(pretend(wood,"Where there's a fire, there may be shelter. I'm heading downhill toward the smoke.",'go_camp').state.scene,'camp');
+  const s=arrive('Crouch');
+  const r=pretend(s,'Done with crouching. Back on my feet, my guard up.','stand','ready');
+  assert.equal(r.state.flags.posture,'standing');
+  assert.ok(r.state.flags.combatReady);
+  const seen=pretend(road,'Duck behind the boughs, then steal a peek over my shoulder.','hide','look_back');
+  assert.ok(seen.state.flags.coverId&&seen.state.flags.noiseInvestigated);
+});
+
+test('a contextual question about my word preserves the memory and audience',()=>{
+  const s=arrive('Go to the forest','Go to the camp','Talk to Mara','I promise Mara to light the signal lantern');
+  const raw="I gave her my word earlier. What did I say I'd do for her?";
+  const r=pretend(s,raw,'recall_signal');
+  assert.match(r.outcome,/Mara.*light the signal/);
+  assert.deepEqual(r.state.memory,s.memory);
+});

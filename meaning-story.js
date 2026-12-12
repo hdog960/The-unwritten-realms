@@ -17,15 +17,15 @@ function tellsStory(clause){
   const match=telling.exec(clause.replace(/ (?:for (?:safe )?passage|instead of (?:paying|coins)|as (?:the |my )?toll)$/,''));
   if(!match)return false;
   const tale=match[3].replace(recipient,''),title=named.exec(tale);
-  const content=title?tale.slice(title[0].length).trim():tale;
+  const content=(title?tale.slice(title[0].length).trim():tale).replace(/, (?=who |when |how |where )/g,' ');
   if(!content)return !!title;
   // Don't absorb conditions, personal claims, reversals or extra orders as plot.
-  if(!/^[a-z '-]+$/.test(content)||/\b(?:i|we|you|me|us|pay|payment|toll|owe|promise|if|unless|would|could|might|later|instead|but|then|not|never|cancel|actually|to mara|to her)\b/.test(content))return false;
+  if(!/^[a-z '-]+$/.test(content)||/\b(?:i|we|you|me|us|pay|payment|toll|owe|promise|if|unless|would|could|might|later|instead|but|then|not|never|cancel|actually|to mara|to her|(?:my|our) (?:debt|dues|fee|fare|wages|bill|coins?|crowns?))\b/.test(content))return false;
   if(/\band (?:cross|go|walk|move|head|proceed|step|take|give|ask|tell|look|inspect|wait|stay)\b/.test(content))return false;
   return title?topic.test(content):!!(match[1]||match[2])&&episode.test(tale)&&event.test(tale.replace(episode,''));
 }
 
-const acceptance=/(?:if|once|when) (?:(?:gorren|he|the ogre) (?:(?:accepts|enjoys|likes|takes) (?:it|that|(?:my|the) (?:story|tale|yarn))(?: as (?:payment|the toll))?|laughs|lets (?:me|us) (?:pass|through|across)|steps aside)|(?:it|that) (?:works|satisfies him|gets (?:me|us) (?:past|through|across)))/;
+const acceptance=/(?:if|once|when) (?:(?:gorren|he|the ogre) (?:accepts|(?:accepts|enjoys|likes|takes) (?:it|that|(?:my|the) (?:story|tale|yarn))(?: as (?:payment|the toll))?|laughs|lets (?:me|us) (?:pass|through|across)|steps aside)|(?:it|that|the story) (?:works|satisfies him|does the trick|gets (?:me|us) (?:past|through|across)))/;
 const across=/(?:across|over)(?: (?:it|the (?:bridge|span)))?/;
 const depart=/(?:(?:(?:i|we)(?:'ll| will)? )?(?:go|walk|head|step|move|proceed|continue|stride) (?:on )?|(?:i'm|we're|i am|we are) off )/;
 const cross=/(?:(?:i|we)(?:'ll| will)? )?cross(?: (?:it|(?:the |this )?(?:bridge|span)))?/;
@@ -38,7 +38,7 @@ export function storyOption(s,raw){
   if(s.scene!=='bridge'||s.flags.ogre!=='guarding'||typeof raw!=='string'||raw.length>MAX_REQUEST)return null;
   const text=raw.toLowerCase().replace(/’/g,"'").replace(/\s+/g,' ').trim().replace(/[.!]$/,'');
   if(/["“”`‘?]|(?:^|\W)'|'(?:\W|$)/.test(text))return null;
-  const split=/(?:[,.;!] (?:and,? |then )?| (?:and then|and|then|afterwards?),? | (?=if |once |when ))/g;
+  const split=/(?:[,.;!] (?:and then |and,? |then )?| (?:and then|and|then|afterwards?),? | (?=if |once |when ))/g;
   for(const m of text.matchAll(split)){
     const next=text.slice(m.index+m[0].length);
     const crossing=journey.test(next);

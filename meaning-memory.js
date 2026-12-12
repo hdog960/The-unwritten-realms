@@ -95,7 +95,7 @@ export function recentMeaning(s){
 }
 
 const pronoun=/\b(?:it|its|this|that|these|those|they|them|there|the one|the thing|the rest|the others)\b/;
-const gift=/\b(?:gift|handout|gave (?:me|us)|given|handed|lent|passed (?:me|us)|received|acquired|got|picked up|collected|found|obtained|borrowed|from (?:her|him|mara|gorren|the hunter)|(?:new|latest|last) (?:item|thing|addition))\b/;
+const gift=/\b(?:gift|handout|gave (?:me|us)|given|handed|lent|passed (?:me|us)|drawn|drew|sketched|made for me|received|acquired|got|picked up|collected|found|obtained|borrowed|from (?:her|him|mara|gorren|the hunter)|(?:new|latest|last) (?:item|thing|addition))\b/;
 const replay=/\b(?:same|again|repeat|as before|like (?:before|earlier|i did)|once more|this time|as well|do (?:that|this|it)|likewise)\b/;
 const water=/\b(?:water|current|flow|stream|pool|reeds?|depth|deep|bottom|surface|shallows|flood\w*|pews?|probe|sounding|dip|skim|reedbed|pews?|altar|stick|rod|branch|staff|riverbed|reading|measurement|test)\b/;
 const generic=/\b(?:same (?:way|method|thing|test|trick|approach|reading|measurement|result|depth|pull)|(?:do|try|repeat) (?:that|this|it|the same)|as i did|likewise)\b|^(?:again|once more|repeat|same)(?: here)?[.!]?$/;

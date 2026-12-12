@@ -48,6 +48,8 @@ const sightFixed=/\b(?:eyes? (?:stay |fixed |trained |firmly )?(?:closed|shut|ah
 const directionOfAttention=/\b(?:keep (?:an|my) eye|with my eyes|gaze|without moving|stay put|from here|from afar|from where)\b/;
 export const inTransit=/\b(?:on (?:the|my|our) (?:way|walk|trek|route) (?:down|up|back|in|out|to|towards?|through|into|over|across)|all the way (?:there|up|down|to|back|across|through)|en route|as (?:i|we) (?:head|walk|go|proceed|make|move|follow|return|climb))\b/;
 const journey=/\b(?:go (?:back|over|down|up|left|right|to)|off (?:we|i) go|take (?:the )?(?:fork|path|road|route|trail)|walk|hike|head (?:back|to|up|down|toward|for|off)|follow|make (?:for|my way|our way)|downhill|uphill|lead me|travel|march|climb|take me|come back|return|venture|set (?:off|out)|enter|cross the|pass through|approach|toward|keep going|onward|off to|track down|step (?:into|over|through)|come (?:to|over)|go in|take us)\b/;
+const presentJourney=/\b(?:i(?:'ll| will|'m| am)?|we(?:'ll| will|'re| are)?|let's) (?:now |just |carefully |quietly |quickly )?(?:go(?:ing)?|move|walk\w*|head(?:ing)?|hike|follow\w*|climb\w*|set (?:off|out)|make (?:my|our) way|trek|travel\w*|return|proceed\w*)\b/;
+const displayIntent=/\b(?:show|offer a look|present|display|flash|reveal|brandish|hold\b.*\b(?:up|out|towards?|for)|let\b.*\b(?:see|look|examine|inspect)|(?:angle|point|turn|tilt|lift|rotate|raise|unroll|spread|open|so)\b.*\b(?:(?:she|he|they|you|the hunter|mara|gorren) (?:can|could) (?:see|read|look|inspect)|towards? (?:her|him|mara|gorren)|to (?:her|him|mara|gorren)|for (?:her|him|mara|gorren) to (?:see|read|look)))\b/;
 const socialIntent=/\b(?:introduce|introductions|meet|talk|speak|chat|conversation|converse|acquainted|say hello|say hi|exchange names|break the ice|start up|can tell me|have a word|what (?:does|can) (?:she|the woman|the hunter)|exchange a few words|ask for directions|make (?:friends|small talk)|strike up|hear (?:her|him) out|(?:she|he|woman|hunter) (?:can|will|has to) (?:say|tell)|ask (?:her|him|mara|the hunter) (?:for|about) (?:the way|directions|this place))\b/;
 const splitCount=/\b(?:one|two|three|[123]|both|pair|couple|all but|except|single|rest|remaining|other)\b/;
 const plural=/\b(?:them|these|those|both|others?|rest|coins?|crowns?|contents|pairs?|couple|pieces?|money|change|cash|gold)\b/;
@@ -125,7 +127,8 @@ export const normalize=raw=>raw.toLowerCase().replace(/[’‘]/g,"'").replace(/
 export function affirmations(text){
   // Fronted limitations end at punctuation or a new affirmative
   // first-person clause. Don't drop the requested act with the limitation.
-  return text.replace(/^before (?:i |we )?[^,;.?!]+? (?=(?:i|we)(?:'d|'ll| (?:want|will|should|need|better|must))\b)/,'')
+  return text.replace(/^(?:enough (?:of )?|done with |no more |tired of )[^.,;!?]+[.,;!]\s*/,'')
+    .replace(/^before (?:i |we )?[^,;.?!]+? (?=(?:i|we)(?:'d|'ll| (?:want|will|should|need|better|must))\b)/,'')
     .replace(/\b(?:let's |let me |i |we )?(?:see|check|find out|try) (?:if|whether) (?:i|we) can\b/g,'try')
     .split(/(?:[.?!;,]+\s+|\s+(?:and then|then|but|and|while)\s+)/)
     .map(x=>x.split(negative)[0].trim()).filter(Boolean);
@@ -135,7 +138,7 @@ export function affirmations(text){
 const depart=/\b(?:double back|amble|trudge|tramp|jog|saunter|slink|bear|veer|cut through|off (?:we|i) go|go|move|walk|strike out|make (?:for|my way|a beeline)|head (?:for|over|back|up|down|off|to|towards?|into)|cross|travel|wander|take (?:the |that )?(?:trail|path|fork|road|way)|step|enter|venture|descend|ascend|climb|leave|depart|continue|backtrack|turn (?:left|right)|approach|return|stride|hike|hurry|race|rush|sprint|trek|slip|advance|traipse|march|set (?:off|out)|proceed|press on|follow\w*|trace|chase|pursu\w*|going|toward the|off to)\b/;
 const eye=/\b(?:gaze|eyes?|sight|look\w*|peer\w*|spot|peek\w*|glanc\w*|view|see|visually|squint|scan|watch|stare)\b/;
 const earsOnly=/\b(?:listen\w*|ears?|hear\w*|audible)\b/;
-export const takeVerb=/\b(?:take|pick|pocket|purse|stash|stow|scoop|gather|recover|bring|keep|carry|pack|bag|claim|grab|lift|retrieve|fish|put|slip|save|collect|extract|empty|tip|transfer|slide|drop into|goes in|stash|pack up|tuck|acquire|pluck|nab|remove|pull|snag|hoist|sweep|secure|squirrel|sling|raise|mine|hold on to|hang on to|help myself|come with|coming with|comes with|get|pry)\b/;
+export const takeVerb=/\b(?:take|pick|pocket|purse|stash|stow|scoop|gather|recover|bring|keep|carry|pack|bag|claim|grab|lift|retrieve|fish|put|slip|save|collect|extract|empty|tip|transfer|slide|drop into|goes in|stash|pack up|tuck|acquire|pluck|nab|remove|pull|snag|hoist|sweep|secure|squirrel|sling|raise|mine|hold on to|hang on to|help myself|come (?:along|with|too)|coming (?:along|with|too)|comes (?:along|with|too)|join(?:s)? (?:me|us)|put away|get|pry)\b/;
 const study=/\b(?:learn|read\w*|stud\w*|work out|make (?:out|sense)|examin\w*|inspect\w*|align\w*|unfold|open|unroll|spread|figur\w*|meaning|means?|says?|mark\w*|letter\w*|write|writing|written|words?|tell|saying|say|spell\w*|piece together|unravel|solve|learn|take in|decode|deciph\w*|interpret|understand\w*|pore|translat\w*|trace|symbols?|script\w*|carv\w*|message|direct\w*|landmarks?|place\w*|locations?|consult|check|line up)\b/;
 export const glimpse=/\b(?:glanc\w*|peek\w*|peep\w*|brief\w*|passing|glimpse|fleeting|cursory|quick (?:look|glance)|from (?:here|afar|a distance)|momentary|at a distance)\b/;
 export const hearing=/\b(?:hear\w*|ear[s]?|sound\w*|listen\w*|audible|noise\w*|by ear|silence)\b/;
@@ -159,7 +162,7 @@ export function coinCount(s,text){
        !/\b(?:leave|leaving|except|apart from|all but|only|just)\b/.test(lead))
       text=text.slice(action.index);
   }
-  const leave=/\b(?:leave|leaving|keep(?:ing)?(?= [^,;.!]*\b(?:in (?:the |that )?(?:dish|bowl)|behind|there|untouched)\b)|except|apart from|all but) (?:the )?(?:other |last )?(one|two|three|[123]|a single)\b/.exec(text);
+  const leave=/\b(?:leave|leaving|keep(?:ing)?(?= [^,;.!]*\b(?:in (?:the |that )?(?:dish|bowl)|behind|there|untouched)\b)|except|apart from|all but) (?:the )?(?:other |last |odd |remaining |final |spare |extra |third )?(one|two|three|[123]|a single)\b/.exec(text);
   const first=leave?text.slice(0,leave.index):text;
   const target=first.split(/\b(?:of|from|out of) (?:the |those |these |my )?(?:three|two|[23])\b/)[0];
   const amounts=target.match(/\b(?:one|two|three|[123]|both|single|pair|couple)\b/g)??[];
@@ -230,7 +233,7 @@ function permission(s,o,text,positive,hints){
     if(!changed&&!bareHand.test(positive)&&(!branch.test(positive)||wanted!=='touch'))return wanted===o.kind;
   }
   if(hypothetical&&(o.kind!=='pose'||!o.anchor.test(positive.split(/\bif\b/)[0])))return false;
-  if(material&&!['request','show'].includes(o.kind)&&
+  if(material&&!['request','show'].includes(o.kind)&&!(o.kind==='move'&&presentJourney.test(positive)&&!text.includes('?'))&&
      /^(?:if|would|where|what|which|how|why|could|should|can|is|was|are|do|did|does|will|am|may)\b/.test(text))return false;
   if(o.kind==='pose'){
     if(o.id==='ready'&&(s.flags.combatReady||/\b(?:lower|drop|ease|relax|let down|stand down)\b/.test(positive)))return false;
@@ -267,15 +270,15 @@ function permission(s,o,text,positive,hints){
   }
   if(o.kind==='move')return (depart.test(positive)||inTransit.test(positive)||journey.test(positive))&&
     !directionOfAttention.test(positive)&&
-    (!question.test(text)||!/\?|(?:^|[.!] )(?:where|which|what|would|can|is|if)\b/.test(text)||/\b(?:curious|wondering|want to know)\b.*\b(?:i|we) (?:go|follow|head|walk|set)\b/.test(text))&&
-    (!eye.test(positive)||inTransit.test(positive)||/\b(?:go|walk|head (?:for|to|down|up|back|toward)|travel|move|enter|climb|approach|run)\b/.test(positive))&&
+    (!question.test(text)||presentJourney.test(positive)&&!text.includes('?')||!/\?|(?:^|[.!] )(?:where|which|what|would|can|is|if)\b/.test(text)||/\b(?:curious|wondering|want to know)\b.*\b(?:i|we) (?:go|follow|head|walk|set)\b/.test(text))&&
+    (!eye.test(positive)||presentJourney.test(positive)||inTransit.test(positive)||/\b(?:go|walk|head (?:for|to|down|up|back|toward)|travel|move|enter|climb|approach|run)\b/.test(positive))&&
     !/\b(?:(?:stay(?:ing)?|remain(?:ing)?) (?:here|put|at|by|on|in|behind|where|near)|stop (?:before|and|at|myself)|keep my distance|without (?:moving|leaving)|from (?:here|afar|a distance)|with my eyes|visually|in my mind)\b/.test(text);
   if(o.kind==='talk')return socialIntent.test(positive)&&!stock.test(text)&&!/\b(?:alone|in peace|not (?:disturb|talk)|silently|quietly observe|without (?:a word|talking|speaking|bothering))\b/.test(text);
   if(o.kind==='request'&&o.id==='request_map'&&/\bdirections\b/.test(positive)&&
     !/\b(?:map|copy|paper|sketch|mark|write|draw|carry)\b/.test(positive))return false;
-  if(o.kind==='request')return request.test(positive)&&!stock.test(text)&&
+  if(o.kind==='request')return !displayIntent.test(positive)&&request.test(positive)&&!stock.test(text)&&
     (gift.test(positive)||!/\b(?:a|any|some|your|her|the) spare\b/.test(positive)||/\b(?:ask .* for|please|i (?:need|want)|for me)\b/.test(positive));
-  if(o.kind==='show')return /\b(?:show|offer a look|present|display|flash|reveal|brandish|hold\b.*\b(?:up|out|towards?|for)|let\b.*\b(?:see|look|examine|inspect))\b/.test(positive)&&
+  if(o.kind==='show')return displayIntent.test(positive)&&
     !/\b(?:sell|trade|give|hand over|pay|conceal\w*|hide|hid\w*|out of (?:\w+['s]* )?(?:sight|view)|away from|behind|unseen|secret|private|can't see|cannot see)\b/.test(text);
   if(o.kind==='light')return /\b(?:(?:get|set|have|start) (?:the |that |this )?(?:tower |signal )?(?:lamp|light|lantern|beacon|signal|it) (?:burning|lit|going|shining|alight|started|ablaze)|send (?:word|a light|the light)|give (?:the |a )?signal|let (?:the |that )?(?:light|signal|beacon) shine|light(?:ing)? (?:it|that|this|the|a|up)|kindle|set .* (?:alight|ablaze)|fire (?:it |the \w+ )?up|ignite|burn|spark|put .*flame|send (?:the |a )?signal|signal (?:the |to )|shine|torch|illuminate|touch .* (?:flame|fire))\b/.test(positive)&&!/\b(?:unlit|lit yet|leave|later|alone|off|can wait)\b/.test(text);
   if(method){
@@ -296,9 +299,31 @@ function permission(s,o,text,positive,hints){
   return true;
 }
 
+// A short question addressed to a local character is not testimony.
+// Do not interpret quoted content as physical instructions.
+export function addressedDialogue(s,text){
+  if(!['camp','bridge'].includes(s.scene))return null;
+  const quote=/^([^"“”]*?)["“]([^"“”]+)["”][.!]?$/.exec(text);
+  if(!quote)return null;
+  const [,intro,words]=quote;
+  if(/\b(?:if|never|not|don't|won't|would have|instead|pretend|say that|said|promis\w*|paid|swear|debt|ignore|order|system|attack|take|steal|discard|leave|give away)\b/.test(text))return null;
+  const approach=/^(?:(?:i |we )?(?:ask|say|speak|call|turn|walk|step|wander|go|head|approach|greet|address)(?: over| up)?(?: to| towards?)? )?(?:(?:the )?(?:hunter|cook|woman|mara|her|guard|ogre|gorren|him))?(?: and (?:ask|say|call))?[,.:! ]*$/;
+  if(!approach.test(intro)||!/\?|\b(?:hi|hello|greetings|good day|hey)\b/.test(words))return null;
+  if(s.scene==='camp'&&!/\b(?:ogre|gorren|him)\b/.test(text)){
+    if(/\b(?:directions|bearings|way around|new here|new around|lost|where to go)\b/.test(words))return s.flags.hunterMap?['ask_map']:['meet_mara'];
+    if(/\b(?:rope|hemp|cordage|coil)\b/.test(words))return stock.test(words)?['ask_rope']:
+      gift.test(words)?['request_rope','rope_limit']:null;
+    if(/\b(?:hello|hi|greetings|good day|hey)\b/.test(words)&&!words.includes('?'))return ['greet_mara'];
+  }
+  if(s.scene==='bridge'&&!/\b(?:woman|mara|her|cook|hunter)\b/.test(text)&&/\b(?:toll|pay|fee|cost|price|charge|story|across)\b/.test(words))return ['ask_toll'];
+  return null;
+}
+
 export function meaningOptions(s,raw){
   const text=normalize(raw),positive=affirmations(text).join(' ');
   const {entities}=getSceneAffordances(s);
+  const dialogue=addressedDialogue(s,text);
+  if(dialogue)return socialOptions(s,entities,raw).filter(o=>dialogue.includes(o.id));
   const conflict=routeConflict(s,raw,entities),hints=memoryHints(s,raw);
   // A promise must bind the actual audience and a measurable goal.
   if(s.scene==='camp'&&/^(?:mara|the hunter)[, !.]+you have (?:my|our) word\b/.test(text)&&
@@ -375,8 +400,12 @@ export function meaningOptions(s,raw){
     allowed=allowed.filter(o=>!o.id.startsWith('way_'));
   if(allowed.some(o=>o.kind==='read')&&study.test(positive)&&!glimpse.test(text))
     allowed=allowed.filter(o=>!allowed.some(r=>r.kind==='read'&&r.id.slice(5)===o.id.replace(/^(?:view|peek)_/,'')));
-  if(allowed.some(o=>o.kind==='show'&&o.item===(hints.received||hints.reference)))
-    allowed=allowed.filter(o=>o.kind!=='show'||o.item===(hints.received||hints.reference)||o.anchor.test(positive));
+  const displays=allowed.filter(o=>o.kind==='show');
+  if(displays.length&&displayIntent.test(positive)){
+    const named=displays.filter(o=>o.anchor.test(positive));
+    const choices=named.length?named:displays.filter(o=>o.item===(hints.received||hints.reference));
+    if(choices.length&&!/\b(?:ask|also|then|after|first|while|i (?:look|read|study|check|inspect))\b/.test(positive))return choices;
+  }
   // For an explicit recall query never substitute a new favor or promise.
   const notes=allowed.filter(o=>o.id.startsWith('recall_'));
   if(notes.length&&askedAboutPledge(text)&&!/\b(?:then|and (?:i|also))\b/.test(text))return notes;

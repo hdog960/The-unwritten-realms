@@ -5,7 +5,7 @@ import {observationDetail} from './sense-options.js';
 import {BIBLE} from './world-bible.js';
 import {applyAction,loadGame} from './game.js';
 import {recordWorldEvent,materialSnapshot} from './world-memory.js';
-import {meaningOptions,normalize,affirmations,glimpse,hearing,contingent,inTransit} from './meaning-options.js';
+import {meaningOptions,normalize,addressedDialogue,affirmations,glimpse,hearing,contingent,inTransit} from './meaning-options.js';
 import {mayInterpret} from './meaning-task.js';
 import {remaining} from './region-rules.js';
 
@@ -32,7 +32,7 @@ function covered(s,text,choices,catalog){
   const has=kind=>choices.some(x=>x.kind===kind);
   const physical=choices.filter(x=>x.kind!=='query');
   if(!physical.length)return choices.every(x=>x.answer);
-  if(choices.length===1&&(choices[0].cross||choices[0].story))return true;
+  if(choices.length===1&&(choices[0].cross||choices[0].story||addressedDialogue(s,text)?.includes(choices[0].id)))return true;
   const renewed=/(?:[.!,;] | but )(?:(?:i|we) )?(?:just |only )?(?:look|listen|peek|watch|hear|study|observe|inspect|examine|glance|sniff|smell|check|read)\b/.test(text);
   const immediatePose=physical.every(c=>c.kind==='pose'&&c.anchor.test(positive.split(/\bif\b/)[0]))&&!/^if\b/.test(text);
   if(!positive||scopeDeny.test(text)&&!(renewed&&physical.every(c=>perceptual.has(c.kind)))||contingent(text)&&!immediatePose&&!(has('request')&&/\bask\b.*\bif\b/.test(text)))return false;
