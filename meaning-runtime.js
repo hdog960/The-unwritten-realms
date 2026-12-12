@@ -1,3 +1,4 @@
+import {roleOptions,verify} from './meaning-roles.js';
 import {authorizedNow} from './meaning-permission.js';
 import {packContents} from './meaning-facts.js';
 import {reservesFunds} from './action-contracts.js';
@@ -17,24 +18,6 @@ import {mayInterpret,planForTurn} from './meaning-task.js';
 import {remaining} from './region-rules.js';
 
 import {covered,perceptual} from './meaning-constraints.js';
-
-function verify(before,after,c,r){
-  if(!r||r.freeform||r.planRejected||r.recordedClarification||r.pendingQuestions?.length||
-     after.turn!==before.turn+1||after.hp!==before.hp)return false;
-  const steps=r.steps||[];
-  if(steps.length!==c.ops.length||steps.some((z,i)=>z.succeeded===false||z.capability+' '+(z.resolvedTarget||z.target)!==c.ops[i]))return false;
-  if(c.kind==='move'?after.scene!==(c.ops[0].split('route.')[1]):after.scene!==before.scene)return false;
-  if(c.kind==='show'&&steps[0].item!==c.item)return false;
-  if(c.kind==='touch'&&(steps[0].item||steps[0].method!=='hand'))return false;
-  if(c.kind==='probe'||c.kind==='skim'){
-    if(steps[0].item!=='inventory.sturdy_branch'||steps[0].method!==(c.kind==='probe'?'sound':'dip'))return false;
-  }
-  if(after.gold!==before.gold+(c.count??0)||remaining(after.flags)!==remaining(before.flags)-(c.count??0))return false;
-  if(before.flags.ogre!==after.flags.ogre||before.flags.ending!==after.flags.ending||before.flags.vaultOpen!==after.flags.vaultOpen)return false;
-  if(!['take','talk','request'].includes(c.kind)&&JSON.stringify(before.inventory)!==JSON.stringify(after.inventory))return false;
-  if(c.kind!=='light'&&!before.flags.towerSignal&&after.flags.towerSignal)return false;
-  return true;
-}
 
 // Only called after the world accepts an actual story. React to a
 // subject the speaker named. Never import dialogue as a witnessed fact,
@@ -64,7 +47,7 @@ export function resolveMeaning(s,raw,acts){
   let state=loadGame(s),source='PC semantic interpretation';
   const steps=[],trail=[],lines=[];
   for(const choice of choices){
-    const local=choice.speech?[]:choice.destination?departureOptions(state,choice.destination):meaningOptions(state,choice.clause||action);
+    const local=choice.roleBound?roleOptions(state,choice.clause):choice.speech?[]:choice.destination?departureOptions(state,choice.destination):meaningOptions(state,choice.clause||action);
     const available=choice.speech?localPledge(state,choice.pledgeClause||action):local.find(c=>c.id===(choice.localId||choice.id));
     if(choice.clause&&(!available||!covered(state,normalize(choice.clause),[available],local)))return null;
     if(!available||available.command!==choice.command||available.kind!==choice.kind)return null;

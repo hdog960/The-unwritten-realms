@@ -6,7 +6,7 @@ import {contraryMethod,retrievedObservation} from './meaning-retrieval.js';
 // Candidate meanings come from the current world. Only their public names
 // and intent descriptions leave the browser. Commands and answers stay local.
 import {exhibitContents,contextualRoles,witnessView,chooseBearing,unseenDescription,examineAcquisition,pickupDeparture,routeFocus} from './meaning-frames.js';
-import {localPledge,recallPledge} from './meaning-pledge.js';
+import {localPledge,recallPledge,comparesDuties} from './meaning-pledge.js';
 export {localPledge};
 import {continuedWatch,openSubjects,perceptionMenu,observingArrival} from './meaning-perception.js';
 import {interpretationSubjects} from './meaning-scope.js';
@@ -517,6 +517,12 @@ export function socialInquiry(s,raw){
 }
 
 export function meaningOptions(s,raw){
+  // A payment mentioned as an alternative duty is never a transfer.
+  // If the whole question fails, do not offer a partial reminder.
+  if(comparesDuties(normalize(raw))){
+    const query=recallPledge(s,raw);
+    return query?[query]:[];
+  }
   const focused=personalMemoryQuestion(s,raw)||passageTerms(s,raw);
   if(focused)return [{...focused,validatedRequest:true,contextBound:true}];
   const menu=literalOptions(s,raw),text=normalize(raw);

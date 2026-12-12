@@ -12,7 +12,7 @@ const objects={
   },
   take_branch:{
     key:'forest.branch',
-    name:/^(?:(?:fallen|downed|broken|long|straight|strong|solid|sturdy|wooden|ash|dry|thick|walking) ){0,5}(?:branch|stick|limb|bough|staff|pole|rod|(?:(?:piece|bit|length) of )?(?:deadwood|wood|timber))$/,
+    name:/^(?:(?:fallen|downed|broken|long|straight|strong|solid|sturdy|hefty|heavy|wooden|ash|dry|thick|walking) ){0,5}(?:branch|stick|limb|bough|staff|pole|rod|(?:(?:piece|bit|length) of )?(?:deadfall|deadwood|wood|timber))$/,
     source:/ (?:from|off) (?:the|that) (?:trail|path|ground|forest floor)$/
   },
   take_bowl:{

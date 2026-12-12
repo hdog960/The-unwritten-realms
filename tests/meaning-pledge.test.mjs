@@ -747,6 +747,9 @@ test('a past supplier identifies the listener only through a recorded transfer',
     'What did I promise whoever gave me the rope? Now go back.',
     'Which task did I agree to for the woman who gave me a map and the ogre?'
   ])assert.equal(recallPledge(both,raw),null,raw);
+  const mixed='Did I promise her coins or a favour? Pay the toll.';
+  for(const choice of ['recall_signal','recall_toll','pay_here'])
+    assert.equal(resolveMeaning(both,mixed,[choice]),null,choice);
 });
 
 test('a formal opening or closing can bind the player to bring about an ongoing result',()=>{
@@ -992,6 +995,9 @@ test('completed supply remarks and an indirect listener leave the actual reminde
     'Map put away. What did I promise the hunter and the guard?',
     'The gear is ready. Did I promise the cook? Then go to the tower.'
   ])assert.equal(recallPledge(both,raw),null,raw);
+  const mixed='Did I promise her coins or a favour? Pay the toll.';
+  for(const choice of ['recall_signal','recall_toll','pay_here'])
+    assert.equal(resolveMeaning(both,mixed,[choice]),null,choice);
 });
 
 test('an assurance can focus on the player responsible for a future result',()=>{
@@ -1286,4 +1292,93 @@ test('voluntary assurances about a visible effect can acknowledge a past favor',
     assert.equal(localPledge(s,raw),null,raw);
     assert.equal(resolveMeaning(s,raw,['pledge_signal']),null,raw);
   }
+});
+
+test('parallel assurances preserve one spoken source and leave the signal for later',()=>{
+  const s=play(camp,'Ask Mara for rope');
+  for(const [before,words,after] of [
+    ['','Count on us for the signal duty, hunter.  We swear the tower light will shine.',' We’ll sit tight here for now.'],
+    ['I’ll remain in place;  ','I give Mara my word Starwatch will shine. Rely on me for the beacon job.',''],
+    ['','I pledge to send the signal, and I promise to light the tower lamp.',' I will stay right here.'],
+    ['','“I swear to kindle the beacon. You have my word the tower will glow. I’ll sit tight here.”','']
+  ]){
+    const raw=before+words+after;
+    const vow=localPledge(s,raw);
+    assert.equal(vow?.speech.text,words,raw);
+    assert.equal(vow.speech.start,before.length);
+    assert.equal(vow.speech.end,before.length+words.length);
+    assert.deepEqual(Object.keys(JSON.parse(meaningTask(s,raw).messages[1].content).choices),['pledge_signal']);
+    const result=resolveMeaning(s,raw,['pledge_signal']);
+    assert.ok(result,raw);
+    assert.deepEqual(result.steps,[]);
+    const saved=loadGame(JSON.stringify(result.state));
+    assert.equal(saved.scene,s.scene);
+    assert.deepEqual(saved.inventory,s.inventory);
+    assert.deepEqual(saved.flags,s.flags);
+    assert.equal(saved.gold,s.gold);
+    assert.equal(saved.memory.commitments.length,1);
+    const event=saved.memory.events.at(-1);
+    assert.equal(event.action,raw);
+    assert.equal(event.speech.length,1);
+    assert.equal(event.speech[0].text,words);
+    assert.equal(saved.memory.commitments[0].text,words);
+    assert.ok(pledged(saved,'signal','open'));
+    assert.ok(pledged(play(saved,'Return to forest','Go to tower','Light the lantern'),'signal','fulfilled'));
+  }
+});
+
+test('repetition cannot erase a condition, extra duty, changed listener or requested action',()=>{
+  for(const raw of [
+    'Count on me for the beacon duty. I might light the lamp.',
+    'Count on me for the signal duty. Rely on me for the beacon job.',
+    'Count on me for the beacon duty, Gorren. I promise Mara to light the lantern.',
+    'You can rely on me for the toll. I swear the tower will shine.',
+    'I promise to light the beacon and I promise to pay the toll.',
+    'I pledge to light the lantern. I swear to send the signal if she gives me rope.',
+    'I pledge to light the lantern. She promises the beacon will shine.',
+    'I swear the signal will be lit. Go to the tower. I promise to kindle the lantern.',
+    'I promise to kindle the beacon. I give my word the tower will glow. I’ll sit tight and eat.'
+  ]){
+    assert.equal(localPledge(camp,raw),null,raw);
+    assert.equal(objective({text:raw,audience:['mara']}),null,raw);
+    assert.equal(resolveMeaning(camp,raw,['pledge_signal']),null,raw);
+  }
+});
+
+test('payment and service are alternatives in a question about an existing duty',()=>{
+  const both=play(assigned,'Return to forest','Go to the road','Go to the bridge','I promise Gorren to pay the toll');
+  for(const [s,raw,id,answer] of [
+    [assigned,'Did I pledge the cook money just now, or was it a favor? Leave my coins alone.','recall_signal',/A favour.*Mara.*signal lantern.*still stands/],
+    [both,'Keep our gold untouched. Was our promise to Mara a service or payment?','recall_signal',/A favour.*Mara.*signal lantern.*still stands/],
+    [both,'Do I owe the hunter a favor or money?','recall_signal',/A favour.*Mara.*signal lantern.*still stands/],
+    [both,'Did I just promise to pay or to do a service?','recall_toll',/Payment.*Gorren.*three crowns.*still stands/],
+    [both,'Have we promised him a favour or some coins?','recall_toll',/Payment.*Gorren.*three crowns.*still stands/],
+    [play(assigned,'Return to forest','Go to tower','Light the lantern'),'Did I promise her cash or a service?','recall_signal',/A favour.*Mara.*kept your word/]
+  ]){
+    assert.equal(recallPledge(camp,raw),null);
+    const menu=JSON.parse(meaningTask(s,raw).messages[1].content).choices;
+    assert.deepEqual(Object.keys(menu),[id],raw);
+    assert.match(menu[id],/whether.*money or a favour/);
+    assert.doesNotMatch(menu[id],/signal|lantern|tower|toll|crowns|open|fulfilled/i);
+    const query=resolveMeaning(s,raw,[id]);
+    assert.ok(query,raw);
+    assert.match(query.outcome,answer);
+    assert.deepEqual(query.steps,[]);
+    assert.equal(query.state.gold,s.gold);
+    assert.deepEqual(query.state.memory,s.memory);
+    assert.deepEqual(query.state.flags,s.flags);
+    assert.deepEqual(query.state.inventory,s.inventory);
+    assert.equal(resolveMeaning(s,raw,[id,'pay_here']),null);
+  }
+  for(const raw of [
+    'Did I pledge money or a favour?',
+    'Did I promise her coins or a favour for him?',
+    'Did she promise me a payment or a favour?',
+    'Should I pledge her money or a service?',
+    'Did I pledge her a favour or cash? Pay now.',
+    'Did we promise him a favour or gold? Leave our coins alone and follow the road.'
+  ])assert.equal(recallPledge(both,raw),null,raw);
+  const mixed='Did I promise her coins or a favour? Pay the toll.';
+  for(const choice of ['recall_signal','recall_toll','pay_here'])
+    assert.equal(resolveMeaning(both,mixed,[choice]),null,choice);
 });

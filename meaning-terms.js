@@ -3,6 +3,7 @@
 import {MAX_REQUEST} from './campaign.js';
 import {routeStatus} from './world-bible.js';
 import {explicitToll,learnedPassage} from './meaning-payment.js';
+import {knownAnswers} from './meaning-facts.js';
 import {answerConversation} from './conversation.js';
 import {storyOption} from './meaning-story.js';
 import {getSceneAffordances} from './world-affordances.js';
@@ -21,10 +22,57 @@ function terms(text){
   return parts.length<=2&&parts.some(p=>price.test(p))&&parts.every(p=>price.test(p)||alternative.test(p));
 }
 
-// A declared bluff about a past handover can elicit a response. No
-// assertion by the player changes the account, even in direct speech.
 const listener='(?:him|gorren|the (?:guard|ogre|tollkeeper|bridge guard|big (?:guy|fellow|fella|ogre)))';
 const speaker="(?:(?:i|we)(?:'ll| will)? )?";
+
+// A prospective conversation or payment can date a balance check.
+// Validate the remaining question separately from each counting limit.
+const guard='(?:'+listener+'|(?:this|that|the) (?:chap|fellow|guy|guard|ogre))';
+const encounter='before (?:(?:i|we) (?:deal with|talk to|pay|settle with)|dealing with|talking to|paying|settling with) '+
+  '(?:'+guard+'|the (?:toll|fare|fee))';
+const deadline=new RegExp('^'+encounter+',? |,? '+encounter+'$');
+const purseOnly=/^(?:(?:reckon|count|tally|check|include)(?: up)? )?(?:just |only )?(?:the|my|our) (?:purse|pouch|wallet|pockets?)(?: only| alone)?$/;
+const omitVessel=/^(?:(?:leave|keep) (.+) (?:alone|untouched|out of (?:it|the count))|(?:exclude|omit|ignore|leave out|not counting) (.+))$/;
+const vessel=/^(?:the|my|our|that|this) (?:cracked |clay |cracked clay )?(?:bowl|pottery|crockery|dish|vessel|crock)$/;
+function spendingMoney(s,text){
+  const parts=text.split('?');
+  if(parts.length!==2)return;
+  const question=parts[0].replace(deadline,'');
+  const limits=parts[1]?parts[1].trim().replace(/[.!]$/,'').split(/[,;.!] (?:and )?| and /):[];
+  if((!limits.length&&question===parts[0])||limits.length>2)return;
+  for(const part of limits){
+    if(purseOnly.test(part))continue;
+    const excluded=omitVessel.exec(part);
+    if(!excluded||!vessel.test(excluded[1]??excluded[2])||!s.flags.bowlTaken||!s.inventory?.includes('Cracked clay bowl'))return;
+  }
+  const facts=knownAnswers(s,question);
+  if(facts.length===1&&facts[0].id==='fact_purse'&&facts[0].balanceOnly)return facts[0];
+}
+
+// Declining a performance says nothing about payment. Require a separate
+// present debit and a local pause, then let the usual toll validator
+// check the payer, source, recipient, amount and destination together.
+const performanceVerb='(?:tell|spin|share|recount)(?: '+listener+')? (?:a|another|my|our) (?:story|tale|yarn|joke|fable)';
+const refusal="(?:(?:i'm|i am|we're|we are) )?too (?:tired|weary|exhausted|busy) to |(?:i|we) (?:won't|will not|refuse to|don't want to) ";
+const declinesStory=new RegExp('^(?:(?:'+refusal+')'+performanceVerb+'|no (?:story|stories|tale|yarn|joke))(?: today| this time| for now)?$');
+const walletPayment=/\bpay up (?=(?:out of|from) (?:only )?(?:my|our) )/;
+const localPause=/\b(?:stay|wait|remain|pause|linger)\b/;
+function payAndStay(s,text){
+  if(!localPause.test(text))return;
+  const parts=text.replace(/[.!]$/,'').split(/[,;.!] (?:so |and |then |but )?| (?:and then|and|then|but) /);
+  const declined=parts.length===3&&declinesStory.test(parts[0]);
+  if(declined)parts.shift();
+  if(parts.length!==2||!localPause.test(parts[1]))return;
+  const debit=parts[0].replace(walletPayment,'pay the toll ');
+  const pause=parts[1].replace(/\bstay put (?=here\b|on |at )/,'stay ');
+  if(!declined&&debit===parts[0]&&pause===parts[1])return;
+  if(explicitToll(s,debit+'. '+pause)?.cross!==false)return;
+  return {id:'pay_here',kind:'fare',fare:true,cross:false,ops:[],
+    label:'Pay the full current toll to Gorren now and stay on this side'};
+}
+
+// A declared bluff about a past handover can elicit a response. No
+// assertion by the player changes the account, even in direct speech.
 const gesture='(?:(?:pat|tap) (?:my|our) (?:pockets?|purse|pouch|wallet) and )?';
 const bluff=new RegExp('^'+speaker+gesture+'(?:try (?:to bluff|bluffing)|bluff|lie to) '+listener+'[.!,;:] ');
 const tell=new RegExp('^'+speaker+gesture+'(?:tell|say to) '+listener+'[,:]? ');
@@ -122,5 +170,5 @@ export function passageTerms(s,raw){
   }
   if(terms(text))
     return socialOptions(s,getSceneAffordances(s).entities,raw).find(o=>o.id==='ask_toll');
-  return transfer(s,text)??performance(s,text);
+  return spendingMoney(s,text)??payAndStay(s,text)??transfer(s,text)??performance(s,text);
 }

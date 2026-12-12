@@ -1,3 +1,4 @@
+import {rolePair} from './meaning-roles.js';
 import {authorizedNow} from './meaning-permission.js';
 import {personalQuestion} from './meaning-personal.js';
 import {passageTerms} from './meaning-terms.js';
@@ -40,7 +41,7 @@ export function mayInterpret(s,raw,direct){
   // A bounded invitation or request may look like testimony to the
   // generic statement parser. Resolve the actual audience before saving.
   if(localExchange(s,raw)||priceInquiry(s,raw)||localSequence(s,raw))return true;
-  if(direct.freeform&&(discoursePlan(s,raw)||splitHolding(s,raw)||orderedIntent(s,raw)))return true;
+  if(direct.freeform&&(discoursePlan(s,raw)||splitHolding(s,raw)||orderedIntent(s,raw)||rolePair(s,raw)))return true;
   if((direct.executedSteps||direct.steps?.length)&&!direct.freeform)return false;
   if(personalQuestion(s,raw)||passageTerms(s,raw))return true;
   // Keep independent questions with their own sets of facts. The
@@ -292,7 +293,7 @@ export function planForTurn(s,raw){
   // quantity conflict or missing subject must never leave only a move.
   const journey=afterTravel(s,raw);
   if(journey)return journey;
-  const pairPlan=orderedIntent(s,raw);
+  const pairPlan=orderedIntent(s,raw)||rolePair(s,raw);
   if(pairPlan)return pairPlan;
   if([...normalize(raw).matchAll(arrivalSite)].length)return {action:raw,options:[],report:null};
   for(const part of normalize(raw).matchAll(arrival)){
@@ -452,7 +453,9 @@ export function meaningTask(s,raw){
       !/^\s*\{\s*"acts"\s*:\s*\[\s*"[a-z0-9_]+"(?:\s*,\s*"[a-z0-9_]+"){0,2}\s*\]\s*\}\s*$/.test(response.text))return null;
     const {acts}=JSON.parse(response.text);
     if(new Set(acts).size!==acts.length||acts.some(id=>!Object.hasOwn(choices,id)))return null;
-    return authorizedNow(s,normalize(raw),acts.map(id=>options.find(c=>c.id===id)))?acts:null;
+    const selected=acts.map(id=>options.find(c=>c.id===id));
+    if(options[0]?.roleBound&&!covered(s,normalize(action),selected,options))return null;
+    return authorizedNow(s,normalize(raw),selected)?acts:null;
   }
   return {messages,options:settings,decode};
 }

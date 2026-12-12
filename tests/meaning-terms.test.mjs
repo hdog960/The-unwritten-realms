@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import {newGame,applyAction} from '../game.js';
 import {passageTerms} from '../meaning-terms.js';
 import {MAX_REQUEST} from '../campaign.js';
+import {meaningTask} from '../meaning-task.js';
+import {resolveMeaning} from '../meaning-runtime.js';
+import {BIBLE} from '../world-bible.js';
 
 const state=applyAction(newGame(),'Head to the bridge').state;
 const price="What's the charge for getting across to the fortress, and are coins my only choice? Just checking.";
@@ -14,9 +17,72 @@ const intro='Tell the ogre this one as my toll. ';
 const episode='A bear taught a mouse to ask her why she was sad. The mouse replied, “You’ve lost a friend.” The bear raised her pay.';
 const story=intro+episode;
 const travel=' Once he laughs, on to the fortress!';
+const budget='Before I talk to the guard, how much spending money have I got? Count only my wallet and exclude the dish.';
+const settle='Too weary to tell Gorren a tale. Pay up from my pocket and stay put on this side for now.';
 function rejects(inputs,s=state){
   for(const raw of inputs)assert.equal(passageTerms(s,raw),undefined,String(raw));
 }
+
+function resolveOnly(s,raw,id){
+  const task=meaningTask(s,raw);
+  assert.ok(task,raw);
+  assert.deepEqual(Object.keys(JSON.parse(task.messages.at(-1).content).choices),[id],raw);
+  const selection=task.decode({finishReason:'stop',text:JSON.stringify({acts:[id]})});
+  const result=resolveMeaning(s,raw,selection);
+  assert.ok(result,raw);
+  return result;
+}
+
+test('a balance before negotiation counts the live purse without projecting a fee or moving reserves',()=>{
+  const s=['go to the valley','inspect the reeds','take one crown','take the bowl','go to the road','go to the bridge']
+    .reduce((s,raw)=>applyAction(s,raw).state,newGame());
+  const before=structuredClone(s);
+  for(const raw of [budget,'How many coins do we have before we deal with that chap? Reckon just the purse, leave the crockery out of it.',
+    'What can I spend before paying him?', 'How much money is in my wallet? Just my wallet.']){
+    const choice=passageTerms(s,raw);
+    assert.equal(choice?.id,'fact_purse',raw);
+    assert.ok(choice.balanceOnly&&!choice.fare&&!choice.cross);
+    assert.equal(choice.answer,'You have 13 spendable crowns in your purse.');
+    const result=resolveOnly(s,raw,choice.id);
+    assert.equal(result.state.gold,s.gold);
+    assert.equal(result.state.flags.crownsTaken,1);
+    assert.equal(result.state.flags.ogre,'guarding');
+    assert.equal(result.state.scene,'bridge');
+    assert.deepEqual(result.state.inventory,s.inventory);
+    assert.equal(resolveMeaning(s,raw,['pay_here']),null);
+  }
+  assert.deepEqual(s,before);
+  assert.equal(passageTerms({...state,gold:1},'Before paying the toll, what can we spend?')?.answer,'You have 1 spendable crown in your purse.');
+  rejects([budget.replace('Before','After'),budget.replace('the guard','Mara'),budget.replace('exclude','empty'),
+    budget+' Hand him the money.',budget+' Cross.', 'How much for passage? Count only my purse.'],s);
+  rejects([budget]);
+});
+
+test('declining a story leaves only the independently authorized payment and local pause',()=>{
+  const before=structuredClone(state);
+  for(const raw of [settle,'I’m too tired to spin him a yarn. Pay up out of my own purse and stay put on this bank.',
+    'No story today. Give the guard 3 coins and wait here.', 'We will not share a fable. Pay the fare and remain here.',
+    'I pay up from my wallet and I want to stay on the near bank for now.']){
+    const choice=passageTerms(state,raw);
+    assert.equal(choice?.id,'pay_here',raw);
+    assert.ok(choice.fare&&!choice.story&&!choice.cross);
+    const result=resolveOnly(state,raw,choice.id);
+    assert.equal(result.state.gold,state.gold-BIBLE.rules.toll);
+    assert.equal(result.state.flags.ogre,'paid');
+    assert.equal(result.state.scene,'bridge');
+    assert.deepEqual(result.steps.map(step=>step.capability),['pay']);
+    assert.equal(resolveMeaning(state,raw,['tell_story']),null);
+    assert.equal(resolveMeaning(state,raw,['pay_cross']),null);
+    rejects([raw],result.state);
+  }
+  assert.deepEqual(state,before);
+  rejects([settle.split('.')[0],settle.replace('Too weary to tell','Tell'),settle.replace('Pay up','I might pay up'),
+    settle.replace('Pay up','Do not pay up'),settle.replace('Pay up','Pay two crowns'),settle.replace('Pay up','Pay Mara'),
+    settle.replace('my pocket','her pocket'),settle.replace('my pocket','my bowl'),settle.replace('this side','the far side'),
+    settle.replace('Pay up','If I pay up'),settle.replace('Pay up','How much to pay up'),settle.replace('Pay up','I said pay up'),
+    settle+' Then cross.',settle+' Tell a joke.',settle+' Pay again.',settle.slice(0,-1)+'?', '“'+settle+'”']);
+  rejects([settle],{...state,gold:BIBLE.rules.toll-1});
+});
 
 test('the terms and disputes use the same live unpaid account without a transfer',()=>{
   const original=structuredClone(state);
@@ -101,7 +167,7 @@ test('the fictional speaker cannot issue travel orders or supply the traveler’
 });
 
 test('the live west approach, guard and bounded request are required',()=>{
-  const all=[price,pay,story,bluff,boast,counted];
+  const all=[price,pay,story,bluff,boast,counted,settle,'What can I spend before paying him?'];
   for(const flags of [{ogre:'paid'},{ogre:'charmed'},{bridgeApproach:'east'},{ogrePosition:'gone'},{ending:'dawn'}])
     rejects(all,{...state,flags:{...state.flags,...flags}});
   rejects(all,newGame());

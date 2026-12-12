@@ -8,6 +8,7 @@ import {rankedIntents,repeatedSounding,learnedDeparture} from './meaning-retriev
 import {learnedPassage} from './meaning-payment.js';
 import {recentMeaning} from './meaning-memory.js';
 import {learnedRequest,socialOptions,displayToWitness} from './social-options.js';
+import {evidenceDisplay} from './meaning-display.js';
 import {learnedPickup} from './meaning-custody.js';
 import {learnedWithdrawal} from './meaning-balance.js';
 import {learnedMethod} from './meaning-method.js';
@@ -205,6 +206,8 @@ export function rankedOptions(s,raw,text,menu,exits){
   const displays=['camp','bridge'].includes(s.scene)&&[...nominated].some(id=>id.startsWith('show_'))?
     displayToWitness(s,text):null;
   function candidate(id){
+    if(id.startsWith('show_')&&evidenceDisplay(s,raw,id)===id)
+      return socialOptions(s,entities).find(o=>o.id===id);
     if(id.startsWith('show_')&&displays?.length===1&&displays[0]===id)
       return socialOptions(s,entities,raw).find(o=>o.id===id);
     if(s.scene==='camp'&&['request_rope','rope_limit','meet_mara'].includes(id)&&learnedRequest(s,raw,id)===id)

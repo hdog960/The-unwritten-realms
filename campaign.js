@@ -168,8 +168,14 @@ const staying=new RegExp('^(?:(?:'+firstPerson.source+" not|we aren't|not) "+dep
   "|(?:(?:i|we) (?:won't|will not)|(?:please )?(?:do not|don't)|let's not|no (?:need|rush) to) "+depart.source+
   "|(?:"+firstPerson.source+" staying|(?:i|we)(?:'ll| will) stay) (?:here|put|at camp)|(?:the |our |my )?(?:departure|journey|trip) can wait)"+
   '(?: (?:just yet|yet|right now|now|for now|for the moment))?[.!]*$');
+const linger=/(?:stay(?: put)?|remain|sit tight|stick around|hang around|linger)(?: (?:right )?here| in place| at camp| by the fire)?/;
+const duration=/(?:for (?:now|a (?:bit|while|moment)|breakfast|lunch|dinner|supper|the night)|a little longer)/;
+const atCamp=new RegExp("^(?:i|we)(?:'ll| will| can| shall) "+linger.source+'(?: '+duration.source+')?[.!]*$');
 export function pledgeSpan(raw){
-  const held=part=>staying.test(part.toLowerCase().replace(/’/g,"'").replace(/\s+/g,' ').trim());
+  const held=part=>{
+    const text=part.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
+    return staying.test(text)||atCamp.test(text);
+  };
   for(const boundary of raw.matchAll(/(?<=[.!’”'"])\s+|[;—]\s*/g)){
     const start=boundary.index+boundary[0].length;
     const first=raw.slice(0,boundary.index).trimEnd(),last=raw.slice(start);
@@ -267,16 +273,10 @@ function futureDuty(words){
 // Accept responsibility for a signal as a result. A bare light, a piece
 // of equipment or a place to visit does not identify that undertaking.
 const responsibleFor=/^(?:you can )?(?:count on|rely on) (?:me|us) for (.+)$/;
-export function signalAssurance(raw){
-  if(typeof raw!=='string'||raw.length>MAX_REQUEST)return false;
-  const parts=declarationParts(raw.trim().toLowerCase().replace(/\s+/g,' '));
-  if(!parts)return false;
-  // In a single quotation the aside is part of the spoken evidence.
-  // Narrow only the objective, leaving the original quotation intact.
-  const text=playerAssurance(parts.quoted?pledgeSpan(parts.content).text:parts.content,parts.quoted);
+function signalClause(text,explicit){
   const duty=responsibleFor.exec(text);
   if(duty)return /\b(?:light|signal|beacon)\b/.test(duty[1])&&signalLamp(duty[1]);
-  if(!parts.explicit&&!vow.test(text)&&!assent.test(text)&&!ending.test(text)&&!accountable.test(text))return false;
+  if(!explicit&&!vow.test(text)&&!assent.test(text)&&!ending.test(text)&&!accountable.test(text))return false;
   const core=text.replace(assent,'');
   const declaration=futureDuty(core.replace(vow,'').replace(assent,'').replace(ending,''))
     .replace(deadline,'').replace(ownAgency,'').replace(speakerFocus,'i will ');
@@ -291,6 +291,31 @@ export function signalAssurance(raw){
   if(lighting(act)||/^(?:send|give|raise|flash) (?:the |a )?(?:tower |starwatch )?signal(?: (?:at|from|on) (?:the )?(?:tower|starwatch))?$/.test(act))return true;
   const ensure=ensuring.exec(act);
   return !!ensure&&signalResult(ensure[1],true);
+}
+// Two assurances may describe one duty in different words. Each
+// clause must bind the player to the signal independently. A role
+// description alone needs another clause naming the actual result.
+const finalListener=new RegExp(', '+vocative.source+'$');
+export function signalAssurance(raw){
+  if(typeof raw!=='string'||raw.length>MAX_REQUEST)return false;
+  const parts=declarationParts(raw.trim().toLowerCase().replace(/\s+/g,' '));
+  if(!parts)return false;
+  // In a single quotation the aside is part of the spoken evidence.
+  // Narrow only the objective, leaving the original quotation intact.
+  const words=parts.quoted?pledgeSpan(parts.content).text:parts.content;
+  if(signalClause(playerAssurance(words,parts.quoted),parts.explicit))return true;
+  const clauses=words.split(/(?:[.!;—]+ +|,? +and +)/);
+  if(clauses.length<2)return false;
+  let concrete=false;
+  for(const clause of clauses){
+    const text=playerAssurance(clause,parts.quoted).replace(finalListener,'');
+    if(signalClause(text,false))concrete=true;
+    else {
+      const role=responsibleFor.exec(text)?.[1];
+      if(!role||!/(?:beacon|signal) (?:duty|job|task)$/.test(role)||!signalLamp(role.replace(/ [a-z]+$/,'')))return false;
+    }
+  }
+  return concrete;
 }
 export function objective(note){
   if(note.audience.length!==1)return null;
