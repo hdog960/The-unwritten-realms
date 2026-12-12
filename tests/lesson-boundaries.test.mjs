@@ -144,3 +144,27 @@ test('one recall preface stays with its question without narrating old turns aga
   assert.equal(waiting.pendingQuestions?.length,1);
   assert.equal(waiting.state.flags.noiseInvestigated,false);
 });
+
+test('admission binds the subject of a passing glance, a sound and a detailed look without widening the action',()=>{
+  const forest=play(newGame(),'Go to the forest');
+  const camp=play(forest,'Go to camp');
+  const valley=play(newGame(),'Go left');
+  const tower=play(forest,'Go to the tower');
+  const plan=(s,input,capability,target)=>applyActionPlan(s,input,{version:2,mode:'attempt',clauses:{s0:'attempt'},steps:[{source:'s0',capability,target}]});
+  const brief='My eyes flick to the night-sky charts for an instant.';
+  const rustle='I keep an ear out for the rustle of the reeds by the water.';
+  const study='I run my eyes over every detail of the brass chart.';
+  const heard=plan(valley,rustle,'listen','valley.reeds');
+  assert.equal(heard.executedSteps,1);
+  assert.match(heard.outcome,/reeds/i);
+  assert.ok(!heard.state.flags.reedsInspected);
+  assert.equal(plan(valley,rustle,'observe','valley.reeds').executedSteps,0);
+  assert.equal(plan(camp,brief,'peek','camp.charts').executedSteps,1);
+  assert.equal(plan(camp,brief,'observe','camp.charts').executedSteps,0);
+  const seen=plan(tower,study,'observe','tower.chart');
+  assert.equal(seen.executedSteps,1);
+  assert.equal(seen.state.flags.towerLore,false);
+  assert.doesNotMatch(seen.outcome,/Moonlight opens/);
+  const earlier=plan(tower,'I reject the chart and turn my attention to the lantern.','observe','tower.chart');
+  assert.equal(earlier.executedSteps||0,0);
+});

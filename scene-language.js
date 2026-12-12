@@ -25,7 +25,7 @@ const descriptions={
   'tower.chart':['instrument|mechanism|contraption|disk|disc|star map|star wheel','brass|geared','in the tower'],
   'tower.lantern':['lamp|signal light','signal','next to the stairs|by the stairs|beside the stair'],
   'camp.mara':['huntress|hunter','wary','at the fire|by the fire'],
-  'camp.charts':['drawings|star charts|maps','celestial','behind mara|behind her'],
+  'camp.charts':['drawings|star charts|night-sky charts|night sky charts|charts of the night sky|maps','celestial','behind mara|behind her'],
   'fortress.hatch':['trapdoor|trap door','iron|sealed','beneath the throne|under the throne'],
   'sluice.wheel':['control|mechanism|winch','bronze','beside the marks'],
   'sluice.marks':['writing|symbols|carvings','carved','near the wheel|beside the wheel'],

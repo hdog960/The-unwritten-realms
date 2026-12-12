@@ -110,17 +110,26 @@ export function methodAnalogy(raw,entities){
 export function gestureSubject(raw,entities){
   const text=directCommand(raw);
   if(!text||/[,?!;.]|\b(?:not|no|never|if|or|and|would|should|could|without|later|then|before|after|while|instead|unless|until|close|shut|block|hide|cover|blind|deaf|avert|divert|away|off|lower|turning|stop|avoid|pretend|imagine|remember|refuse|forget|might|don't|cannot|can't|won't)\b/.test(text))return null;
-  const match=/^(?:(?:set|fix|turn|train|bend|feast|cast|sweep|rest|lay|run|throw|toss|direct|swing|shift|focus|keep|steal|sneak|give|chance|risk|take|have|catch|shoot) (?:my|an?|the) (?:(?:good|quick|curious|closer|careful|wary|passing|fleeting|momentary|brief|sidelong|practiced|practised|keen|sharp|attentive|lazy|cursory|long|critical|watchful|steady|casual|trained|expert) )?(eyes?|ears?|gaze|look|glance|glimpse|peek|attention|sight|hearing|focus)|let my (eyes?|gaze|attention|focus) (?:flit|flick|linger|rest|roam|drift|settle|run|wander|sweep|dart|fall|travel|play|pause)) (?:at|to|on|onto|across|over|towards?|upon|for) (?:the |that |these |those |this )?(.+)$/.exec(text);
+  // A body part can be the grammatical subject. Keep transitory
+  // qualifiers for the independent scope check even after extracting nouns.
+  const predicate=text.replace(/^my (eyes?|gaze|attention|focus) /,'let my $1 ')
+    .replace(/^(let my (?:eye|gaze|attention|focus) )(flit|flick|dart|settle|linger|rest|fall|drift)s /,'$1$2 ')
+    .replace(/^(keep (?:an?|my) ears?) out for /,'$1 for ')
+    .replace(/ for (?:an instant|a moment|a second|a heartbeat|a split second)$/,'');
+  const match=/^(?:(?:set|fix|turn|train|bend|feast|cast|sweep|rest|lay|run|throw|toss|direct|swing|shift|focus|keep|steal|sneak|give|chance|risk|take|have|catch|shoot) (?:my|an?|the) (?:(?:good|quick|curious|closer|careful|wary|passing|fleeting|momentary|brief|sidelong|practiced|practised|keen|sharp|attentive|lazy|cursory|long|critical|watchful|steady|casual|trained|expert) )?(eyes?|ears?|gaze|look|glance|glimpse|peek|attention|sight|hearing|focus)|let my (eyes?|gaze|attention|focus) (?:flit|flick|linger|rest|roam|drift|settle|run|wander|sweep|dart|fall|travel|play|pause)) (?:at|to|on|onto|across|over|towards?|upon|for) (?:the |that |these |those |this )?(.+)$/.exec(predicate);
   if(!match)return null;
-  const noun=match[3],described=describedObjects(entities,noun);
+  const signal=/^(?:rustle|rustling|sound|noise|murmur|splash|lapping) (?:of|from) (?:the |those |that )?(.+)$/.exec(match[3]);
+  const noun=signal?signal[1]:match[3].replace(/^(?:all (?:the )?details|every detail) of (?:the |that )?/,'');
+  const described=describedObjects(entities,noun);
   const subjects=entities.filter(e=>e.visible&&e.kind!=='cover'&&e.aliases&&(e.aliases.includes(noun)||described.includes(e)));
   if(subjects.length!==1||['actor','body','route','scene','cover','self','environment'].includes(subjects[0].kind))return null;
   const [subject]=subjects,gesture=match[1]||match[2];
+  if(signal&&(!/^ears?$/.test(gesture)||!['valley.reeds','valley.water','chapel.water','bridge.ravine'].includes(subject.id)))return null;
   const methods=['observe','peek','listen'].filter(m=>subject.capabilities.includes(m));
   if(!methods.length)return null;
   // These exclusions apply independently of how the examples are ranked
   // and of the response. An incompatible choice cannot expand the request.
-  const limited=/\b(?:glance|glimpse|peek|fleeting|quick|momentary|brief|passing|sidelong|cursory|flit|flick|dart)\b/.test(text);
+  const limited=/\b(?:glance|glimpse|peek|fleeting|quick|momentary|brief|passing|sidelong|cursory|flits?|flicks?|darts?|for (?:an instant|a moment|a second|a heartbeat|a split second))\b/.test(text);
   const hearing=/^(?:ears?|hearing)$/.test(gesture);
   const allows=method=>methods.includes(method)&&(hearing?method==='listen':
     gesture==='attention'||gesture==='focus'?(!limited||method!=='observe'):

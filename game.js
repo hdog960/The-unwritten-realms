@@ -1192,6 +1192,7 @@ function genericStep(s,step,justPickedUp=false,options={}){
     return position;
   }
   if(step.capability==='listen'){
+    if(target==='valley.reeds')return 'The reeds rasp against one another. A few stalks knock together in a shorter, uneven rhythm. You can’t tell what moved them.';
     if(target==='crossroads.noise')return (s.flags.noiseInvestigated?
       'You listen toward the ferns where the deer disappeared. Rain patters on the leaves. No second snap follows.':
       'You hold still and listen toward the branch snap behind you. Its source remains unseen; the sound alone does not tell you what made it.')+' '+
