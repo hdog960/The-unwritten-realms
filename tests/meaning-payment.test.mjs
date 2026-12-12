@@ -27,6 +27,46 @@ test('an explicit full handover alone buys passage without moving',()=>{
   assert.deepEqual(bridge,before);
 });
 
+test('a named fare can be settled from loose funds while leaving a carried vessel intact',()=>{
+  const s=returnFromValley('take one crown','take the bowl');
+  for(const raw of [
+    'Leave the clay bowl and its contents alone. We count out the keeper’s full toll from our spendable coins. We stay put after he is paid.',
+    'I settle Gorren’s fare using only my ready money. The crowns inside the bowl remain untouched. I will cross later.',
+    'I cover the guard’s crossing fee from my purse only. Do not touch the vessel.',
+    'Pay the ogre’s toll with my pocket change. Keep the cracked bowl and the money in it intact. I linger on this side for now.'
+  ]){
+    assert.deepEqual(explicitToll(s,raw),{cross:false},raw);
+    const result=resolveMeaning(s,raw,['pay_here']);
+    assert.equal(result?.state.gold,s.gold-fee,raw);
+    assert.equal(result.state.scene,'bridge');
+    assert.equal(result.state.flags.crownsTaken,s.flags.crownsTaken);
+    assert.deepEqual(result.state.inventory,s.inventory);
+    assert.deepEqual(result.steps.map(step=>step.capability),['pay']);
+    assert.equal(explicitToll(result.state,raw),null,raw);
+  }
+  assert.deepEqual(explicitToll(s,'Count out his fare from my loose crowns. Cross the span after we are even.'),{cross:true});
+});
+
+test('a source restriction, counting money or a forecast alone cannot commit the fare',()=>{
+  const s=returnFromValley('take one crown','take the bowl');
+  for(const raw of [
+    'The bowl and its contents are off-limits. Stay put after he is paid.',
+    'Count out Gorren’s fee from my purse. Leave the bowl alone. Wait here.',
+    'I count the guard’s toll in my pocket. Remain here once we are even.',
+    'Count out the price from my cash. Stay put if he agrees.',
+    'Pay the keeper’s toll with money from the bowl. Leave the bowl intact.',
+    'I could cover his fare from my loose money. I will stay here once he is paid.',
+    'Pay the toll from our cash. The purse is off limits.',
+    'Pay the toll with my cash. Do not touch the bowl and take the money.',
+    'Pay the toll with my cash. Leave the bowl untouched. Inspect the hoist.',
+    'Cover the guard’s fee from my purse? Keep the bowl intact.',
+    'Settle the reduced toll from our pockets. The bowl stays untouched.'
+  ])assert.equal(explicitToll(s,raw),null,raw);
+  const limited='Cover his toll from our loose money. Leave the bowl untouched.';
+  assert.equal(explicitToll({...s,gold:fee-1},limited),null);
+  assert.equal(explicitToll(bridge,limited),null);
+});
+
 test('a completed deposit can buy passage now and explicitly defer using it',()=>{
   for(const raw of [
     'We count out three coins from our pocket onto the keeper’s outstretched palm. We still have work to do here, so postpone the crossing.',

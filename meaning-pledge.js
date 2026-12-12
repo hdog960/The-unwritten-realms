@@ -33,7 +33,10 @@ const listener=/(?:her|him|mara|gorren|you|the (?:hunter|cook|ogre|guard))/;
 const words=new RegExp('(?:say|said)(?: to '+listener.source+')?|(?:tell|told|assure|assured) '+listener.source);
 const future=/(?:i|we)(?:'d|'ll| would| will| should| shall)\b(?! (?:been|got|seen|done|heard|lit|taken|found|met|paid|had|already|\w+ed)\b)/;
 const remembered=new RegExp('\\b'+actor.source+'(?:(?:'+words.source+') (?:that )?'+future.source+'|(?:agree|sign up|volunteer|undertake|swear|vow|commit myself|commit ourselves)\\b)');
-const task=new RegExp(obligation.source+'|'+remembered.source);
+// An exchange can be recalled from the player's side without naming
+// its terms. The other person's part and a prospective price are distinct.
+const exchange=/\b(?:(?:my|our) (?:side|end|part|half|share) (?:of|in) (?:that|this|the|our) (?:arrangement|agreement|deal|bargain|exchange|pact)|(?:i|we) (?:still )?owe (?:her|him|mara|gorren|the (?:hunter|cook|ogre|guard)) (?:one(?=[.?!,;:]|$)|a favou?r)|(?:was i|were we|am i|are we|(?:do|did) (?:i|we) (?:have|need)) to do (?:for (?:her|him|mara|gorren) )?in (?:return|exchange))\b/;
+const task=new RegExp(obligation.source+'|'+remembered.source+'|'+exchange.source);
 const otherSpeaker=/\b(?:mara|gorren|hunter|cook|ogre|guard|she|he|they) (?:just |already |actually )?(?:agree[ds]?|say|said|tell|told|swear|swore|promise[ds]?|pledge[ds]?|vow(?:ed)?|commit(?:ted)?|undertook|signed up|volunteered)\b/;
 const unrelated=/["“”\x60]|\b(?:if|unless|suppose|pretend|imagine|withdraw|renounce|ignore|break my|break our|what would|i'll now|then|and (?:i|we|go|take|tell|pay|walk|light|ask|read|inspect|show|head|make)|(?:her|his|their) (?:word|promises?|pledges?|oath|vow))\b/;
 const mara=/\b(?:mara|her|she|hunter|woman|cook|cartographer|mapmaker|lady)\b/;
@@ -81,14 +84,31 @@ function recallSubject(text){
   return {text:items[index]+' '+text.slice(ordinal.index+ordinal[0].length),ordered:latest.test(items[index])};
 }
 
+// Treat possession as background only when it is a complete statement
+// followed by a duty or its question. Preserve ordinal lists for resolution
+// and never remove an instruction to collect, inspect or use something.
+const received=/(?:(?:i|we)(?:'ve| have)? (?:(?:already|still|just|now) )?(?:got|received|have|carry|picked up|was given|were given)|(?:she|he|mara|gorren|the hunter|the ogre) (?:gave|handed|lent) (?:me|us))/;
+const holding=/(?:(?:a|the|this|that|my|our|her|his|some) )?(?:(?:star|charcoal|sturdy|wooden|spare|old|clay|cracked) )*(?:map|chart|sketch|drawing|rope|coil|cord|gear|supplies|branch|bowl|charm|pouch|crowns|coins)(?: of (?:rope|cord))?/;
+const possession=new RegExp('^(?:(?:hang on|hold on|wait|so|okay|right|well|now)[,.! ]+)?'+received.source+' '+holding.source+'(?: and '+holding.source+')?(?:[,.;!—]+ *| +)(?:(?:and|but|so) )?');
+function dutyText(text){
+  const match=possession.exec(text);
+  if(!match)return text;
+  const rest=text.slice(match[0].length);
+  if(position.test(rest)&&!quest(rest.split(/[.?!;:—]/,1)[0]))return text;
+  if(!/^(?:(?:i|we)(?:'ve| have)? (?:still )?(?:owe|promised|agreed|gave|have|accepted|took on|committed)|what|which|who|have|did|remind|refresh|tell me|was|were|am|are)\b/.test(rest))return text;
+  return rest;
+}
+
 export function recallPledge(s,raw){
   if(!raw||raw.length>MAX_REQUEST||!s.memory.commitments.length)return null;
-  const text=normalize(raw);
+  const text=dutyText(normalize(raw));
   if(!recall.test(text)||!quest(text)||unrelated.test(text)||otherSpeaker.test(text)||speculation.test(text)||extraAct.test(text))return null;
   if(!asksAboutDuty(text))return null;
   const subject=recallSubject(text);
   if(!subject)return null;
   const focus=subject.text;
+  const indirect=exchange.test(focus);
+  if(indirect&&(!inquiry.test(text)||/\b(?:(?:their|his|her|your) (?:end|side|part|share|half)|both|every|whose|how much|how many|instead|price|cost|reward|new deal)\b/.test(focus)||otherSubject.test(focus)))return null;
   if(work.test(focus)){
     if(!/\b(?:what|which|remind|recall|remember|forgot|forget|memory|recap|refresh|my|our|accepted|agreed|signed up|took on|still|already|did i|have i)\b/.test(text))return null;
     if(/\b(?:their|his|her|your|mara's|gorren's|ogre's|hunter's|cook's|guard's) (?:job|work|task|duty|responsibility|mission)\b|\b(?:all|both|every|who else|whose|other job)\b/.test(focus)||otherSubject.test(focus))return null;
@@ -106,8 +126,8 @@ export function recallPledge(s,raw){
   const recent=notes.at(-1);
   if(!recent)return null;
   const goal=objective(recent);
-  if((subject.ordered||work.test(focus))&&!goal)return null;
-  if(work.test(focus)&&!subject.ordered&&notes.some(n=>objective(n)!==goal))return null;
+  if((subject.ordered||work.test(focus)||indirect)&&!goal)return null;
+  if((work.test(focus)||indirect)&&!subject.ordered&&notes.some(n=>objective(n)!==goal))return null;
   // The same source provides both the current status and its earned
   // description. With no visible entities the only options are obligations.
   const matches=socialOptions(s,[]).filter(o=>o.id.startsWith('recall_')&&

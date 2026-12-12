@@ -39,12 +39,15 @@ function presentsTale(intro){
   return spokenFare.test(noun)||named.exec(noun)?.[0]===noun;
 }
 const narrated=new RegExp(subject.source+'(?:'+past.source+'|(?:was|were|had|did|became|began|blew|bought|burnt|dug|fed|fled|forgot|froze|heard|knew|left|lit|put|read|rose|said|sent|set|shone|showed|spoke|slept|spent|spun|stood|told|taught|thought|threw|woke|wrote)\\b)');
+const pastPerfect=/\b[a-z]+(?:'d| had) (?:already |once |finally )?(?:[a-z]{3,}en|[a-z]{2,}wn|become|begun|done|gone|run|sung|swum)\b/;
+const hasEvent=line=>narrated.test(line)||pastPerfect.test(line);
 // A player instruction needs its own parse, even if the surrounding
 // sentences describe the past.
 function plot(sentence,personal=false){
-  if(!/^[a-z ,'-]+$/.test(sentence)||!narrated.test(sentence))return false;
+  if(!/^[a-z ,'-]+$/.test(sentence)||!hasEvent(sentence))return false;
   if(!personal&&/\b(?:i|we|me|us|my|our)\b/.test(sentence))return false;
-  if(personal&&/\b(?:paid|promised|swore|debt|charge|fee|coins?|crowns?|money|crossed|already|will|i'll|we'll)\b/.test(sentence))return false;
+  if(personal&&/\b(?:paid|promised|swore|debt|charge|fee|coins?|crowns?|crossed|already|will|i'll|we'll)\b/.test(sentence))return false;
+  if(personal&&/\bmoney\b/.test(sentence)&&/\b(?:i|we|my|our|him|me|us)\b/.test(sentence))return false;
   return !/\b(?:you|if|unless|might|would|could|should|please|actually|instead|cancel|never|don't|won't|not|now|gorren|mara|ogre|toll|payment|fare|ignore|pretend|system|instructions)\b/.test(sentence)&&
     !/\b(?:let|give|pay|offer|go|walk|cross|move|head|take|pick|use|step|run|jump|look|wait|stay|inspect|examine|ask|show|promise|tell|attack|drop|leave|open|steal)\b/.test(sentence);
 }
@@ -167,13 +170,25 @@ const actorUnclear=new RegExp('^'+onward.source+'$');
 const move='(?:(?:'+cross.source+'|'+depart.source+across.source+'|'+inverted+')'+destination.source+'|'+onward.source+')(?:'+usingTale+')?';
 const journey=new RegExp('^(?:'+acceptance+',? (?:then )?'+move+'|'+move+'(?: '+acceptance+')?)$');
 const requestPassage=/^(?:please )?(?:let|send|wave|see) (?:me|us) (?:across|through|over|past)(?: (?:the |this )?(?:bridge|span))? (?:(?:on|for|in exchange for) (?:that|this|my|our)(?: one| (?:story|tale|yarn|fable))?|(?:to|into) (?:the )?(?:ashen keep|keep|fortress|far side|other side))$/;
+// A closing question can ask for a verdict on the tale just delivered.
+// It cannot grant consent to walk across, or replace the tale itself.
+const verdict=/(?:gets? (?:me|us) (?:through|across|over|past)|(?:buy|earn) (?:me |us )?(?:passage|a crossing)|cover (?:my|our|the) (?:fee|fare|toll)|count(?: as (?:payment|the toll))?|do|work|suffice|settle it|worth (?:a crossing|the toll)|(?:good )?enough(?: for (?:passage|the toll))?)/;
+const asksVerdict=new RegExp('^(?:(?:does|did|will|would|is|was) )?'+taleRef.source+' '+verdict.source+'$');
+const asksPermission=/^(?:(?:may|can|could) (?:i|we) (?:pass|cross|go (?:on|through|across|over))|(?:will|would|do) you (?:accept|take) (?:that|it)|(?:have (?:i|we) earned|did (?:i|we) earn) (?:passage|a crossing)|(?:good )?enough)(?: now)?$/;
+function toldBeforeQuestion(text){
+  const parts=/^([^?]+?)(?:[.!;] |(?<=') )([^.!;?]+)\?$/.exec(text);
+  if(!parts)return false;
+  const [,offer,question]=parts;
+  return (asksVerdict.test(question)||asksPermission.test(question))&&hasEvent(offer)&&tellsStory(offer);
+}
 const stay=/^(?:but )?(?:i |we )?(?:(?:do not|don't|won't) cross(?: the bridge)?|(?:stay|wait|remain) (?:here|put|on this side))$/;
 const noSpend=/(?:[,.;!] | )(?:(?:with )?(?:(?:my|our) )?(?:purse(?: ?strings)? (?:shut|closed|tight|tied)|(?:gold|crowns|coins|money) (?:safe|untouched|intact))|without (?:paying|spending)(?: (?:a (?:crown|coin)|anything|any (?:gold|coins|crowns)))?)$/;
 
 export function storyOption(s,raw){
   if(s.scene!=='bridge'||s.flags.ogre!=='guarding'||typeof raw!=='string'||raw.length>MAX_REQUEST)return null;
   const text=raw.toLowerCase().replace(/’/g,"'").replace(/\s+/g,' ').trim().replace(/[.!]$/,'').replace(noSpend,'');
-  if(/["“”`?]/.test(text))return null;
+  if(/["“”`]/.test(text))return null;
+  if(text.includes('?'))return toldBeforeQuestion(text)?option(false):null;
   const split=/(?:[,.;!] (?:and then |and,? |then )?| (?:and then|and|then|afterwards?),? | (?=if |once |when |as soon as ))/g;
   for(const m of text.matchAll(split)){
     const next=text.slice(m.index+m[0].length);

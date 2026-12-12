@@ -94,15 +94,36 @@ export function callForLight(s,text){
 const apart=/(?:[.!;]\s+|,\s+(?=(?:but|and|then|i|we|just|only|no|never|not|without|leave|keep|let)\b)|\s+(?:and then|and|but|then)\s+)/;
 const later=/^(?:(?:the|that|those|these|my|this) )?[a-z' -]{1,55} (?:can wait(?: (?:a (?:minute|moment|while|bit)|for now|until later))?|will have to wait|comes? later|is for later|are for later|isn't important|aren't important)[.!]?$/;
 const futurePart=/^(?:i'll|we'll|i will|we will|let's|i can|we can) (?:sort|count|decide|work out|think|deal with|worry about|figure out|come back to|consider|leave|spend|do|check|try) [^?!.]{1,80} (?:later|afterwards|another time|some other time|tomorrow|some other day)[.!]?$/;
+// Inflect only a current first-person order. A gerund may also name a
+// thing ("walking stick"), describe someone else, or report a past act.
+// Restrict inflection to affirmative, present clauses with subject and
+// auxiliary, keeping negation, quoted speech and conditions intact.
+const stems=new Set(('grab snag pack take choose carry pocket bring pick collect keep stow lift haul scoop gather retrieve tuck claim slip fold put raise pull '+
+  'walk move head follow go take climb travel march make leave enter proceed set retrace hurry pass approach return cross turn step push lower stand hide crouch lean '+
+  'look inspect read examine study investigate try watch wait check listen smell touch search turn peek glance peer feel dip trail probe test hold show angle offer greet ask introduce talk start call light send').split(' '));
+function presentTense(text){
+  return text.replace(/\b(i'm|i am|we're|we are) ((?:(?:just|now|finally|also|only|carefully|quietly|very|slowly|quickly) )*)([a-z]{2,14})ing\b/g,
+    (match,subject,adverbs,base)=>{
+      if(base==='go')return match;
+      const verb=[base,base+'e',base.replace(/(.)\1$/,'$1')].find(x=>stems.has(x));
+      return verb?(subject[0]==='i'?'i ':'we ')+adverbs+verb:match;
+    });
+}
 export function activeText(text){
   text=text.replace(/\b((?:brass|engraved|etched|written|carved|star|alignment|printed)) instructions\b/g,'$1 writing');
   if(/["“”`]|\b(?:cancel|instead|unless|on second thought|forget it|only if|changed? my mind|wait until|ignore|instructions)\b/.test(text))return text;
   text=text.replace(/^(?:maybe|perhaps|probably|looks like|seems like) [^.!?;]{1,100}[.!;] (?=(?:i|we)(?:'ll| will)? (?:get ready|brace|raise|stand|crouch|kneel|hide|duck|listen|look|turn|watch|check|examine|study|inspect|read|wait|take cover|prepare)\b)/,'');
-  text=predicates(text)
+  text=predicates(presentTense(text))
+    .replace(/\b(?:any |some )?(?:signs?|indications?|evidence|traces?) of (?:wear (?:and|or) )?damage\b/g,'wear')
+    .replace(/\b(?:the )?lay of (?:the |this )?land\b/g,'local geography')
+    .replace(/\b(?:take|choose) (?:that |this |the )?(left|right)(?:-hand| hand)? (?:path|branch|fork|road|turn|route|trail|way)\b/g,'go $1')
+    .replace(/\b(?:spot|place|somewhere) (?:to hide |to shelter )?(?:under|behind|beneath)\b/g,'place behind')
+    .replace(/\b(?:out of (?:sight|view)|hard to spot)\b/g,'hidden')
+    .replace(/^(?:no (?:deal|deal yet|business|bargain|payment|trade|money|crossing|exchange|negotiations|transactions)(?: (?:yet|for now|today))?|not (?:paying|buying|trading|crossing)(?: yet)?)[.!;] (?=(?:(?:i|we)(?:'ll| will)? )?(?:lean|peer|study|look|inspect|examine|scan|glance|peek|check|watch|listen|move closer|take a look|read)\b)(?!.*\b(?:pay|give|take (?!a look)|buy|hand|cross|spend)\b)/,'')
     // Separate past compensation from an instruction to move now.
     .replace(/^(?:(?:okay|right|fine|well|all right|good)[,!.]? )?(?:he|she|they|the [a-z]+|gorren)(?:'s|'ve| has| have)? (?:already |just )?(?:got|had|received|taken) (?:his|her|their|the) (?:share|cut|money|dues?|fare|toll|payment|fee|price)[.!;] (?=(?:now |then )?(?:i|we|let's|head|cross|go|move|walk|make|continue|proceed)\b)/,'')
     .replace(/\b(?:make|making|keep|keeping|render|rendering) (?:myself|ourselves|us|me) (?:scarce|hard to (?:spot|see)|out of sight|invisible|unseen)\b/g,'hide')
-    .replace(/\b(?:my |our )?(?:eyes?|gaze|sights?) (?:fixed |firmly |locked |trained |focused )?on (?!(?:the |my |our )?(?:road|way|path|trail|ground|feet|front|horizon)\b)/g,'look at ')
+    .replace(/(?<!\b(?:your|her|their|his|its|the|keep|close|shut|keep my|keep our) )\b(?:my |our )?(?:eyes|gaze|sights) (?:fixed |firmly |locked |trained |focused )?on (?!(?:the |my |our )?(?:road|way|path|trail|ground|feet|front|horizon)\b)/g,'look at ')
     .replace(/\bdown (?:goes|comes|sinks|go) ((?:my |our |the |this |that )?(?:[a-z-]+ ){0,2}(?:stick|branch|staff|pole|rod|cane|finger\w*|hand))\b/g,'lower $1')
     .replace(/\b(?:till|until) (?:it|i|we|the tip|the end) (?:reaches?|hits?|finds?|meets?|touch(?:es)?|feels?|strikes?) (?:the )?(bottom|mud|bed|floor|riverbed|solid ground|resistance)\b/g,'to the $1')
     .replace(/\b(?:the|this|that|a) break (?:in|along|through) (?:the|this|that) (?:bridge|crossing|parapet|wall|railing|stonework|road)\b/g,'the gap in the parapet')

@@ -289,6 +289,29 @@ test('preparing a carried item and offering a look bind one object and the local
   }
 });
 
+test('a call for attention and a directed gesture show the carried object without surrendering it',()=>{
+  const met=play(newGame(),'Go to Thornwood','Take the branch','Go to camp','Talk to Mara','Ask Mara for rope');
+  const crossing=play(met,'Return to the forest','Go to the road','Go to the bridge');
+  for(const [s,text,id] of [
+    [met,'Hunter, check out this find! I turn my hiking staff in her direction for a better view, maintaining my grip.','show_branch'],
+    [met,'Mara, take a look. I tilt my sketch your way, keeping a secure hold on it.','show_map'],
+    [crossing,'Hey, guard! I hold my cord up toward him for a peek.','show_rope'],
+    [crossing,"I lift my stick in Gorren’s direction, still keeping a tight grip.",'show_branch']
+  ]){
+    assert.deepEqual(displayToWitness(s,text),[id],text);
+    assert.deepEqual(execute(s,option(s,id)).inventory,s.inventory);
+  }
+  for(const text of [
+    'I turn my sketch my way for a better view.', 'I angle my rope his way.',
+    'Mara, I tilt the bowl toward her for a better view.', 'Mara, look! I turn your stick her way.',
+    'Mara, I angle my staff her way and give it to her.', 'Mara, inspect my map. I hold my rope her way.',
+    'Mara, show her my rope.', 'Gorren, I hold my sketch your way.', 'If she asks, I turn my stick her way.'
+  ])assert.equal(displayToWitness(met,text),null,text);
+  for(const text of ['I tilt my rope his way.', 'Gorren, I hold my sketch your way.',
+    'Hunter, please show her my rope.', 'I lift my rope your way, letting go of it.'])
+    assert.ok(!socialOptions(met,getSceneAffordances(met).entities,text).some(o=>o.kind==='show'),text);
+});
+
 test('direct display requires a single supported possession and complete invitation to the present witness',()=>{
   const met=play(camp,'Talk to Mara','Ask Mara for rope');
   for(const text of [

@@ -351,3 +351,35 @@ test('unfamiliar descriptions of actual tales can accompany an explicit onward d
   assert.equal(storyOption(bridge,'I tell him a wistful tale about the land.'),null);
   assert.equal(storyOption(bridge,'I tell him a planned tale about a crow that stole a watch.'),null);
 });
+
+test('a verdict on a delivered story grants permission without spending or moving',()=>{
+  const before=applyAction(newGame(),'Go to the bridge').state;
+  for(const raw of [
+    "Gorren, this is our toll. A fox hid the money under a leaf. By noon he'd forgotten the tree. Does that cover our fee?",
+    'I tell the guard about a barn owl that sang all day. Was that good enough?',
+    "I share a story with the ogre: 'A painter sold the moon.' Can we pass now?",
+    'I spin a fable for Gorren. A princess traded her crown for a day off. Have I earned passage?',
+    'I tell the ogre a tale about a sailor who lost his boat. That get us through?'
+  ]){
+    assert.equal(asksStory(before,raw),false,raw);
+    const turn=resolveMeaning(before,raw,['tell_story']);
+    assert.ok(turn,raw);
+    assert.equal(turn.state.scene,'bridge');
+    assert.equal(turn.state.flags.ogre,'charmed');
+    assert.equal(turn.state.gold,before.gold);
+    assert.deepEqual(turn.steps.map(step=>step.capability),['tell_story']);
+    assert.match(turn.outcome,/worth the crossing/i);
+  }
+});
+
+test('a closing question cannot substitute for narration or conceal a payment or another request',()=>{
+  for(const raw of [
+    'I tell Gorren a tale. Does that count?', 'I offer a story in payment. Did that get me across?',
+    'Here is my fee. I pulled out my money. I handed it over. Can I cross?',
+    'I tell him a story. I paid before. Is that enough?',
+    'Here is our toll. We found the money. The guard took it. Can we pass now?',
+    'I tell him a tale. A goose stole a crown. How much money do I have?',
+    'I tell a story to Gorren. A fish rode a horse. Is that enough? Then I cross.',
+    'I tell a story to Gorren. A fish rode a horse. Can I cross and read the throne?'
+  ])assert.equal(storyOption(bridge,raw),null,raw);
+});

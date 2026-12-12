@@ -8,10 +8,13 @@ const named='(?:gorren|the (?:bridge |toll |big |mossy |moss-backed )?(?:ogre|gu
 const collector='(?:him|'+named+')';
 const price=BIBLE.rules.toll;
 const numeral=price===3?'(?:three|3)':String(price);
-const fare='(?:the |his |my |our |your )?(?:(?:exact|full|whole|required|entire|agreed|usual) )?(?:bridge |crossing )?(?:toll|fee|fare)';
+const fare="(?:(?:the|his|my|our|your|"+named+"'s) )?(?:(?:exact|full|whole|required|entire|agreed|usual) )?(?:bridge |crossing )?(?:toll|fee|fare)";
 const cash='(?:the |his |my |our |your )?(?:full |exact |required |agreed )?'+numeral+' (?:coins|crowns)(?: (?:as|for|to cover) (?:'+fare+'|passage|the crossing))?';
 const amount='(?:'+fare+'|'+cash+')';
-const source=' (?:from|out of) (?:my|our) (?:coin |money )?(?:purse|pouch|pocket|bag)';
+const personalSource=' (?:only )?(?:my|our) ';
+const loose='(?:loose |spendable |ready |pocket )?(?:coins|crowns|money|cash|change|funds)';
+const source=' (?:(?:from|out of)'+personalSource+'(?:coin |money )?(?:purse|pouch|pocket|bag)'+
+  '|(?:from|out of|with|using)'+personalSource+loose+')(?: only)?';
 const purse='(?:'+source+')?';
 const hand='(?:hand|give|send|pass|slide|toss|flip|pay)';
 const receiver='(?:to|over to|into the hands of) '+collector;
@@ -24,6 +27,7 @@ const payment=new RegExp('^(?:'+
   // Paying the toll names a unique recipient. Other transfers require
   // an identified collector as well as the complete currency or fee.
   'pay(?: up)? '+fare+purse+
+  '|(?:settle|cover) '+fare+purse+
   '|(?:pay|cover|settle) (?:the |his )?(?:bridge |crossing )?(?:toll|fee|fare) in full'+
   '|'+hand+' '+collector+' '+amount+purse+
   '|'+hand+' (?:over )?'+amount+purse+' '+receiver+
@@ -33,6 +37,17 @@ const payment=new RegExp('^(?:'+
 // Merely counting money does not spend it. Count out the named fare to
 // the collector, or count it for that collector and expressly proceed.
 const countOut=new RegExp('^count out '+amount+purse+' (to|for) '+collector+'$');
+const countFare=new RegExp('^count out '+fare+source+'$');
+const settled=/ (?:once|after|when) (?:(?:we're|we are) (?:all )?(?:square|even|settled)|(?:he's|he is|gorren is|the toll is) (?:fully )?paid|(?:i|we)(?:'ve| have) (?:paid|settled up))$/;
+
+// A carried container is independent of the purse. Recognize a whole
+// sentence preserving it, never a fragment of a second action.
+const container='(?:the|this|that|my|our) (?:cracked |clay |cracked clay )?(?:bowl|dish|vessel|cup|pot)';
+const contents="(?:its contents|(?:the )?(?:coins|crowns|money|everything|anything|what's) (?:in it|inside(?: it)?))";
+const protectedItem='(?:'+container+'(?: and '+contents+')?|(?:the )?(?:coins|crowns|money|contents|everything) (?:in|inside|of) '+container+')';
+const preserve=new RegExp('^(?:'+protectedItem+' (?:is|are|stays?|remains?) (?:off[- ]limits|untouched|off the table|out of bounds)'+
+  '|(?:leave|keep) '+protectedItem+' (?:alone|intact|untouched|out of it|as is)'+
+  "|(?:do not|don't|never) (?:touch|use|spend|dip into) "+protectedItem+')$');
 // A player can earmark proceeds they actually pocketed. A reference to
 // something they saw, or coins still sitting in the bowl, is insufficient.
 const acquired='(?:i|we) (?:just |already |previously )?(?:found|picked up|collected|gathered|pocketed|took|retrieved|fished out)';
@@ -156,17 +171,26 @@ export function explicitToll(s,raw){
   // A verified pair only supplies the amount. The ordinary payment
   // grammar must still authorize the verb, recipient and every clause.
   const priced=pair?order.replace(splitMoney,' '+price+' coins'):order;
-  const clauses=priced.split(/(?:[,;.!] (?!so )(?:and then |and |then )?| (?:and then|and|then|but) | (?=without crossing\b))/);
+  const sentences=priced.split(/[.;!] /);
+  const acts=sentences.filter(line=>!preserve.test(line));
+  const limited=acts.length!==sentences.length;
+  if(limited&&(sentences.length-acts.length!==1||pair||!s.flags.bowlTaken||!s.inventory?.includes('Cracked clay bowl')))return null;
+  const instructions=limited?acts.join('. '):priced;
+  const clauses=instructions.split(/(?:[,;.!] (?!so )(?:and then |and |then )?| (?:and then|and|then|but) | (?=without crossing\b))/);
   if(clauses.length===3&&staying(clauses[1])&&trailingReason.test(clauses[2]))clauses.pop();
   if(clauses.length>2||clauses.some(clause=>!clause))return null;
-  const [first,second]=clauses;
+  const [first,followup]=clauses;
+  const second=followup?.replace(settled,'');
   const cross=!!second&&crossing(second);
   if(second&&!cross&&!staying(second))return null;
   const transfer=first.replace(lead,'');
-  if(!pair&&foundMoney.test(transfer))return verifiedProceeds(s)?{cross}:null;
+  if(!limited&&!pair&&foundMoney.test(transfer))return verifiedProceeds(s)?{cross}:null;
   if(opening!==order)return null;
   if(!pair&&(consent.test(first)||order!==text&&agreed.test(first)))return {cross};
   const counted=countOut.exec(transfer);
+  // Count out a fee from an identified purse only when the player
+  // explicitly proceeds or describes the next step after settlement.
+  if(countFare.test(transfer)&&(cross||second!==followup))return {cross};
   if(!payment.test(transfer)&&!(counted&&(cross||counted[1]==='to')))return null;
   return {cross};
 }

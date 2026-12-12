@@ -863,3 +863,44 @@ test('a completed transaction provides context for the next journey without repl
   assert.equal(resolveMeaning(s,raw,['go_crossroads']),null);
   assert.equal(resolveMeaning(s,'Suppose he got his share. Could I go over then?',['go_fortress']),null);
 });
+
+test('an immediate progressive is not merely a mention of a route or a container',()=>{
+  const a=pretend(road,"Enough standing about. I'm taking the left fork.",'go_valley');
+  assert.equal(a.state.scene,'valley');
+  const s=arrive('Go to the valley','Inspect the reeds','Take one crown');
+  const b=pretend(s,"The others can stay inside. I'm packing the whole bowl.",'take_bowl');
+  assert.ok(b.state.inventory.some(x=>/bowl/i.test(x)));
+  assert.equal(b.state.gold,s.gold);
+  assert.equal(resolveMeaning(s,"What if I'm packing the whole bowl?",['take_bowl']),null);
+  assert.equal(resolveMeaning(s,"You're packing the whole bowl.",['take_bowl']),null);
+  assert.equal(resolveMeaning(s,"I'm not packing the whole bowl.",['take_bowl']),null);
+});
+
+test('deferred observation is not permission to look out from concealment',()=>{
+  const raw="Find a spot behind the trees to hide. I'll check the noise later.";
+  const r=pretend(road,raw,'hide');
+  assert.ok(!r.state.flags.noiseInvestigated);
+  assert.equal(resolveMeaning(road,raw,['hide','look_back']),null);
+  const low=arrive('Crouch');
+  const after=pretend(low,"Back on my feet, then I'll wait and watch for movement.",'stand','wait_watch');
+  assert.ok(after.state.flags.noiseInvestigated);
+  assert.equal(after.state.flags.posture,'standing');
+});
+
+test('a question within an introduction requests guidance in that conversation',()=>{
+  const s=arrive('Go to the forest','Go to camp');
+  const r=pretend(s,'I introduce myself and ask Mara whether she can sketch the local geography.','meet_mara');
+  assert.ok(r.state.flags.hunterMap);
+  assert.equal(r.steps.length,1);
+  assert.ok(!r.state.flags.ropeGiven);
+  const promised=arrive('Go to the forest','Go to camp','Talk to Mara','I promise Mara I will light the signal at the tower.');
+  assert.equal(resolveMeaning(promised,'How much do I owe her?',['recall_signal']),null);
+});
+
+test('an explicitly declined deal is separate from a fresh inspection',()=>{
+  const s=arrive('Go to the bridge');
+  const r=pretend(s,'No trade for now. I look over that hoist for signs of damage.','view_brake');
+  assert.equal(r.state.gold,s.gold);
+  assert.equal(r.state.flags.ogre,s.flags.ogre);
+  assert.equal(r.state.scene,'bridge');
+});

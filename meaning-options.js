@@ -259,6 +259,8 @@ function permission(s,o,text,positive,hints){
      /\b(?:maps?|copy|rope|hemp|coil|cord\w*)\b/.test(positive)&&
      ['view_hunter','view_charts','greet_mara','meet_mara'].includes(o.id))return false;
   if(o.kind==='query'){
+    if(o.id.startsWith('recall_')&&/\b(?:how much|how many|amount|coins?|crowns?|price|toll|dues?|charge|balance)\b/.test(text)&&
+      !/\b(?:promis\w*|bargain|signal|commitment|favor|pledge)\b/.test(text))return false;
     if(o.id==='ask_starwatch'&&!/\b(?:tower|uphill|hill|up|starwatch|observatory|high|prints?|tracks?)\b/.test(text))return false;
     if((o.id==='ask_rope'||o.id==='ask_map')&&!stock.test(text)&&gift.test(positive))return false;
     return true;
@@ -325,7 +327,7 @@ function permission(s,o,text,positive,hints){
       (packed.test(text)||!separateCoins.test(positive)&&/\b(?:with|and (?:all|its|everything)|containing|holding)\b/.test(positive)))return false;
     if(o.count)return coinCount(s,text)===o.count&&(plural.test(positive)||/\b(?:coin\w*|crown\w*|money|contents|gold|change|them|both|pieces?)\b/.test(positive)||
       transfer.test(positive)&&/\b(?:those|these|rest|others?|ones?|them|two|three|[123])\b/.test(positive));
-    if(o.id.includes('bowl')&&splitCount.test(positive)&&plural.test(positive)&&
+    if(o.id.includes('bowl')&&!limits.whole&&splitCount.test(positive)&&plural.test(positive)&&
        !/\b(?:with|holds|contains|inside|intact|as it is|whole|everything in|contents|still in)\b/.test(positive))return false;
     if(o.id.includes('bowl')&&transfer.test(positive)&&/\b(?:one|two|three|single|both|just|only|[123])\b/.test(positive))return false;
     return !/\b(?:take (?:a |another |one )?(?:\w+ )?look|take my time|take in|pick out(?! .*\b(?:take|bring|carry|keep|pack|tote|haul|grab|along)\b)|hold off|keep (?:my|an) (?:eye|ear))\b/.test(positive);
@@ -395,6 +397,13 @@ export function addressedDialogue(s,text){
   return null;
 }
 
+export function introRequest(s,text){
+  return s.scene==='camp'&&!s.flags.hunterMap&&
+    /\b(?:introduce (?:myself|us|ourselves)|say (?:hello|hi)|start (?:talking|a conversation)|greet|strike up (?:a|some) (?:conversation|chat))\b/.test(text)&&
+    /\b(?:ask|see|find out|check) (?:her |mara |the [a-z]+ )?(?:if |whether |to |for )/.test(text)&&
+    /\b(?:draw|sketch|directions|map|geography|orientation|find (?:my|our) way|show (?:me|us) (?:the|a) way)\b/.test(text)&&
+    !/["“”'](?:said|asked|told)\b|["“”\x60]|\b(?:would i|might|should i|unless|later|when|instead|say i|where is|without|never|don't|not|won't|can't|pay|promise|offer|show her|give her|take|rope|coil|cord|stew|smell|light|beacon|leave|go to|walk|head for|return|if i|if we|if not)\b/.test(text);
+}
 export function meaningOptions(s,raw){
   const text=activeText(normalize(raw)),positive=affirmations(text).join(' ');
   const {entities}=getSceneAffordances(s);
@@ -421,6 +430,10 @@ export function meaningOptions(s,raw){
   if(recollection)return [recollection];
   const dialogue=addressedDialogue(s,text);
   if(dialogue)return socialOptions(s,entities,raw).filter(o=>dialogue.includes(o.id));
+  // Asking someone to sketch directions during an introduction is
+  // part of that conversation. It must not become a separate condition.
+  if(introRequest(s,text))return socialOptions(s,entities,raw).filter(o=>o.id==='meet_mara').map(o=>({...o,introduction:true,
+    label:'Introduce yourself to the hunter and ask for a sketch of the area in the same conversation'}));
   const promise=localPledge(s,raw);
   if(promise){
     if(!promise.prefix)return [promise];
@@ -591,6 +604,9 @@ export function meaningOptions(s,raw){
      !/\b(?:look|study|inspect|examine|peek|glance|survey)\b/.test(positive))
     allowed=allowed.filter(o=>['smell','talk','pose','request','show'].includes(o.kind));
   const deliberate=/\b(?:inspect|inspect\w*|look|examin\w*|check|study|read|investigate|peer|glance|scrutin\w*|peek|count|more closely|figure out|what does|can i see)\b/.test(positive);
+  if(!deliberate&&allowed.some(o=>o.id==='take_bowl')&&pickupScope(positive).whole&&
+    !/\b(?:count|also|then|listen|hear|smell|wait|look|search|how many|what is|what's|show|compare|read|find out|identify)\b/.test(positive))
+    allowed=allowed.filter(o=>o.kind==='pose'||o.kind==='move'||o.id==='take_bowl');
   if(allowed.some(o=>o.kind==='take')&&!deliberate&&
      /\b(?:snag|bring|gather|slip|tuck|keep|pack|pocket|grab|stow|retrieve|acquire|scoop|collect|fish|take|pick|pluck|lift|carry|pop|bag)\b/.test(positive))
     allowed=allowed.filter(o=>!['view_charm','peek_case','view_case','view_branch','view_bowl','study_bowl','survey','wait_watch'].includes(o.id));
@@ -606,6 +622,9 @@ export function meaningOptions(s,raw){
   if(allowed.some(o=>o.id==='hide')&&takeCover(positive)&&
      !/\b(?:peek|look|watch|see|wait|spot|turn (?:around|round)|peer|study|find out|catch|check|listen|hear|ears?|glimpse|glance|over my shoulder|scan|smell|sniff)\b/.test(positive))
     allowed=allowed.filter(o=>o.kind==='pose');
+  if(s.scene==='crossroads'&&allowed.some(o=>o.id==='wait_watch')&&/\b(?:watch|wait|linger|bide|keep (?:an eye|watch))\b[^.;!?]{0,100}\b(?:until|till|for|to see|to find out)\b/.test(positive)&&
+    !/\b(?:turn|look|spin|glance|listen|search|before|step|walk|travel|go|follow|after that|pick up)\b/.test(positive))
+    allowed=allowed.filter(o=>o.kind==='pose'||o.id==='wait_watch');
   const displays=allowed.filter(o=>o.kind==='show');
   if(displays.length&&displayIntent.test(positive)){
     const named=displays.filter(o=>o.anchor.test(positive));

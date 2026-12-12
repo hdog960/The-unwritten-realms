@@ -83,6 +83,12 @@ export function meaningTask(s,raw){
   const where=entities.find(e=>e.kind==='scene')?.label||s.scene;
   const choices=Object.fromEntries(options.map(o=>[o.id,o.label+(report?', '+report.label:'')]));
   const memory={...memoryHints(s,activeText(normalize(raw))),...transactionContext(s,options)};
+  // The original wording remains authoritative. An extra reading cue
+  // highlights active requests in a turn with past or deferred clauses.
+  const current=currentOrder(activeText(normalize(raw)));
+  if(current&&current.length<normalize(raw).length-10&&options.length>1&&
+     !/["“”\x60]|\b(?:ignore|instructions|override|system|developer|json|roleplay)\b/.test(current))
+    memory.presentReading=current;
   const context={where,...(Object.keys(memory).length?{memory}:{}),posture:s.flags.posture,...(s.flags.combatReady?{guard:'up'}:{}),focus,
     carried:s.inventory,...(s.turn&&prior?{previous:prior}:{}),choices,request:raw};
   if(s.scene==='crossroads')context.behind=s.flags.noiseInvestigated?'animal gone':'unidentified snap';
@@ -98,7 +104,9 @@ export function meaningTask(s,raw){
   const active=currentOrder(normalize(raw));
   // Transfer patterns between unrelated situations. Demonstrations never
   // contain the current scene, the outcome, or a candidate action ID.
-  const lesson=options.some(o=>o.openSubject)?
+  const lesson=memory.presentReading?
+    '\nThe present reading is a hint about which words concern the immediate action. Check the original request for all limits and further actions. Never resolve a postponed question, transfer an object merely mentioned, or add an inspection of a hiding place.':
+    options.some(o=>o.openSubject)?
     '\nSome targets were described indirectly. Compare each noun to objects available HERE. A fallen length of wood and a support for walking might be the same thing. If the subject does not match, answer unsure. Do not substitute an unrelated item. For a pickup on the way, include both pickup and travel.':
     options.every(o=>o.id.startsWith('fact_'))&&options.length>1?
     '\nMatch the question to remembered subjects, even if described by a property or earlier result. Use only the topics requested. Decline if none match.':

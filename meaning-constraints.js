@@ -22,6 +22,7 @@ const costs=new Set(['take','talk','request','light','show','touch','probe','ski
 export const perceptual=new Set(['listen','smell','peek','look','read','search','wait']);
 
 export function covered(s,text,choices,catalog){
+  if(catalog[0]?.introduction)return choices.length===1&&choices[0]===catalog[0];
   if(catalog[0]?.sensoryOnly)return choices.length===1&&choices[0].sensoryOnly;
   if(observingArrival(s,text)||watchFromCover(s,text))return choices.length===1&&choices[0].id==='wait_watch';
   if(catalog[0]?.onDiscovery||catalog[0]?.additional)return choices.length===1&&choices[0]===catalog[0];
@@ -43,7 +44,7 @@ export function covered(s,text,choices,catalog){
   }
   if(choices.length===1&&(choices[0].cross||choices[0].story||addressedDialogue(s,text)?.includes(choices[0].id)))return true;
   // Do not silently drop an independent command in a two-part request.
-  if(has('pose')&&catalog.some(o=>o.id==='look_back')&&!choices.some(o=>o.id==='look_back')&&
+  if(has('pose')&&catalog.some(o=>o.id==='look_back')&&!choices.some(o=>o.id==='look_back'||o.id==='wait_watch')&&
      /\b(?:look|turn|spin|glance|stare|peek|peer|watch|find out|see|check|scan|identify)\b[^.!?;]{0,64}\b(?:behind|back there|over my shoulder|rear|snap|racket|noise|commotion|disturbance|crack|whatever|whoever)\b/.test(positive)&&
      !limitSight.test(text))return false;
   if(standOrder.test(positive)&&catalog.some(o=>o.id==='stand')&&!choices.some(o=>o.id==='stand'))return false;

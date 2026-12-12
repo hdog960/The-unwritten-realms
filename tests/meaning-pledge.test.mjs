@@ -355,3 +355,46 @@ test('an aside does not authorize reported, prospective or ambiguous pledges',()
     'She helped us. Go to the tower. I will give her my word to light the lantern.'
   ])assert.equal(localPledge(camp,raw),null,raw);
 });
+
+test('a reminder about the player’s part in an agreement can follow a possession statement',()=>{
+  const before=structuredClone(assigned);
+  for(const raw of [
+    'I already have her chart. What was our part of the agreement?',
+    'She gave me the map, but what was I to do in return?',
+    'We’ve got the rope and we owe the hunter one. What exactly was it?',
+    'We have the gear. What task did we agree to?',
+    'Well, I received the star map and I owe the cook a favour. Remind me of my half of the deal.',
+    'What do I have to do for her in exchange?'
+  ]){
+    assert.equal(recallPledge(camp,raw),null);
+    const answer=resolveMeaning(assigned,raw,['recall_signal']);
+    assert.ok(answer,raw);
+    assert.match(answer.outcome,/promised Mara.*signal lantern.*still stands/);
+    assert.deepEqual(answer.state.memory,assigned.memory);
+    assert.deepEqual(answer.state.flags,assigned.flags);
+    assert.deepEqual(answer.state.inventory,assigned.inventory);
+  }
+  assert.deepEqual(assigned,before);
+  const complete=play(assigned,'Return to forest','Go to tower','Light the lantern');
+  assert.match(recallPledge(complete,'Have I kept my side of our arrangement?').answer,/kept your word/);
+});
+
+test('an implied exchange does not infer payment, supply, another party’s task or an unsupported obligation',()=>{
+  for(const raw of [
+    'I received the chart. What was her side of the agreement?',
+    'We got the map. What did we mark on it?',
+    'We owe her one. Which paths does the map show?',
+    'I still owe the hunter one.',
+    'Do I owe her one coin?',
+    'What is my share of the deal if I give her the bowl?',
+    'How much does my half of this deal cost?',
+    'I have the map. Take the branch. What was my side of our pact?',
+    'Get the rope and remind me of my part of that bargain.',
+    'I got the chart. What is my side of the deal? Then walk home.'
+  ])assert.equal(recallPledge(assigned,raw),null,raw);
+  const both=play(assigned,'Return to forest','Go to the road','Go to the bridge','I promise Gorren to pay the toll');
+  assert.equal(recallPledge(both,'I have her chart. What was our part of the pact?'),null);
+  assert.equal(recallPledge(both,'I have the map. What was my end of the deal with Gorren?')?.id,'recall_toll');
+  const unknown=play(assigned,'I promise Mara to bring her a basket of peaches.');
+  assert.equal(recallPledge(unknown,'What was my half of that arrangement with her?'),null);
+});
