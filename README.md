@@ -6,6 +6,10 @@ A free text RPG, independent of Mythwrought.
 
 [Play the public browser edition](https://hdog960.github.io/The-unwritten-realms/) · [Set up the PC development build](pc-host/README.md)
 
+## v0.11.2 development · Reading the situation
+
+Kneel beside the bootprints and ask how fresh they are. Then follow them uphill. At the river, skim the water with a stick or sink it all the way down. The DM now checks how you act and which earlier clue you mean. The [original challenge and a new blind test](docs/AI_RELEASE_STATUS.md) show where unfamiliar phrasing still fails.
+
 ## v0.11.1 development · Learning how you ask
 
 Try “I let my eyes flit across the reeds” and “I hunker down for a closer look at the reeds.” The second action can uncover something you missed. Lift the bowl, inspect it and take just one crown. A small trained selector now finds relevant examples for the DM from [500 authored requests](teaching/). Run `npm run check:lessons` to reproduce the selector. See [how unfamiliar wording fared](docs/AI_RELEASE_STATUS.md) before using this development build.

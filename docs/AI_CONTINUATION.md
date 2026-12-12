@@ -1,5 +1,9 @@
 # Unwritten Realms AI continuation — December 12, 2026 UTC
 
+## v0.11.2 · Player checkpoint
+
+Pause feature work for discussion. The [original 24 and separate transfer test](AI_RELEASE_STATUS.md) are now known material. Keep their grades, exact inputs, setup and failures. Do not pool their scores. If work resumes, evaluate semantic interpretation of previously unseen clauses separately from narration. Reserve new independent wording for any claim of generalization. Keep the existing MSI gates intact.
+
 ## v0.11.1 · Teaching unfamiliar language
 
 Continue from the development branch. [Results and evidence](AI_RELEASE_STATUS.md) distinguish first attempts from known replays. Next, teach multi-part requests with shared objects, exceptions and conditions. Check every clause against the intended state change, including questions that should cost no turn. Keep the existing challenges as regressions and have an independent reviewer reserve fresh wording before the next evaluation. Preserve the frozen MSI comparisons and keep inference serial.

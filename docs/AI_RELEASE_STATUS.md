@@ -1,5 +1,27 @@
 # AI development status — December 12, 2026 UTC
 
+## v0.11.2 development · Original language checkpoint
+
+[Runtime 9cdf109](https://github.com/hdog960/The-unwritten-realms/commit/9cdf109576fa0f9cd45339e074ae4343c4b7ed57) · [Inputs, grades, failures, timing and replays](ai-evidence/v0112-language.zip)
+
+**The original 24 requests now pass. New wording remains unreliable.** This is a development build. The rule changes bind attention to its purpose and limits, distinguish depth from surface contact, resolve a recent landmark and answer an observation question from available evidence. Qwen and the learned lesson selector are unchanged.
+
+| Rules-only check | Before | v0.11.2 |
+| --- | ---: | ---: |
+| Original standalone requests | 3/24 at a1088c5, 6/24 at 8e97bc4 | 24/24 |
+| Linked journey | 12/12 at 8e97bc4 | 12/12 |
+| Separate unseen requests | 3/24 at 8e97bc4 | 4/24 |
+
+The original test file matched its saved SHA-256. Both controls matched the previous archives turn for turn, excluding timings. A reviewer who saw only the frozen criteria and the new log checked each visible answer, state and restriction. All 52 setup turns worked, and all 88 reloads matched. The review flagged three confusing field names. The alignment check accepts towerLore, reedsSearched records exhausted coins separately from a physical search, and inspecting the brake does not supply consent to operate it. No unintended outcome was identified. The 304 records from the earlier 150-request suite also matched including existing failures.
+
+A separate reviewer wrote a new set before seeing the results and graded both builds with labels hidden and their order randomized per case. Only one additional request succeeded, following the inspected tracks uphill. One request was partial, 18 were missed and one setup already supplied the requested map. All 24 count. Even a small change such as “I take a long sniff. What’s cooking?” could still fail. These inputs are now known regressions.
+
+### Connected play
+
+A paired 390 × 844 Chromium session submitted all 24 original requests through the UI. After each turn the saved game matched the rules run outside display history. All 76 setup and action reloads matched. The display included the complete rules answer in 23 cases. In the other, a rewritten passage retained the onion scent and woodsmoke. Qwen handled optional narration on 18 turns. It composed 9 individual sentences and 1 sensory passage, selected details on 2 turns and contributed no text on 6. The same rain sentence appeared in three separate road scenarios, so optional narration still repeats. The rules resolved the requests. These scores cannot measure how often Qwen independently understands an action.
+
+One Linux CPU inference slot ran Qwen3.5 9B Q4_K_M via llama.cpp and a test adapter. Median whole-turn latency was 14.1 seconds with inference and 87 ms without it. Median call size was 398.5 input and 41.5 generated tokens. All 1,156 automated tests and four browser checks passed. The browser checks used simulated providers where needed. There was no physical iPhone or MSI verification, private installation or public deployment.
+
 ## v0.11.1 development · Teaching unfamiliar language
 
 [Runtime ccc1804](https://github.com/hdog960/The-unwritten-realms/commit/ccc1804caf6840facd1fc59d4b778ea86a02725e) · [Raw tests and scoring](ai-evidence/v0111-language.zip)
