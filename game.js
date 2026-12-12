@@ -1182,7 +1182,7 @@ function genericStep(s,step,justPickedUp=false,options={}){
   }
   if(step.capability==='stand'){
     s.flags.posture='standing';s.flags.coverId=null;
-    return 'You stand upright'+(cover?' and step out from '+cover.label.toLowerCase():'')+'. '+context.description;
+    return 'You stand upright'+(cover?' and step out from '+cover.label.toLowerCase():'')+'.'+(options.departing?'':' '+context.description);
   }
   if(step.capability==='crouch'||step.capability==='lie_down'){
     s.flags.posture=step.capability==='crouch'?'crouched':'prone';
@@ -1387,7 +1387,7 @@ function executePhysicalPlan(previous,raw,plan,scope,options,rawIntent){
       const result=applyLegacyAction(s,command,{originalInput:raw,constraintInput:stepSource});
       s=result.state;outcome=result.outcome;
       succeeded=!result.freeform&&authoredStepSucceeded(before,s,step);
-    }else outcome=genericStep(s,step,proposal.target!==step.target&&proposal.target==='valley.bowl',options);
+    }else outcome=genericStep(s,step,proposal.target!==step.target&&proposal.target==='valley.bowl',{...options,departing:plan.steps[steps.length+1]?.capability==='move'});
     if(!outcome){outcomes.push('That interaction has no established resolution yet. No effect has been invented for it.');break;}
     if(succeeded&&step.capability==='move'&&/\b(?:rush|run|dash|sprint|race|hurry|bolt|hasten|quickly|swiftly|haste)\b/i.test(stepSource)){
       outcome=outcome.replace(/^You descend the left-hand trail\./,'You rush down the left-hand trail.');

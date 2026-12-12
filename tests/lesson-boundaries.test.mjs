@@ -129,3 +129,18 @@ test('a sleeve stays a sleeve and a personal map shows only an endorsement that 
   assert.equal(signed.flags.maraVouched,true);
   assert.match(signed.history.at(-1).text,/hooked stroke/);
 });
+
+test('one recall preface stays with its question without narrating old turns again',()=>{
+  const s=play(newGame(),'Enter forest','Go to camp','Talk to Mara','I promise Mara I will light the lantern.');
+  const raw="Remind me, what did I give her my word I'd do?";
+  const r=applyAction(s,raw);
+  assert.match(r.outcome,/open commitment.*light the lantern/i);
+  assert.doesNotMatch(r.outcome,/On action|narrow woodland trail/);
+  assert.equal(r.state.history.at(-2).text,raw);
+  const both=applyAction(s,'Where am I, and how many crowns do I have?');
+  assert.match(both.outcome,/camp/i);
+  assert.match(both.outcome,/12 crowns/);
+  const waiting=applyAction(newGame(),'Where it was standing a second ago, can I see tracks?');
+  assert.equal(waiting.pendingQuestions?.length,1);
+  assert.equal(waiting.state.flags.noiseInvestigated,false);
+});

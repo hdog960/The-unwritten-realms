@@ -783,6 +783,12 @@ export function createSourceClauses(raw,{entities=[]}={}){
     const local=masked.slice(start,end),unresolvedCompound=unresolvedPrefixedCompound(raw.slice(start,end));let previous=0;
     for(const match of local.matchAll(/,\s*(?:(?:and then|then|and|while)\s+)?|\s+(?:and then|then|and|while)\s+/gi)){
       const prefix=raw.slice(start+previous,start+match.index),next=raw.slice(start+match.index+match[0].length,end);
+      // An introductory recall cue or a locative relative clause
+      // contributes to one question. Keep its exact comma and range with
+      // that question. A second complete question still gets its own slot.
+      if(/^,\s*$/.test(match[0])&&
+        /^(?:remind me|tell me|where (?:it|he|she|they|the deer) (?:was|were) (?:standing|sitting|hiding|lying)(?: (?:just now|earlier|a (?:moment|second|minute) ago))?)$/i.test(prefix.trim())&&
+        independentQuestionHead(sourceHead(next,entities))&&classifySourceForm(next,{entities})==='question')continue;
       const guard=classifySourceForm(raw.slice(start+previous,end),{entities});
       const speech=/^(?:call out|shout|yell|hail|say|report|promise|pledge|swear)\b/.test(commandHead(next));
       // Once a direction is complete an unknown coordinated predicate still
