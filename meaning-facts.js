@@ -272,18 +272,84 @@ function journeyTrace(s){
     answer:(trace.length>stops.length?'Most recently, you':'You')+' went from '+stops[0]+' to '+stops.slice(1).join(', then to ')+'.'};
 }
 
-export function personalLedger(s){
+function carriedFinds(s){
   if(!s?.memory?.events?.length||!s.turn)return [];
-  const options=[];
+  const records=[];
   for(const [id,key,flag,anchor,label,answer] of findsByItem){
     const {name,provenance}=BIBLE.equipment['inventory.'+id];
-    if(!s.inventory.includes(name)||!witnessed(s,provenance.split('.')[0],flag,flag==='ending'?'claimed':true,name))continue;
-    options.push({id:'fact_'+key+'_origin',label,kind:'query',ops:[],anchor,answer});
+    const site=provenance.split('.')[0];
+    if(!s.inventory.includes(name)||!witnessed(s,site,flag,flag==='ending'?'claimed':true,name))continue;
+    records.push({site,id,name,option:{id:'fact_'+key+'_origin',label,kind:'query',ops:[],anchor,answer}});
   }
+  return records;
+}
+
+export function personalLedger(s){
+  if(!s?.memory?.events?.length||!s.turn)return [];
+  const options=carriedFinds(s).map(record=>record.option);
   if(witnessed(s,'tower','towerSignal',true))options.push(...answerFor(s,'who answered my tower signal earlier'));
   const journey=journeyTrace(s);
   if(journey)options.push(journey);
   return options;
+}
+
+// Each half of a stock check identifies its own source. "Here" is the
+// present site, even after a return visit. Resolve aliases against places
+// before looking for actual additions, never against the latest gift.
+const stockSubject=/^(?:what|which)(?: (?:of )?(?:my |our )?(?:valuables?|items?|things?|gear|possessions?|supplies|equipment|finds?|keepsakes?|stuff|ones?))?(?: in (?:my|our) (?:pack|inventory|bag|backpack))? /;
+const stockAction=/^(?:did (?:i|we) (?:pick up|find|collect|get|obtain|acquire|receive|take|bring|carry)|(?:have (?:i|we)|was|were) (?:picked up|found|collected|got|obtained|acquired|received|taken|brought|carried))(?: along| back| here(?= from ))? /;
+const stockSource=/^(?:came(?: along| with (?:me|us))?|comes?|is|are|was|were) /;
+const packed=/^(?:please )?(?:(?:leave|keep) (?:everything|it all|them|both|the lot|my gear) (?:packed|alone|untouched|as is|in place)|no (?:unpacking|transfers?)|don't unpack anything)$/;
+function findSite(s,question){
+  const claim=question.replace(stockSubject,'');
+  if(claim===question)return null;
+  const active=stockAction.test(claim);
+  const place=claim.replace(active?stockAction:stockSource,'');
+  if(place==='here'&&active)return s.scene;
+  // "What was in the reeds?" is a question about a place, not the pack.
+  if(!active&&!/^(?:from|out of) /.test(place))return null;
+  const name=/^(?:from|in|at|by|under|among|out of) (?:the |that |those |this )?([a-z' -]+)$/.exec(place)?.[1];
+  if(!name)return null;
+  if(name==='here')return s.scene;
+  const alias=findAt(s,name)?.place;
+  return Object.values(BIBLE.locations).find(site=>site.name.toLowerCase().replace(/^the /,'')===name||
+    alias?.exec(name)?.[0]===name&&alias.test(site.name))?.id;
+}
+function stockOrigins(s,text){
+  if(!/\b(?:what|which)\b.+\b(?:what|which)\b/.test(text))return null;
+  const parts=text.replace(header,'').replace(/[?!.]+$/,'')
+    .split(/[?!;.] +(?:and )?|,? (?:and|versus|compared (?:to|with)) |, /).filter(part=>!packed.test(part));
+  if(!parts.some(part=>stockAction.test(part.replace(stockSubject,''))||carried.test(part)||
+    /\b(?:finds|things|keepsakes|equipment)\b/.test(part)))return null;
+  const sites=parts.map(part=>findSite(s,part));
+  if(!sites.some(Boolean))return null;
+  if(!sites.every(Boolean)||sites.length<2||sites.length>3||new Set(sites).size!==sites.length)return [];
+  const finds=carriedFinds(s),lines=[];
+  for(const site of sites){
+    const inventory=finds.filter(record=>record.site===site);
+    const place=BIBLE.locations[site].name.replace(/^The /,'the ');
+    const source=site===s.scene?(site==='camp'?'Here at ':'Here in '):(site==='camp'?'At ':'In ');
+    const items=inventory.map(({name})=>'the '+name.toLowerCase());
+    if(items.length)lines.push(source+place+(site==='camp'?', Mara gave you ':', you picked up ')+items.join(' and ')+'.');
+    if(site!=='valley'){
+      if(!items.length)return [];
+      continue;
+    }
+    // Pocketed coins can later be spent. Describe that transfer as a
+    // past event, and the carried container and loose purse as of now.
+    if(!s.flags.reedsInspected||!s.visited.includes(site))return [];
+    const held=inventory.some(item=>item.id==='clay_bowl');
+    if(held!==s.flags.bowlTaken)return [];
+    if(held)lines.push(bowlContents(s));
+    if(s.flags.crownsTaken){
+      if(!pocketedFind(s))return [];
+      lines.push('You pocketed '+crowns(s.flags.crownsTaken)+' from the valley find.');
+    }else if(!held)return [];
+  }
+  if(sites.includes('valley'))lines.push(purseBalance(s));
+  return [{id:'fact_origins',kind:'query',ops:[],possessionsOnly:true,anchor:/\b(?:what|which)\b/,
+    label:'Compare what I acquired at each place and still carry. Count any contents separately. No action or transfer.',
+    answer:lines.join(' ')}];
 }
 
 // An explicit request for provenance can pair a material question with a
@@ -341,6 +407,11 @@ function paidToll(s){
   return s.flags.ogre==='paid'&&moneyChanged(s,'flags.ogre',
     (change,delta)=>change.after==='paid'&&delta===-BIBLE.rules.toll);
 }
+function pocketedFind(s){
+  const n=s.flags.crownsTaken;
+  return n>0&&n<=BIBLE.rules.reedCrowns&&moneyChanged(s,'flags.crownsTaken',
+    (change,delta)=>change.after===n&&delta>0&&delta===change.after-change.before);
+}
 function recordedChanges(s,phrase){
   return phrase.split(/,? (?:and|plus|minus) /).every(part=>{
     const find=foundMoney.exec(part);
@@ -348,8 +419,7 @@ function recordedChanges(s,phrase){
       const n=s.flags.crownsTaken;
       const amount=find?.[1];
       if(amount&&({one:1,two:2,three:3}[amount]??Number(amount))!==n)return false;
-      return n>0&&moneyChanged(s,'flags.crownsTaken',
-        (change,delta)=>change.after===n&&delta>0&&delta===change.after-change.before);
+      return pocketedFind(s);
     }
     return (debit.test(part)||settling.test(part)||spentMoney.test(part)||paidAside.exec(' since '+part)?.index===0)&&paidToll(s);
   });
@@ -516,6 +586,8 @@ export function knownAnswers(s,text){
   }
   const history=ledgerQuestion(s,normalized);
   if(history)return [history];
+  const origins=stockOrigins(s,normalized);
+  if(origins)return origins;
   const pair=carriedPair(s,normalized);
   if(pair)return [pair];
   const assets=inventoryTally(s,normalized);

@@ -193,7 +193,20 @@ const beyondPile=new RegExp('\\b(?:'+balances.slice(4).join('|')+'|[4-9]|[0-9]{2
 // Likewise, a referenced pool with an unresolved owner or a relative
 // selection may not fall back to the amount available in our own bowl.
 const otherOwner=new RegExp("\\b(?:his|her|their|your|[a-z]+'s) "+vesselName+"\\b");
+// A reserved "other one" is not the object of a pickup. Require a
+// pickup verb for those ordinary descriptions of the retained count.
+const memberCue=/\b(?:stragglers?|holdouts?|leftovers?|odd one out|(?:take|pocket|grab|pick up|collect|snag|stash|stow|retrieve|have) (?:the|that|this) (?:(?:other|last|lone|final|remaining) one|one left behind))\b/;
+// Only after the precise orders have failed. A second, unresolved count
+// must not make the fallback pick up the vessel instead of the contents.
+export function unboundRemainder(text){
+  if(!memberCue.test(text))return false;
+  return /\b(?:one|two|three|[123]|both|pair|couple|a (?:single )?(?:coin|crown)|another|the other)\b/.test(text.replace(memberCue,''));
+}
 export function unboundBalance(text){
+  // A second count in another clause cannot rescue a rejected group
+  // reference or make a reported order into the player's own choice.
+  if(memberCue.test(text)||
+     /\b(?:rumou?r|word is|they say|i heard|i hear|mara says|gorren says)\b/.test(text))return true;
   // A rejected partitive contains two numbers. Do not let the legacy
   // count fallback ignore a destination, agreement or denominator.
   if(/\b(?:one|two|[12]|a pair) (?:out )?of (?:the |these |those )?(?:remaining )?(?:two|three|[23])\b/.test(text)&&
@@ -415,6 +428,35 @@ function availableCoins(s){
   return left>0&&coins?.visible&&coins.capabilities.includes('take')?left:null;
 }
 
+// A nickname for the remaining member(s) of a group needs a stronger
+// anchor than a numbered coin order. The immediately preceding transfer
+// establishes the group, and excluding its vessel disambiguates the target.
+const asideVessel='(?:the|that|this) (?:'+vesselName+'|crockery|pottery)';
+const declineVessel=new RegExp("^(?:(?:(?:i|we) have )?no (?:use|need) for |(?:(?:i|we) )?(?:don't|do not) (?:need|want|take|pick up) |not |leave )"+asideVessel+'$');
+const decision=/^(?:(?:oh|well|alright|okay|fine|right|actually|what the (?:heck|hell)|on second thoughts?)[,.!]+ ){1,2}/;
+const loneMember=/^(?:the|that|this) (?:(?:last |lone |remaining |final )?(?:straggler|holdout|leftover)|odd one out|(?:only |last )?one left(?: behind)?|other one)$/;
+const groupMembers=/^(?:(?:the|those|these) (?:other|remaining|last|final) (?:ones|two|pair)|(?:(?:the|these|those) (?:two |other |remaining )?|both )(?:stragglers|holdouts|leftovers)|the others)$/;
+function remainderPickup(s,text,left){
+  if(!s.flags.crownsTaken||s.flags.bowlTaken)return null;
+  const parts=text.replace(decision,'').replace(/[.!]+$/,'').split(/(?:[,;.!]+ (?:but |and )?| (?:but|and) )/);
+  if(parts.length!==2)return null;
+  const skip=parts.findIndex(clause=>{
+    const constraint=clause.replace(/ though$/,'');
+    return declineVessel.test(constraint)||setAside.test(constraint.replace(/ (?:crockery|pottery)\b/,' bowl'));
+  });
+  if(skip<0)return null;
+  const action=parts[1-skip].replace(asWell,'').replace(/^(?:i|we)(?:'ll| will) have /,'take ');
+  const command=order.exec(action);
+  if(!command||!/^(?:take|pocket|grab|pick up|collect|snag|stash|stow|retrieve)$/.test(command[1]))return null;
+  const target=command[2];
+  const matches=left===1?loneMember.test(target)||singleton.test(target):groupMembers.test(target)||rest.test(target);
+  if(!matches&&!/^(?:the (?:rest|remainder)(?: of them)?|what(?:'s| is) left(?: over)?)$/.test(target))return null;
+  const last=s.memory.events.at(-1);
+  return last?.turn===s.turn&&last.scene===s.scene&&last.changes.some(c=>c.field==='flags.crownsTaken')&&
+    last.changes.some(c=>c.field==='gold'&&c.after===s.gold)&&
+    recentMeaning(s).reference==='valley.coins'?left:null;
+}
+
 export function directAllocation(s,raw){
   if(typeof raw!=='string'||!raw||raw.length>MAX_REQUEST||/["“”\x60]/.test(raw))return null;
   const left=availableCoins(s);
@@ -515,7 +557,7 @@ export function permittedWithdrawal(s,raw){
   if(/^pocket (?:one|two|three|[123]|both|a pair|a couple|a single)[.!]*$/.test(act)&&recentMeaning(s).reference!=='valley.coins')return null;
   const explicit=directAllocation(s,text),extra=additionalCoins(s,text);
   if(explicit&&extra&&explicit!==extra)return null;
-  let credit=explicit||extra;
+  let credit=explicit||extra||remainderPickup(s,text,left);
   if(!credit&&act.startsWith('pocket ')){
     const target=act.slice(7).replace(/[.!]+$/,'');
     const amount=target.replace(fromVessel,'');

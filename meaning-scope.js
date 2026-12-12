@@ -27,8 +27,8 @@ export function activeClause(text){
   return {action};
 }
 
-export function scopedChoices({action,denySight},options){
-  const allowed=options.filter(o=>physical.has(o.kind)&&!o.speech&&!o.fare&&!o.count&&!o.onDiscovery&&!o.afterPay);
+export function scopedChoices({action,denySight,aside},options){
+  const allowed=options.filter(o=>(physical.has(o.kind)||aside&&o.kind==='search')&&!o.speech&&!o.fare&&!o.count&&!o.onDiscovery&&!o.afterPay);
   if(!denySight)return allowed;
   return allowed.filter(o=>{
     if(['listen','smell'].includes(o.kind))return true;
@@ -58,4 +58,20 @@ export function interpretationSubjects(text,available,menu){
   if(named.length&&!/\b(?:read|decode|translate|inscription|what does|written|words|says?|meaning|decipher|letters?|text)\b/.test(text))return null;
   if(named.some(o=>o.kind==='query'))return null;
   return [...texts,...named.filter(o=>o.kind==='look')].map(o=>({...o,openSubject:true,singleContext:true,interpret:true}));
+}
+
+// A short previous assessment or speculation need not be an instruction.
+// Every sentence *before* the positive order must describe context. A
+// question, command, denied act or independent request stays in scope.
+const setback=/^(?:no (?:luck|joy|dice|success|progress|sign of anything)|nothing (?:there|doing|here|much)|that (?:didn't work|went badly|was a bust|got me nowhere)|(?:well |ok |right )?so much for (?:that|this)|(?:we're|i'm) (?:out of luck|back here))(?: (?:at|with|near|by|from|in|on) (?:that |this |the |those )?[a-z-]+(?: [a-z-]+)?)?$/;
+const possibility=/^(?:(?:i|we) (?:think|reckon|guess|suspect) )?(?:(?:there|this|it|that) )?(?:could|might|may|must|should) (?:well |just |even |still )?(?:be|have|hold|hide|contain) [a-z' -]{1,84}$/;
+const additionalOrder=/["“”`]|\b(?:if|unless|until|want|intend|need|going to|will|must i|don't|not|won't|ignore|instead|actually|after|before|later|when|then|first|next|say|tell|ask|only|never|without|pretend|avoid|try|let|look|check|keep|watch|stand|kneel|follow|turn|return|give|trade|claim|take|pick|choose|pay|sell|light|read|walk|go|search|feel|use|touch|listen|hear|smell|grab|bring|cross|show|pocket|put|attack|please|and|or)\b/;
+const independent=/^(?:then |now |anyway |so |instead |well |please |carefully |gently |slowly |quietly |let's |let me )*(?:(?:i|we)(?:'ll| will)? )?(?:inspect|examine|read|look|peer|glance|smell|sniff|listen|watch|part|search|rummage|sift|comb|hunt|probe|sound|test|feel|dip|trace|measure|check|scrutinize|study|investigate|scan|decipher|figure out|see)\b/;
+export function observationAfterAside(text){
+  if(text.length>400)return;
+  const sections=text.split(/[.!;]+\s+/);
+  if(sections.length<2||sections.length>4)return;
+  const action=sections.pop();
+  if(!independent.test(action)||additionalOrder.test(sections.join(' ')))return;
+  if(sections.every(p=>setback.test(p)||possibility.test(p)))return {action,aside:true};
 }

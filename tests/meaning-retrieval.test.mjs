@@ -142,3 +142,43 @@ test('directions discussed, reported or merely contemplated cannot authorize tra
     for(const id of ['go_camp','go_tower'])assert.equal(resolveMeaning(s,t,[id]),null,t);
   }
 });
+
+test('remaining low for a timed vigil preserves an existing crouch and stance',()=>{
+  const s=at('raise my guard','crouch');
+  const t="I'm gonna stay down and give it a minute, eyes peeled for movement behind me.";
+  const r=resolveMeaning(s,t,['wait_watch']);
+  assert.ok(r.state.flags.noiseInvestigated);
+  assert.equal(r.state.flags.posture,s.flags.posture);
+  assert.equal(r.state.flags.combatReady,s.flags.combatReady);
+  assert.equal(r.state.flags.coverId,s.flags.coverId);
+  assert.match(r.outcome,/deer/i);
+  assert.equal(resolveMeaning(s,t,['hide']),null);
+  assert.equal(resolveMeaning(s,'Give it a minute. Keep my eyes shut and listen to the noise behind me.',['wait_watch']),null);
+});
+
+test('a speculative preamble never takes the place of an explicit search',()=>{
+  const r=resolveMeaning(valley,'No luck at the crossing. Might be some spare cash down here though. I part those reed clumps one by one and sift through the stuff at their roots.',['part_reeds']);
+  assert.equal(r.state.flags.reedsInspected,true);
+  assert.equal(r.state.gold,12);
+  assert.equal(r.state.flags.bowlTaken,valley.flags.bowlTaken);
+  assert.equal(resolveMeaning(valley,'Should I part the reeds if there might be some cash?',['part_reeds']),null);
+});
+
+test('named arrival must match the route and the carried instrument before either step can commit',()=>{
+  const origin=at('go to Thornwood','take the branch','go to the road');
+  const t="Left at the fork for me. Once I'm down in the mist I'll jab this piece of timber in till I hit the streambed.";
+  const ids=['go_valley','on_arrival_probe'];
+  const r=resolveMeaning(origin,t,ids);
+  assert.equal(r.state.scene,'valley');
+  assert.equal(r.state.flags.probeValley,true);
+  assert.equal(r.state.flags.sawUndertow,origin.flags.sawUndertow);
+  assert.equal(r.state.turn,origin.turn+1);
+  assert.deepEqual(r.steps.map(z=>z.capability),['move','probe']);
+  assert.deepEqual(loadGame(JSON.stringify(r.state)),r.state);
+  for(const actions of [ids.slice(0,1),ids.slice(1),ids.slice().reverse()])assert.equal(resolveMeaning(origin,t,actions),null);
+  for(const action of [t.replace('mist','camp'),t.replace('Left','Right'),t.replace('timber','rope'),t.replace("I'll jab","I might jab")]){
+    assert.equal(resolveMeaning(origin,action,ids),null);
+    assert.equal(resolveMeaning(origin,action,['go_valley']),null);
+  }
+  assert.equal(resolveMeaning(newGame(),t,ids),null);
+});

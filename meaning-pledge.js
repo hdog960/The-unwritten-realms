@@ -147,18 +147,65 @@ const reference=new RegExp('\\b'+giver.source+'(?:,? (?:who|whom|that))? (?:'+
 const mapName='Charcoal star map',ropeName='Hemp rope';
 function receivedAtCamp(s,item){
   const flag=item===ropeName?'flags.ropeGiven':'flags.hunterMap';
-  return s.memory.events.some(e=>e.scene==='camp'&&e.turn<=s.turn&&e.entities.some(id=>id==='mara'||id==='camp.mara')&&
+  return s.memory.events.find(e=>e.scene==='camp'&&e.turn<=s.turn&&e.entities.some(id=>id==='mara'||id==='camp.mara')&&
     e.changes.some(c=>c.field===flag&&c.after===true&&c.before!==true)&&
     e.changes.some(c=>c.field==='inventory'&&c.before&&!c.before.includes(item)&&c.after.includes(item)));
 }
+const giftItem=text=>/\b(?:rope|cord|line|coil)\b/.test(text)?ropeName:mapName;
 function resolveGiver(s,text){
   if(!relative.test(text))return text;
   const match=reference.exec(text);
   if(!match)return null;
-  const item=/\b(?:rope|cord|line|coil)\b/.test(match[0])?ropeName:mapName;
-  if(!receivedAtCamp(s,item))return null;
+  if(!receivedAtCamp(s,giftItem(match[0])))return null;
   const resolved=text.replace(reference,'mara');
   return relative.test(resolved)?null:resolved;
+}
+
+// A gift can date a commitment without naming its beneficiary. Resolve the
+// item within its own clause, then restrict the ledger before choosing a duty.
+const timing=/\b(before|after|prior to|following) /;
+const transfer=/\b(?:gave|give[ns]?|lent|lends?|loan(?:ed|s)?|handed|passed|got|took|received|borrowed|acquired|gift|borrowing|receiving)\b/;
+const gratitude=new RegExp('^(?:(?:mara|hunter|cook), )?(?:cheers|(?:many )?thanks|thank you|much obliged)(?: again)?(?:,? (?:mara|hunter|cook),?)? for ('+
+  supply.source+')(?:,? (?:mara|hunter|cook))?[.!;,—]+ +');
+const donor=/(?:mara|the hunter|the cook|you)/;
+const giftObject=new RegExp('('+supply.source+'|this|that|it)');
+const donated=new RegExp('^(?:(?:she|'+donor.source+') (?:'+handed.source+'|loaned (?:me|us))|(?:the|her|your) (?:loan|gift) of) '+giftObject.source+'$');
+const acquired=new RegExp('^(?:'+obtained.source+'|borrowing|receiving|(?:i was|we were) given) '+giftObject.source+'(?: from (?:her|'+donor.source+'))?$');
+const loan=/^(?:this|that|the|your|her) (?:gift|loan)$/;
+const myDuty=new RegExp('^(?:(?:what|which) (?:was|is)|remind (?:me|us) (?:of|about)) (?:my|our) (?:word|'+work.source+'|'+obligation.source+')|\\b'+
+  actor.source+'(?:'+obligation.source+'|(?:accept(?:ed)?|took on|take on|undertook|made|gave)\\b)');
+function datedDuty(s,text){
+  const thanks=gratitude.exec(text);
+  const question=thanks?text.slice(thanks[0].length):text;
+  const when=timing.exec(question);
+  if(!when)return {text};
+  const tail=question.slice(when.index+when[0].length);
+  if(!transfer.test(tail))return {text};
+  const separator=when.index?null:/[,;.—] +/.exec(tail);
+  const clause=separator?tail.slice(0,separator.index):tail.replace(/[.?!]+$/,'');
+  const main=separator?tail.slice(separator.index+separator[0].length):question.slice(0,when.index).replace(/[, ]+$/,'');
+  // Only the parsed acknowledgment may supply an antecedent. Do not
+  // skip a conflicting item or a separate speaker's question.
+  if(!main||timing.test(main)||/[.!?;] |\b(?:cheers|thanks|thank you|much obliged)\b/.test(main)||
+     !myDuty.test(main)&&!remembered.test(main))return null;
+  if(s.scene!=='camp'&&/\b(?:you|your)\b/.test(clause))return null;
+  const match=donated.exec(clause)||acquired.exec(clause);
+  if(!match&&!loan.test(clause))return null;
+  const item=!match||/^(?:this|that|it)$/.test(match[1])?null:giftItem(match[1]);
+  const mentioned=thanks&&giftItem(thanks[1]);
+  if(item&&mentioned&&item!==mentioned)return null;
+  // An unqualified pronoun can also refer to a single just-witnessed
+  // acquisition. A statement or a list of possessions provides no date.
+  const gifts=item||mentioned?[receivedAtCamp(s,item||mentioned)]:
+    [mapName,ropeName].map(name=>receivedAtCamp(s,name)).filter(e=>e?.turn===s.turn);
+  if(gifts.length!==1||!gifts[0])return null;
+  const before=when[1]==='before'||when[1]==='prior to';
+  const notes=s.memory.commitments.filter(note=>{
+    const event=s.memory.events[note.eventId-1];
+    return event?.id===note.eventId&&event.turn<=s.turn&&
+      (before?event.turn<gifts[0].turn:event.turn>gifts[0].turn);
+  });
+  return notes.length?{text:main,notes}:null;
 }
 
 // A second question can concern the same promise via a gift. Require
@@ -179,7 +226,7 @@ function giftQuestion(text){
   const question=text.slice(split.index+split[0].length).replace(/[?.!]$/,'');
   const coverage=shows.test(question)||markedOn.test(question);
   if(!coverage&&!heldQuestion.test(question))return null;
-  const item=coverage||!/\b(?:rope|cord|line|coil)\b/.test(question)?mapName:ropeName;
+  const item=coverage?mapName:giftItem(question);
   return {main:text.slice(0,split.index).trim(),item,coverage};
 }
 function includeGift(s,option,related){
@@ -196,7 +243,9 @@ function includeGift(s,option,related){
 export function recallPledge(s,raw){
   if(!raw||raw.length>MAX_REQUEST||!s.memory.commitments.length)return null;
   const request=normalize(raw),related=giftQuestion(request);
-  const text=resolveGiver(s,dutyText(related?related.main:request));
+  const dated=datedDuty(s,related?related.main:request);
+  if(!dated)return null;
+  const text=resolveGiver(s,dutyText(dated.text));
   if(!text||!recall.test(text)||!quest(text)||unrelated.test(text)||otherSpeaker.test(text)||speculation.test(text)||extraAct.test(text))return null;
   if(!asksAboutDuty(text))return null;
   const subject=recallSubject(text);
@@ -218,16 +267,19 @@ export function recallPledge(s,raw){
   // The most recent matching entry determines a temporal reference.
   // Do not fall back to an older supported duty if the latest is unknown.
   const audience=signal?'mara':toll?'ogre':null;
-  const notes=s.memory.commitments.filter(note=>!audience||note.audience.includes(audience));
+  const notes=(dated.notes||s.memory.commitments).filter(note=>!audience||note.audience.includes(audience));
+  if(dated.notes&&!subject.ordered&&notes.length!==1)return null;
   const recent=notes.at(-1);
   if(!recent||campSource&&s.memory.events[recent.eventId-1]?.scene!=='camp')return null;
   const goal=objective(recent);
-  if((subject.ordered||work.test(focus)||indirect)&&!goal)return null;
+  if((dated.notes||subject.ordered||work.test(focus)||indirect)&&!goal)return null;
   if((work.test(focus)||indirect)&&!subject.ordered&&notes.some(n=>objective(n)!==goal))return null;
   // The same source provides both the current status and its earned
   // description. With no visible entities the only options are obligations.
-  const matches=socialOptions(s,[]).filter(o=>o.id.startsWith('recall_')&&
+  // A later promise about the same task can have a different status.
+  const history=dated.notes?{...s,memory:{...s.memory,commitments:[recent]}}:s;
+  const matches=socialOptions(history,[]).filter(o=>o.id.startsWith('recall_')&&
     (!signal||o.id==='recall_signal')&&(!toll||o.id==='recall_toll')&&(!subject.ordered||o.id==='recall_'+goal));
   if(matches.length!==1)return null;
-  return includeGift(s,{...matches[0],anchor:task.test(focus)?task:work},related);
+  return includeGift(s,{...matches[0],dated:!!dated.notes,anchor:task.test(focus)?task:work},related);
 }

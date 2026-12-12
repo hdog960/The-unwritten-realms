@@ -636,6 +636,56 @@ test('possession checks resolve a pair by description and recorded origin withou
   ])assert.equal(resolveMeaning(s,q,['fact_possession']),null,q);
 });
 
+test('a stocktake groups carried finds by witnessed origin without moving their contents',()=>{
+  const seen=start('Go to the valley','Inspect the reeds');
+  const atChapel=play(seen,'Take the bowl','Go to the chapel');
+  const s=play(atChapel,'Take the silver moon charm');
+  const question='Quick stocktake. What valuables did I pick up here and what came along from the marsh? Leave everything packed.';
+  for(const q of [question,'What did I get at the chapel, and what did I carry from the valley?',
+    'Which items in my pack came from here and which from the reeds? No unpacking.',
+    'Which keepsakes were collected here and which were picked up in the valley?']){
+    const words=verifyReadOnly(s,q,'origins');
+    assert.match(words,/here in the Sunken Chapel.*silver moon charm.*Bell-Mist Valley.*cracked clay bowl.*three old crowns.*12 spendable/i);
+    assert.doesNotMatch(words,/undertow|Bellrace|etching|rope|map/);
+    for(const id of ['way_valley','go_valley','pocket_3','study_bowl','take_charm','fact_receipt','fact_possession'])
+      assert.equal(resolveMeaning(s,q,[id]),null,q);
+  }
+  const fewer=play(s,'Take one crown');
+  assert.match(verifyReadOnly(fewer,question,'origins'),/bowl holds two old crowns.*pocketed one old crown.*13 spendable/i);
+  const paid=play(fewer,'Go to the valley','Go to the road','Go to the bridge','Pay the toll');
+  const history='What did I find in the marsh? And what did I get at the chapel?';
+  assert.match(verifyReadOnly(paid,history,'origins'),/valley.*bowl holds two old crowns.*pocketed one.*chapel.*charm.*10 spendable/i);
+  const coins=play(seen,'Take one crown','Go to the chapel','Take the silver moon charm');
+  const fromCoins=verifyReadOnly(coins,question,'origins');
+  assert.match(fromCoins,/silver moon charm.*pocketed one old crown.*13 spendable/i);
+  assert.doesNotMatch(fromCoins,/bowl|two old crowns/);
+  const noEvent=structuredClone(s);
+  noEvent.memory.events=noEvent.memory.events.filter(e=>!e.changes.some(c=>c.field==='flags.bowlTaken'));
+  for(const state of [atChapel,noEvent,play(seen,'Go to the chapel','Take the silver moon charm')])
+    assert.deepEqual(knownAnswers(state,question),[]);
+  for(const q of [question+' Pocket another coin.',question.replace('Leave everything packed','Go back to the valley'),
+    question.replace('the marsh','the tower'),question.replace('did I','could I'),question.replace('did I','did she'),
+    'Which items in my pack came from here and what was in the reeds?',
+    'What did I pick up here and what came along from the marsh and how much is it worth?']){
+    assert.deepEqual(knownAnswers(s,q),[],q);
+    assert.equal(resolveMeaning(s,q,['fact_origins']),null,q);
+  }
+});
+
+test('inventory origins follow return visits and include multiple gifts at one site',()=>{
+  const s=start('Go to Thornwood','Take the branch','Go to camp','Talk to Mara','Ask Mara for rope');
+  const q='Which finds came from the woods and which from here?';
+  const words=verifyReadOnly(s,q,'origins');
+  assert.match(words,/Thornwood.*sturdy branch.*Here at the Hunter.s Camp.*Mara gave you.*hemp rope.*charcoal star map/);
+  assert.doesNotMatch(words,/bowl|charm|crowns/);
+  const returned=play(s,'Go to Thornwood');
+  const now='What did we pick up here and what did we receive at camp?';
+  assert.match(verifyReadOnly(returned,now,'origins'),/Here in the Thornwood.*branch.*Camp.*rope.*map/);
+  assert.deepEqual(knownAnswers(returned,q),[]);
+  returned.inventory=returned.inventory.filter(name=>name!=='Sturdy branch');
+  assert.deepEqual(knownAnswers(returned,now),[]);
+});
+
 test('another depth test uses the current site while a question remembers only completed tests',()=>{
   const s=start('Go to Thornwood','Take the branch','Go to the road','Go to the valley',
     'Sound the water with my branch','Go to the chapel');

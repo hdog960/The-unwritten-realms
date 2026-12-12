@@ -1,5 +1,5 @@
 import {displayFocus} from './social-options.js';
-import {observingArrival} from './meaning-perception.js';
+import {continuedWatch,observingArrival} from './meaning-perception.js';
 import {callForLight,exploring,cargo,limitedSense,watchFromCover,activeText,takeCover,transport,standOrder,travelOrder,lookAround,followupOrder} from './meaning-language.js';
 import {normalize,addressedDialogue,affirmations,glimpse,hearing,contingent,inTransit} from './meaning-options.js';
 
@@ -29,7 +29,7 @@ export function covered(s,text,choices,catalog){
   // respective scenes. Omitting or reversing either invalidates the turn.
   if(catalog[0]?.sequenceStart)return choices.length===catalog.length&&choices.every((c,i)=>c===catalog[i]);
   if(catalog[0]?.sensoryOnly)return choices.length===1&&choices[0].sensoryOnly;
-  if(observingArrival(s,text)||watchFromCover(s,text))return choices.length===1&&choices[0].id==='wait_watch';
+  if(continuedWatch(s,text)||observingArrival(s,text)||watchFromCover(s,text))return choices.length===1&&choices[0].id==='wait_watch';
   if(catalog[0]?.onDiscovery||catalog[0]?.additional)return choices.length===1&&choices[0]===catalog[0];
   if(catalog[0]?.kind==='fare')return choices.length===1&&choices[0]===catalog[0];
   if(catalog.some(o=>o.speech))return choices.length===catalog.length&&choices.every((o,i)=>o===catalog[i]);

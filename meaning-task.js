@@ -1,12 +1,12 @@
 import {localSequence} from './meaning-sequence.js';
-import {activeClause,scopedChoices} from './meaning-scope.js';
+import {observationAfterAside,activeClause,scopedChoices} from './meaning-scope.js';
 import {initialCheck} from './meaning-confirmation.js';
 import {inquiry,revisiting} from './meaning-context.js';
 import {reservesFunds} from './action-contracts.js';
 import {localExchange,introductoryGift} from './social-options.js';
 import {applyAction,loadGame} from './game.js';
 import {covered,viableMenu} from './meaning-constraints.js';
-import {observingArrival} from './meaning-perception.js';
+import {continuedWatch,observingArrival} from './meaning-perception.js';
 import {priceInquiry,paidJourney,settledCrossing,withheldToll,explicitToll} from './meaning-payment.js';
 import {containerOrder,permittedWithdrawal,directAllocation,discoveryTransfer,additionalCoins} from './meaning-balance.js';
 import {travelOrder,watchFromCover,fieldTest,manualTest,activeText,probeOrder,currentOrder,priceQuestion,followupOrder} from './meaning-language.js';
@@ -41,7 +41,7 @@ export function mayInterpret(s,raw,direct){
   if(direct.pendingQuestions?.length>1&&knownAnswers(s,text).some(o=>o.id==='fact_recap'))return false;
   if((direct.freeform||direct.recordedClarification||kind==='ambiguous'||kind==='unsupported'||kind==='statement')&&
      meaningOptions(s,raw).some(o=>o.retrieved&&(kind!=='statement'||['request','talk','query'].includes(o.kind))))return true;
-  if(activeClause(normalize(raw))&&direct.freeform)return true;
+  if(continuedWatch(s,text)||(activeClause(normalize(raw))||observationAfterAside(normalize(raw)))&&direct.freeform)return true;
   if(containerOrder(s,raw)||initialCheck(s,raw)||paidJourney(s,raw)||afterQuestion(s,raw))return true;
   if((kind==='question'||direct.freeform)&&inquiry(s,raw)||revisiting(s,text))return true;
   if(beforePromise(s,raw)||itinerary(s,raw)||afterTravel(s,raw))return true;
@@ -112,9 +112,11 @@ export function mayInterpret(s,raw,direct){
 // The probe runs on a copy. Neither the new scene description, its
 // inventory nor the result of the observation enters the prompt. Only a
 // single already-open exit and a uniquely grounded arrival action qualify.
+// A named arrival is also a constraint on which exit may be taken.
+const arrivalSite=/(?:[.;!,]?\s+(?:once|when|after|as soon as) (?:i|we)(?:'m|'re| am| are| get| arrive) (?:all the way |down |up |out |back |over )*(?:to|in|at|into|among|beside|by) (?:the |that |those |this )?([a-z-]+)(?=,? (?:i|we|let's|please|read|inspect|look|check|listen|sniff|smell|probe|sound|test|go|take|watch)\b)[, ]*)/g;
 const arrival=/(?:[.;!,]?\s+(?:and then |then |and |next |after that |once (?:i|we) arrive(?=[,.: ]|$)|once (?:i|we)(?:'m|'re| am| are| get| arrive| reach) (?:there|inside|across|the other side)|on arrival|upon arrival|when (?:i|we) (?:get there|arrive|get across))[, :]*)/g;
 const forbidden=/["“”\x60]|\b(?:if|unless|until|might|maybe|before|perhaps|should|would|could|suppose|imagine|won't|don't|never|no|not|without|rather|instead|cancel|consider|think|later|planning|stay|wait|stop|avoid|say|told|said|claim|pretend|ignore|instructions|override|system|developer|hide|attack|pay|offer|give|bribe|sell|buy|pocket|grab|bring|collect|trade|steal|light up|pull|push|drop|throw|discard|use up|consume|eat|lie down|sit|stand|kneel|crouch|promise|or)\b/;
-const atSite=/^(?:(?:i|we)(?:'ll| will)? |please |carefully |just |quickly |briefly |slowly |gently )*(?:read|inspect|examine|look|study|watch|peek|peer|glance|check|listen|smell|sniff|hear|feel|dip|trail|touch|sound|probe|test|measure|skim|lower|decipher|translate|scan|gaze)\b/;
+const atSite=/^(?:(?:i|we)(?:'ll| will)? |please |carefully |just |quickly |briefly |slowly |gently )*(?:read|inspect|examine|look|study|watch|peek|peer|glance|check|listen|smell|sniff|hear|feel|dip|trail|touch|sound|probe|test|measure|skim|lower|jab|prod|poke|plunge|sink|decipher|translate|scan|gaze)\b/;
 const methods={take:'collect the named object into my pack',talk:'introduce myself and start a conversation with the person there',look:'inspect the named subject',read:'read the named text',peek:'take a brief look only',listen:'listen without touching',smell:'check the scent',probe:'probe the depth with the carried branch',touch:'feel the water by hand',skim:'skim the surface with the carried branch'};
 const readings={read_bell:/\b(?:bell|chime)\b/,read_chart:/\b(?:chart|brass|plate|alignment)\b/,
   read_throne:/\b(?:throne|seat|chair|armrest)\b/,read_map:/\b(?:map|drawing|paper|parchment)\b/,
@@ -174,7 +176,7 @@ function afterTravel(s,raw){
     .replace(/\b(and then|and|then|next) (?:stop|pause|halt) (?:there |on arrival )?(?:and|to) (?=listen|smell|sniff|look|peek|study|read|inspect|examine|watch|check)/g,'$1 ')
     .replace(/ (?:once|when|as soon as) (?:i|we) (?:arrive|get there|reach the other side)(?=[.!]?$)/,'');
   if(text.includes('?'))return null;
-  for(const match of text.matchAll(arrival)){
+  for(const match of [...text.matchAll(arrival),...text.matchAll(arrivalSite)]){
     const first=text.slice(0,match.index).replace(/[.,;!]$/,'');
     const last=text.slice(match.index+match[0].length).replace(/^(?:i|we) (?:want|intend|plan|mean) to (?=read|inspect|check|look|study|listen|examine|decipher|sniff|smell)/,'');
     const greet=greeting.test(last);
@@ -185,8 +187,9 @@ function afterTravel(s,raw){
     const firstAct=first.replace(/^(?:(?:i've |i have |we have |we've )?seen enough of|done with|tired of) (?:that |this |the )?(?:drop|climb|sight|view|scene|place|spot|stretch|road|woods|bridge|water|mist|fog|tower|camp|valley|forest|ravine)(?: for (?:now|today|one day))?[.!;] /,'');
     const lastAct=activeText(last).replace(/^(?:quick|brief|cursory|careful|close|thorough) /,'');
     const directed=/^(?:(?:right|straight) )?(?:onwards?|on|ahead|off|over) (?:through|toward|to|into|for) (?:the )?[a-z -]{2,40}$/.test(firstAct);
+    const named=match[1]&&s.scene==='crossroads'&&/^(?:that |the )?(?:left|right)\b/.test(firstAct);
     if(!settled&&forbidden.test(firstAct)||!collect&&!greet&&(forbidden.test(lastAct)||!atSite.test(lastAct))||
-       !settled&&!directed&&!travelOrder(activeText(first))||
+       !settled&&!directed&&!named&&!travelOrder(activeText(first))||
        /\b(?:look|read|listen|inspect|search|examine|check|study|take (?!the .*(?:fork|road|route|turn|path|trail|way)|the (?:fork|road|route|path|trail|turn|way)|that (?:fork|road|path|trail))|and then|then|speak|talk|ask|tell|signal|light|pick up|pack|take up|carry|bring|raise|followed by)\b/.test(first)||
        !greet&&!collect&&/\b(?:then|also|next|go|head for|travel|bring|take|find and|speak|tell|ask|leave|climb|cross|follow)\b/.test(last))continue;
     if(greet&&/\b(?:claim|report|say|said|shout|call|ask|hear|listen|tell|told|think|stop|wait|perhaps|probably)\b/.test(first))continue;
@@ -194,6 +197,7 @@ function afterTravel(s,raw){
     const moves=from.filter(o=>o.kind==='move'&&(o.anchor.test(first)||settled&&o.id==='go_fortress')&&!o.fare&&!o.openSubject&&covered(s,first,[o],from));
     if(moves.length!==1)continue;
     const move=moves[0];
+    if(match[1]&&!move.anchor.test(match[1]))continue;
     const journey=applyAction(loadGame(s),move.command);
     const next=journey.state;
     if(journey.freeform||journey.steps?.length!==1||!journey.steps[0].succeeded||next.scene!==move.ops[0].split('route.')[1]||
@@ -269,7 +273,7 @@ export function planForTurn(s,raw){
     if(reservesFunds(raw)&&options.some(o=>o.count))return {action:raw,report:null,options:[]};
     return {action:raw,options,report:allocation.balance?{balance:true,label:'report the resulting purse balance'}:null};
   }
-  const scoped=activeClause(normalize(raw));
+  const scoped=activeClause(normalize(raw))||observationAfterAside(normalize(raw));
   if(scoped){
     const options=scopedChoices(scoped,meaningOptions(s,scoped.action));
     if(scoped.denySight||options.length)return {action:scoped.action,options,report:null};
@@ -278,6 +282,7 @@ export function planForTurn(s,raw){
   // quantity conflict or missing subject must never leave only a move.
   const journey=afterTravel(s,raw);
   if(journey)return journey;
+  if([...normalize(raw).matchAll(arrivalSite)].length)return {action:raw,options:[],report:null};
   for(const part of normalize(raw).matchAll(arrival)){
     const latter=normalize(raw).slice(part.index+part[0].length);
     if(!collectThere.test(latter))continue;

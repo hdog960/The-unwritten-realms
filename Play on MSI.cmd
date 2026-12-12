@@ -1,8 +1,8 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-title The Unwritten Realms - Phone playtest v0.12.3 - 8794
+title The Unwritten Realms - Phone playtest v0.12.4 - 8794
 echo.
-echo   THE UNWRITTEN REALMS    /    Phone playtest v0.12.3
+echo   THE UNWRITTEN REALMS    /    Phone playtest v0.12.4
 echo   Keep this window open while playing. Use trusted private Wi-Fi.
 echo.
 if not exist "%~dp0pc-host\phone-play.mjs" (

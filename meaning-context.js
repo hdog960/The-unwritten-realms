@@ -118,7 +118,7 @@ export function sensorySubjects(s,text,entities){
 // object just secured in the pack isn't necessarily the tool the speaker
 // wants to use next. A repeated experiment must have a matching record.
 const depth=/\b(?:depth|deep|how far down|bed|riverbed|streambed|bottom|floor|mud|solid ground|sounding|plumb|sediment|hard ground)\b/;
-const waterTest=/\b(?:measure|test|take a reading|find|try|check|lower|probe|prod|poke|feel|push|plunge|dip|sink|repeat|gauge|sound|plumb|thrust|let down|reach|tap|work out)\b/;
+const waterTest=/\b(?:measure|test|take a reading|find|try|check|lower|probe|jab|prod|poke|feel|push|plunge|dip|sink|repeat|gauge|sound|plumb|thrust|let down|reach|tap|work out)\b/;
 const repeatMethod=/\b(?:what (?:i|we) did|as (?:before|last time|earlier)|(?:the )?same(?: way| trick| test| experiment| method| technique| approach| thing)?|like (?:before|last time|earlier)|again|repeat|(?:way|like|just as|as) (?:we|i) (?:did|tried|used|tested|measured|probed)|identical|likewise|once more)\b/;
 const otherMethod=/\b(?:tether|rope|line|boots?|toes?|foot|feet|hook|ankles?|weight|stones?|throw|drop|toss|release|lose|leave behind|stow (?:it|the|my)|lost|missing|discard|sword|cloak)\b/;
 const shallow=/\b(?:skim|surface only|barely|shallow|brush|no deeper|only the tip|just the tip|tip only|not (?:the|to the) bottom|stop short)\b/;
@@ -128,7 +128,7 @@ export function instrumentMenu(s,text,entities){
     /\b(?:water|pool|stream|current|flood\w*|shallows|channel|depth|flow|sounding|river|pews?|altar)\b/.test(text)&&
     /\b(?:do|try|repeat|perform|run|use|test|apply)\b/.test(text);
   if(!['valley','chapel'].includes(s.scene)||!replay&&(!depth.test(text)||!waterTest.test(text))||restricted.test(text)||otherMethod.test(text)||dryBranch(text)||shallow.test(text)||besides.test(text)||
-    /[?]|\b(?:reeds?|rushes|stems?|stalks?|hand over|part|plants?|among|inside|price|purse|balance|count|coins?|contents|what happens|old test|did i|last reading|tell me|was it|was that|who|somebody|someone|hurt|hit (?!the (?:bed|bottom|floor|mud))|them|she|him|her)\b/.test(text))return null;
+    /[?]|\b(?:reeds?|rushes|stems?|stalks?|hand over|part|plants?|among|inside|price|purse|balance|count|coins?|contents|what happens|old test|did i|last reading|tell me|was it|was that|who|somebody|someone|hurt|hit (?!the (?:bed|bottom|floor|mud|streambed|riverbed))|them|she|him|her)\b/.test(text))return null;
   const blocked=dryHands(text);
   if(!blocked&&handInWater.test(text))return null;
   const prior=repeatMethod.test(text)&&recentMeaning(s).method;
@@ -139,9 +139,10 @@ export function instrumentMenu(s,text,entities){
     /\b(?:use|using|with|put|lower|probe|dip)\b/.test(text)&&!/(?:\b(?:other|second|her|his|their|lost|refuse|bought|borrowed|given)\b)/.test(text);
   const items=origin?new Set(s.memory.events.filter(e=>e.scene==='forest'&&e.turn<=s.turn).map(e=>acquisition(s,e)).filter(Boolean)):null;
   const instrument=items?.size===1&&items.has('inventory.sturdy_branch');
-  const explicit=instrument||rod.test(text);
+  const directed=/^(?:i |we |i'll |we'll |let's |please |carefully |slowly |gently |now )*(?:plunge|lower|push|slide|sink|dip|press|ease|jab|poke|plant|put|prod) (?:my |the |that |this |our |sturdy |old |long |walking |wooden |thick |end of |tip of |length of |piece of |bit of )*(?:stick|branch|timber|wood|rod|bough|pole|limb|staff|cane)(?: (?:into|down|in|there|the|this|that|right|all|water|way|through|it|pool|current|river|stream|shallows)){0,7} (?:until|till|to|down to|as far as) (?:(?:the tip|i|we|it|one end) (?:hit|hits|touch|touches|reach|reaches|meet|meets|feel|feels|find|finds) )?(?:the )?(?:bottom|floor|mud|riverbed|streambed|bed)[.!]*$/.test(text);
+  const explicit=instrument||directed||rod.test(text);
   if(!explicit&&prior!=='sound')return null;
-  if(!instrument&&!blocked&&!prior)return null;
+  if(!instrument&&!directed&&!blocked&&!prior)return null;
   if(prior&&prior!=='sound')return null;
   const pool=itemOptions(s,entities,text).filter(o=>o.id==='sound_water');
   if(!pool.length)return null;

@@ -334,6 +334,66 @@ test('a fare announcement can introduce a complete anecdote without naming its g
   ])assert.equal(storyOption(bridge,raw),null,raw);
 });
 
+test('the fee, listener and medium can frame a relative’s adventure in either order',()=>{
+  const before=applyAction(newGame(),'go to the bridge').state;
+  const plot='My cousin once sold a mirror to a ghost. For years she sent it back for repairs.';
+  for(const [opening,episode=plot] of [
+    ["Here’s our payment in the form of a fable, Gorren."],
+    ['Gorren, take my fee in the shape of a legend.'],
+    ['My toll is a short tale, guard.'],
+    ['I offer my payment as a parable to Gorren.'],
+    ['I pay for passage with a story.'],
+    ['For our crossing, here is a fable.'],
+    ['A yarn for passage, ogre.'],
+    ['We pay the toll in words.','Our grandfather once trained a crab. It walked him home backwards.'],
+    ['Here is my payment in kind, guard.'],
+    ['I give the ogre my fare in kind:', '“Our youngest once caught a rainbow. It stained the washing.”']
+  ]){
+    const raw=opening+' '+episode;
+    assert.equal(storyOption(before,opening),null,opening);
+    assert.ok(mayInterpret(before,raw,applyAction(before,raw)),raw);
+    const task=meaningTask(before,raw);
+    assert.ok(task,raw);
+    assert.deepEqual(Object.keys(JSON.parse(task.messages[1].content).choices),['tell_story'],raw);
+    const turn=resolveMeaning(before,raw,['tell_story']);
+    assert.equal(turn.state.flags.ogre,'charmed');
+    assert.equal(turn.state.scene,'bridge');
+    assert.equal(turn.state.gold,before.gold);
+    assert.deepEqual(turn.state.memory.commitments,before.memory.commitments);
+    assert.deepEqual(turn.steps.map(s=>s.capability),['tell_story']);
+    assert.deepEqual(loadGame(turn.state),turn.state);
+    assert.equal(resolveMeaning(before,raw,['pay_here']),null);
+  }
+});
+
+test('fee questions, pledges and physical offers cannot be mistaken for a spoken fare',()=>{
+  const before=applyAction(newGame(),'go to the bridge').state;
+  for(const raw of ['Can I pay my fee with a story?', 'Could I pay in kind?',
+    'Will you take my payment in the form of a fable?']){
+    assert.equal(storyOption(before,raw),null,raw);
+    assert.ok(asksStory(before,raw),raw);
+    const reply=resolveMeaning(before,raw,['ask_story']);
+    assert.equal(reply.state.flags.ogre,'guarding');
+    assert.equal(reply.state.gold,before.gold);
+    assert.deepEqual(reply.state.memory,before.memory);
+  }
+  const plot=' My uncle won a race against the wind. He lost his hat.';
+  const offer='Here is our toll in the form of a tale, Gorren.';
+  for(const raw of [
+    'I promise to pay for passage with a tale.'+plot,'I swear to tell my story for passage.'+plot,
+    'I tell Gorren about my pledge of a story for passage.'+plot,'I will pay in kind tomorrow.'+plot,
+    'My payment is a story if the weather clears.'+plot,'Here is my payment in kind, Mara.'+plot,
+    'A tale and my map for passage.'+plot,'I pay the toll.'+plot, 'I pay for passage.'+plot,
+    'Here is my payment in kind. I handed him a map. He smiled.',
+    'I pay in kind. My uncle found a shell.', offer+' My twisted ankle.',
+    offer+' I pledge to bring the rest tomorrow.',offer+' My uncle told him I already paid.',
+    offer+plot+' I ask him to lower the bridge.',offer+plot+' Then I pay him three coins.'
+  ]){
+    assert.equal(storyOption(before,raw),null,raw);
+    assert.equal(resolveMeaning(before,raw,['tell_story']),null,raw);
+  }
+});
+
 test('a quoted story follows a real introduction and keeps any crossing order outside the quotation',()=>{
   const before=applyAction(newGame(),'Go to the bridge').state;
   for(const [raw,scene] of [

@@ -98,3 +98,20 @@ export function openSubjects(text,available,allowed,conflict){
   if(!additions.length)return allowed;
   return [...allowed,...additions.map(o=>({...o,openSubject:true}))];
 }
+
+// Continuing a position does not require a new posture or a move into
+// cover. Time, attention and the object of the vigil are independent.
+export function continuedWatch(s,text){
+  if(s.scene!=='crossroads'||s.flags.noiseInvestigated||noSight.test(text)||
+    /["“”`]|\b(?:avoid|just listen|only listen|no|never|don't|won't|not|instead|only if|later|maybe|can i|should|would|think|if i|once i|unless|ignore|pretend|tell|say|hear|ears?|footsteps|listen|touch|pocket|drop|take|give (?!it (?:a|one|some|another|more|time))|hand|offer|pay|approach|head (?:for|to)|go|turn|peer|peek|look around|look over|look back|step|attack|leave|walk|kneel|duck|hide|stand|rise|follow|search|run|then|before|after|while i|ready|brace|behind (?:the|some))\b/.test(text))return false;
+  const maintained=/\b(?:keep|remain|stay|hold|still|already|staying|keeping|remaining) (?:right |very |quite |my |in (?:my |the )?)*(down|low|crouched|in cover|hidden|out of sight|prone|crouch|position|ground|put|still|where i am)\b/.exec(text);
+  if(maintained){
+    if(['down','low','crouched','prone','crouch'].includes(maintained[1])&&s.flags.posture==='standing')return false;
+    if(['in cover','hidden','out of sight'].includes(maintained[1])&&!s.flags.coverId)return false;
+  }
+  const time=/\b(?:wait|linger|bide|give it|allow|give (?:that|this|the) [a-z]+|let (?:it|that|this|things)|pause|freeze|hang back|stay (?:still|put)|sit tight|hold (?:on|still|position))\b/;
+  const span=/\b(?:moment\w*|minute\w*|time|seconds?|little while|few (?:beats?|breaths?)|count of|until|till|see (?:what|who|whether|if)|watch for)\b/;
+  const intent=/\b(?:watch\w*|vigil|lookout|eyes? (?:wide |well )?(?:on|open|peeled|fixed|trained|out)|alert for|see (?:what|who|whether|if)|scan\w* for|find out)\b/;
+  const subject=/\b(?:movement|moves?|stir\w*|twig|crack|snap\w*|behind|rear|noise|branch|rustl\w*|approach\w*|whatever|whoever|appears?|comes? out|shows? (?:up|itself)|emerge\w*)\b/;
+  return time.test(text)&&span.test(text)&&intent.test(text)&&subject.test(text);
+}

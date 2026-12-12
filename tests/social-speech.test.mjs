@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyAction,loadGame,newGame} from '../game.js';
-import {learnedRequest,localExchange} from '../social-options.js';
+import {claimedDetail,displayToWitness,learnedRequest,localExchange} from '../social-options.js';
 import {meaningTask,mayInterpret} from '../meaning-task.js';
 import {resolveMeaning} from '../meaning-runtime.js';
 
@@ -10,6 +10,57 @@ const camp=play(newGame(),'Go to Thornwood','Go to camp');
 const met=play(camp,'Talk to Mara');
 const equipped=play(met,'Ask Mara for rope');
 const bridge=play(newGame(),'Go to the bridge');
+
+const finds=play(newGame(),'Go to the valley','Inspect the reeds','Take two crowns','Take the bowl',
+  'Go to the road','Go to Thornwood','Take the branch','Go to camp','Talk to Mara');
+test('a visible detail identifies an older possession while displaying it keeps custody and contents',()=>{
+  const supplied=play(finds,'Ask Mara for rope');
+  const crossing=play(supplied,'Return to the forest','Go to the road','Go to the bridge');
+  for(const [s,text,id,item] of [
+    [finds,'Hunter, notice that final bit of money in there? I lift my discovery for her to see. Just looking, please.','show_bowl','clay_bowl'],
+    [finds,'Mara, can you see that last old crown in there? I raise my find so she can see inside.','show_bowl','clay_bowl'],
+    [finds,'I hold the one containing a single crown toward Mara.','show_bowl','clay_bowl'],
+    [supplied,'“Notice that final bit of money inside?” I tilt it toward the cook.','show_bowl','clay_bowl'],
+    [crossing,'Gorren, see the one old coin left inside? I lift my find up close so he can see inside.','show_bowl','clay_bowl'],
+    [finds,'Mara, see that straight ash? I lift my find her way.','show_branch','sturdy_branch'],
+    [supplied,'Mara, see those charcoal marks? I lift it her way.','show_map','charcoal_star_map'],
+    [crossing,'Gorren, see that braided hemp? I lift my find for him to examine.','show_rope','hemp_rope']
+  ]){
+    assert.deepEqual(displayToWitness(s,text),[id],text);
+    const menu=JSON.parse(meaningTask(s,text).messages[1].content);
+    assert.deepEqual(Object.keys(menu.choices),[id],text);
+    const r=resolveMeaning(s,text,[id]);
+    assert.equal(r?.steps[0]?.item,'inventory.'+item,text);
+    assert.deepEqual(r.state.inventory,s.inventory);
+    assert.equal(r.state.gold,14);
+    assert.equal(r.state.flags.crownsTaken,2);
+    assert.equal(r.state.flags.bowlStudied,s.flags.bowlStudied);
+    if(id==='show_bowl')assert.ok(r.state.flags[s.scene==='camp'?'maraSawBowl':'gorrenSawBowl']);
+  }
+});
+
+test('a missing or conflicting detail cannot substitute a newer gift or pocket a crown',()=>{
+  const empty=play(finds,'Take one coin from the bowl');
+  assert.equal(empty.flags.crownsTaken,3);
+  const gesture='Hunter, see the last coin in there? I lift my find so she can see inside.';
+  for(const [s,text] of [
+    [empty,gesture],[met,gesture],
+    [finds,'Mara, see those two coins in here? I raise my find so she can see inside.'],
+    [finds,'I hold the one with three crowns inside up for her to see.'],
+    [finds,'Hunter, see the last bit of money in there? I lift my map so she can see inside.'],
+    [finds,'Hunter, see the last coin in my purse? I angle my find her way.'],
+    [finds,'Gorren, see the final coin in there? I show her my find.'],
+    [finds,'Hunter, see the coin in there? I lift my find so he can see inside.'],
+    [finds,gesture+' I give her the coin.'],
+    [finds,'Mara, see that coiled hemp? I lift my find her way.'],
+    [finds,'Mara, see the straight ash? I hold my map toward the cook.']
+  ]){
+    assert.ok(claimedDetail(text),text);
+    assert.equal(displayToWitness(s,text),null,text);
+    assert.equal(meaningTask(s,text),null,text);
+    for(const id of ['show_map','show_bowl','pocket_1'])assert.equal(resolveMeaning(s,text,[id]),null,text);
+  }
+});
 
 function checkRequest(s,text,expected=null){
   const before=structuredClone(s);

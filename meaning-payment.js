@@ -207,6 +207,14 @@ const offeredCoins='(?:'+cash+'|'+quotedSum+')'+purse;
 const offer=new RegExp('^offer (?:'+collector+' '+offeredCoins+'|'+offeredCoins+' '+receiver+')$');
 const deliver=new RegExp('^(?:hand|give|pass|toss) them (?:over|'+receiver+')$');
 const allocated=new RegExp('^'+subject+' gets '+amount+source+'(?: now)?$');
+// A collector can be the grammatical subject of a payout. Require the
+// named recipient, exact toll and player's own source in the same clause.
+// A statement of his usual entitlement alone is not a current order.
+const payout=new RegExp('^'+named+' (?:now )?(?:gets|receives|collects|is paid) '+amount+source+
+  '(?: (?:right )?now| immediately)?$');
+function currentPayout(request,cross){
+  return (cross||/\b(?:now|immediately)\b/.test(request))&&!/\byour\b/.test(request)&&payout.test(request);
+}
 // Resolve an unnumbered price only when the player specifies a monetary
 // tender. A story is also a valid way to satisfy Gorren, so the word
 // "price" alone cannot decide what the player is giving him.
@@ -242,7 +250,8 @@ const remain=new RegExp("^(?:(?:i|we)(?: will|'ll|'m|'re| am| are)? |let (?:me|u
   '(?:(?:stay|remain|linger|pause|hang (?:around|about)|wait)|(?:be )?(?:staying|remaining|lingering|pausing|hanging (?:around|about)|waiting)) (?:right )?(?:put|'+local+')'+
   '(?: for now|'+duration+')(?: though)?$');
 const lead=/^(?:please,? )?(?:(?:i|we)(?: will|'ll)? |let's )?(?:now |just |promptly |carefully )?/;
-const keep='(?:the )?(?:ashen keep|keep|fortress|castle|ruins)';
+const stronghold='(?:ashen keep|keep|fortress|castle|ruins)';
+const keep='(?:the )?'+stronghold;
 const farBank='(?:the )?(?:far|other|opposite) (?:side|bank|end)';
 const destination='(?:'+keep+'|'+farBank+')';
 // The far landing and the keep describe one route. Only fold a
@@ -292,7 +301,7 @@ function staying(s,part){
   return remain.test(pause.replace(orientation,''))||breather.test(pause)||later.test(text)||scenicPause.test(text);
 }
 const move='(?:walk|head|stride|step|make (?:my|our) way|go|hike|travel|move|continue|march|stroll|proceed|run|carry on|get(?: (?:me|us|myself|ourselves))?|take (?:me|us))';
-const inverted=course+' (?:i|we) (?:go|walk|head|stride|march|run|step)';
+const inverted='(?:straight |right )?'+course+' (?:i|we) (?:go|walk|head|stride|march|run|step)';
 const onward=new RegExp('^(?:'+traverse+'|'+inverted+'|'+move+' (?:straight |right |on )?(?:'+course+'|past (?:him|gorren|the ogre)))(?: (?:to|into|towards?|for) '+destination+')?$');
 const toKeep=new RegExp('^(?:'+move+'|set (?:off|out)|make tracks) (?:straight |right )?(?:to|into|towards?|for) '+destination+'$');
 const departure=new RegExp("^(?:i'm|i am|we're|we are) (?:now )?(?:"+
@@ -311,6 +320,11 @@ function carryingAcross(s,part){
 // An announcement that it is time to leave still needs an actual
 // crossing verb or a direction to the far side.
 const travelLead=/^(?:let us |(?:(?:it's|it is) (?:now )?|now(?:'s| is) the |now )?time (?:for (?:me|us) )?to )/;
+// A desired arrival can explain why a player is crossing. Strip it
+// only when it names this route and leads into a separate instruction.
+const arrivalGoal=new RegExp('^(?:i|we) (?:want|need|hope|aim|plan) to '+
+  '(?:be (?:in|inside|at|on)|reach|get (?:to|into|inside)|make it to) (?:that '+stronghold+'|'+destination+')'+
+  '(?: (?:by|before) (?:dawn|daybreak|sunrise|noon|sunset|sundown|dusk|dark|nightfall|midnight))?,? so ');
 function crossing(part){
   const current=part.replace(/ (?:now|right away|straight away|immediately|without stopping|in (?:one|a single) (?:go|trip)|while (?:we are|we\x27re) (?:even|square))$/,'');
   const text=current.replace(travelLead.test(current)?travelLead:lead,'');
@@ -502,6 +516,10 @@ export function explicitToll(s,raw){
   const short=!pair&&shortTender.test(instructions);
   const addressed=pair?instructions:instructions.replace(short?shortTender:addressedTender,'pay the toll');
   const clauses=addressed.split(/(?:[,;.!] (?!so )(?:and then |and |then )?| (?:and then|and|then|but) | (?=without crossing\b))/);
+  if(clauses.length===1){
+    const consequence=addressed.split(/[,;.!]? so /);
+    if(consequence.length===2&&payout.test(consequence[0]))clauses.splice(0,1,...consequence);
+  }
   if(!pair&&clauses.length>=2&&offer.test(clauses[0].replace(lead,''))&&deliver.test(clauses[1].replace(lead,'')))
     clauses.splice(0,2,'pay the toll');
   if(clauses.length===3&&receipt.test(clauses[1]))clauses.splice(1,2,clauses[1]+' '+clauses[2]);
@@ -513,7 +531,7 @@ export function explicitToll(s,raw){
   const second=followup?.replace(afterReceipt.test(followup)?afterReceipt:settled,'');
   const carry=!!second&&carryingAcross(s,second);
   if(carry&&pair)return null;
-  const cross=carry||!!second&&crossing(second);
+  const cross=carry||!!second&&crossing(second.replace(arrivalGoal,''));
   if(second&&!cross&&!staying(s,second))return null;
   // A numeral alone has no unit. Require a second clause that ties
   // this allocation to passage or explicitly acknowledges settlement.
@@ -525,6 +543,7 @@ export function explicitToll(s,raw){
   if(!limited&&!carry&&!pair&&foundMoney.test(transfer))return verifiedProceeds(s)?{cross}:null;
   if(forecast)return null;
   if(!pair&&(consent.test(first)||opening!==text&&agreed.test(first)))return {cross};
+  if(!pair&&currentPayout(request,cross))return {cross};
   // A present allocation from the player's own wallet followed by a
   // definite crossing is distinct from a bare account of what he gets.
   if(cross&&(carry||limited)&&!pair&&allocated.test(first))return {cross};

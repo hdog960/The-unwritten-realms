@@ -4,20 +4,20 @@ import {contraryMethod,retrievedObservation,repeatedSounding,fallbackId,learnedD
 import {exhibitContents,contextualRoles,witnessView,chooseBearing,unseenDescription,examineAcquisition,pickupDeparture,routeFocus} from './meaning-frames.js';
 import {localPledge,recallPledge} from './meaning-pledge.js';
 export {localPledge};
-import {openSubjects,perceptionMenu,observingArrival} from './meaning-perception.js';
+import {continuedWatch,openSubjects,perceptionMenu,observingArrival} from './meaning-perception.js';
 import {interpretationSubjects} from './meaning-scope.js';
 import {conversationChoices} from './meaning-conversation.js';
 import {initialCheck} from './meaning-confirmation.js';
 import {instrumentMenu,revisiting,pastRoutes,inquiry,sensorySubjects} from './meaning-context.js';
 import {learnedPassage,priceInquiry,paidJourney,acknowledgedToll,settledCrossing,withheldToll,explicitToll,tollProjection} from './meaning-payment.js';
-import {containerOrder,permittedWithdrawal,unboundBalance,directAllocation,additionalCoins,discoveryTransfer} from './meaning-balance.js';
+import {unboundRemainder,containerOrder,permittedWithdrawal,unboundBalance,directAllocation,additionalCoins,discoveryTransfer} from './meaning-balance.js';
 import {wantsPossession,studyingDesign,exploring,fieldTest,limitedSense,watchFromCover,followupReport,activeText,pickupScope,manualTest,handInWater,takeCover,currentOrder,travelOrder,directive,transport,standOrder,watchOrder,deepTest,priceQuestion,cashAndCross,followupOrder,landmarkChoice,directedSignal,callForLight,rod} from './meaning-language.js';
 import {knownAnswers,memoryMenu,rememberedTopics} from './meaning-facts.js';
 import {asksStory,storyOption} from './meaning-story.js';
 import {recentMeaning,giftsAtCamp,memoryHints} from './meaning-memory.js';
 import {senseOptions} from './sense-options.js';
 import {wantsSurfaceStudy,itemOptions} from './item-options.js';
-import {learnedRequest,localExchange,viewInvite,introductoryGift,findAt,supplyOrder,displayToWitness,conversationOpener,repeatSupply,tollEstimate,wantsDirections,socialOptions,displayFocus,socialIntent,displayIntent,gift,stock,request} from './social-options.js';
+import {claimedDetail,learnedRequest,localExchange,viewInvite,introductoryGift,findAt,supplyOrder,displayToWitness,conversationOpener,repeatSupply,tollEstimate,wantsDirections,socialOptions,displayFocus,socialIntent,displayIntent,gift,stock,request} from './social-options.js';
 import {getSceneAffordances} from './world-affordances.js';
 import {createSourceClauses,sourceClauseContent} from './action-sources.js';
 import {BIBLE,routeStatus} from './world-bible.js';
@@ -562,6 +562,8 @@ function literalOptions(s,raw){
   // A question tag on the current place can precede a new, explicit
   // direction. Only a continuing state of carriage may follow it.
   if(s.scene==='crossroads'){
+    const choice=/^(?:the |that )?(left|right)(?:[- ]hand)?(?: (?:way|one|path|trail|fork|turn))?(?: at (?:this |the )?(?:fork|junction|crossroads|split))? (?:for (?:me|us)|it is|this time|is my choice|it'll be|for now)[.!]*$/.exec(text);
+    if(choice)return localOptions(s,entities,'walk to').filter(o=>o.kind==='move'&&o.anchor.test(choice[1]));
     const direction=/^(?:(?:back |here |we're back |we are back |i'm back |i am back )?(?:at |on )?(?:the |this )?(?:fork|road|crossroads|junction)(?: again)?(?:,? (?:eh|huh|right))?[.?!]+ )?(?:(?:now|this time|next|today|right then)[, ]+)?(?:i |we |let's |i'll |we'll )?(?:bear|turn|veer|head|go|keep|hang|take a) (?:to the )?(left|right)(?:, (?:still )?(?:carrying|holding|lugging|wearing) (?:my|our) (?:gear|find|things|cloak|branch|stick|pack))?[.!]*$/.exec(text);
     if(direction)return localOptions(s,entities,'walk to').filter(o=>o.kind==='move'&&o.anchor.test(direction[1]));
   }
@@ -570,7 +572,7 @@ function literalOptions(s,raw){
   if(exchange)return socialOptions(s,entities,raw).filter(o=>o.id===exchange).map(o=>({...o,singleContext:true}));
   if(directedSignal.test(currentOrder(text))&&callForLight(s,text))
     return itemOptions(s,entities,raw).filter(o=>o.kind==='light');
-  if(observingArrival(s,text)||watchFromCover(s,text))return senseOptions(s,entities).filter(o=>o.id==='wait_watch');
+  if(continuedWatch(s,text)||observingArrival(s,text)||watchFromCover(s,text))return senseOptions(s,entities).filter(o=>o.id==='wait_watch');
   const allocation=containerOrder(s,raw);
   if(allocation)return itemOptions(s,entities,raw).filter(o=>o.id===allocation.id).map(o=>({...o,additional:true}));
   const method=instrumentMenu(s,text,entities);
@@ -596,13 +598,16 @@ function literalOptions(s,raw){
   if(tale)return [tale];
   const more=permittedWithdrawal(s,raw)||directAllocation(s,raw)||additionalCoins(s,raw);
   if(more)return itemOptions(s,entities,raw).filter(o=>o.count===more).map(o=>({...o,additional:true}));
+  if(unboundRemainder(text))return [];
   if(introductoryGift(s,text))return socialOptions(s,entities,raw).filter(o=>o.id==='meet_mara').map(o=>({
     ...o,id:'meet_and_request',introduction:true,askAfterMeeting:true,
     label:'Introduce myself to the hunter first and then ask to borrow rope'}));
   const display=displayToWitness(s,normalize(raw));
   if(display)return socialOptions(s,entities,raw).filter(o=>display.includes(o.id));
+  if(['camp','bridge'].includes(s.scene)&&claimedDetail(raw))return [];
   if(viewInvite.test(raw)&&!exhibitContents(s,text,remaining(s.flags)))return [];
   const recollection=recallPledge(s,raw);
+  if(recollection?.dated)return [recollection];
   const mapped=knownAnswers(s,text);
   if(mapped.some(o=>o.id==="fact_map"))return mapped;
   const gifts=giftsAtCamp(s,text,recollection);

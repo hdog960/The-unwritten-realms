@@ -354,6 +354,68 @@ test('most recent duty uses the chronological ledger, not the menu order',()=>{
   assert.equal(recallPledge(camp,'What job did I accept?'),null);
 });
 
+test('a witnessed transfer dates a remembered duty without repeating the gift',()=>{
+  const s=loadGame(JSON.stringify({...assigned,history:[]}));
+  for(const raw of [
+    'Many thanks for the coil, hunter. Remind us which job we accepted before you handed us this?',
+    'Cheers for the climbing line! Which duty did I take on prior to that loan?',
+    'After I received the star chart, what did I swear to the cook?',
+    'Before she gave us the rope, what did we promise?',
+    'What was my duty before I received the rope?',
+    'Thanks, Mara, for the map. What task did I sign up for after you gave me it?',
+    'Which errand did we accept after receiving the charcoal map from Mara?',
+    'What did I pledge before you lent me this?'
+  ]){
+    assert.equal(recallPledge(s,raw)?.dated,true,raw);
+    assert.deepEqual(Object.keys(JSON.parse(meaningTask(s,raw).messages[1].content).choices),['recall_signal'],raw);
+    const result=resolveMeaning(s,raw,['recall_signal']);
+    assert.ok(result,raw);
+    assert.match(result.outcome,/promised Mara.*signal lantern.*still stands/);
+    assert.deepEqual(result.steps,[]);
+    assert.deepEqual(result.state.memory,s.memory);
+    assert.deepEqual(result.state.flags,s.flags);
+    assert.deepEqual(result.state.inventory,s.inventory);
+    assert.equal(resolveMeaning(s,raw,['request_rope']),null);
+  }
+});
+
+test('a date selects the right commitment and its status independently of the donor',()=>{
+  const both=play(assigned,'Return to forest','Go to the road','Go to the bridge','I promise Gorren to pay the toll');
+  assert.equal(recallPledge(both,'Which errand did I sign up for before I borrowed the rope?')?.id,'recall_signal');
+  assert.equal(recallPledge(both,'After borrowing the line from Mara, what job did I take on?')?.id,'recall_toll');
+  assert.equal(recallPledge(both,'What did I promise the hunter after I borrowed the rope?'),null);
+  assert.equal(recallPledge(both,'What did I promise before Gorren gave me the rope?'),null);
+  assert.equal(recallPledge(both,'What did I promise after the hunter handed me the map?'),null);
+  const renewed=play(assigned,'Withdraw my promise to Mara','I promise Mara I will light the signal lantern.');
+  assert.match(recallPledge(renewed,'What did I promise her before she gave me the coil?').answer,/broken/);
+  assert.match(recallPledge(renewed,'What did I promise her after she gave me the coil?').answer,/still stands/);
+});
+
+test('a date requires distinct witnessed turns, a supported acquisition and the player’s own duty',()=>{
+  const question='What did I promise Mara before she handed me the rope?';
+  const claim=play(camp,'I promise Mara to light the signal lantern','I tell Mara that she lent me rope.');
+  const reversed=play(camp,'Ask Mara for rope','I promise Mara to light the signal lantern');
+  const together=resolveMeaning(camp,'I swear to light the lantern. Can I borrow your rope?',['pledge_signal','request_rope']).state;
+  const unverified=structuredClone(assigned);
+  unverified.memory.events.at(-1).changes=unverified.memory.events.at(-1).changes.filter(c=>c.field!=='inventory');
+  for(const s of [claim,reversed,together,unverified])assert.equal(recallPledge(s,question),null);
+  assert.equal(recallPledge(together,'What did I promise after she handed me the rope?'),null);
+  for(const raw of [
+    'What did I promise after she handed me the rope?',
+    'Remind me what errand I accepted before I received the chart?',
+    'What did I promise before she lent him the rope?',
+    'Which duty did the cook accept before I borrowed the line?',
+    'Which task did you sign up for before you lent me the rope?',
+    'What did you promise about my job before you handed me the coil?',
+    'Cheers for the lantern. What did I promise Mara before she lent me this?',
+    'What did I promise before she gave me a branch?',
+    'What did I promise before you lend me another rope?',
+    'Thanks for the map. What did I promise before you lent me the rope?',
+    'Which job did I accept before I got rope from the ogre?',
+    'What did I promise before I got the rope? Then go to the tower.'
+  ])assert.equal(recallPledge(assigned,raw),null,raw);
+});
+
 test('a directly spoken assurance keeps its quote and binding tag across a save',()=>{
   const before=play(camp,'Ask Mara for rope');
   for(const text of [

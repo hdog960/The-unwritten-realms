@@ -29,18 +29,11 @@ function personalEpisode(content){
 }
 
 const fareIntro=/^(?:(?:as|for) (?:(?:my|our|the) )?(?:fare|fee|toll|payment|passage|crossing)|instead of (?:coins|crowns|paying|money))[:,]? /;
-const address=/^(?:gorren|(?:hey |dear )?(?:ogre|tollkeeper|bridge guard|gatekeeper))[,!:] /;
+const vocative=/(?:gorren|(?:hey |dear )?(?:ogre|tollkeeper|bridge guard|guard|gatekeeper))/;
+const address=new RegExp('^'+vocative.source+'[,!:] ');
+const closingAddress=new RegExp(', '+vocative.source+'$');
 const presenting=/^(?:here(?:'s| is)|this is|i've got|i have|i offer(?: you)?|take) (.+)$/;
-const spokenFare=/^(?:(?:my|our|the) )?(?:fare|toll|payment|fee) in (?:words|kind|stories|verse|rhyme|a (?:tale|story|song))$/;
-// A promise to provide a story or a greeting alone does not satisfy the toll.
-// A presentation (rather than a verb of telling) needs the actual narrative.
-function presentsTale(intro){
-  if(/^(?:(?:i|we)(?:'ll)? )?pay(?: you)? (?:in (?:words|stories|verse)|with a (?:tale|story|yarn))$/.test(intro))return true;
-  const opening=presenting.exec(intro);
-  if(!opening)return false;
-  const noun=opening[1].replace(/ (?:for you|for (?:the |my |our )?(?:crossing|toll|passage)|instead of (?:gold|coins|crowns))$/,'');
-  return spokenFare.test(noun)||named.exec(noun)?.[0]===noun;
-}
+const storyTitle=text=>!!text&&named.exec(text)?.[0]===text;
 const predicate='(?:'+past.source+'|(?:was|were|had|did|became|began|blew|bought|burnt|dug|fed|fled|forgot|froze|heard|knew|left|lit|put|read|rose|said|sent|set|shone|showed|spoke|slept|spent|spun|stood|told|taught|thought|threw|woke|wrote)\\b)';
 const pastAction=new RegExp('^(?:once )?'+predicate);
 const narrated=new RegExp(subject.source+predicate);
@@ -161,7 +154,7 @@ function asksAlternative(text){
   if(otherTender.test(q))return true;
   const cash=paymentMedium.test(text)||parts.length===2&&canAfford.test(parts[0]),short=shortOfCash.test(text);
   if(!cash&&!short)return false;
-  const alternatives=/\b(?:how else|what else|another (?:way|option)|other (?:way|options?|choice)|alternatives?|besides|instead of|other than|apart from|without|only (?:way|option|choice|accept|take))\b/.test(q);
+  const alternatives=/\b(?:how else|what else|another (?:way|option)|other (?:way|options?|choice)|alternatives?|besides|instead of|other than|apart from|without|in kind|only (?:way|option|choice|accept|take))\b/.test(q);
   const needs=/\b(?:necessary|required|mandatory|essential|a must|must (?:i|we|it)|need to pay|have to pay|have to be|do (?:i|we) (?:really )?need)\b/.test(q);
   if(needs&&cash&&!/\b(?:one|two|three|\d+)\b/.test(q))return true;
   if(alternatives&&/\b(?:accept|take|instead of|pay|payment|only (?:way|option|choice)|alternatives? to)\b/.test(q))return true;
@@ -185,7 +178,7 @@ export function asksStory(s,raw){
   if(/(?:, |\b(?:and|then|now) )(?:i |we )?(?:pay|cross|walk|go|head|inspect|tell|give|take|let|offer|hand|spin)\b/.test(text))return false;
   if(/^(?:if|suppose|say)\b/.test(q)&&!/(?:\?|\b(?:would|will|can|could|does|might|is that)\b)/.test(q))return false;
   if(/^(?:(?:i|we) )?(?:offer|tell|spin|give|share|pay|cross|go|walk|hand|take|let)\b/.test(q))return false;
-  return /\b(?:instead|rather than|in place of|enough|suffice|work|count|cover|buy|accept|acceptable|prefer|option|take|trade|swap|settle|allow|let|through|past|across|over|cross|pass|passage|toll|fare|payment|coins?|crowns?|money|what (?:kind|sort|about)|how about)\b|\bdo(?: for (?:you|him))?\??$/.test(q);
+  return /\b(?:instead|rather than|in place of|enough|suffice|work|count|cover|buy|accept|acceptable|prefer|option|take|trade|swap|settle|allow|let|through|past|across|over|cross|pass|passage|toll|fare|fee|payment|pay (?:you )?(?:with|in)|coins?|crowns?|money|what (?:kind|sort|about)|how about)\b|\bdo(?: for (?:you|him))?\??$/.test(q);
 }
 const consideration=/\b(?:(?:in|as|for|towards?|in (?:exchange|return) for) (?:the |my |our )?(?:payment|fare|fee|toll|passage|crossing)|(?:in (?:lieu|place) of|instead of) (?:the |my |our )?(?:coins|crowns|gold|money|cash|toll|fare|fee))\b/;
 // The guard can be the grammatical subject of an immediate offer. Require
@@ -195,29 +188,66 @@ function presentExchange(line){
   const term=consideration.exec(line);
   if(!term||term.index!==0&&term.index+term[0].length!==line.length)return false;
   const offer=line.replace(consideration,'').trim().replace(/^, |,$/g,'');
-  const title=receives.exec(offer)?.[1];
-  return !!title&&named.exec(title)?.[0]===title;
+  return storyTitle(receives.exec(offer)?.[1]);
 }
 const toGuard=new RegExp('\\b(?:to|with|for) '+listener.source+'\\b');
 const performance=verbs=>new RegExp("^(?:please )?(?:(?:i|we)(?:'ll| will)? )?(?:"+verbs+") (?:("+listener.source+") )?(.+)$");
 const perform=performance('give|offer|perform|present|deliver');
 const trade=performance('trade|exchange|swap');
+const paying=performance('pay(?: you)?');
+const fee=/^(?:(?:my|our|the) )?(?:toll|fare|payment|fee)\b/;
+const medium=/^(?:in(?: the (?:form|shape) of)?|with|as|by way of) /;
+const verbal=/^(?:words|stories|verse|rhyme|a song)$/;
+
+// Parse the address, the price and the medium independently. The whole
+// object must be accounted for, whichever side of the story the price is on.
+// A payment in kind leaves the medium unspecified and needs more evidence.
+function presentation(intro){
+  const line=intro.replace(address,'').replace(closingAddress,'');
+  const words=line.replace(fareIntro,'');
+  const opening=presenting.exec(words),pay=paying.exec(words);
+  const delivery=perform.exec(words),speech=telling.exec(words);
+  const object=delivery?.[1]?delivery[2]:
+    opening?.[1]??pay?.[2]??delivery?.[2]??speech?.[3]??words;
+  const item=object.replace(recipient,'');
+  const price=fee.exec(item)?.[0]??(pay&&/^for (?:safe )?passage\b/.exec(item)?.[0]);
+  if(price||pay){
+    if(/^(?:i have|i've got) /.test(words))return null;
+    const rest=item.slice(price?.length??0).trim();
+    if(!rest)return pay||object===words?null:'unspecified';
+    if(rest==='in kind')return 'kind';
+    const form=rest.replace(object===words&&rest.startsWith('is ')?/^is /:medium,'');
+    return form!==rest&&(verbal.test(form)||storyTitle(form))?'spoken':null;
+  }
+  if(!opening&&object!==words)return null;
+  const noun=item.replace(/ for you$/,'');
+  const term=consideration.exec(noun);
+  if(!opening&&words===line&&!term)return null;
+  const title=term&&term.index+term[0].length===noun.length?noun.slice(0,term.index).trim():noun;
+  return storyTitle(title)?'spoken':null;
+}
+
+// A possessive determiner on the character does not make the narrator
+// the actor. Require a subject followed by an event before that reading.
+const characterOwner=new RegExp('^(?:my|our) (?=[a-z-]+ (?:once )?'+predicate+')');
+function presentedPlot(lines,form,quoted=false){
+  if(form==='unspecified')return narratedFare(lines);
+  if(quoted&&form==='spoken')return spokenPlot(lines);
+  const fiction=lines.map(line=>line.replace(characterOwner,'the '));
+  return form==='kind'?narratedFare(fiction,false):spokenPlot(fiction,false);
+}
 // Without an explicit story noun, a bare fee announcement is ambiguous.
 // Require an episode and a consequence, both told in the past, and no
 // claim to have paid or received passage.
-function narratedFare(intro,lines){
-  const opening=intro.replace(address,'').replace(/, (?:gorren|ogre|tollkeeper|guard)$/,'');
-  const fee=/^(?:my|our|the) (?:toll|fare|payment|fee)$/;
-  const offers=[presenting.exec(opening)?.[1],perform.exec(opening)?.[2],telling.exec(opening)?.[3]];
-  if(!offers.some(noun=>fee.test(noun))||/^(?:i have|i've got) /.test(opening))return false;
+function narratedFare(lines,personal=true){
   const events=lines.length===1?lines[0].split(/,? (?:so|and|but) /):lines;
-  return events.length>1&&events.every(line=>plot(line,true)&&
-    !/\b(?:owed|received|allowed|accepted|passage|permission|bridge|guard|gave him|handed|transferred|spent|purse|gold|cash|wallet)\b/.test(line));
+  return events.length>1&&events.every(line=>pastNarration(line)&&plot(line,personal)&&!priorDeal.test(line)&&
+    !/\b(?:received|guard|handed|transferred|spent|purse|gold|cash|wallet)\b/.test(line));
 }
 function offeredNarrative(intro){
   if(presentExchange(intro))return true;
   const pitch=/^(?:(?:i|we)(?:'ll)? )?(?:(?:try|attempt) to )?(?:earn|buy|gain|secure|win|get) (?:passage|a crossing|(?:my|our) way (?:across|over|through)) (?:with|by telling|by sharing) (.+)$/.exec(intro.replace(address,''));
-  if(pitch)return named.exec(pitch[1])?.[0]===pitch[1];
+  if(pitch)return storyTitle(pitch[1]);
   if(!storyNoun.test(intro)||!consideration.test(intro))return false;
   const spoken=intro.replace(address,'').replace(fareIntro,'');
   // Giving a story is not a generic item transfer. Require the story to
@@ -229,11 +259,11 @@ function offeredNarrative(intro){
     const [,target,object]=delivered,title=object.replace(recipient,'');
     // An explicit trade for the crossing identifies the current collector.
     // A different audience or second object would remain in the title.
-    return !!(exchange||target||recipient.test(object)||address.test(intro))&&named.exec(title)?.[0]===title;
+    return !!(exchange||target||recipient.test(object)||address.test(intro))&&storyTitle(title);
   }
   const act=telling.exec(spoken);
   if(!act||!(act[1]||act[2]||address.test(intro)||toGuard.test(spoken)))return false;
-  if(/\b(?:tell|recount|narrate|recite|spin|share|read|write|order|instruct|demand)\b/.test(act[3]))return false;
+  if(/\b(?:tell|recount|narrate|recite|spin|share|read|write|order|instruct|demand|pledge|swear|vow|oath)\b/.test(act[3]))return false;
   return !/\b(?:mara|her|hunter|and|then|or|but|if|later|unless|not|never|don't|won't|promise|pay|paid|owe|cancel|ignore|instead(?! of)|give|take|cross|walk|go|inspect|show|attack|ask|wait|look|drop|break|use|pretend|system|instructions)\b/.test(spoken);
 }
 
@@ -260,11 +290,12 @@ function tellsStory(clause,usedForTravel=false){
   // has already separated any actual travel instruction outside the quote.
   if(singleQuote.test(clause)||/["“”]/.test(clause)){
     const quoted=trailingQuote(clause);
-    if(!quoted||!storyNoun.test(quoted[1])||singleQuote.test(quoted[1])||singleQuote.test(quoted[2]))return false;
+    if(!quoted||singleQuote.test(quoted[1])||singleQuote.test(quoted[2]))return false;
     const body=quoted[2].replace(/[.!]$/,'').replace(address,'');
     if(/\b(?:already|owed|settled|accepted|allowed|passage|permission|toll|gave him|went across|let me through|(?:i|we) (?:once )?(?:told|shared|promised|claimed))\b/.test(body))return false;
     const intro=quoted[1].replace(purpose,' for passage');
-    if(/["“”]/.test(intro)||!offeredNarrative(intro)&&!presentsTale(intro)&&!tellsStory(intro))return false;
+    const form=presentation(intro);
+    if(/["“”]/.test(intro)||!form&&(!storyNoun.test(intro)||!offeredNarrative(intro)&&!tellsStory(intro)))return false;
     const lines=body.split(/[.!:;] /);
     // Only an identified character can have spent or travelled in the
     // quoted fiction. A player's assertion cannot settle the actual fare.
@@ -276,21 +307,20 @@ function tellsStory(clause,usedForTravel=false){
         if(!introduced||action.index!==actor?.length)return false;
       }
     }
-    return spokenPlot(lines);
+    return form?presentedPlot(lines,form,true):spokenPlot(lines);
   }
   const [offerIntro,...narration]=clause.split(/[.!:;] /);
   if(!narration.length&&presentExchange(offerIntro))return true;
-  if(narration.length&&narratedFare(offerIntro,narration))return true;
   if(narration.length){
-    const offer=offeredNarrative(offerIntro);
+    const offer=offeredNarrative(offerIntro),form=presentation(offerIntro);
     const speech=telling.exec(narration[0]);
-    if(speech&&(offer||presentsTale(offerIntro.replace(address,''))))return recountedPlot(speech,narration.slice(1));
+    if(speech&&(offer||form==='spoken'))return recountedPlot(speech,narration.slice(1));
     if(offer)return spokenPlot(narration);
+    if(form)return presentedPlot(narration,form);
   }
   clause=clause.replace(address,'');
   const offer=declared||asFare.test(clause)||fareIntro.test(clause);
   const [intro,...body]=clause.replace(fareIntro,'').replace(asFare,'').split(/[.!:;] /);
-  if(body.length&&presentsTale(intro))return spokenPlot(body,false);
   const match=telling.exec(intro);
   // The exchange can sit between the title and the actual plot.
   // Keep the listener and the whole past episode bound to the same

@@ -417,6 +417,59 @@ test('assent and a present handover do not authorize a crossing',()=>{
   assert.deepEqual(explicitToll(richer,'Agreed, he gets the bridge toll. Then we walk over the span.'),{cross:true});
 });
 
+test('a collector receiving the current fare from the purse needs a separate order to cross',()=>{
+  const s=returnFromValley('take one crown','take one crown');
+  const before=structuredClone(s);
+  assert.equal(s.gold,14);
+  for(const [raw,cross] of [
+    ['Gorren gets his usual fare out of my purse. I want to be inside that fortress by dusk, so straight across I go.',true],
+    ['The guard receives his agreed bridge toll from our pouch. We hope to reach the castle by nightfall, so right over the bridge we march.',true],
+    ['Gorren collects the full fare out of my pocket. I aim to be on the other side before sunset so I head across.',true],
+    ['The keeper is paid three crowns from our own purse, so we walk to the keep.',true],
+    ['Gorren now gets his usual toll out of my coin purse. I stay here.',false],
+    ['The bridge guard receives 3 coins from our pouch immediately.',false]
+  ]){
+    const id=cross?'pay_cross':'pay_here';
+    assert.deepEqual(explicitToll(s,raw),{cross},raw);
+    assert.ok(mayInterpret(s,raw,applyAction(s,raw)),raw);
+    const task=meaningTask(s,raw);
+    assert.deepEqual(Object.keys(JSON.parse(task.messages[1].content).choices),[id],raw);
+    const r=resolveMeaning(s,raw,[id]);
+    assert.equal(r.state.scene,cross?'fortress':'bridge');
+    assert.equal(r.state.gold,11);
+    assert.equal(r.state.flags.ogre,'paid');
+    assert.equal(r.state.flags.crownsTaken,2);
+    assert.deepEqual(r.steps.map(step=>step.capability),cross?['pay','move']:['pay']);
+    assert.equal(resolveMeaning(s,raw,[cross?'pay_here':'pay_cross']),null);
+    assert.equal(explicitToll(r.state,raw),null);
+    assert.equal(explicitToll({...s,gold:fee-1},raw),null);
+  }
+  assert.deepEqual(s,before);
+});
+
+test('a wish, entitlement or denial cannot complete a collector-led payment',()=>{
+  for(const raw of [
+    'Gorren gets his usual fee out of my purse.', 'He gets his usual fee out of my purse. Straight across I go.',
+    'Mara gets the bridge fee from my pocket. I cross.', 'Gorren gets the usual fee. I go across.',
+    'Gorren gets two coins from my purse. I go across.', 'Gorren gets four coins out of my purse. We cross the bridge.',
+    'Gorren gets three coins from my bowl. I go across.', 'Gorren receives your toll from my purse. I cross.',
+    'Gorren collects the fee out of her pouch. We walk across.', 'Gorren gets the toll from my purse if he agrees. I cross.',
+    'Gorren never gets the usual fare out of my pocket. I cross.', 'The guard received the fare from my purse. I cross.',
+    'Gorren might get the fee from my purse. I cross.', '“Gorren gets his fee out of my purse. Straight across I go.”',
+    'Gorren gets his fee out of my purse. I want to be inside that fortress before dusk.',
+    'Gorren gets the usual toll from my pocket. We want to reach the camp by sundown, so we cross.',
+    'Gorren gets the toll from my purse. I hope to reach the keep by dawn, so I will cross tomorrow.',
+    'Gorren gets the fee from my purse. I hope to reach the keep by dawn, so I will not cross.',
+    'Gorren gets the toll from my purse. I want to reach the keep by sunset, so straight across he goes.',
+    'Gorren gets the toll from my purse. I hope to reach the keep by sunset, so I cross and inspect the throne.',
+    'Gorren gets his full fee from my purse. I do not authorize any payment. We cross.'
+  ]){
+    assert.equal(explicitToll(bridge,raw),null,raw);
+    assert.equal(resolveMeaning(bridge,raw,['pay_cross']),null,raw);
+    assert.equal(resolveMeaning(bridge,raw,['pay_here']),null,raw);
+  }
+});
+
 test('an agreement cannot be inferred from a quote, question, forecast or unsupported amount',()=>{
   for(const text of [
     'Gorren gets three coins from each traveler.', 'He gets three from my purse.',

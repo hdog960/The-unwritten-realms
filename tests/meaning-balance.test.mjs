@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyAction,newGame,loadGame} from '../game.js';
-import {additionalCoins,directAllocation,discoveryTransfer,unboundBalance,permittedWithdrawal,containerOrder} from '../meaning-balance.js';
+import {additionalCoins,directAllocation,discoveryTransfer,unboundBalance,unboundRemainder,permittedWithdrawal,containerOrder} from '../meaning-balance.js';
 import {resolveMeaning} from '../meaning-runtime.js';
 import {mayInterpret,meaningTask} from '../meaning-task.js';
 
@@ -1027,5 +1027,84 @@ test('a report, a change of subject or contradictory instructions cannot grant a
   ]){
     assert.equal(containerOrder(s,text),null,text);
     assert.equal(resolveMeaning(s,text,['take_bowl']),null,text);
+  }
+});
+
+test('leaving the vessel singles out the remaining members of the last withdrawal',()=>{
+  const pair=play(seen,'Take two coins');
+  for(const [s,text,count] of [
+    [two,"Oh, what the heck, I'll have the straggler too. No use for the crockery though.",1],
+    [pair,'Take that odd one out. Leave the bowl behind.',1],
+    [two,'No need for the pottery. I’ll have the one left behind.',1],
+    [pair,'I’ll have the last one as well, not the bowl.',1],
+    [one,'Well, we’ll have the others as well. No need for that bowl.',2],
+    [one,'Pick up the stragglers but leave the dish alone.',2],
+    [one,'Don’t take the dish. Grab the other pair.',2],
+    [one,'I’ll take what’s left but not the vessel.',2]
+  ]){
+    const prior=structuredClone(s);
+    assert.equal(permittedWithdrawal(s,text),count,text);
+    assert.equal(containerOrder(s,text),null,text);
+    assert.ok(mayInterpret(s,text,applyAction(s,text)),text);
+    const id='pocket_'+count;
+    assert.deepEqual(Object.keys(JSON.parse(meaningTask(s,text).messages.at(-1).content).choices),[id],text);
+    const r=resolveMeaning(s,text,[id]);
+    assert.deepEqual(s,prior);
+    assert.equal(r.steps.length,1);
+    assert.equal(r.state.flags.crownsTaken,3);
+    assert.equal(r.state.flags.bowlTaken,false);
+    assert.equal(r.state.gold,15);
+    assert.deepEqual(r.state.inventory,s.inventory);
+    assert.deepEqual(loadGame(JSON.stringify(r.state)),r.state);
+    assert.equal(permittedWithdrawal(r.state,text),null);
+    assert.equal(resolveMeaning(s,text,['take_bowl']),null);
+    assert.equal(resolveMeaning(s,text,['pocket_'+(3-count)]),null);
+  }
+});
+
+test('an indirect remainder needs a live referent, a matching number and a single personal order',()=>{
+  const request="I'll have the straggler too. No use for the crockery though.";
+  const broken=structuredClone(two);
+  broken.memory.events.at(-1).changes.find(c=>c.field==='gold').after++;
+  assert.equal(permittedWithdrawal(broken,request),null);
+  assert.equal(permittedWithdrawal({...two,gold:13},request),null);
+  assert.equal(permittedWithdrawal({...two,turn:two.turn+1},request),null);
+  for(const [s,text] of [
+    [seen,request],[one,request],[play(two,'Take one crown'),request],
+    [play(two,'Inspect the water'),request],[play(two,'Inspect the bowl'),request],
+    [play(two,'Take the bowl'),request],[play(two,'Go to the road'),request],
+    [two,'I have the straggler too. No use for the dish.'],
+    [two,"The rumor is I'll have the straggler too. No use for the crockery though."],
+    [two,'They say to pick up the final coin. Leave the bowl behind.'],
+    [two,'Mara will take that odd one out. Leave the bowl.'],
+    [two,'I won’t take the straggler. Leave the bowl alone.'],
+    [two,'Maybe grab the last one too. No need for the crockery.'],
+    [two,'Take the straggler if no one is watching. Leave the dish alone.'],
+    [two,'Take the straggler but not the dish. Keep all my money untouched.'],
+    [two,'I’ll take the straggler too. No use for the dish. Pay Gorren.'],
+    [two,'I’ll take the straggler too. No need for that dish. Don’t touch the coin.'],
+    [two,'I’ll have the straggler too. Take one crown from my purse.'],
+    [two,'I’ll have the straggler too.'],
+    [two,'Take her straggler. Leave the bowl behind.'],
+    [two,'Grab both leftovers. Leave the dish.'],
+    [one,'Take the other one, not the clay dish.'],
+    [one,'Take that odd one out. Leave the bowl.']
+  ]){
+    assert.equal(permittedWithdrawal(s,text),null,text);
+    for(const id of ['pocket_1','pocket_2','pocket_3','take_bowl'])assert.equal(resolveMeaning(s,text,[id]),null,text);
+  }
+});
+
+test('an extra count in a rejected remainder cannot be redirected to a whole pickup',()=>{
+  assert.equal(unboundRemainder('pick up the last one. leave the dish.'),false);
+  assert.equal(unboundRemainder('take the bowl with two coins in it.'),false);
+  for(const [s,text] of [
+    [two,'Grab the straggler. Leave two in the dish.'],
+    [one,'I’ll take the straggler too. Leave one in the dish.'],
+    [two,'Grab the leftovers. Leave the other coin in the bowl.']
+  ]){
+    assert.equal(unboundRemainder(text.toLowerCase()),true,text);
+    assert.equal(permittedWithdrawal(s,text),null,text);
+    for(const id of ['pocket_1','pocket_2','take_bowl'])assert.equal(resolveMeaning(s,text,[id]),null,text);
   }
 });
