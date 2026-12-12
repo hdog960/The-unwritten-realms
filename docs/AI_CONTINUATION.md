@@ -1,5 +1,9 @@
 # Unwritten Realms AI continuation — December 12, 2026 UTC
 
+## v0.11.1 · Teaching unfamiliar language
+
+Continue from the development branch. [Results and evidence](AI_RELEASE_STATUS.md) distinguish first attempts from known replays. Next, teach multi-part requests with shared objects, exceptions and conditions. Check every clause against the intended state change, including questions that should cost no turn. Keep the existing challenges as regressions and have an independent reviewer reserve fresh wording before the next evaluation. Preserve the frozen MSI comparisons and keep inference serial.
+
 ## v0.10.0 · Field evidence
 
 Continue from the development branch. See [results and open failures](AI_RELEASE_STATUS.md). The two new rules-only samples are now development inputs. Use fresh material for independent scoring. Preserve the frozen MSI job and v0.9.8 gate. Next, check unfamiliar multi-part requests across the entire PC path and investigate turns that used a full composition call without adding text. Keep one inference job at a time.

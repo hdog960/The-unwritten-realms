@@ -1,5 +1,40 @@
 # AI development status — December 12, 2026 UTC
 
+## v0.11.1 development · Teaching unfamiliar language
+
+[Runtime ccc1804](https://github.com/hdog960/The-unwritten-realms/commit/ccc1804caf6840facd1fc59d4b778ea86a02725e) · [Raw tests and scoring](ai-evidence/v0111-language.zip)
+
+**Development only.** The runtime passed 1,135 Node tests and four mobile Chromium checks covering the reported phone sequence, PC play, two endings, offline use, rollback and Undo. Some browser checks simulate Ollama. No MSI installation, physical iPhone test or public deployment. The frozen MSI evaluations remain untouched.
+
+### What was taught
+
+A small classifier trained on 500 [authored examples](../teaching/) across 20 topics ranks lessons about intent and restraint. Up to three examples fit after the original request and required facts. Examples confer no world knowledge. Qwen’s weights and model choice are unchanged. `npm run check:lessons` reproduced the same 194,881 bytes.
+
+| Selecting the right topic on 100 independent requests | First | Among first three |
+| --- | ---: | ---: |
+| Word overlap | 35 | 62 |
+| Trained classifier alone | 65 | 88 |
+
+With extra cues and prompt limits, v0.11.0 actually delivered the topic first 61 times and included it 75 times. After adjustment, the known replay reached 66 and 82. These measure retrieval only.
+
+### Independent gameplay
+
+Reviewers wrote separate rules-only challenges before seeing responses. Scores count completed requests, including blocked turns in the denominator.
+
+| Challenge | Original | Known replay after fixes |
+| --- | ---: | ---: |
+| 60 requests and three 30-turn journeys | 11/150 on both v0.10.0 and v0.11.0 | 138/150 and all three goals |
+| Fresh standalone language | 3/24 on both v0.11.0 and a1088c5 | 6/24 |
+| Fresh linked journey | 0/12 then 2/12 | 12/12 |
+
+All 392 final reload comparisons matched. The fresh standalone set still exposed ten unresolved compound requests. The expanded release gate remains open.
+
+### Real model checks
+
+One cloud CPU slot ran Unsloth Qwen3.5 9B Q4_K_M through llama.cpp b13171. On six new attention requests at a1088c5, Qwen selected all six methods first try. The game supplied one target, rejected two valid actions even after repairs and overinterpreted a chart. Four actions executed. Two controls avoided material changes but advanced time, and one hypothetical went unanswered. Eight calls had median input/output of 1,228/82 tokens and took 50.2 seconds per call at the median. At ccc1804 all six recorded proposals executed on replay. All three affected cases also passed new Qwen calls first try.
+
+Eight paired mobile browser cases using a test adapter improved from 4/8 to 7/8 on replay through rule changes. Qwen added no prose on the replay. The original one-crown request took three. The bad proposal is now rejected and the ordinary request saves 13 crowns with two left in the bowl. Median turn time fell from 45.6 seconds to 175 ms because five turns skipped inference. MSI speed remains unmeasured.
+
 ## v0.10.0 development · field evidence
 
 [Runtime dec88c6](https://github.com/hdog960/The-unwritten-realms/commit/dec88c685ef43bbe08d9893c46cf19b0ad03d0d3) · [Raw development runs, failures, timings and harnesses](ai-evidence/v0100-development.zip)

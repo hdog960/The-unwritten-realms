@@ -6,6 +6,10 @@ A free text RPG, independent of Mythwrought.
 
 [Play the public browser edition](https://hdog960.github.io/The-unwritten-realms/) · [Set up the PC development build](pc-host/README.md)
 
+## v0.11.1 development · Learning how you ask
+
+Try “I let my eyes flit across the reeds” and “I hunker down for a closer look at the reeds.” The second action can uncover something you missed. Lift the bowl, inspect it and take just one crown. A small trained selector now finds relevant examples for the DM from [500 authored requests](teaching/). Run `npm run check:lessons` to reproduce the selector. See [how unfamiliar wording fared](docs/AI_RELEASE_STATUS.md) before using this development build.
+
 ## v0.10.0 development · Reading the signs
 
 Look for tracks after the deer disappears. In the Thornwood, check the bootprints and ask how fresh they are. Crouch and study the reeds, carry the bowl to Mara, then ask her about it. Dip a finger in the current or bring a branch to reach the bottom. A quick peek reveals less than a close inspection.
