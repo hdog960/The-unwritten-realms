@@ -4,7 +4,7 @@ Your Windows PC runs the language model. Your phone runs the same game and sends
 
 ## MSI phone playtest shortcut for v0.10.0
 
-When upgrading from 0.9.8, first export your save in **Quest & journal**. Close the previous 8794 phone playtest window so the new launcher can reuse its port. Keep the same Safari address and browsing mode for your save. If the address changed, use **Restore save**. Leave the separate 8793 service alone.
+When upgrading from 0.9.8 or 0.9.9, first export your save in **Quest & journal**. Close the previous 8794 phone playtest window so the new launcher can reuse its port. Keep the same Safari address and browsing mode for your save. If the address changed, use **Restore save**. Leave the separate 8793 service alone.
 
 1. Use the existing MSI setup with Node.js 22+, Ollama 0.40.21 and the pinned local Qwen 3.5 9B model. Wait for any other inference or evaluation to finish. Extract the complete ZIP into its own permanent folder. Keep the previous game and its shortcut.
 2. Double-click **Play on MSI.cmd** in the top folder. It checks the local model, starts the standard Windows Ollama app if necessary and serves the game on port 8794. If Windows asks for network access, allow private networks only.

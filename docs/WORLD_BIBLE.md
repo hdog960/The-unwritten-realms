@@ -6,6 +6,12 @@ A bell rings three times in the mist. A branch cracks behind the traveler. The r
 
 The original nine locations, characters, objects and beacon choices come from the v0.9.7 game. No earlier complete World Bible was available in the repository. New writing in this chapter includes a tenth site called the Bellrace, the signal bargain, Mara’s rope, the repair bargain, the underwater current, and the traditions below. The map draws the road looking north for orientation. Distances on it are illustrative.
 
+## Field evidence added in v0.10.0
+
+Only after the deer departs can the traveler follow its split hoofprints with their eyes. The separate uphill bootprints hold rain only in their heels. Fresh edges suggest recent passage but give no identity or distance. The smell of pitch carries uphill from camp. Fried onions give way to a faint trace on the empty pot after the meal.
+
+The reeds and foam lean toward the chapel. A hollow gulp beneath the altar invites a deeper probe. Surface observations, including a skim with the tip of a branch, leave the full sounding and Bellrace discovery unearned. Mara and Gorren remember a second showing of the same bowl. Its contents belong in the bowl until pocketed. Gorren takes the full toll in one payment.
+
 ## Geography and discoveries
 
 Every path in this table works in both directions. The bridge and the Bellrace are independent approaches to the keep. Both lead to the same stair. Returning does not consume a second toll or key.

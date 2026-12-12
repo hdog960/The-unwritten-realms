@@ -1,5 +1,34 @@
 # AI development status — December 12, 2026 UTC
 
+## v0.10.0 development · field evidence
+
+[Runtime dec88c6](https://github.com/hdog960/The-unwritten-realms/commit/dec88c685ef43bbe08d9893c46cf19b0ad03d0d3) · [Raw development runs, failures, timings and harnesses](ai-evidence/v0100-development.zip)
+
+**Development only.** No MSI access, pinned Ollama comparison, physical Safari test, public release or installation. The frozen v0.9.7 baseline and v0.9.8 gate remain untouched. The Node suite passed 1,102 tests. Four mobile Chromium checks covered pairing, narration, rejected additions, rollback, Undo, offline use and two endings using explicit provider doubles where needed. An early smoke assertion expected an unnecessary model call on repeat inspection. The revised test checks the skip and tests each malformed output against a fresh inspection.
+
+### What the model did
+
+One free cloud CPU slot ran Unsloth Qwen3.5 9B Q4_K_M through llama.cpp b13171. The paired browser tests used the actual host and app with a test adapter translating the Ollama interface to llama.cpp. Neither the PC provider nor device speed was measured. Other application tests ran during parts of the long journey. Single measurements are directional.
+
+- The original five phone turns, a contents question, reload and Undo worked at 645a107. Qwen contributed two optional sentences. In another paired run during development, the model interpreted two descriptive actions and wrote two verified sensory passages. One crown moved to the purse and Undo put it back.
+- At fa3cbf3, a 390 × 844 touch browser played all 30 connected turns in order, restored the beacon and returned to the keep. Reload and Undo both matched. The rules handled the actions. Of 30 actual Qwen composition calls, six added sentences, three selected details and 21 added no prose. Four turns also displayed suggestions. The 30 turn snapshots matched the later 0fb698b replay on scene, inventory, flags, health, gold, journal and visits. Later wording and call optimizations were checked separately.
+- For three single-subject planner inputs, compact selection kept the same validated outcomes. Model time fell from 49.3, 32.6 and 35.3 seconds to 7.4, 4.0 and 5.0 seconds respectively. A separate three-case probe at 645a107 handled bowl collection but answered a distant-ruins question with directions and a rope request with inventory. Both failures remain in the archive.
+- The new passage mode accepts only a checked rendering of two licensed observations. Eight of nine drafts passed. A smoke description repeated a fact and added another clause, so the game retained the canonical result. Other turns still use bounded text and suggestions. The model cannot invent a new event here.
+- Replaying the actual predecessors of 11 turns with no available prose at dec88c6 skipped two calls. Nine compact suggestion calls returned usable actions. Median model time on those nine fell from 10.9 to 6.1 seconds, with the same canonical outcomes. A suggestion needs a separate player tap.
+
+### Independent checks
+
+The two reviewers froze separate inputs before seeing gameplay. Each used the rules engine only. These are the original scores, including blocked turns.
+
+| Build | Standalone completed | Journey completed | Journey blocked |
+| --- | ---: | ---: | ---: |
+| 645a107 | 1 of 24 | 10 of 30 | 17 |
+| 335b085 | 4 of 16 | 1 of 8 | 5 |
+
+Neither reviewer saw unintended material actions. Missed language blocked later travel. Later replays of these now-known inputs reached both intended destinations. Gorren still refuses installments and leaves the money with the player, so the first review's one-crown deposit criterion remains unmet. A surface skim also conveys less than a deep sounding. A fresh, independent end-to-end evaluation is still required.
+
+The archive includes the exact synthetic prompts and responses, SHA-256 file list, source digests, original frozen rubrics, per-turn saves and check scripts. The paths in the recorded harnesses reflect the Linux workspace. To check the recorded transitions without inference, extract under a sibling `work/` directory beside a checkout named `realms/` and run `node work/dm100/cross-check.mjs` from their parent. The five isolated 0.9.9 composition examples are separate from paired journeys.
+
 ## v0.9.9 development · phone encounter
 
 The five reported turns now have direct rules, including an immediate wait and a pickup followed by inspection. The PC can suggest a current interaction during the same narration call. Each suggestion is checked on a copy before display. The per-turn label separates rules, model contributions and fallback. The local model pin is unchanged.

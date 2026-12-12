@@ -1,5 +1,9 @@
 # Unwritten Realms AI continuation — December 12, 2026 UTC
 
+## v0.10.0 · Field evidence
+
+Continue from the development branch. See [results and open failures](AI_RELEASE_STATUS.md). The two new rules-only samples are now development inputs. Use fresh material for independent scoring. Preserve the frozen MSI job and v0.9.8 gate. Next, check unfamiliar multi-part requests across the entire PC path and investigate turns that used a full composition call without adding text. Keep one inference job at a time.
+
 ## v0.9.8 · The answering light
 
 Develop on `v071-narration-recovery` through PR #11. Runtime `49051b6485d80df68d25b840214cdd829b162833` passed the [application checks](ai-evidence/v098-application.md). Keep [the design and model decision](REGION.md) separate from the frozen v0.9.7 qualification below. The cloud workspace had no MSI or iPhone access.

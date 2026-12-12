@@ -6,6 +6,12 @@ A free text RPG, independent of Mythwrought.
 
 [Play the public browser edition](https://hdog960.github.io/The-unwritten-realms/) · [Set up the PC development build](pc-host/README.md)
 
+## v0.10.0 development · Reading the signs
+
+Look for tracks after the deer disappears. In the Thornwood, check the bootprints and ask how fresh they are. Crouch and study the reeds, carry the bowl to Mara, then ask her about it. Dip a finger in the current or bring a branch to reach the bottom. A quick peek reveals less than a close inspection.
+
+On supported sensory turns, **Wrote scene prose** means the PC wrote a passage that preserved both observed facts. **Recorded answer** uses the saved facts directly. Other turns can use the action planner, an optional story detail, or the game rules alone. [Development test results and limitations](docs/AI_RELEASE_STATUS.md)
+
 ## v0.9.9 phone playtest
 
 **[Start on the MSI](pc-host/README.md)** and pair in Safari. The line below the action buttons identifies the model that answered this turn, whether its words made it into the story, and whether it suggested a ✦ action. Suggestions wait for your tap. A connected PC can leave the game text unchanged. The PC runs a bounded interpreter and storyteller.

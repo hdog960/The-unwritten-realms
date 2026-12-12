@@ -395,7 +395,25 @@ try {
     const answerOnly=await p.evaluate(()=>JSON.parse(localStorage.getItem('unwritten-realms-save-v1')).history.at(-1));
     assert.equal(answerOnly.text,answerOnly.canonical,'A valid empty selection keeps the complete result');
     assert.equal(await p.locator('#story .entry.narrator').last().innerText(),answerOnly.canonical);
+    // Repeating an unchanged inspection now has no optional composition.
+    // Check that optimization, then restore a fresh discovery for each
+    // negative decoder case so it actually exercises the PC response.
+    const repeatCount=pcRequests.length;
+    await p.locator('#action').fill('Examine the chain');await p.locator('#submit').click();
+    await p.waitForFunction(()=>!document.querySelector('#submit')?.disabled);
+    assert.equal(pcRequests.length,repeatCount,'No model call when there is nothing it can add');
+    assert.match(await p.locator('#turn-source').innerText(),/Game rules only/);
+    const firstInspection=async()=>{
+      const bridge=applyAction(newGame(),'Approach the bridge').state;
+      await p.evaluate(save=>{
+        localStorage.setItem('unwritten-realms-save-v1',JSON.stringify(save));
+        localStorage.removeItem('unwritten-realms-undo-v1');
+      },bridge);
+      await p.reload({waitUntil:'domcontentloaded'});
+      await p.waitForFunction(()=>document.querySelector('#mode-label')?.textContent==='PC narrator connected');
+    };
     for(const mode of ['invented','truncated','duplicate','free-text']){
+      await firstInspection();
       pcCompositionMode=mode;
       const beforeRequests=pcRequests.length;
       await p.locator('#action').fill('Examine the chain');await p.locator('#submit').click();
@@ -410,6 +428,7 @@ try {
     }
     pcCompositionMode='valid';
     for(const finishReason of ['length',null]){
+      await firstInspection();
       pcCompositionFinish=finishReason;
       const beforeRequests=pcRequests.length;
       const before=await p.evaluate(()=>JSON.parse(localStorage.getItem('unwritten-realms-save-v1')));

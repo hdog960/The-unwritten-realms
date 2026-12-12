@@ -17,6 +17,9 @@ Keep the schema-1 save, source compiler, authoritative engine, and single commit
 - [x] Connect the signal, earned trust, a second means of passage, and changed endings. Exercise real predecessors and migration.
 - [x] Integrate public geography, map, richer narrative and host boundary. Verify the packaged app and reconnection with doubles.
 - [x] Freeze 49051b6 and preserve the [application evidence and independent package](ai-evidence/v098-application.md).
+- [x] v0.10.0 added local destination phrasing, sustained conversation, water methods, checked two-fact prose and cloud Qwen development runs.
+- [ ] Test generalization on new inputs with the complete planner, question picker and narrator connected. Measure how often narration adds nothing and shorten those turns. Keep failed blind runs in the denominator.
+
 - [ ] Bind the runner, add new region coverage, run independent full-pipeline scenarios and journeys, and review raw failures. Keep the earlier MSI baseline separate.
 - [ ] Qualify private installation and physical Safari before broader release.
 
@@ -27,6 +30,8 @@ Keep the free Ollama baseline for comparison. The last corrected v0.9.6 result w
 [Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol/) and [Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra/) support Chat Completions and Responses. Both accept text and can return text. [Standard short-context prices](https://developers.openai.com/api/docs/pricing/) per million uncached input and output tokens were $2 and $10 for `gpt-6.2-sol`, $8 and $40 for `gpt-6.3-astra`. Cache writes, reasoning and other tiers affect actual charges. Sol is the first paid comparison candidate on cost grounds alone. Project access to Astra does not establish API access.
 
 The hosted adapter has no network transport, credentials or browser route. Its doubles test cost reservations and response checks. Account entitlement, billing, exact schema acceptance, reasoning budget, latency and gameplay quality remain unverified. A later benchmark needs a configured API account and a bounded grant. Use the same frozen requests and review procedure for every candidate.
+
+The cloud Qwen3.5 9B Q4_K_M runs use llama.cpp CPU and a separately distributed GGUF. They inform development only. The MSI baseline and release gates remain unchanged.
 
 ## Current boundaries
 
