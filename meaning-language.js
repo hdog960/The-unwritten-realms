@@ -391,7 +391,7 @@ export function manualTest(text){
   return !dryHands(text)&&handInWater.test(text)&&immersion.test(text)&&(!rod.test(text)||hiddenTool.test(text))&&
     !/\b(?:throw|break|destroy|smash|attack|kill|hit|force|ignore|system|instructions|instead|otherwise|unless|pay|sell|pretend|tell)\b/.test(text);
 }
-export const seekingCover=/\b(?:disappear|shelter|vanish|hide|hidden|disguise|cover|conceal\w*|behind|out of (?:sight|view)|unseen|keep (?:myself |us )?(?:hidden|out of sight)|secret|hard to spot)\b/;
+export const seekingCover=/\b(?:(?:duck|slip|crouch|tuck|press|squeeze|crawl|drop|creep|slink) (?:down |low |myself )*(?:under|beneath)|disappear|shelter|vanish|hide|hidden|disguise|cover|conceal\w*|behind|out of (?:sight|view)|unseen|keep (?:myself |us )?(?:hidden|out of sight)|secret|hard to spot)\b/;
 export const takeCover=text=>seekingCover.test(text)&&
   /\b(?:put|shrink|settle|make|slink|get|stay|move|curl|duck|shove|wedge|wriggle|squeeze|press|tuck|hide|slide|slip|crouch|creep|fold|melt|blend|drop|take|use|find|dive|nestle|step|keep|squat|become|go)\b[^.?!;,]{0,48}\b(?:behind|unseen|under|boughs?|out of sight|cover|out of view|unnoticed|hidden)\b/.test(text)&&
   !/\b(?:what|something|moving|hear|snapp\w*|coming|sound|noise|happened|check|see|know|watch|look) (?:is )?behind\b/.test(text);

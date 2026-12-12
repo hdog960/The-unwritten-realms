@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyAction,newGame,loadGame} from '../game.js';
-import {additionalCoins,directAllocation,discoveryTransfer,unboundBalance,permittedWithdrawal} from '../meaning-balance.js';
+import {additionalCoins,directAllocation,discoveryTransfer,unboundBalance,permittedWithdrawal,containerOrder} from '../meaning-balance.js';
 import {resolveMeaning} from '../meaning-runtime.js';
 import {mayInterpret,meaningTask} from '../meaning-task.js';
 
@@ -868,4 +868,72 @@ test('no amount is authorized by speculation, conflicting limits, wrong owners o
   assert.equal(permittedWithdrawal(play(one,'Inspect the water'),'Take another shiny one.'),null);
   assert.equal(permittedWithdrawal(carried,'Take another shiny one. Leave its companion in that bowl right here.'),null);
   assert.equal(permittedWithdrawal(one,'Take one from my dish.'),null);
+});
+
+test('a prior credit is context when the vessel moves with the matching remainder inside',()=>{
+  for(const [s,text,balance] of [
+    [one,"That one can jingle in my pocket. I’ll carry the dish with the other two still rattling around in it.",false],
+    [seen,'Take the bowl with all three crowns inside.',false],
+    [one,"I've already taken one crown. Lift the dish with both coins still inside.",false],
+    [one,'One is sitting in my pocket. Hoist the whole bowl with the remaining two jingling inside it.',false],
+    [two,'Those two can rattle in my pouch. Pack the dish with the last coin still inside.',false],
+    [one,'Take the bowl with the other two coins still inside it and check my balance.',true],
+    [play(two,'Take one crown'),'Pick up the empty bowl.',false]
+  ]){
+    const prior=structuredClone(s);
+    assert.deepEqual(containerOrder(s,text),{id:'take_bowl',balance},text);
+    assert.deepEqual(s,prior);
+  }
+});
+
+test('a personal destination makes emptying a transfer and a trailing purse check a separate request',()=>{
+  const bridge=play(one,'Take the bowl','Go to the road','Go to the bridge');
+  for(const [s,text,n,balance] of [
+    [away,'One last bit of bookkeeping before I haggle with this chap. Empty my little dish into my purse and tell me my new balance.',1,true],
+    [away,'A quick bit of accounting before we bargain with the ogre. Pour our bowl into our pouch, then show me our current purse balance.',1,true],
+    [away,'Empty my bowl into my wallet. How much do I have in my wallet now?',1,true],
+    [bridge,'Accounting before I talk to him. Tip the contents of the bowl into my coin pouch and report our current balance.',2,true],
+    [bridge,'Tip the remaining two coins from my bowl into my purse.',2,false],
+    [bridge,'Pour the two remaining crowns from my bowl into my purse.',2,false],
+    [seen,'Quick bookkeeping. Tip the three coins from the bowl into my wallet. What is my new balance?',3,true]
+  ]){
+    const prior=structuredClone(s);
+    assert.deepEqual(containerOrder(s,text),{id:'pocket_'+n,balance},text);
+    assert.deepEqual(s,prior);
+  }
+});
+
+test('a vessel order requires the intended subject, consistent funds and no unrequested operation',()=>{
+  const broken=structuredClone(one);
+  broken.memory.events.at(-1).changes.find(c=>c.field==='gold').after++;
+  for(const [s,text] of [
+    [broken,'That one can jingle in my pocket. Carry the dish with the other two inside.'],
+    [seen,'One is sitting in my pocket. Pick up the bowl with all three coins inside.'],
+    [one,'Those two can rattle in my wallet. Pick up the bowl with both coins inside.'],
+    [one,'Take the bowl with the other three crowns inside.'],
+    [one,'I’ll carry the dish with the last coin still inside.'],
+    [one,'Take that empty dish.'],
+    [one,'Lift the bowl with the two coins going into my pocket.'],
+    [one,'Carry the dish with both crowns from my bowl.'],
+    [one,"I'll carry the dish with two coins still rattling inside and give it away."],
+    [one,'Could I carry the dish with both coins still inside?'],
+    [one,'I’ll take the bowl if it still holds two crowns.'],
+    [one,'I never carry the dish with coins inside.'],
+    [one,'Take her bowl with two coins still inside it.'],
+    [one,'Quick bookkeeping before I haggle with the ogre. Empty the dish into my purse.'],
+    [away,'Take the bowl.'],
+    [away,'Empty her dish into my purse.'],
+    [away,'Empty my dish into his purse.'],
+    [away,'A bit of accounting before I pay Gorren. Empty my bowl into my purse.'],
+    [away,'Empty my dish into my purse and tell me my balance after I pay him.'],
+    [away,'Empty my bowl into my purse and check the ogre’s purse.'],
+    [away,'Empty my dish into my purse and go across.'],
+    [away,'Empty my dish only if it will cover the toll.'],
+    [away,'Tip the two coins from my bowl into my purse.'],
+    [away,'Empty my bowl into my wallet and leave the last crown inside.'],
+    [{...away,gold:9999},'Empty my bowl into my wallet.'],
+    [play(away,'Take one crown'),'Pour my bowl into my purse.'],
+    [play(newGame(),'Go to the valley'),'Take the bowl.'],
+    [play(seen,'Go to the road'),'Take the bowl.']
+  ])assert.equal(containerOrder(s,text),null,text);
 });

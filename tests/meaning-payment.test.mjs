@@ -280,6 +280,61 @@ test('a completed deposit can buy passage now and explicitly defer using it',()=
   assert.deepEqual(explicitToll(bridge,'Drop the whole fee into his palm and go over the bridge.'),{cross:true});
 });
 
+test('a transfer on the player’s behalf binds the amount and recipient independently of a local preference',()=>{
+  const s=returnFromValley('take one crown','take the bowl'),before=structuredClone(s);
+  for(const raw of [
+    'Please count out the entire fee into his waiting palm for us. We want to linger on this bank a bit yet.',
+    'Count the crossing fare for me onto Gorren’s open hand. I intend to take a breather at the landing.',
+    'Press three coins from our own pocket into the keeper’s hand on our behalf. We’d like to wait here.',
+    'Hand the guard the whole bridge toll for me. I would prefer to pause on the near bank a bit longer.',
+    'Give the three crowns on my behalf to the ogre. I’d rather stay on this side for now.',
+    'Count out three crowns to the guard for me. I want to remain here.'
+  ]){
+    assert.deepEqual(explicitToll(s,raw),{cross:false},raw);
+    assert.ok(mayInterpret(s,raw,applyAction(s,raw)),raw);
+    const task=meaningTask(s,raw);
+    assert.deepEqual(Object.keys(JSON.parse(task.messages[1].content).choices),['pay_here'],raw);
+    const r=resolveMeaning(s,raw,['pay_here']);
+    assert.equal(r?.state.gold,s.gold-fee,raw);
+    assert.equal(r.state.scene,'bridge');
+    assert.equal(r.state.flags.ogre,'paid');
+    assert.deepEqual(r.steps.map(z=>z.capability),['pay']);
+    assert.equal(r.state.flags.crownsTaken,s.flags.crownsTaken);
+    assert.deepEqual(r.state.inventory,s.inventory);
+    assert.equal(resolveMeaning(s,raw,['pay_cross']),null);
+    assert.equal(explicitToll({...s,gold:fee-1},raw),null);
+    assert.equal(explicitToll(r.state,raw),null);
+  }
+  const cross='Please count the toll into his palm for me. Time for us to head across.';
+  assert.deepEqual(explicitToll(s,cross),{cross:true});
+  assert.deepEqual(s,before);
+});
+
+test('a personal request cannot supply a missing transfer, a different purse or a conditional instruction',()=>{
+  for(const raw of [
+    'Count out the whole fee for me. I want to wait here.',
+    'Count the fee in his hand for me. I want to linger on this side.',
+    'Count out three crowns for the guard for me.',
+    'Count out two coins into his hand for me. I’ll stay here.',
+    'Press four coins into the guard’s palm on my behalf.',
+    'Count out three crowns from her purse into his hand for me.',
+    'Count out your three crowns into his palm for me.',
+    'Put the fare in Mara’s hand for me.', 'Give the keeper three coins on her behalf.',
+    'Put the toll into my hand for me.', 'Give him three coins from the bowl for me.',
+    'I want to count out the fee into his hand. I intend to linger on this bank.',
+    'Do not hand the guard the fee for me.', 'Count out the fare into his hand for me?',
+    'If the bridge is safe, give him the full fee for me.',
+    'Count out three crowns into his palm for me. I want to stay on the far side.',
+    'Count out the toll onto his palm for me. I want to inspect the brake.',
+    'Give him the fare for me. I would like to cross.',
+    'Give the guard the fee for me. I want to stay here and pay him again.'
+  ]){
+    assert.equal(explicitToll(bridge,raw),null,raw);
+    assert.equal(resolveMeaning(bridge,raw,['pay_here']),null,raw);
+    assert.equal(resolveMeaning(bridge,raw,['pay_cross']),null,raw);
+  }
+});
+
 test('a deferral cannot turn a count, a conditional, a discount or a second act into an authorized payment',()=>{
   for(const raw of [
     'Count out the coins in my hand. I will cross later.',
@@ -747,7 +802,10 @@ test('after a settled toll a destination can express the trip without buying it 
     'Now that the guard has his money, we head over the span to the far end and on into the fortress.',
     'The keeper got his three. Over the bridge I go to the opposite bank and then on to the keep.',
     'The ogre has received his due. We cross the bridge to the other side, then straight on into the keep.',
-    'He’s had his share. Over I go.'
+    'He’s had his share. Over I go.',
+    'Our fare’s paid. Time to make the crossing.',
+    'Our toll has been settled. It’s time for us to head across.',
+    'Gorren has his fee. Now’s the time to go to the keep.'
   ]){
     assert.equal(acknowledgedToll(raw),true,raw);
     assert.equal(settledCrossing(paid,raw),true,raw);
@@ -775,7 +833,12 @@ test('after a settled toll a destination can express the trip without buying it 
     'If the keeper has his cut, over we go to the far bank.',
     'The guard had his three. Over we go to the far bank and back.',
     'Gorren got his share. Over I go to the far bank and then on to camp.',
-    'The ogre has his money. Over I go, but first pay him again.'
+    'The ogre has his money. Over I go, but first pay him again.',
+    'My fare is settled. Time for him to go over the bridge.',
+    'The toll is paid. Is it time to make the crossing?',
+    'My crossing fee is paid. No time to cross.',
+    'We’ve paid. It’s time to walk over the bridge tomorrow.',
+    'I paid him. It’s time to cross and check the lettering on the throne.'
   ])assert.equal(settledCrossing(paid,raw),false,raw);
   for(const state of [newGame(),null,...[{ogre:'charmed'},{bridgeApproach:'east'}].map(f=>({...paid,flags:{...paid.flags,...f}}))])
     assert.equal(settledCrossing(state,'My fare is settled. Far bank for me.'),false);

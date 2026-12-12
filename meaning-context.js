@@ -83,7 +83,7 @@ export function inquiry(s,raw){
     .replace(/[?;.!] (?:i'm |i am |we're |we are |i'll |we'll |i |we )?(?:stay(?:ing)? put|hang(?:ing)? back|remain(?:ing)? here|stay(?:ing)? here)[.!]*$/,'');
   const traces=/\b(?:heels?|footsteps?|footprints?|bootprints?|boots?|shoes?|prints?|tracks?|treads?|impressions?|soles?|traces|scuffs?|prints? in (?:the|that) (?:dirt|mud|soil))\b/.test(subject)&&
     /\b(?:recent\w*|when|which way|old|new\w*|bound|how long|how far|passing|pass(?:ed)?|went|whoever|direction|age|fresh\w*|headed)\b/.test(subject);
-  if(!traces&&!motion.test(subject)||!traces&&!topic.test(subject)||firsthand.test(subject)||limitedSense(text)||
+  if(!traces&&!motion.test(subject)||!traces&&!topic.test(subject)||/\b(?:writing|words?|inscriptions?|markings?|decipher|read|engraved|engraving|message|message on|letters?)\b/.test(subject)||firsthand.test(subject)||limitedSense(text)||
     /\b(?:order|follow|directions?|road to|way to|path to|hypothetical|next|you|tell|before|ahead|route|future|price|across|toll|cost|paying|story|money|purse|worth|ownership|whose|damage|how do|would|still there|anyone there|how far|try)\b/.test(subject))return null;
   const {entities}=getSceneAffordances(s);
   const visual=senseOptions(s,entities).filter(o=>o.kind==='look'&&!['survey','study_tracks'].includes(o.id));

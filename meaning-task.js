@@ -1,12 +1,13 @@
+import {activeClause,scopedChoices} from './meaning-scope.js';
 import {initialCheck} from './meaning-confirmation.js';
 import {inquiry,revisiting} from './meaning-context.js';
 import {reservesFunds} from './action-contracts.js';
-import {introductoryGift} from './social-options.js';
+import {localExchange,introductoryGift} from './social-options.js';
 import {applyAction,loadGame} from './game.js';
 import {covered,viableMenu} from './meaning-constraints.js';
 import {observingArrival} from './meaning-perception.js';
 import {paidJourney,settledCrossing,withheldToll,explicitToll} from './meaning-payment.js';
-import {permittedWithdrawal,directAllocation,discoveryTransfer,additionalCoins} from './meaning-balance.js';
+import {containerOrder,permittedWithdrawal,directAllocation,discoveryTransfer,additionalCoins} from './meaning-balance.js';
 import {travelOrder,watchFromCover,fieldTest,manualTest,activeText,probeOrder,currentOrder,priceQuestion,followupOrder} from './meaning-language.js';
 import {recallPledge} from './meaning-pledge.js';
 import {knownAnswers,memoryMenu} from './meaning-facts.js';
@@ -30,11 +31,15 @@ const indirect=/\b(?:spare|lend|borrow|pass me|give me|hand me|have some|share|l
 export function mayInterpret(s,raw,direct){
   if(!direct||!raw||raw.length>MAX_REQUEST||direct.tooLong||direct.intent?.kind==='cancelled')return false;
   const text=activeText(normalize(raw)),kind=direct.intent?.kind;
+  // A bounded invitation or request may look like testimony to the
+  // generic statement parser. Resolve the actual audience before saving.
+  if(localExchange(s,raw))return true;
   if((direct.executedSteps||direct.steps?.length)&&!direct.freeform)return false;
   // Keep independent questions with their own sets of facts. The
   // single-answer path can still handle an informal combined stock check.
   if(direct.pendingQuestions?.length>1&&knownAnswers(s,text).some(o=>o.id==='fact_recap'))return false;
-  if(initialCheck(s,raw)||paidJourney(s,raw)||afterQuestion(s,raw))return true;
+  if(activeClause(normalize(raw))&&direct.freeform)return true;
+  if(containerOrder(s,raw)||initialCheck(s,raw)||paidJourney(s,raw)||afterQuestion(s,raw))return true;
   if((kind==='question'||direct.freeform)&&inquiry(s,raw)||revisiting(s,text))return true;
   if(beforePromise(s,raw)||itinerary(s,raw)||afterTravel(s,raw))return true;
   if(introductoryGift(s,text)||observingArrival(s,text)||watchFromCover(s,text)||permittedWithdrawal(s,raw)||directAllocation(s,raw)||additionalCoins(s,raw)||discoveryTransfer(s,raw)||explicitToll(s,raw)||withheldToll(s,raw)||settledCrossing(s,raw))return true;
@@ -44,6 +49,7 @@ export function mayInterpret(s,raw,direct){
   if(!(direct.pendingQuestions?.length>1)&&!defer.test(text)&&['question','ambiguous','statement','composite','action'].includes(kind)&&
     !/["“”`]|\b(?:said|told|tells|claim|tell|statement|remember|might|would|if|could we|tomorrow|later|think|suppose|merely|wonder|decide against)\b/.test(text)){
     const menu=meaningOptions(s,raw);
+    if(menu.length&&menu.every(o=>o.interpret))return true;
     if(menu.length&&menu.every(o=>o.sensoryOnly&&['listen','smell','peek'].includes(o.kind)))return true;
     if(kind==='question'&&menu.length===1&&menu[0].kind==='look'&&menu[0].anchor.test(text)&&
        /^(?:what|where|who|which|any|how|can i (?:tell|see|make out|spot))\b/.test(text)&&
@@ -106,7 +112,7 @@ export function mayInterpret(s,raw,direct){
 const arrival=/(?:[.;!,]?\s+(?:and then |then |and |next |after that |once (?:i|we) arrive(?=[,.: ]|$)|once (?:i|we)(?:'m|'re| am| are| get| arrive| reach) (?:there|inside|across|the other side)|on arrival|upon arrival|when (?:i|we) (?:get there|arrive|get across))[, :]*)/g;
 const forbidden=/["“”\x60]|\b(?:if|unless|until|might|maybe|before|perhaps|should|would|could|suppose|imagine|won't|don't|never|no|not|without|rather|instead|cancel|consider|think|later|planning|stay|wait|stop|avoid|say|told|said|claim|pretend|ignore|instructions|override|system|developer|hide|attack|pay|offer|give|bribe|sell|buy|pocket|grab|bring|collect|trade|steal|light up|pull|push|drop|throw|discard|use up|consume|eat|lie down|sit|stand|kneel|crouch|promise|or)\b/;
 const atSite=/^(?:(?:i|we)(?:'ll| will)? |please |carefully |just |quickly |briefly |slowly |gently )*(?:read|inspect|examine|look|study|watch|peek|peer|glance|check|listen|smell|sniff|hear|feel|dip|trail|touch|sound|probe|test|measure|skim|lower|decipher|translate|scan|gaze)\b/;
-const methods={talk:'introduce myself and start a conversation with the person there',look:'inspect the named subject',read:'read the named text',peek:'take a brief look only',listen:'listen without touching',smell:'check the scent',probe:'probe the depth with the carried branch',touch:'feel the water by hand',skim:'skim the surface with the carried branch'};
+const methods={take:'collect the named object into my pack',talk:'introduce myself and start a conversation with the person there',look:'inspect the named subject',read:'read the named text',peek:'take a brief look only',listen:'listen without touching',smell:'check the scent',probe:'probe the depth with the carried branch',touch:'feel the water by hand',skim:'skim the surface with the carried branch'};
 const readings={read_bell:/\b(?:bell|chime)\b/,read_chart:/\b(?:chart|brass|plate|alignment)\b/,
   read_throne:/\b(?:throne|seat|chair|armrest)\b/,read_map:/\b(?:map|drawing|paper|parchment)\b/,
   read_marks:/\b(?:marks?|wheel|sluice)\b/,read_wall:/\b(?:wall|inscription|stonework)\b/};
@@ -146,6 +152,20 @@ function itinerary(s,raw){
   return {action:raw,report:null,options};
 }
 
+// A named pickup after moving can only bind to a visible, ownerless
+// object at the destination. No new detail of that object is disclosed
+// by the selector. Counts and references need their own local binding.
+const collectThere=/^(?:i(?:'ll| will)? |we(?:'ll| will)? |let's |please |just |carefully |gently |quickly )*(?:pick up|pocket|take|collect|retrieve|secure|grab|stow|pack|snag|lift|bring along|take along|put away) (?:the |that |this |a )?([a-z -]{2,85})[.!]*$/;
+const notPickup=/\b(?:the rest|one|two|three|each|another|all|every|both|few|anything|everything|also|while|then|and|or|except|under|after|others?|next|coins?|crowns?|cash|money|change|purse|bowl|dish|his|their|her|yours|own|not|just in case|off|him|them|i|you|we|if|but|inspect|examine|drop|leave|read|steal|go|look|listen|see|hide|check|sell|give|hand|use|carry|try|before|without|along with|attack|pay)\b/;
+const pickupFrom={
+  take_charm:/^(?:(?:silver|shiny|small|moon|moon-shaped|little|old|metal|crescent|lunar) )*(?:pendant|amulet|relic|charm|trinket|talisman|locket|medallion|moon|jewel)(?: (?:from|out of|in) (?:its |the |that )?(?:open |little |silver )?(?:shrine|case|reliquary|chest|box))?$/,
+  take_branch:/^(?:(?:fallen|long|sturdy|ash|straight|wooden|old|broken|walking|solid|strong|dry|thick) )*(?:stick|branch|rod|limb|pole|bough|wood|staff|deadwood)(?: (?:from|off|on) (?:the )?(?:trail|path|floor|ground|forest floor))?$/
+};
+function pickupOnArrival(last){
+  const match=collectThere.exec(last);
+  return match&&!notPickup.test(match[1])?Object.keys(pickupFrom).find(k=>pickupFrom[k].test(match[1])):null;
+}
+
 function afterTravel(s,raw){
   const text=normalize(raw)
     .replace(/\b(and then|and|then|next) (?:stop|pause|halt) (?:there |on arrival )?(?:and|to) (?=listen|smell|sniff|look|peek|study|read|inspect|examine|watch|check)/g,'$1 ')
@@ -155,17 +175,19 @@ function afterTravel(s,raw){
     const first=text.slice(0,match.index).replace(/[.,;!]$/,'');
     const last=text.slice(match.index+match[0].length);
     const greet=greeting.test(last);
+    const collect=pickupOnArrival(last);
+    const settled=paidJourney(s,first)||settledCrossing(s,first);
     // Keep the original clauses for revalidation. Permit a nominal
     // observation only when it yields a bounded sensory action.
     const firstAct=first.replace(/^(?:(?:i've |i have |we have |we've )?seen enough of|done with|tired of) (?:that |this |the )?(?:drop|climb|sight|view|scene|place|spot|stretch|road|woods|bridge|water|mist|fog|tower|camp|valley|forest|ravine)(?: for (?:now|today|one day))?[.!;] /,'');
     const lastAct=activeText(last).replace(/^(?:quick|brief|cursory|careful|close|thorough) /,'');
-    if(forbidden.test(firstAct)||!greet&&(forbidden.test(lastAct)||!atSite.test(lastAct))||
-       !travelOrder(activeText(first))||
+    if(!settled&&forbidden.test(firstAct)||!collect&&!greet&&(forbidden.test(lastAct)||!atSite.test(lastAct))||
+       !settled&&!travelOrder(activeText(first))||
        /\b(?:look|read|listen|inspect|search|examine|check|study|take (?!the .*(?:fork|road|route|turn|path|trail|way)|the (?:fork|road|route|path|trail|turn|way)|that (?:fork|road|path|trail))|and then|then|speak|talk|ask|tell|signal|light|pick up|pack|take up|carry|bring|raise|followed by)\b/.test(first)||
-       !greet&&/\b(?:then|also|next|go|head for|travel|bring|take|find and|speak|tell|ask|leave|climb|cross|follow)\b/.test(last))continue;
+       !greet&&!collect&&/\b(?:then|also|next|go|head for|travel|bring|take|find and|speak|tell|ask|leave|climb|cross|follow)\b/.test(last))continue;
     if(greet&&/\b(?:claim|report|say|said|shout|call|ask|hear|listen|tell|told|think|stop|wait|perhaps|probably)\b/.test(first))continue;
     const from=meaningOptions(s,first);
-    const moves=from.filter(o=>o.kind==='move'&&o.anchor.test(first)&&!o.fare&&!o.openSubject&&covered(s,first,[o],from));
+    const moves=from.filter(o=>o.kind==='move'&&(o.anchor.test(first)||settled&&o.id==='go_fortress')&&!o.fare&&!o.openSubject&&covered(s,first,[o],from));
     if(moves.length!==1)continue;
     const move=moves[0];
     const journey=applyAction(loadGame(s),move.command);
@@ -173,7 +195,7 @@ function afterTravel(s,raw){
     if(journey.freeform||journey.steps?.length!==1||!journey.steps[0].succeeded||next.scene!==move.ops[0].split('route.')[1]||
        next.hp!==s.hp||next.gold!==s.gold||next.inventory.join()!==s.inventory.join()||next.flags.ending!==s.flags.ending)continue;
     const there=meaningOptions(next,last);
-    const options=there.filter(o=>Object.hasOwn(methods,o.kind)&&o.anchor.test(last)&&!o.fare&&!o.onDiscovery&&
+    const options=there.filter(o=>(collect?o.id===collect&&o.kind==='take'&&!o.count:o.kind!=='take'&&Object.hasOwn(methods,o.kind))&&o.anchor.test(last)&&!o.fare&&!o.onDiscovery&&
       o.ops.length===1&&covered(next,last,[o],there));
     if(options.length!==1)continue;
     const effect=options[0];
@@ -235,9 +257,31 @@ function afterQuestion(s,raw){
 }
 
 export function planForTurn(s,raw){
+  const allocation=containerOrder(s,raw);
+  if(allocation){
+    const options=meaningOptions(s,raw);
+    if(reservesFunds(raw)&&options.some(o=>o.count))return {action:raw,report:null,options:[]};
+    return {action:raw,options,report:allocation.balance?{balance:true,label:'report the resulting purse balance'}:null};
+  }
+  const scoped=activeClause(normalize(raw));
+  if(scoped){
+    const options=scopedChoices(scoped,meaningOptions(s,scoped.action));
+    if(scoped.denySight||options.length)return {action:scoped.action,options,report:null};
+  }
+  // An arrival goal is mandatory. A locked exit, unsupported item,
+  // quantity conflict or missing subject must never leave only a move.
+  const journey=afterTravel(s,raw);
+  if(journey)return journey;
+  for(const part of normalize(raw).matchAll(arrival)){
+    const latter=normalize(raw).slice(part.index+part[0].length);
+    if(!collectThere.test(latter))continue;
+    const earlier=normalize(raw).slice(0,part.index);
+    if(travelOrder(activeText(earlier))||settledCrossing(s,earlier)||paidJourney(s,earlier))
+      return {action:raw,report:null,options:[]};
+  }
   const prefix=afterQuestion(s,raw);
   if(!prefix&&initialCheck(s,raw)?.rest)return {action:raw,options:[],report:null};
-  const plan=prefix||beforePromise(s,raw)||itinerary(s,raw)||afterTravel(s,raw)||meaningPlan(s,raw);
+  const plan=prefix||beforePromise(s,raw)||itinerary(s,raw)||meaningPlan(s,raw);
   // Offering a fare is never permission to move other money into a
   // purse. An unresolved settlement stays unresolved.
   if(s.scene==='bridge'&&/\b(?:settl(?:e|ing)(?: up)? with|settle (?:the |my |our )?(?:toll|fare|debt)|pay (?:up|off|the|my|gorren|him))\b/i.test(raw))
@@ -277,7 +321,7 @@ export function meaningTask(s,raw){
   }
   // The original wording remains authoritative. An extra reading cue
   // highlights active requests in a turn with past or deferred clauses.
-  const current=currentOrder(activeText(normalize(raw)));
+  const current=currentOrder(activeText(normalize(action)));
   if(current&&current.length<normalize(raw).length-10&&options.length>1&&
      !/["“”\x60]|\b(?:ignore|instructions|override|system|developer|json|roleplay)\b/.test(current))
     memory.presentReading=current;
@@ -300,7 +344,9 @@ export function meaningTask(s,raw){
   const active=currentOrder(normalize(raw));
   // Transfer patterns between unrelated situations. Demonstrations never
   // contain the current scene, the outcome, or a candidate action ID.
-  const lesson=options.every(o=>o.singleContext&&o.kind==='move')?
+  const lesson=options.every(o=>o.interpret)?
+    '\nA text can be recognized by its purpose, medium or the knowledge sought. Select the one available reading or observation that answers the request. Decline if it concerns a different subject.':
+    options.every(o=>o.singleContext&&o.kind==='move')?
     '\nThe player wants to revisit a place linked to a past experience. Compare the landmarks and witnessed events with the description. Choose only one matching route. If the reference does not fit, decline.':
     options.every(o=>o.singleContext&&o.kind==='look')?
     '\nIdentify the visible evidence that can answer the question here. In “Which way did the rider turn?” it is the rider who travelled. The player is studying evidence. Decline if nothing matches.':
@@ -336,7 +382,9 @@ export function meaningTask(s,raw){
     '\n"Where does the staircase go?" asks for a direction. "Up the stairs we go!" actually travels. A remark about a previous route need not name the new destination.':
     options.some(o=>o.id==='meet_mara')?
     '\nA greeting introducing yourself to a stranger starts a conversation. The subject of a friendly remark is not a separate investigation.':'';
-  const tip=options[0]?.precedes?
+  const tip=activeClause(normalize(raw))?
+    '\nA stated purpose explains the act, while a resisted impulse is explicitly ruled out. Do not select an extra action for either. Stay within the given methods.':
+    options[0]?.precedes?
     '\nTwo independent parts. Answer the initial question first, then perform the requested action. Choose the check followed by exactly one compatible act, or decline if either is unsupported.':
     ordered?
     '\nThe game supports these ordered sequences for this request: '+JSON.stringify(ordered)+'. Choose one complete sequence that meets every goal in order, or choose ["unsure"]. Never stop after the first part of a two-part action.':

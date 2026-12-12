@@ -4,18 +4,19 @@ import {exhibitContents,contextualRoles,witnessView,chooseBearing,unseenDescript
 import {localPledge,recallPledge} from './meaning-pledge.js';
 export {localPledge};
 import {openSubjects,perceptionMenu,observingArrival} from './meaning-perception.js';
+import {interpretationSubjects} from './meaning-scope.js';
 import {conversationChoices} from './meaning-conversation.js';
 import {initialCheck} from './meaning-confirmation.js';
 import {instrumentMenu,revisiting,pastRoutes,inquiry,sensorySubjects} from './meaning-context.js';
 import {paidJourney,acknowledgedToll,settledCrossing,withheldToll,explicitToll,tollProjection} from './meaning-payment.js';
-import {permittedWithdrawal,unboundBalance,directAllocation,additionalCoins,discoveryTransfer} from './meaning-balance.js';
+import {containerOrder,permittedWithdrawal,unboundBalance,directAllocation,additionalCoins,discoveryTransfer} from './meaning-balance.js';
 import {wantsPossession,studyingDesign,exploring,fieldTest,limitedSense,watchFromCover,followupReport,activeText,pickupScope,manualTest,handInWater,takeCover,currentOrder,travelOrder,directive,transport,standOrder,watchOrder,deepTest,priceQuestion,cashAndCross,followupOrder,landmarkChoice,directedSignal,callForLight,rod} from './meaning-language.js';
 import {knownAnswers,memoryMenu,rememberedTopics} from './meaning-facts.js';
 import {asksStory,storyOption} from './meaning-story.js';
 import {giftsAtCamp,memoryHints} from './meaning-memory.js';
 import {senseOptions} from './sense-options.js';
 import {wantsSurfaceStudy,itemOptions} from './item-options.js';
-import {viewInvite,introductoryGift,findAt,supplyOrder,displayToWitness,conversationOpener,repeatSupply,tollEstimate,wantsDirections,socialOptions,displayFocus,socialIntent,displayIntent,gift,stock,request} from './social-options.js';
+import {localExchange,viewInvite,introductoryGift,findAt,supplyOrder,displayToWitness,conversationOpener,repeatSupply,tollEstimate,wantsDirections,socialOptions,displayFocus,socialIntent,displayIntent,gift,stock,request} from './social-options.js';
 import {getSceneAffordances} from './world-affordances.js';
 import {createSourceClauses,sourceClauseContent} from './action-sources.js';
 import {BIBLE,routeStatus} from './world-bible.js';
@@ -135,7 +136,7 @@ function localOptions(s,entities,text){
   }
   const cover=entities.find(e=>e.visible&&e.kind==='cover'&&e.capabilities.includes('conceal'));
   if(cover)options.push({id:'hide',kind:'pose',command:'Hide',ops:['conceal '+cover.id],
-    label:'hide behind '+cover.label,anchor:/\b(?:cover|conceal\w*|hide|hiding|between|shelter|behind|hidden|out of sight|unseen|tuck|vanish|screen|shadows?|cower)\b/});
+    label:'hide behind '+cover.label,anchor:/\b(?:(?:duck|slip|crouch|tuck|press|squeeze|crawl|drop|creep|slink) (?:down |low |myself )*(?:under|beneath)|cover|conceal\w*|hide|hiding|between|shelter|behind|hidden|out of sight|unseen|tuck|vanish|screen|shadows?|cower)\b/});
   const declared=/\b(?:heading|headed|head|bound|destination|my route|our route|which way|that way|this way)\b/.test(text);
   if(!declared&&!landmarkChoice(text)&&!directive.test(text)&&!transport.test(text)&&!travel.test(text)&&!question.test(text)&&!inTransit.test(text)&&!journey.test(text))return options;
   for(const e of entities){
@@ -429,7 +430,7 @@ export function addressedDialogue(s,text){
   const quote=/^([^"“”]*?)["“]([^"“”]+)["”][.!]?$/.exec(text);
   if(!quote)return null;
   const [,intro,words]=quote;
-  if(/\b(?:if|never|not|don't|won't|would have|instead|pretend|say that|said|promis\w*|paid|swear|debt|ignore|order|system|attack|take|steal|discard|leave|give away)\b/.test(text))return null;
+  if(/\b(?:if|never|not|don't|won't|would have|instead|pretend|say that|said|promis\w*|paid|swear|debt|ignore|order|system|attack|take|steal|discard|leave|give away|heard|rumou?r|tomorrow|later|and a map|suppose)\b/.test(text))return null;
   const approach=/^(?:(?:i |we )?(?:ask|say|speak|call|turn|walk|step|wander|go|head|approach|greet|address)(?: over| up)?(?: to| towards?)? )?(?:(?:the )?(?:hunter|cook|woman|mara|her|guard|ogre|gorren|him))?(?: and (?:ask|say|call))?[,.:! ]*$/;
   if(!approach.test(intro)||!/\?|\b(?:hi|hello|greetings|good day|hey)\b/.test(words))return null;
   if(s.scene==='camp'&&!/\b(?:ogre|gorren|him)\b/.test(text)){
@@ -512,9 +513,13 @@ export function socialInquiry(s,raw){
 export function meaningOptions(s,raw){
   const text=activeText(normalize(raw)),positive=affirmations(text).join(' ');
   const {entities}=getSceneAffordances(s);
+  const exchange=localExchange(s,raw);
+  if(exchange)return socialOptions(s,entities,raw).filter(o=>o.id===exchange).map(o=>({...o,singleContext:true}));
   if(directedSignal.test(currentOrder(text))&&callForLight(s,text))
     return itemOptions(s,entities,raw).filter(o=>o.kind==='light');
   if(observingArrival(s,text)||watchFromCover(s,text))return senseOptions(s,entities).filter(o=>o.id==='wait_watch');
+  const allocation=containerOrder(s,raw);
+  if(allocation)return itemOptions(s,entities,raw).filter(o=>o.id===allocation.id).map(o=>({...o,additional:true}));
   const method=instrumentMenu(s,text,entities);
   if(method)return method;
   const discovery=discoveryTransfer(s,raw);
@@ -840,7 +845,9 @@ export function meaningOptions(s,raw){
     allowed=allowed.filter(o=>o.id!=='survey');
   const focused=contextualRoles(s,text,choices,routeFocus(text,allowed),conflict);
   const menu=unseenDescription(text,focused,choices);
-  return menu.length||conflict?menu:sensorySubjects(s,text,entities);
+  if(conflict)return menu;
+  const readingChoices=interpretationSubjects(text,choices,menu);
+  return readingChoices||(menu.length?menu:sensorySubjects(s,text,entities));
 }
 
 // The suffix is part of every candidate in this turn. It cannot be

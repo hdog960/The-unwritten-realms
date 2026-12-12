@@ -45,7 +45,7 @@ const newcomer=/^(?:i'm|i am|we're|we are) (?:just |only |quite |a little |a bit
 const arrival=/^(?:(?:i|we)(?:'ve| have)? (?:only )?(?:just )?(?:arrived|got here|come to town)|(?:it's |this is )?(?:my|our) first (?:time|visit|day) (?:here|in these parts)|(?:my name is|name's|call me) [a-z][a-z'-]{1,23})$/;
 const cooking='(?:(?:the|that|this|your|her) )?(?:'+dish+'|cooking)';
 const praise=new RegExp('^(?:(?:it|that|this|'+cooking+') )?'+
-  '(?:looks|smells) (?:really |quite |very |pretty |rather )?(?:good|nice|great|delicious|lovely|amazing|wonderful|promising|inviting|tasty|tempting|fantastic|divine|heavenly|like (?:onions?|soup|stew|dinner|supper|home|heaven))(?: to (?:me|us))?$');
+  '(?:looks|smells) (?:really |quite |very |pretty |rather )?(?:good|nice|great|delicious|lovely|amazing|wonderful|promising|inviting|tasty|tempting|fantastic|divine|heavenly|like (?:onions?|soup|stew|dinner|supper|home|heaven))(?: to (?:me|us)| (?:in |over )?(?:here|there)| in (?:the|that) (?:pot|kettle))?$');
 // A local approach may identify the recipient of a compliment. An
 // unaddressed opinion about the food cannot establish a meeting.
 const approachHost="(?:(?:i|we)(?:'ll| will)? |let's |let me |please )?(?:politely |warmly )?"+
@@ -69,8 +69,9 @@ const greetingGesture=new RegExp('^(?:with '+courtesy+'|(?:i |we )?(?:(?:smile|n
 const chat='(?:a |some )?(?:brief |short |casual |friendly )?(?:chat|talk|conversation|word|small talk)';
 const continueChat='(?:get (?:chatting|talking|acquainted)|(?:start|begin) (?:chatting|talking)|(?:start|begin|strike up|have) '+chat+'|make small talk|exchange pleasantries|chat(?: for a (?:while|bit))?)';
 const beginChat=new RegExp("^(?:(?:i|we)(?:'ll| will)? |let's |let me |please )?(?:politely |warmly )?"+
-  '(?:(?:start|begin|open|strike up|have) '+chat+' with|(?:chat|talk|speak) (?:to|with)|introduce (?:myself|ourselves|us) to) '+
+  '(?:(?:start|begin|open|strike up|have) '+chat+' with|(?:break the ice|make small talk) with|(?:chat|talk|speak) (?:to|with)|introduce (?:myself|ourselves|us) to) '+
   host+'(?: with '+courtesy+')?(?: and (?:then )?'+continueChat+')?$');
+const smallTalk=/^(?:how are you(?: doing| today| this evening)?|how goes it|how(?:'s| is) (?:it going|your day|everything)|what(?:'s| is) cooking)\?$/;
 const scenery=/(?:(?:the|her|that) (?:fire|campfire|wood|logs?|flames?|embers?) (?:crackles?|flickers?|pops?|burns?|glows?)|(?:the|her|that) (?:stew|pot|broth|soup|food|meal|supper|dinner) (?:bubbles|simmers|boils|cooks|steams)|she (?:cooks|stirs the pot|tends the fire))/;
 const incidental=new RegExp('(?:^|,? )(?:as|while) '+scenery.source+'(?:, |$)');
 const sceneRemark=new RegExp('^'+scenery.source+'$');
@@ -102,14 +103,16 @@ export function conversationOpener(s,raw){
   if(s.scene!=='camp'||s.flags.hunterMap||s.flags.campMet||s.inventory.includes('Charcoal star map')||
      !raw||raw.length>800||/\x60/.test(raw))return false;
   const text=speechMarks(normalized(raw)),quote=oneQuote.exec(text);
-  let speech=text,awaitingReply=false,addressed=false;
+  let speech=text,awaitingReply=false,addressed=false,opening=false;
   if(quote){
     const [before,after]=[quote[1],quote[3]].map(trimTag);
     if(presence.test(quote[2]))return !(before&&after)&&callGreeting.test(before||after);
     awaitingReply=hearBack.test(after);
-    if(before&&!attribution.test(before))return false;
-    if(after&&!awaitingReply&&(before||!attribution.test(after)))return false;
-    addressed=!!before||!!after&&!awaitingReply;
+    if(before&&after&&!awaitingReply)return false;
+    const speaker=before||(awaitingReply?'':after);
+    opening=beginChat.test(speaker)||meeting.test(speaker);
+    if(speaker&&!opening&&!attribution.test(speaker))return false;
+    addressed=!!speaker;
     speech=quote[2];
   }else if(text.includes('"'))return false;
   else if(startingConversation(text))return true;
@@ -121,9 +124,11 @@ export function conversationOpener(s,raw){
   const greeting=part=>!quote&&(callGreeting.test(part)||complimentCook(part));
   // A call for attention is only a greeting when the player says so.
   // Preserve the question mark on all other questions to reject them.
-  if(!parts.every(part=>intro(part)||welcome.test(part)||pleasantry(part)||greeting(part)||presence.test(part)))return false;
+  if(!parts.every(part=>intro(part)||welcome.test(part)||pleasantry(part)||greeting(part)||presence.test(part)||
+     opening&&smallTalk.test(part)))return false;
   if(parts.some(greeting))return true;
   if(parts.some(part=>presence.test(part)))return false;
+  if(opening&&parts.some(part=>welcome.test(part)||smallTalk.test(part)))return true;
   const compliment=parts.some(part=>praise.test(part));
   return parts.some(intro)||addressed&&compliment||(awaitingReply||compliment)&&parts.some(part=>welcome.test(part))||
     parts.some(part=>/^(?:well met|nice to meet you|pleased to meet you)$/.test(part));
@@ -261,7 +266,10 @@ export const displayIntent=words(toward,invite,directed,observerFirst,letObserve
 const ownership=/(?:(?:i|we)(?:'m|'re| am| are)? (?:still )?(?:(?:hang(?:ing)?|hold(?:ing)?) (?:on to|onto)|keep(?:ing)? hold of) (?:it|(?:my|our|one|the other) (?:end|side|edge|corner))|it (?:stays|remains|goes) with (?:me|us)|(?:it(?:'s| is) |this (?:is |stays )?|it (?:remains|stays) )?(?:still )?(?:mine|ours)|(?:i|we)(?:'m|'re| am| are) (?:still )?keeping it|(?:i|we)(?:'ll| will)? keep it|nothing changes hands|no handover|just (?:for show|a look|a peek))(?:,? (?:though|of course|mind you))?(?:,? (?:contents included|(?:and )?all its contents|(?:with )?(?:the |its )?(?:contents|coins|crowns|everything) (?:intact|inside|included|and all)|and everything in it))?/;
 const rimGrip=/,? (?:with )?(?:my|our) (?:thumbs?|fingers?|hands?) (?:hooked|curled|wrapped|resting) (?:over|around|on|under) (?:the|its) rim$/;
 const keepInPack=/[,.;! —-]+(?:i|we) (?:need|want|would like) (?:it|that|this) (?:right )?back(?: in (?:my|our) (?:pack|bag|pouch|pocket|hands?|satchel))?(?: afterwards?| when (?:she|he|you)(?:'s| is| are|'re) done)?$/;
-const keptContents=/,? with (?:all )?(?:the |its |my )?(?:money|coins|crowns|contents) (?:still )?(?:inside|intact|in it|in place)$/;
+const bowlContents='(?:money|coins|crowns|contents|loose change)';
+const stableContents='with (?:all )?(?:the |its |my )?'+bowlContents+' (?:still )?(?:inside|intact|in it|in place)';
+const avoidSpill='(?:(?:carefully|gently|slowly) (?:enough )?)?(?:so(?: that)?|that) (?:none of (?:the |its |my )?|no )'+bowlContents+' (?:spills?(?: out)?|falls? out|drops? out)';
+const keptContents=new RegExp(',? (?:'+stableContents+'|'+avoidSpill+')$');
 const beforeDisplay=new RegExp('^'+ownership.source+'[.,;!:]+ +');
 const afterDisplay=new RegExp('[.,;! —-]+?'+ownership.source+'$');
 const witnessProximity=new RegExp('\\b'+closeUp+'\\b','gi');
@@ -308,7 +316,8 @@ const normalized=raw=>raw.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,
 const supplyHost="(?:mara|her|(?:the|our|my) (?:cook|chef|hunter|huntress|host|hostess|woman|lady|guide|cartographer|mapmaker))";
 const requestLead="(?:(?:please|now|just|politely|kindly|i|we|i'll|we'll|let's|let me|i'd like to|i want to) ){0,4}";
 const provision="(?:(?:kit|fit|deck) (?:me|us) out with|(?:fix|set|hook) (?:me|us) up with|(?:equip|outfit|supply|provide|help) (?:me|us) with|(?:lend|spare|hand|pass|give|loan|offer|bring|fetch|find|toss|spot|float|slide|throw|swing) (?:me|us)|let (?:me|us) (?:have|borrow|take|use))";
-const material="(?:(?:her|your|the|that|a|one|another|any|some|an extra|a spare|a little) )?(?:(?:coil|length|piece|bit|hank|stretch) of )?(?:hemp |sturdy |spare |climbing )?(?:rope|cord|line|cordage|twine|hemp|tether|coil)";
+const cordage="(?:(?:coil|length|piece|bit|hank|stretch) of )?(?:hemp |sturdy |spare |climbing )?(?:rope|cord|line|cordage|twine|hemp|tether|coil)";
+const material="(?:(?:her|your|the|that|a|one|another|any|some|an extra|a spare|a little) )?"+cordage;
 // An indirect request still needs an active appeal and a transfer to
 // the speaker. Merely wondering about someone else's supplies is not one.
 const conversation=new RegExp("^(?:while|as|since|now that) (?:(?:we're|we are|i'm|i am) (?:still )?(?:talking|chatting|speaking|in conversation)|we (?:talk|chat|speak)|(?:talking|chatting|speaking))(?: (?:with|to) "+supplyHost+")?[,;.]? +");
@@ -417,6 +426,41 @@ export function repeatSupply(s,raw){
   if(cord&&(s.flags.ropeGiven||s.inventory.includes('Hemp rope')))return 'rope_limit';
   if(paper&&(s.flags.hunterMap||s.inventory.includes('Charcoal star map')))return 'map_status';
   return null;
+}
+
+// A tentative introduction to a question is not itself an order. Require
+// a separate, present request before resolving an elliptical "a spare".
+const moreSupply='(?:a second|another|one more|an extra|a spare|a backup|a replacement)';
+const spareSubject=new RegExp("^(?:(?:suppose|say|what if) (?:i|we) (?:wanted|needed)|(?:i|we) (?:need|want|could use|would like)|(?:i|we)'d like) "+moreSupply+' '+cordage+'$');
+const askAgain=new RegExp('^(?:(?:can|could|may|might) (?:i|we) (?:please )?(?:borrow|get|have)|'+
+  '(?:will|would|can|could) you (?:please |possibly )?(?:'+provision+'|spare|lend|loan|fetch|find|rustle up|dig up|scrounge up|part with)) '+
+  '('+moreSupply+'(?: '+cordage+'| one)?|one|it)(?: for (?:me|us))?(?: too| as well)?(?:,? please)?$');
+function quotedRepeat(s,quote){
+  if(!s.flags.ropeGiven&&!s.inventory.includes('Hemp rope'))return false;
+  const [before,after]=[quote[1],quote[3]].map(trimTag);
+  if(before&&after||(before||after)&&!askHost.test(before||after))return false;
+  const line=quote[2].trim().replace(/^(?:um|er|uh|well|say),? /,'');
+  if(!line.endsWith('?'))return false;
+  const parts=line.slice(0,-1).split(/[.!?]+ +/);
+  if(parts.length>1&&salutation.test(parts[0]))parts.shift();
+  const ask=askAgain.exec(parts.pop().replace(localAddress,''));
+  if(!ask||parts.length>1)return false;
+  if(parts.length)return spareSubject.test(parts[0].replace(localAddress,''));
+  return rope.test(ask[1])||duplicate.test(ask[1])&&recentGift(s).items.has('hemp_rope');
+}
+
+// Use the whole, attributed utterance before splitting speech into
+// clauses. Only a current exchange with the local witness qualifies.
+export function localExchange(s,raw){
+  if(!['camp','bridge'].includes(s?.scene)||typeof raw!=='string'||!raw||raw.length>800||
+     /\x60/.test(raw)||!/[“”"'‘’]/.test(raw))return null;
+  const text=speechMarks(normalized(raw)),quote=oneQuote.exec(text);
+  if(!quote)return null;
+  const display=displayToWitness(s,text);
+  if(display)return display[0];
+  if(s.scene!=='camp'||!hostPresent(s))return null;
+  if(conversationOpener(s,text))return 'meet_mara';
+  return quotedRepeat(s,quote)?'rope_limit':null;
 }
 
 // A conversational price check may lead with the amount instead of a
@@ -556,7 +600,8 @@ function presentationGrammar(actor,objective,subject,possessive,address){
   const exhibit="(?:here(?:'s| is)|this is|behold) (?:my|our|the) (?:little |latest |new |only )?(?:find|discovery|prize|treasure|contribution|addition|souvenir|acquisition|keepsake)(?: (?:for|to|from) (?:this|our|the|my) (?:trip|journey|expedition|adventure|party|collection|quest))?";
   const invitation=new RegExp('^(?:'+vocative+')?(?:please )?(?:'+attention+cue+'|(?:'+discovery+'|'+attention+' (?:the|my|our) (?:find|souvenir|prize))'+location+'|'+exhibit+')(?:, '+call+')?[.!?,]*$');
   const speaking=new RegExp('^(?:i|we) (?:(?:say|remark|announce|exclaim|call|add)(?: to '+listener+')?|tell '+listener+'),? (?:while |as )?');
-  const permission=new RegExp('[.;,! —-]+(?:'+observer+' (?:can|may|gets? to) (?:look|peek|admire it|see it|inspect it|have a look|take a look))[, ]+(?:but|and) '+ownership.source+'$');
+  const limit=observer+" (?:cannot|can't|may not|doesn't get to|does not get to) (?:take|keep|have|hold) it";
+  const permission=new RegExp('[.;,! —-]+(?:'+observer+' (?:can|may|gets? to) (?:look|peek|admire it|see it|inspect it|have a look|take a look))[, ]+(?:but|and) (?:'+ownership.source+'|'+limit+')$');
   const look='(?:'+glimpse.source+' (?:at|of))';
   const see='(?:see|read|inspect|view|study|examine|admire|look at|check out|(?:take|get|have) '+look+')';
   const offer='(?:show '+listener+' |give '+listener+' '+look+' |let '+listener+' '+see+' |(?:invite|allow) '+listener+' to '+see+' )';

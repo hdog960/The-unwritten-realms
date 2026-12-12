@@ -4,7 +4,7 @@ import {applyAction,loadGame,newGame} from '../game.js';
 import {getSceneAffordances} from '../world-affordances.js';
 import {resolveMeaning} from '../meaning-runtime.js';
 import {mayInterpret,meaningTask} from '../meaning-task.js';
-import {socialOptions,socialIntent,displayIntent,displayFocus,displayToWitness,viewInvite,wantsDirections,conversationOpener,introductoryGift,supplyOrder,repeatSupply,tollEstimate,request,gift,stock} from '../social-options.js';
+import {socialOptions,socialIntent,displayIntent,displayFocus,displayToWitness,viewInvite,wantsDirections,conversationOpener,introductoryGift,supplyOrder,repeatSupply,tollEstimate,request,gift,stock,localExchange} from '../social-options.js';
 
 const play=(s,...commands)=>commands.reduce((previous,command)=>loadGame(JSON.stringify(applyAction(previous,command).state)),s);
 const camp=play(newGame(),'Go to Thornwood','Go to camp');
@@ -1176,6 +1176,89 @@ test('single-quoted greetings can invite a reply without reporting testimony',()
     "‘Hi there. I’m lost.” I'll see how she reacts.",
     "'Morning.' Ask her to give me the rope."
   ])assert.equal(conversationOpener(camp,message),false,message);
+});
+
+test('a local introduction can include a greeting, an informal question or a remark about the meal',()=>{
+  for(const text of [
+    'We break the ice with the person cooking supper. “Morning! Smells like stew in there.”',
+    'I start a friendly chat with whoever is making supper. “Hi, how are you?”',
+    '“Evening! How goes it?” I greet the hunter.',
+    'I introduce myself to the woman by the fire. “Hello, friend.”',
+    "I’ll have a word with the cook. 'What’s cooking?'"
+  ]){
+    assert.equal(localExchange(camp,text),'meet_mara',text);
+    const met=execute(camp,option(camp,'meet_mara'));
+    assert.deepEqual(met.inventory,[...camp.inventory,'Charcoal star map']);
+    assert.equal(met.memory.testimony.length,0);
+    assert.equal(localExchange(met,text),null);
+    assert.equal(localExchange(bridge,text),null);
+  }
+  for(const text of [
+    '“Hey, how are you?” Mara says.', 'I break the ice with the ogre. “Good evening!”',
+    'I might start a chat with Mara. “Hello!”', 'I tell the cook, “I heard a rumour about the chapel.”',
+    'I break the ice with the cook. “My uncle said you left the tower.”',
+    'I start a chat with Mara. “How are you? Can you lend me some rope?”',
+    'I strike up a conversation with the woman by the fire. “Hi! I promise to help.”',
+    'I greet the hunter. “Morning!” I leave for the road.', 'I read “Hello! Smells like stew.”'
+  ])assert.equal(localExchange(camp,text),null,text);
+});
+
+test('a conversational request for a spare needs an actual ask and evidence of the earlier gift',()=>{
+  const met=play(camp,'Talk to Mara'),supplied=play(met,'Ask Mara for rope');
+  for(const text of [
+    '“Um, suppose we needed an extra line, cook? Could you dig up a spare for us as well?”',
+    '“Hey, Mara! Could you spare us a second length of cord?”',
+    '“Could I get another coil, hunter?”', 'I ask the cook, “Could I have another one?”',
+    '"Well, I could use one more rope. Would you rustle up a spare for me?"'
+  ]){
+    const id=localExchange(supplied,text);
+    assert.equal(id,'rope_limit',text);
+    const answer=socialOptions(supplied,getSceneAffordances(supplied).entities,text).find(o=>o.id===id);
+    assert.deepEqual(answer.ops,[]);
+    assert.match(answer.answer,/only coil/);
+    assert.equal(localExchange(met,text),null);
+    assert.equal(localExchange(bridge,text),null);
+  }
+  for(const text of [
+    '“Suppose I wanted a second coil, Mara?”', '“If I asked, would you spare another coil?”',
+    '“Mara, I heard you have another rope. Could you spare me a second coil?”',
+    '“Mara, do you have another coil?”', '“Gorren, could you lend us an extra rope?”',
+    '“Could you spare a second rope and a map?”', '“Suppose we needed another map? Could you spare us a second coil?”',
+    '“Could you spare a second coil?” she asked.', '“Mara, would you lend me another rope tomorrow?”',
+    '“Could you spare me another rope?” I take the map.'
+  ])assert.equal(localExchange(supplied,text),null,text);
+  const later=play(supplied,'Look around');
+  assert.equal(localExchange(later,'“Could I have another one?”'),null);
+  assert.equal(localExchange(later,'“Could I have another coil?”'),'rope_limit');
+});
+
+test('permission to look can forbid taking the item and still protect its contents',()=>{
+  const met=play(newGame(),'Go to the valley','Inspect the reeds','Take the bowl','Go to the road',
+    'Go to Thornwood','Go to camp','Talk to Mara');
+  const empty=play(met,'Take two coins from the bowl','Take one coin from the bowl');
+  for(const text of [
+    '“Take a look, hunter!” I tilt the clay dish her way, gently so no crowns fall out. She may peek but she cannot take it.',
+    "'Check it out, Mara!' I lift my bowl her way, slowly enough that none of its coins spill out. She may inspect it but she can't keep it.",
+    '“Feast your eyes on this!” I tilt the bowl her way, carefully so none of the loose change spills. She can look but she can’t have it.'
+  ]){
+    const id=localExchange(met,text);
+    assert.equal(id,'show_bowl',text);
+    const after=execute(met,option(met,id));
+    assert.ok(after.flags.maraSawBowl);
+    assert.deepEqual(after.inventory,met.inventory);
+    assert.equal(after.flags.crownsTaken,0);
+    assert.equal(localExchange(empty,text),null);
+    assert.equal(localExchange(camp,text),null);
+  }
+  for(const text of [
+    '“Take a peek, Gorren!” I show the hunter my bowl. She can look but she can’t have it.',
+    '“Have a look!” I tilt my bowl her way. She can look but he can’t take it.',
+    '“Take a peek!” I raise my bowl her way, so the coins spill out.',
+    '“Take a look!” I show the hunter my map, carefully so no coins fall out.',
+    '“Look!” I show the hunter the bowl and hand over a coin.',
+    '“Look!” I show the hunter my bowl. She can look and she can keep it.',
+    '“Let me see it,” Mara says. I show her my bowl.'
+  ])assert.equal(localExchange(met,text),null,text);
 });
 
 test('a need for additional length addresses Mara without moving a second item',()=>{

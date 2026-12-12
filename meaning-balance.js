@@ -502,6 +502,68 @@ export function permittedWithdrawal(s,raw){
   return Number.isInteger(credit)&&credit>0&&credit<=left&&s.gold+credit<=9999?credit:null;
 }
 
+// Keep an earlier withdrawal, the vessel and the coins it still contains
+// in separate roles. A current purse count can be requested after either
+// operation, but only the emptying operation moves money.
+const acquired=new RegExp("^(?:that |those |the |these )?(one|two|1|2|both)(?: (?:old )?(?:coins?|crowns?))? "+
+  "(?:(?:can|will) (?:stay|remain|sit|jingle|rattle) |(?:is|are) (?:already |still )?(?:sitting |jingling |rattling )?)(?:around |about )?in "+ownPurse+'$');
+const ledgers=/^(?:one |a )?(?:last |final |quick |little |brief )?(?:bit of )?(?:bookkeeping|accounting|money management|inventory)(?: first)?$/;
+const laterTalk=/ before (?:i|we) (?:haggle|bargain|negotiate|talk|speak|chat) (?:with|to) (.+)$/;
+function containerContext(s,lead){
+  const future=laterTalk.exec(lead);
+  if(ledgers.test(lead.replace(laterTalk,''))){
+    if(!future)return true;
+    if(s.scene==='bridge')return /^(?:gorren|him|(?:this|that|the) (?:chap|fellow|guy|ogre|guard))$/.test(future[1]);
+    return s.scene==='camp'&&/^(?:mara|her|(?:this|that|the) (?:hunter|cook|woman))$/.test(future[1]);
+  }
+  const paidIn=past.exec(lead)||acquired.exec(lead);
+  if(!paidIn||priorTransfers(s)!==(paidIn[1]==='both'?2:number(paidIn[1])))return false;
+  const first=s.memory.events.findIndex(e=>e.changes.some(c=>c.field==='flags.crownsTaken'));
+  return !s.memory.events.slice(first).some(e=>e.changes.some(c=>c.field==='gold'&&c.after<c.before));
+}
+
+const countedPour=/^(pour|tip|empty|drain|dump)(?: out)? (?:all )?(?:the )?(?:remaining )?(one|two|three|[123]) (?:remaining )?((?:old )?(?:coins?|crowns?)) (?=from |out of )/;
+const afterBalance=/(?:[.!;,] |,? (?:and then|and|then) )(?:(?:tell me|show me|check|report|count|tally|give me|what's|what is) (?:my|our|the) (?:new |current |updated |resulting )?(?:purse |wallet )?(?:balance|total)|how (?:much|many (?:coins|crowns)) (?:do (?:i|we) have|have (?:i|we) got) in (?:my|our) (?:purse|wallet|pouch))(?: now| afterwards| after that)?[?.!]*$/;
+const carryVessel=new RegExp('^(?:take|pick up|carry|bring|lift|hoist|pack|grab|collect) (?:the|this|that) (whole |empty )?'+vesselName+
+  '(?: along| away| with me| with us)?(?: with (.+))?$');
+function insideCount(phrase,left,taken){
+  const group=phrase.replace(/ still (?=(?:inside|in|within)\b)/,' ').replace(nested,'');
+  if(group===phrase){
+    if(!/^(?:everything|(?:all )?its contents|(?:all )?the (?:coins|crowns))$/.test(group))return false;
+  }else if(!/ (?:inside|within|(?:in|inside|within) (?:it|there))$/.test(phrase))return false;
+  if(/\bother\b/.test(group)&&!taken)return false;
+  if(singleton.test(group))return left===1;
+  const amount=group.replace(/^(?:the|these|those|its) /,'').replace(/^(?:other|remaining|last|final) /,'')
+    .replace(/^(one|two|three|[123]) remaining /,'$1 ');
+  if(/^(?:coins|crowns)$/.test(amount)&&left<2)return false;
+  return left>0&&allocationCount(amount,left)===left;
+}
+
+export function containerOrder(s,raw){
+  if(typeof raw!=='string'||!raw||raw.length>MAX_REQUEST||/["“”\x60]/.test(raw))return null;
+  const f=s?.flags;
+  if(!f?.reedsInspected||!Array.isArray(s.inventory)||!Number.isInteger(f.crownsTaken)||f.crownsTaken<0||
+    f.bowlTaken!==s.inventory.includes('Cracked clay bowl')||!f.bowlTaken&&s.scene!=='valley')return null;
+  const item=getSceneEntity(s,f.bowlTaken?'inventory.clay_bowl':'valley.bowl');
+  if(!item?.visible||(f.bowlTaken?item.owner!=='self':!item.capabilities.includes('take')))return null;
+  const left=remaining(f);
+  if(left<0||remaining({...f,reedsSearched:false})!==left)return null;
+  const text=raw.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
+  const balance=afterBalance.test(text);
+  const parts=text.replace(afterBalance,'').replace(/[.!]+$/,'').replace(/, with /,' with ').split(/[.!;:,] /);
+  if(parts.length===2&&containerContext(s,parts[0]))parts.shift();
+  if(parts.length!==1||parts[0].includes('?'))return null;
+  const act=parts[0].replace(/^(?:please )?(?:(?:i|we)(?:'ll| will)? |let me |let's )?(?:carefully |gently )?/,'');
+  const carry=carryVessel.exec(act);
+  if(carry){
+    if(f.bowlTaken||carry[1]==='empty '&&left!==0||carry[2]&&!insideCount(carry[2],left,f.crownsTaken))return null;
+    return {id:'take_bowl',balance};
+  }
+  if(!left||!namedVessel.test(act)||!purse.test(act)||!/^(?:pour|empty|tip|dump|drain) /.test(act))return null;
+  const n=permittedWithdrawal(s,act.replace(countedPour,'$1 $2 $3 '));
+  return n===left?{id:'pocket_'+n,balance}:null;
+}
+
 export function discoveryTransfer(s,raw){
   if(s?.scene!=='valley'||s.flags.bowlTaken||typeof raw!=='string'||raw.length>MAX_REQUEST||/[?"“”`]/.test(raw))return null;
   const text=raw.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim().replace(/[.!]+$/,'').replace(/^(?:first|please), /,'');

@@ -1808,3 +1808,64 @@ test('a question about traces has no second action when staying in place',()=>{
   assert.equal(r.state.scene,'forest');
   assert.equal(resolveMeaning(wood,q,['go_tower']),null);
 });
+
+test('a resisted impulse cannot disclose a new subject or change defensive readiness',()=>{
+  const low=arrive('Crouch');
+  const x='A little greenery between me and trouble, please. Duck under those boughs, keep low and resist the urge to peek.';
+  const r=pretend(low,x,'hide');
+  assert.ok(r.state.flags.coverId);
+  assert.equal(r.state.flags.noiseInvestigated,false);
+  assert.equal(r.state.flags.combatReady,false);
+  assert.equal(r.steps.length,1);
+  for(const order of [['ready'],['look_back'],['hide','ready'],['hide','wait_watch'],['hide','look_back']])
+    assert.equal(resolveMeaning(low,x,order),null);
+  assert.equal(resolveMeaning(road,'Take cover but refrain from turning around.',['look_back']),null);
+});
+
+test('a later reason for an experiment is distinct from a condition on the act',()=>{
+  const current=arrive('go to Thornwood','take the branch','go to the road','go to the valley',
+    'sound the water with my branch','go to the chapel');
+  const raw='Do the same depth check here with that stick. I’m wondering if these stretches join up.';
+  const r=pretend(current,raw,'sound_water');
+  assert.equal(r.steps.length,1);
+  assert.match(r.outcome,/Bellrace/);
+  assert.equal(resolveMeaning(current,raw,['inspect_branch']),null);
+  for(const t of ['Only do the same depth check here if these stretches join up.',
+    'I wonder if the water joins up. Maybe try the same test later.', 'Do the same depth check if I have time.'])
+    assert.equal(resolveMeaning(current,t,['sound_water']),null,t);
+});
+
+test('travel and collection bind at different sites without leaking the destination contents',()=>{
+  const s=arrive('go to Thornwood','take the branch','go to the road','go to the valley','inspect the reeds',
+    'take one crown','sound the water with my branch');
+  const q='Curiosity satisfied down here. Follow the current to that chapel, then pocket the silver pendant from its shrine.';
+  const pair=['go_chapel','on_arrival_take'];
+  const task=meaningTask(s,q);
+  assert.doesNotMatch(JSON.stringify(JSON.parse(task.messages[1].content).choices),/reliquary|pendant|silver|charm/);
+  const r=pretend(s,q,...pair);
+  assert.deepEqual(r.steps.map(o=>o.capability),['move','take']);
+  assert.equal(r.state.scene,'chapel');
+  assert.equal(r.state.gold,13);
+  assert.ok(r.state.inventory.includes('Silver moon charm'));
+  assert.ok(!r.state.flags.bowlTaken);
+  assert.equal(r.state.memory.events.length,s.memory.events.length+1);
+  for(const order of [['go_chapel'],['on_arrival_take'],pair.slice().reverse()])assert.equal(resolveMeaning(s,q,order),null);
+  for(const t of ['Go to the chapel, then pocket the branch.', 'Go to the chapel, then pocket the silver charm and the bell.',
+    'Go to the chapel, then pocket my companion’s silver charm.', 'Go to the chapel, then pocket the charm if the room is empty.'])
+    assert.equal(resolveMeaning(s,t,pair),null,t);
+  const branch=pretend(road,'Go to Thornwood, then pick up the fallen branch.','go_forest','on_arrival_take');
+  assert.equal(branch.state.scene,'forest');
+  assert.ok(branch.state.inventory.includes('Sturdy branch'));
+});
+
+test('an acknowledgement of passage can precede an arrival action',()=>{
+  const s=arrive('go to the bridge','pay the ogre three crowns');
+  const raw='My fare’s settled. Time to make the crossing and decipher that writing on the throne over there.';
+  const plan=['go_fortress','on_arrival_read'];
+  const r=pretend(s,raw,...plan);
+  assert.equal(r.state.gold,9);
+  assert.equal(r.state.scene,'fortress');
+  assert.match(r.outcome,/THIRD MOON REMEMBERS/);
+  assert.equal(resolveMeaning(s,raw,['go_fortress']),null);
+  assert.equal(resolveMeaning(arrive('go to the bridge'),raw,plan),null);
+});

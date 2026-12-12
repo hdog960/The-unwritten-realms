@@ -34,7 +34,22 @@ const palm="(?:his|"+named+"'s) (?:open |outstretched |waiting )?(?:palm|hands?)
 // Direction matters when counting. Counting coins already in someone's
 // hand is not a transfer. Counting them into that hand is.
 const deposit='(?:(?:put|drop|place|lay|set|press|slip|slide|deposit|tip|hand|pay) '+funds+' (?:in|on|into|onto) '+
-  '|count(?: out)? '+amount+purse+' (?:into|onto) )'+palm;
+  '|count(?: out)? '+funds+' (?:into|onto) )'+palm;
+// "For me" specifies whose business this is. It cannot supply either
+// the source of the money or a missing recipient. First bind the whole
+// transfer, including which way the money moves.
+const beneficiary=new RegExp(' (?:for (?:me|us)|on (?:my|our) behalf)(?=$| (?:'+receiver+'|(?:in|on|into|onto) '+palm+')$)');
+const purpose='(?: now| in (?:cash|coins|crowns)| for (?:passage|the crossing))?$';
+const directed=new RegExp('^(?:'+hand+' '+collector+' '+funds+
+  '|'+hand+' (?:over )?'+funds+' '+receiver+
+  '|'+hand+' (?:over )?'+due+' '+receiver+source+
+  '|count out '+funds+' '+receiver+
+  '|'+deposit+')'+purpose);
+function directTransfer(text){
+  const order=text.replace(beneficiary,'');
+  if(order!==text&&/\byour\b/.test(order))return false;
+  return directed.test(order);
+}
 const payment=new RegExp('^(?:'+
   // Paying the toll names a unique recipient. Other transfers require
   // an identified collector as well as the complete currency or fee.
@@ -44,14 +59,10 @@ const payment=new RegExp('^(?:'+
   // and an explicit source of spendable money.
   '|settle(?: up)? with '+collector+source+
   '|(?:pay|cover|settle) (?:the |his )?(?:bridge |crossing )?(?:toll|fee|fare) in full'+
-  '|'+hand+' '+collector+' '+funds+
-  '|'+hand+' (?:over )?'+funds+' '+receiver+
-  '|'+hand+' (?:over )?'+due+' '+receiver+source+
-  '|'+deposit+
-  ')(?: now| in (?:cash|coins|crowns)| for (?:passage|the crossing))?$');
+  ')'+purpose);
 // Bare counting is insufficient. A count "for" someone needs additional
 // evidence of settlement, unlike a direct transfer "to" the collector.
-const countOut=new RegExp('^count out '+amount+purse+' (to|for) '+collector+'$');
+const countFor=new RegExp('^count out '+amount+purse+' for '+collector+'$');
 const countFare=new RegExp('^count out '+fare+source+'$');
 // A time clause can refer back to the same payment, never a different
 // amount, beneficiary or condition on the collector's behaviour.
@@ -271,9 +282,12 @@ const breather=new RegExp(pauseLead+
 const scenicPause=new RegExp(pauseLead+
   '(?:(?:pause|stop|linger|wait|stay)(?: '+local+')?'+duration+' to |take a (?:moment|minute) to )?'+
   scenery+vantage+duration+'$');
+// A preference about where to wait applies only to the follow-up. A
+// wish to give money, or to go somewhere, cannot authorize either act.
+const preference=/^(?:i|we)(?: (?:want|prefer|intend) to|(?:'d| would) (?:(?:like|prefer) to|rather)) /;
 function staying(s,part){
   const text=part.replace(/^(?:but |while )/,'').replace(unfinished,'');
-  const pause=text.replace(beforeJourney,'');
+  const pause=text.replace(preference,'').replace(beforeJourney,'');
   if(/\brest\b/.test(pause)&&s.hp!==s.maxHp)return false;
   return remain.test(pause.replace(orientation,''))||breather.test(pause)||later.test(text)||scenicPause.test(text);
 }
@@ -294,9 +308,12 @@ const together=new RegExp('^(?:(?:let|have) '+reserved.source+' (?:travel|ride|g
 function carryingAcross(s,part){
   return heldContents(s,part)&&together.test(part.replace(lead,''));
 }
+// An announcement that it is time to leave still needs an actual
+// crossing verb or a direction to the far side.
+const timeToLeave=/^(?:(?:it's|it is) (?:now )?|now(?:'s| is) the |now )?time (?:for (?:me|us) )?to /;
 function crossing(part){
   const current=part.replace(/ (?:now|right away|immediately|while (?:we are|we\x27re) (?:even|square))$/,'');
-  const text=current.replace(lead,'');
+  const text=current.replace(timeToLeave.test(current)?timeToLeave:lead,'');
   return onward.test(text)||toKeep.test(text)||departure.test(current);
 }
 
@@ -427,10 +444,9 @@ export function explicitToll(s,raw){
   // A present allocation from the player's own wallet followed by a
   // definite crossing is distinct from a bare account of what he gets.
   if(cross&&(carry||limited)&&!pair&&allocated.test(first))return {cross};
-  const counted=countOut.exec(transfer);
   // Count out a fee from an identified purse only when the player
   // explicitly proceeds or describes the next step after settlement.
   if(countFare.test(transfer)&&(cross||second!==followup))return {cross};
-  if(!payment.test(transfer)&&!(counted&&(cross||counted[1]==='to'||funded)))return null;
+  if(!payment.test(transfer)&&!directTransfer(transfer)&&!(countFor.test(transfer)&&(cross||funded)))return null;
   return {cross};
 }
