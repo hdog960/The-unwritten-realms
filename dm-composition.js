@@ -1,9 +1,10 @@
-// Grounded composition is a deliberately restricted narration language. The
-// model selects current, authored public detail cards; it writes no prose.
+// Grounded composition v1 selects public cards. The opt-in v2 extension
+// composes a new sentence from compatible phrases and witnessed events.
 // Whole engine outcomes retain every answer, action, qualification and quote.
 // These checks establish that restricted contract, not arbitrary paraphrase
 // entailment or the usefulness of a model's selection. Native evaluation must
 // still judge relevance, repetition and the resulting reading experience.
+import {buildNarrativeWeave,renderNarrativeSentence,validMotifs} from './narrative-weave.js';
 
 export const COMPOSITION_LIMITS=Object.freeze({maxPromptChars:8000,maxDetails:2,maxCandidates:8,maxAddedCharacters:1200,maxRenderedCharacters:4096});
 const FOLLOW_UP='What do you do next?';
@@ -202,7 +203,9 @@ function publicDetails(result,knowledge){
     // A completed physical step's authored outcome may nominate related public
     // cards for relevance (for example, the object used as cover). This does
     // not bind an entity, infer a fact, or license anything outside the catalog.
-    const related=completed.some(step=>typeof step.outcome==='string'&&mentioned(entity,step.outcome));
+    // Arrival scenery does not focus every landmark it already describes.
+    // The movement adapter and an explicit move step share this ordering.
+    const related=completed.some(step=>!(arrival&&step.capability==='move')&&typeof step.outcome==='string'&&mentioned(entity,step.outcome));
     if(!reason&&!arrival&&!direct&&!related&&!(entity.kind==='environment'&&!informational))reason='outside-turn-focus';
     if(reason){omitted.push({id:entity.id,reason});continue;}
     seenTexts.add(normalize(text));
@@ -233,7 +236,8 @@ function formatFor({details,maxDetails,followUpOptions}){
 }
 
 /** One native selection call; all returned context is ordinary replayable data. */
-export function buildNarrationComposition(result,knowledge){
+export function buildNarrationComposition(result,knowledge,{version=1}={}){
+  if(version!==1&&version!==2)throw new RangeError('Unknown narration composition version.');
   if(!plain(result)||typeof result.outcome!=='string'||!result.outcome.trim()||!plain(knowledge))
     throw new TypeError('Composition requires the complete engine outcome and current public knowledge.');
   if(result.outcome.length>COMPOSITION_LIMITS.maxRenderedCharacters)
@@ -286,12 +290,15 @@ export function buildNarrationComposition(result,knowledge){
   const context={version:1,outcome:result.outcome,details,maxDetails,
     maxAddedCharacters:COMPOSITION_LIMITS.maxAddedCharacters,maxRenderedCharacters:COMPOSITION_LIMITS.maxRenderedCharacters,
     followUpOptions,omittedDetails:candidates.omitted};
-  return {messages:messagesFor(result.outcome,action,details,maxDetails),
+  const task={messages:messagesFor(result.outcome,action,details,maxDetails),
     options:{maxTokens:160,temperature:0,responseFormat:formatFor(context)},context};
+  return version===1?task:buildNarrativeWeave(result,knowledge,task,{
+    informational:informationalTurn(result),maxPromptChars:COMPOSITION_LIMITS.maxPromptChars,followUpCost});
 }
 
 function validContext(context){
-  if(!plain(context)||context.version!==1||typeof context.outcome!=='string'||!context.outcome.trim()||
+  if(!plain(context)||![1,2].includes(context.version)||context.version===2&&(context.maxDetails>1||!validMotifs(context.motifs))||
+    typeof context.outcome!=='string'||!context.outcome.trim()||
     !Number.isSafeInteger(context.maxDetails)||context.maxDetails<0||context.maxDetails>COMPOSITION_LIMITS.maxDetails||
     context.maxAddedCharacters!==COMPOSITION_LIMITS.maxAddedCharacters||context.maxRenderedCharacters!==COMPOSITION_LIMITS.maxRenderedCharacters||
     context.outcome.length>context.maxRenderedCharacters||!Array.isArray(context.followUpOptions)||
@@ -335,9 +342,15 @@ export function inspectNarrationCompositionResponse(response,context){
   let plan;
   try{plan=JSON.parse(response.text);if(!uniqueKeys(response.text))return failure('invalid-composition');}
   catch{return failure('invalid-composition');}
-  if(!exact(plan,['version','detail_ids','follow_up'])||plan.version!==1||!Array.isArray(plan.detail_ids)||
+  // A legacy reply can only use the subset of cards offered in this exact
+  // packet. Flag it explicitly so it never scores as a v2 sentence.
+  const weave=context.version===2&&plan?.version===2;
+  const keys=weave?['version','detail_ids','follow_up','sentence']:['version','detail_ids','follow_up'];
+  if(!exact(plan,keys)||(!weave&&plan.version!==1)||!Array.isArray(plan.detail_ids)||
     plan.detail_ids.length>context.maxDetails||new Set(plan.detail_ids).size!==plan.detail_ids.length||
     !context.followUpOptions.includes(plan.follow_up))return failure('invalid-composition');
+  const line=weave?renderNarrativeSentence(plan.sentence,context):'';
+  if(line===null||line&&covered(line,context.outcome))return failure('invalid-composition-sentence');
   const selectedDetails=[];
   for(const id of plan.detail_ids){
     if(typeof id!=='string')return failure('invalid-composition');
@@ -347,11 +360,12 @@ export function inspectNarrationCompositionResponse(response,context){
       detail.factIds?.some(id=>previous.factIds?.includes(id))))return failure('duplicate-composition-detail');
     selectedDetails.push({...detail});
   }
-  if(selectedDetails.reduce((sum,detail)=>sum+detail.text.length,0)>context.maxAddedCharacters)return failure('composition-detail-budget');
-  const paragraphs=[context.outcome,...selectedDetails.map(detail=>detail.text)];
+  if(selectedDetails.reduce((sum,detail)=>sum+detail.text.length,line.length)>context.maxAddedCharacters)return failure('composition-detail-budget');
+  const paragraphs=[context.outcome,...(line?[line]:[]),...selectedDetails.map(detail=>detail.text)];
   if(plan.follow_up==='continue'&&!covered(FOLLOW_UP,context.outcome))paragraphs.push(FOLLOW_UP);
   const text=paragraphs.join('\n\n');
   if(text.length>context.maxRenderedCharacters)return failure('composition-render-budget');
   return {text,reason:null,accepted:true,selectedDetails,followUp:plan.follow_up,
-    contribution:selectedDetails.length?'details':text===context.outcome?'none':'follow-up'};
+    ...(context.version===2?{compositionVersion:plan.version,legacyFallback:!weave,motif:line?plan.sentence.motif:null}:{}),
+    contribution:line?'sentence':selectedDetails.length?'details':text===context.outcome?'none':'follow-up'};
 }

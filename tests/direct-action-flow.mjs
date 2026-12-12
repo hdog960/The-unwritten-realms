@@ -16,7 +16,7 @@ const host=createPCHost({port:0,root,fetchImpl:async(url,options={})=>{
   if(endpoint==='/api/chat'){
     const body=JSON.parse(options.body);requests.push(body);
     const composition=Boolean(body.format?.properties?.detail_ids);
-    const result=composition?{version:1,detail_ids:[],follow_up:'none'}:
+    const result=composition?{version:2,sentence:{motif:'none'},detail_ids:[],follow_up:'none'}:
       {version:2,mode:'attempt',clauses:{s0:'attempt'},steps:[{source:'s0',capability:'move',target:'route.valley'}]};
     return Response.json({model:'qwen3.5:9b',done:true,done_reason:'stop',message:{role:'assistant',content:JSON.stringify(result)},prompt_eval_count:120,eval_count:30,load_duration:1000000,total_duration:8000000});
   }
@@ -43,7 +43,7 @@ try{
   assert.match(after.history.at(-1).canonical,/bell|mist|valley/i);
   assert.equal(after.gold,before.gold);assert.equal(after.hp,before.hp);assert.deepEqual(after.inventory,before.inventory);
   assert.equal(requests.filter(request=>request.format?.properties?.detail_ids).length,1,'Narration runs once after the action is saved');
-  assert.equal(requests.length,2,'One planner and one composition complete this turn');
+  assert.equal(requests.length,1,'Clear travel is grounded directly, followed by one composition');
   await page.reload({waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>document.querySelector('#mode-label')?.textContent==='PC narrator connected');
   assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('unwritten-realms-save-v1'))),after,'Reload retains the directly executed turn');

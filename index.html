@@ -12,6 +12,7 @@
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
   <link rel="apple-touch-icon" href="./icon.svg">
   <title>The Unwritten Realms — Your words, your legend</title>
+  <link rel="stylesheet" href="./realm-map.css">
   <style>
     :root{color-scheme:dark;--bg:#0b0e14;--panel:#151b24;--line:#3d3940;--gold:#e0bd7d;--muted:#a5abb6;--ink:#f2eee8;--red:#d56f66;--green:#8ebda2}
     *{box-sizing:border-box}html{min-height:100%;background:var(--bg)}body{margin:0;font-family:Georgia,'Times New Roman',serif;color:var(--ink);background:radial-gradient(ellipse 90% 470px at 50% -130px,#323142 0%,transparent 90%),linear-gradient(#0f141d,#090b0e);min-height:100vh}
@@ -24,8 +25,9 @@
     .status{display:flex;align-items:center;gap:7px;color:var(--muted);font:600 11px system-ui,sans-serif;border:1px solid #494b54;border-radius:999px;padding:8px 10px;white-space:nowrap}
     .dot{height:7px;width:7px;border-radius:99px;background:#8ebda2;box-shadow:0 0 9px #7ac5a882}
     .eyebrow{font:600 11px system-ui,sans-serif;letter-spacing:.2em;color:var(--gold);text-transform:uppercase}
-    .intro{padding:27px 0 18px;text-align:center}.intro h1{font-size:clamp(34px,7.5vw,63px);margin:11px 0 8px;line-height:1.05;font-weight:normal;letter-spacing:.01em}
-    .intro p{font-size:16px;color:#c2b5a5;font-style:italic;margin:0}
+    .intro{isolation:isolate;position:relative;padding:38px 34px;overflow:hidden;border:1px solid #85775e75;border-radius:13px;background:#172530}
+    .intro h1{font-size:clamp(30px,4vw,43px);margin:7px 0 0;line-height:1.15;font-weight:normal;color:#fff4da;text-shadow:0 1px 5px #07161f}
+    .landscape{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
     .stats{display:grid;grid-template-columns:1fr 1fr auto;gap:12px;margin:21px 0}
     .stat{background:#151a22;border:1px solid #41404a;border-radius:13px;padding:12px 14px;min-width:0}
     .stat label,.stat .value{display:flex;justify-content:space-between;gap:5px;font:600 11px system-ui,sans-serif;letter-spacing:.04em}
@@ -85,33 +87,74 @@
     .restore-label{display:inline-flex;align-items:center;cursor:pointer}
     .restore-label input{position:absolute;width:1px;height:1px;opacity:0}
     [hidden]{display:none!important}
-    @media(max-width:480px){.shell{padding:12px 11px 22px}.brand strong{font-size:14px}.status{font-size:10px}.intro{padding:22px 0 5px}.stats{gap:7px}.stat{padding:10px}.chapter-head{padding:16px}.location h2{font-size:22px}.story{padding:3px 16px 10px;max-height:43vh}.entry{font-size:16px}.input-area{padding:15px}.suggestions{padding:0 15px 15px}.hint{font-size:10px}}
+    @media(max-width:480px){.shell{padding:12px 11px 22px}.brand strong{font-size:14px}.status{font-size:10px}.stats{gap:7px}.stat{padding:10px}.chapter-head{padding:16px}.location h2{font-size:22px}.story{padding:3px 16px 10px;max-height:43vh}.entry{font-size:16px}.input-area{padding:15px}.suggestions{padding:0 15px 15px}.hint{font-size:10px}}
+    .brand{font-size:22px;color:var(--gold);gap:7px}.brand strong{font:600 11px system-ui,sans-serif;text-transform:uppercase;letter-spacing:.15em}
+    .topbar{border:0;padding-bottom:12px}.status{border-color:transparent;padding-right:0}
+    .stats{margin:12px 0;gap:8px}.stat{background:#151c23;border-color:#343d45;padding:11px 15px;border-radius:9px}
+    .chapter{margin-top:12px;border-radius:13px}.chapter-head{padding:15px 22px 13px}
+    .story{min-height:175px;max-height:40dvh}.entry{line-height:1.72;font-size:17px}
+    .intro,.status,.stat,.chapter{box-shadow:none}.turn{border:0;padding-right:0;color:#dfbd83}
+    .suggestion{background:#232a2c;border-color:#64583f}.suggestion:hover{border-color:var(--gold)}
+    .input-area{padding:15px 20px 12px}.primary{font-size:14px}.hint{font-size:12px}
+    .story-message{color:#8ebda2}.save-tools:has(#clear-last[hidden]){padding-bottom:8px!important}
+    .shell{padding-top:max(16px,env(safe-area-inset-top))}.primary,.tool,.suggestion{min-height:44px}
+    .story{scrollbar-color:#7f704e transparent}.panel p{overflow-wrap:anywhere}
+    @media(max-width:540px){
+      .intro{padding:18px 14px}.intro h1{font-size:clamp(23px,5vw,28px);max-width:175px}.eyebrow{font-size:9px;letter-spacing:.1em}.landscape{object-position:right;transform:translateX(-6%);width:106%}.topbar{padding-bottom:10px}
+      .brand small,.brandmark{display:none}.brand strong{font-size:10px;letter-spacing:.12em}.brand{font-size:18px}
+      .stats{margin:10px 0;grid-template-columns:1fr 1fr 68px}.gold{min-width:0}.stat{padding:9px 10px}.stat label,.stat .value{font-size:10px;letter-spacing:0}.stat:nth-child(2) label span:first-child{font-size:9px}.stat .value span:last-child{display:none}.stat label span{white-space:nowrap}.stat label{margin-bottom:6px}.gold strong{font-size:18px}.stat .value{font-weight:500}.stat label #rank{font-size:9px}.chapter{margin-top:12px}.chapter-head{padding:12px 16px}
+      .story{min-height:175px;max-height:40dvh}.entry{line-height:1.65}.action-row{gap:8px}
+      .suggestions{overflow-x:auto;flex-wrap:nowrap;scroll-snap-type:x proximity;scrollbar-width:thin}
+      .suggestion{scroll-snap-align:center;flex:none;font-size:13px}
+      .input-area{padding:12px 15px}.hint{font-size:11px}textarea{min-height:70px}.location h2{font-size:21px}.topbar{padding-bottom:8px}
+      .status{white-space:normal;text-align:center;max-width:46%}
+    }
+    @media(max-width:360px){.stat:nth-child(2) label span:first-child{display:none}.stat{padding:9px 7px}.status{font-size:9px}.action-row{flex-wrap:wrap}}
     @media(prefers-reduced-motion:reduce){.story{scroll-behavior:auto}.fill{transition:none}}
   </style>
 </head>
 <body>
 <main class="shell">
   <header class="topbar">
-    <div class="brand"><span class="brandmark" aria-hidden="true">✧</span><div><small>A living story</small><strong>THE UNWRITTEN REALMS</strong></div></div>
+    <div class="brand"><span aria-hidden="true">✧</span><strong>Adventure journal</strong></div>
     <div class="status"><span class="dot"></span><span id="mode-label">Preparing narrator</span></div>
   </header>
   <section class="intro" aria-label="Game title">
+    <svg class="landscape" aria-hidden="true" viewBox="0 0 860 154" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <radialGradient id="dusk" cx="69%" cy="65%" r="65%"><stop stop-color="#c3a279"/><stop offset=".35" stop-color="#54666b"/><stop offset=".74" stop-color="#273d49"/><stop offset="1" stop-color="#162530"/></radialGradient>
+        <linearGradient id="veil"><stop stop-color="#0b171f" stop-opacity=".8"/><stop offset=".67" stop-color="#0c151e" stop-opacity="0"/></linearGradient>
+        <path id="fir" d="M0 0l-3 13 2-1-6 12 4-2-8 14 5-2-8 12 9-2-11 15 13-4-1 10h8L3 55l13 4-11-15 9 2-8-12 5 2-8-14 4 2-6-12 2 1Z"/>
+        <g id="grove"><use href="#fir"/><use href="#fir" transform="translate(18,19) scale(.71)"/><use href="#fir" transform="translate(32,11) scale(.88)"/><use href="#fir" transform="translate(47,29) scale(.66)"/></g>
+      </defs>
+      <path fill="url(#dusk)" d="M0 0H860V154H0Z"/>
+      <g fill="#f8d79b"><circle cx="602" cy="68" r="32"/><circle cx="602" cy="68" r="38" fill="none" stroke="#ffe8ac" stroke-width=".45" opacity=".62"/>
+        <circle cx="420" cy="38" r="1.3"/><circle cx="471" cy="26" r=".9"/><circle cx="530" cy="45" r=".7"/><circle cx="733" cy="18" r="1.2"/><circle cx="812" cy="11" r="1"/><circle cx="381" cy="60" r=".9"/><circle cx="688" cy="33" r="1"/><path d="M515 10l1 7 6 1-6 1-1 6-1-6-6-1 6-1zM748 35l1 4 4 1-4 1-1 4-1-4-4-1 4-1z"/>
+      </g>
+      <path fill="#667679" d="M0 72L210 49 236 67 280 60 371 96 451 51 462 59 483 43 515 77 545 87 570 73 582 80 593 76 630 98 700 45 717 63 738 58 781 85 860 59V154H0Z"/>
+      <path fill="#354e58" d="M0 59L150 48 279 96 355 67 392 91 467 72 536 98 582 109 640 95 706 78 771 74 820 36 860 26V154H0Z"/>
+      <path fill="#1f323e" d="M601 114L624 92 637 88 637 55 633 51 640 51 646 35 652 51 655 51 653 55 653 69 658 69 658 61 663 61 663 68 667 68 667 44 664 41 669 41 676 16 683 41 687 41 684 44 684 62 687 62 689 51 693 51 693 64 698 64 698 53 695 53 704 31 713 53 710 53 710 76 727 80 742 98 767 102V122Z"/>
+      <path stroke="#ffd889" stroke-width="2" d="M646 60v6M676 48v7M704 58v6M681 69v5M671 69v5"/>
+      <path fill="#92a1a1" opacity=".46" d="M372 119Q456 88 566 106T760 102Q660 100 530 132L399 144Z"/>
+      <g fill="#243c44"><use href="#grove" transform="translate(363 76) scale(.7)"/><use href="#grove" transform="translate(407 88) scale(.55)"/><use href="#grove" transform="translate(444 89) scale(.65)"/><use href="#grove" transform="translate(731 53) scale(.82)"/><use href="#grove" transform="translate(698 79) scale(.53)"/></g>
+      <g fill="#13262e"><path d="M0 63Q166 86 286 78T499 127L610 139Q709 99 793 91L860 72V154H0Z"/><use href="#grove" transform="translate(336 34) scale(1.4)"/><use href="#grove" transform="translate(411 65)"/><use href="#grove" transform="translate(463 93) scale(.74)"/><use href="#grove" transform="translate(790 -12) scale(1.85)"/><use href="#grove" transform="translate(729 32) scale(1.22)"/><use href="#grove" transform="translate(670 80) scale(.69)"/></g>
+      <path fill="url(#veil)" d="M0 0H860V154H0Z"/>
+    </svg>
     <div class="eyebrow" id="chapter-label">Chapter I · The Hollow Road</div>
-    <h1>Your words.<br>Your legend.</h1>
-    <p>Write your action. The realm will answer.</p>
+    <h1>The Unwritten Realms</h1>
   </section>
   <section class="stats" aria-label="Character statistics">
     <div class="stat"><label><span>HEALTH</span><span id="hp-text">30 / 30</span></label><div class="track"><div class="fill" id="hp-fill"></div></div></div>
-    <div class="stat"><label><span>WANDERER</span><span>LEVEL 1</span></label><div class="value"><span id="scene-short">Hollow Road</span><span>✧</span></div></div>
+    <div class="stat"><label><span>WANDERER</span><span id="rank">LV 1</span></label><div class="value"><span id="scene-short">Hollow Road</span><span>✧</span></div></div>
     <div class="stat gold"><label>CROWNS</label><strong id="gold-text">12</strong></div>
   </section>
   <section class="chapter" aria-label="Adventure">
     <div class="chapter-head"><div class="location"><div><small>Current location</small><h2 id="location">The Hollow Road</h2></div><span class="turn" id="turn-text">TURN 0</span></div><p id="scene-details" class="scene-details" hidden></p></div>
     <div id="story" class="story" role="log" aria-live="polite" aria-relevant="additions"></div>
     <form id="action-form" class="input-area">
-      <div class="question">What do you do?</div>
-      <textarea id="action" name="action" maxlength="400" aria-label="Type your action" placeholder="I approach the bridge and call out to whoever is there..." required></textarea>
-      <div class="action-row"><span class="hint">Describe your approach · Ctrl/⌘ + Enter</span><button class="primary" id="submit" type="submit">Take action &rarr;</button></div>
+      <div class="question">Your action</div>
+      <textarea id="action" name="action" aria-describedby="request-limit" aria-label="Type your action" placeholder="I approach the bridge and call out to whoever is there..." required></textarea>
+      <div class="action-row"><span class="hint" id="request-limit">Write in your own words</span><button class="primary" id="submit" type="submit">Take action &rarr;</button></div>
     </form>
     <div class="suggestions" id="suggestions" aria-label="Optional action ideas"></div>
     <section class="proposal" id="action-proposal" aria-label="Clarify your action" aria-live="polite" hidden>
@@ -143,8 +186,8 @@
       <p>To continue an adventure from the public site, export its save there and use Restore save here. This address keeps a separate browser save.</p>
     </div>
     <div class="statusline" id="ai-status" role="status">Preparing your narrator…</div>
-    <details><summary>Last rejected AI reply (diagnostics)</summary><p id="narrator-diagnostic" style="overflow-wrap:anywhere"></p></details>
-    <p><a class="lab-link" href="./ai-lab.html">Test the Dungeon Master</a> — evaluate a free model on this device or your paired PC.</p>
+    <details><summary>Narrator diagnostics</summary><p id="narrator-diagnostic" style="overflow-wrap:anywhere"></p>
+    <p><a class="lab-link" href="./ai-lab.html">Test the Dungeon Master</a> — evaluate a free model on this device or your paired PC.</p></details>
   </section>
   <section id="panel-character" class="panel" hidden><h3>Your wanderer</h3><div id="character-info"></div></section>
   <section id="panel-journal" class="panel" hidden>
@@ -161,9 +204,9 @@
     <p id="recap-result" aria-live="polite"></p>
     <p id="save-status" role="status" aria-live="polite">Your game saves automatically on this device. Export a backup before clearing browser data.</p>
   </section>
-  <section id="panel-map" class="panel" hidden><h3>Explored places</h3><div id="map-info"></div></section>
-  <section id="panel-help" class="panel" hidden><h3>How it works</h3><p>Type what you want to try. Explore the roads, chapel, forest, watchtower and keep. Investigate clues and choose what to do about the moon beacon. Important choices stay in your journal.</p><p>With your PC narrator connected, describe what you do and the adventure responds directly. Questions stay questions, and your choices carry their normal consequences. To change your mind after a turn, open the journal and choose Undo last turn. The current proving ground has nine locations; the complete world is still in development.</p><p>Consequences, promises and witnessed statements remain in the save after older chat entries leave the display. The narrator describes recorded outcomes; it cannot directly change items, health or world events. If it is unavailable, the adventure continues with authored game text.</p><p>On the public site, the default narrator runs on this device. Opening the game from the PC launcher uses that PC's local model instead. PC mode needs the PC running and reachable on your private network; it does not connect through the public site's HTTPS address.</p><p>Your adventure autosaves in this browser. If a save fails, that change is paused. Export a backup before clearing browser data or changing the game's address. Offline access is best effort after an online first visit; AI model caches can be evicted by Safari.</p></section>
-  <p class="footer">THE UNWRITTEN REALMS · Prototype v0.9.7 · Free to play · No API keys</p>
+  <section id="panel-map" class="panel" hidden><div id="map-info"></div></section>
+  <section id="panel-help" class="panel" hidden><h3>How it works</h3><p>Type what you want to try. Explore the roads, chapel, forest, watchtower and keep. Investigate clues and choose what to do about the moon beacon. Important choices stay in your journal. Start with a verb or describe your approach. Each turn can hold up to 800 characters and four physical actions. On a keyboard, press Ctrl or ⌘ with Enter to submit.</p><p>With your PC narrator connected, describe what you do and the adventure responds directly. Questions stay questions, and your choices carry their normal consequences. To change your mind after a turn, open the journal and choose Undo last turn. The current proving ground has ten locations and the complete world is still in development.</p><p>Consequences, promises and witnessed statements remain in the save after older chat entries leave the display. The narrator describes recorded outcomes; it cannot directly change items, health or world events. If it is unavailable, the adventure continues with authored game text.</p><p>On the public site, the default narrator runs on this device. Opening the game from the PC launcher uses that PC's local model instead. PC mode needs the PC running and reachable on your private network; it does not connect through the public site's HTTPS address.</p><p>Your adventure autosaves in this browser. If a save fails, that change is paused. Export a backup before clearing browser data or changing the game's address. Offline access is best effort after an online first visit; AI model caches can be evicted by Safari.</p></section>
+  <p class="footer">THE UNWRITTEN REALMS · Prototype v0.9.8 · Free to play · No API keys</p>
 </main>
 <script>
 (function(){
@@ -171,12 +214,12 @@
  var repair=document.getElementById("repair-home-app");
  var button=document.getElementById("load-ai-mobile");
  var ready=false;
- function failed(message){if(ready)return;status.textContent="v0.9.7 · "+message;repair.hidden=false;}
+ function failed(message){if(ready)return;status.textContent="v0.9.8 · "+message;repair.hidden=false;}
  window.__unwrittenBoot={
-  connected:function(){ready=true;repair.hidden=true;status.textContent="v0.9.7 controls connected. Preparing your narrator…";},
+  connected:function(){ready=true;repair.hidden=true;status.textContent="v0.9.8 controls connected. Preparing your narrator…";},
   failed:failed
  };
- status.textContent="v0.9.7 startup controller active. Loading game controls…";
+ status.textContent="v0.9.8 startup controller active. Loading game controls…";
  button.addEventListener("click",function(event){
   if(ready)return;
   event.preventDefault();event.stopImmediatePropagation();
@@ -190,7 +233,7 @@
  });
  repair.addEventListener("click",async function(){
   repair.disabled=true;
-  status.textContent="v0.9.7 · Repairing app shell without touching saved adventures…";
+  status.textContent="v0.9.8 · Repairing app shell without touching saved adventures…";
   var home=new URL("./",location.href);
   try {
    if("serviceWorker" in navigator){
@@ -204,12 +247,12 @@
     var keys=await caches.keys();
     for(var j=0;j<keys.length;j++)if(keys[j].indexOf("unwritten-realms-shell-")===0)await caches.delete(keys[j]);
    }
-  }catch(error){status.textContent="v0.9.7 · Repair note: "+String(error.message||error).slice(0,140)+"; refreshing game code…";}
-  location.replace(home.href+"?app-refresh=097");
+  }catch(error){status.textContent="v0.9.8 · Repair note: "+String(error.message||error).slice(0,140)+"; refreshing game code…";}
+  location.replace(home.href+"?app-refresh=098");
  });
  setTimeout(function(){if(!ready)failed("STARTUP-02: Game module never completed loading. Tap Repair game code below.");},6000);
 })();
 </script>
-<script type="module" src="./app.js?v=097"></script>
+<script type="module" src="./app.js?v=098"></script>
 </body>
 </html>

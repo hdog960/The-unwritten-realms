@@ -6,7 +6,7 @@
 import {splitActionClauses} from './action-runtime.js';
 import {getSceneAffordances} from './world-affordances.js';
 
-import {commandHead,outsideQuotes,families,protectedSource,splitKnownCommands,stayConstraint,createSourceClauses,validateSourcePlan,sourceConstraints} from './action-sources.js';
+import {commandHead,outsideQuotes,families,protectedSource,splitKnownCommands,stayConstraint,createSourceClauses,validateSourcePlan,sourceConstraints,directedOperation} from './action-sources.js';
 const deny=reason=>({allowed:false,reason,sources:[]});
 const allow=sources=>({allowed:true,reason:null,sources});
 
@@ -44,6 +44,8 @@ function laterRevocation(state,sources,plan){
     // Instrument-first wording names a tool before its affected target. The
     // tool must not be mistaken for a different, explicitly exempted target.
     const targets=namedTargets(commandHead(command),entities);
+    const directed=directedOperation(command,entities);
+    if(directed)targets.add(directed.target);
     if(!targets.size||matching.some(step=>targets.has(step.target)||step.target==='here'&&targets.has(state.scene+'.scene')))
       return 'Your later refusal conflicts with an earlier requested action. It has not been carried out. Please state which action you still want to take.';
   }

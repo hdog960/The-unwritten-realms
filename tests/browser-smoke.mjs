@@ -291,7 +291,7 @@ try {
       const available=detailSchema?.maxItems===0?[]:detailSchema?.items?.enum||[];
       const choice=available.length?[available[0]]:[];
       const continueAllowed=body.format?.properties?.follow_up?.enum?.includes('continue');
-      const normal={version:1,detail_ids:pcCompositionMode==='empty'?[]:choice,follow_up:pcCompositionMode==='empty'||!continueAllowed?'none':'continue'};
+      const normal={version:2,sentence:{motif:'none'},detail_ids:pcCompositionMode==='empty'?[]:choice,follow_up:pcCompositionMode==='empty'||!continueAllowed?'none':'continue'};
       const composition=pcCompositionMode==='duplicate'?'{"version":1,"detail_ids":[],"detail_ids":[],"follow_up":"none"}':
         pcCompositionMode==='invented'?JSON.stringify({...normal,detail_ids:['invented.dragon']}):
         pcCompositionMode==='free-text'?JSON.stringify({...normal,text:'The slab supports the chain. A silver dragon appears.'}):JSON.stringify(normal);
@@ -333,7 +333,8 @@ try {
     assert.equal(rushed.scene,'valley');assert.equal(rushed.turn,beforeRush.turn+1);
     assert.equal(rushed.history.at(-2).text,rushingAction);
     assert.equal(rushed.gold,beforeRush.gold);assert.equal(rushed.hp,beforeRush.hp);assert.deepEqual(rushed.inventory,beforeRush.inventory);
-    assert.equal(pcRequests.length,2,'One planner and one composition resolve the exact reported request');
+    assert.match(rushed.history.at(-1).canonical,/rush|hurry/i);
+    assert.equal(pcRequests.length,1,'Grounded travel skips planning and composes once');
 
     // A separate isolated save covers the second phone report. The model is
     // doubled; real parsing, rendering, persistence and whole-turn Undo run.
@@ -606,6 +607,7 @@ try {
     };
     // Removing the extra approval does not weaken the commit boundary. An
     // interpreted movement cannot be applied when the primary save fails.
+    const plannedMove='I hasten in the direction of the clanging';
     const beforeMoveSaveFailure=await seedPC([]);
     pcPlanResponse={version:2,mode:'attempt',clauses:{s0:'attempt'},steps:[{source:'s0',capability:'move',target:'route.valley'}]};
     await p.evaluate(()=>{
@@ -613,11 +615,11 @@ try {
       Storage.prototype.setItem=function(key,value){if(key==='unwritten-realms-save-v1')throw new DOMException('Test quota failure','QuotaExceededError');return window.__restoreMoveStorage.call(this,key,value);};
     });
     const requestsBeforeMoveSaveFailure=pcRequests.length;
-    await p.locator('#action').fill(rushingAction);await p.locator('#submit').click();
+    await p.locator('#action').fill(plannedMove);await p.locator('#submit').click();
     await p.waitForFunction(()=>!document.querySelector('#submit')?.disabled);
     assert.deepEqual(await savedPCState(),beforeMoveSaveFailure);
     assert.match(await p.locator('#save-status').innerText(),/not saved or applied/);
-    assert.equal(await p.locator('#action').inputValue(),rushingAction);
+    assert.equal(await p.locator('#action').inputValue(),plannedMove);
     assert.equal(pcRequests.length,requestsBeforeMoveSaveFailure+1,'A failed direct movement save stops before composition');
     await p.evaluate(()=>{Storage.prototype.setItem=window.__restoreMoveStorage;delete window.__restoreMoveStorage;});
 
@@ -626,12 +628,12 @@ try {
     const beforePausedMove=await seedPC([]),planSeen=defer(),planRelease=defer(),planReturned=defer();
     pcPlanHold=async()=>{planSeen.resolve();await planRelease.promise;planReturned.resolve();};
     const requestsBeforePausedMove=pcRequests.length;
-    await p.locator('#action').fill(rushingAction);await p.locator('#submit').click();
+    await p.locator('#action').fill(plannedMove);await p.locator('#submit').click();
     await within(planSeen.promise);await p.locator('#pc-disconnect').click();
     planRelease.resolve();await within(planReturned.promise);
     await p.waitForFunction(()=>!document.querySelector('#submit')?.disabled);
     assert.deepEqual(await savedPCState(),beforePausedMove,'A stale planner response cannot save its movement');
-    assert.equal(await p.locator('#action').inputValue(),rushingAction);
+    assert.equal(await p.locator('#action').inputValue(),plannedMove);
     assert.equal(pcRequests.length,requestsBeforePausedMove+1,'A cancelled interpretation does not compose or retry');
     assert.match(await p.locator('#mode-label').innerText(),/paused/);
     pcPlanHold=null;

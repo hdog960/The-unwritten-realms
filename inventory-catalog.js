@@ -6,6 +6,10 @@ const definitions = {
     id:'rusty_sword', aliases:['sword','blade','rusty blade'], readyWeapon:true,
     description:'Rust marks the blade. It serves as your carried cutting and striking tool.'
   },
+  'Hemp rope': {
+    id:'hemp_rope',aliases:['rope','control rope','hemp line'],
+    description:'A coil of braided hemp from Mara’s camp. It can control the hoist brake.'
+  },
   'Travel cloak': {
     id:'travel_cloak', aliases:['cloak','travel cloak'],
     description:'A travel-worn cloak of sturdy cloth.'

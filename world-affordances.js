@@ -3,29 +3,21 @@
 // No generated narration is used as a source of entities or mechanical facts.
 import {inventoryDefinition} from './inventory-catalog.js';
 
-const LOCATIONS = Object.freeze({
-  crossroads: 'The Hollow Road', valley: 'The Bell-Mist Valley', bridge: 'The Broken Bridge',
-  forest: 'The Thornwood', chapel: 'The Sunken Chapel', fortress: 'The Ashen Keep',
-  camp: "The Hunter's Camp", tower: 'The Starwatch Tower', vault: 'The Moon Vault'
-});
+import {LOCATIONS,knownExits,routeStatus} from './world-bible.js';
+import {crowns,remaining} from './region-rules.js';
 export const AFFORDANCE_SCENES = Object.freeze(Object.keys(LOCATIONS));
-const ROUTES = Object.freeze({
-  crossroads: ['valley','bridge','forest'], valley: ['crossroads','chapel'],
-  bridge: ['crossroads','fortress'], forest: ['crossroads','camp','tower'],
-  chapel: ['valley'], fortress: ['bridge','vault'], camp: ['forest'],
-  tower: ['forest'], vault: ['fortress']
-});
 const ROUTE_ALIASES = {
   crossroads: ['road','hollow road','crossroads'], valley: ['valley','mist','bell-mist valley'],
   bridge: ['bridge','broken bridge','old bridge'], forest: ['forest','woods','thornwood','woodland trail'],
   chapel: ['chapel','church','sunken chapel'], fortress: ['keep','fortress','ashen keep'],
   camp: ['camp','smoke','hunter camp'], tower: ['tower','watchtower','starwatch tower'],
+  sluice:['bellrace','bell race','sluice','watercourse','water stair','hidden passage'],
   vault: ['vault','moon vault','undercroft','downstairs']
 };
 const ROUTE_COMMANDS = {
   crossroads: 'Walk to the Hollow Road', valley: 'Walk to the valley', bridge: 'Approach the bridge',
   forest: 'Walk to the forest', camp: 'Follow the smoke to camp', tower: 'Follow the tracks to the tower',
-  chapel: 'Enter the chapel', fortress: 'Cross to the keep', vault: 'Descend to the vault'
+  sluice:'Enter the Bellrace', chapel: 'Enter the chapel', fortress: 'Cross to the keep', vault: 'Descend to the vault'
 };
 const LABELS = {
   observe: 'Observe or examine', listen: 'Listen', peek: 'Peek from the current position',
@@ -97,6 +89,7 @@ function bridgeState(flags) {
     `Gorren is a huge moss-backed ogre carrying an iron-bound club. ${position} ` +
       (flags.ogre === 'guarding' ? 'He guards passage and asks for three crowns or a good story.' :
        flags.ogre === 'paid' ? 'The three-crown toll has been paid; that agreement remains in force.' :
+       flags.ogre === 'waived' ? 'Gorren has waived the toll and granted passage.' :
        flags.ogre === 'charmed' ? 'He accepted a story and allows passage.' :
        'You slipped past him earlier; he remains at the bridge.');
   const peg = !flags.bridgeInspected ? 'The brake must be examined before its retaining peg condition is known.' :
@@ -107,6 +100,12 @@ function bridgeState(flags) {
   return {suspended,down,present,slab,chain,ogre,peg};
 }
 
+function spiralStair(flags){
+  if(flags.ending==='claimed')return 'The spiral stair descends into darkness. The bell is ringing again.';
+  if(flags.ending==='sealed')return 'The spiral stair is dark now. Even the tremor underfoot has stopped.';
+  if(flags.ending==='restored')return 'Dawn filters through the ruined walls and meets a silver glow on the spiral stair.';
+  return 'Pale light rises from the spiral stair beneath the keep.';
+}
 function sceneDescription(scene, flags) {
   switch(scene) {
     case 'crossroads': return 'The Hollow Road waits beneath dripping boughs. Mist curls left into the valley; a broken bridge lies right; black pines stand ahead.';
@@ -114,10 +113,12 @@ function sceneDescription(scene, flags) {
     case 'bridge': { const b = bridgeState(flags); return `The broken bridge spans a roaring ravine. ${b.chain} ${b.slab} ${b.ogre} The Ashen Keep stands beyond.`; }
     case 'forest': return 'The Thornwood smells of rain and pine sap. Faint smoke rises from a hunter camp; tracks climb toward a watchtower above the pines.';
     case 'chapel': return 'Water laps against the chapel pews. Beneath a collapsed altar, an open silver reliquary ' + (flags.chapelRelic ? 'stands empty; its charm was taken.' : 'holds the silver moon charm.');
-    case 'fortress': return 'A ruined throne room opens beneath cracked banners. Pale light leaks from a descending spiral stair. ' + (flags.vaultOpen ? 'The hatch beneath the throne is open.' : 'The hatch beneath the throne has a crescent-moon lock.');
+    case 'fortress': return 'A ruined throne room opens beneath cracked banners. '+spiralStair(flags)+' ' + (flags.vaultOpen ? 'The hatch beneath the throne is open.' : 'The hatch beneath the throne has a crescent-moon lock.');
     case 'camp': return 'Mara tends a fire, with charts of the night sky behind her. ' + (flags.stewUsed ? 'The stew pot is empty.' : 'A pot of stew rests beside her.');
     case 'tower': return 'A brass star chart points toward the unfamiliar third moon. A signal lantern hangs beside the stair. ' + (flags.towerSignal ? 'The lantern is burning.' : 'The lantern is unlit.');
-    case 'vault': return flags.ending ? `The moon beacon's fate has been decided (${flags.ending}). It is quiet; water can be heard beyond the sealed walls.` : 'A moonlit mechanism hangs over a black pool. Three stone rings surround its empty lens. Old instructions are carved into the wall.';
+    case 'sluice': return 'Beneath the chapel, water sings through a channel of fluted stone. A bronze wheel stands beside a line of carved marks. '+
+      (flags.sluiceOpen?'The raised grate frames a stair to the Ashen Keep.':'An iron grate bars the stair to the Ashen Keep.');
+    case 'vault': return flags.ending ? `The moon beacon's fate has been decided (${flags.ending}). It is quiet; water can be heard beyond the sealed walls.` : 'A moonlit mechanism hangs over a black pool. Three stone rings surround its empty lens. A tremor sends ripples across the water. Old instructions are carved into the wall.';
     default: return '';
   }
 }
@@ -135,6 +136,7 @@ function environmentDescription(scene,flags) {
     camp:(flags.stewUsed?'The empty stew pot cools beside the embers.':'You hear a spoon tap the stew pot.')+
       ' Beyond the fire, the forest is quiet.',
     tower:'The brass chart clicks faintly as its gears turn toward the night sky.',
+    sluice:flags.sluiceOpen?'A draft from the open stair carries the smell of old ashes.':'A second, lower note comes from the channel each time a wave passes.',
     vault:flags.ending?'Water moves beyond the sealed walls. The moon beacon remains quiet.':
       'Water ripples in the black pool. A hum comes from the moonlit mechanism.'
   };
@@ -142,6 +144,7 @@ function environmentDescription(scene,flags) {
 }
 
 function sceneEntities(scene, flags) {
+  const count=remaining(flags),pile=crowns(count),label=pile[0].toUpperCase()+pile.slice(1);
   const e = (key,label,kind,aliases,description,capabilities,extra) => entity(scene,key,label,kind,aliases,description,capabilities,extra);
   switch(scene) {
     case 'crossroads': return [
@@ -156,17 +159,17 @@ function sceneEntities(scene, flags) {
     case 'valley': return [
       e('reeds','Reeds beside the path','object',['reeds','reed','growth','marsh','rushes','stalk','stalks','stem','stems','gap','gaps','gaps between the stems'], flags.reedsSearched ?
         'Reeds surround the shallow water and the cracked clay bowl, empty since you collected its three crowns.' : flags.reedsInspected ?
-        'A cracked clay bowl rests at the waterline between the reeds. The three old crowns you spotted are still inside.' :
+        count===3?'A cracked clay bowl rests at the waterline between the reeds. The three old crowns you spotted are still inside.':'The cracked bowl between the reeds still holds '+pile+'.' :
         'Reeds crowd the shallow water beside the path, with narrow gaps between their stems. Something stirs within them; no creature has been identified.', ['search'], GROUP_REFERENCE),
       e('water','Shallow valley water','object',['water','mud','pool','pond'], 'A cold current stirs the shallow water beside the chapel.',[],
         {detailFacts:[{id:'valley.current',text:'A cold current stirs the shallow water beside the chapel.'}]}),
-      e('bell','Chapel bell','sound',['bell','ringing'], bellDescription(flags)),
+      e('bell','Chapel bell','sound',['bell','ringing'], bellDescription(flags), [], {routeTarget:'route.chapel'}),
       e('chapel','Half-sunken chapel','object',['chapel','church','building'], 'The ruined chapel stands beyond the reeds, reachable along the established route.'),
       e('bowl','Cracked clay bowl','object',['bowl','clay bowl'], flags.reedsSearched ?
         'The cracked clay bowl is empty; its three crowns were already taken.' :
-        'Three old crowns lie in the cracked clay bowl you spotted at the waterline.', [], {visible:!!(flags.reedsInspected||flags.reedsSearched)}),
-      e('coins','Three old crowns','item',['crowns','coins','money','three crowns','three old crowns'],
-        'Three old crowns lie within reach in the cracked bowl. They have not been collected.', ['take'],
+        count===3?'Three old crowns lie in the cracked clay bowl you spotted at the waterline.':'The cracked clay bowl at the waterline holds '+pile+'.', [], {visible:!!(flags.reedsInspected||flags.reedsSearched)}),
+      e('coins',label,'item',['crowns','coins','money',pile.replace(' old',''),pile],
+        count===3?'Three old crowns lie within reach in the cracked bowl. They have not been collected.':label+' '+(count===1?'remains':'remain')+' in the cracked bowl.', ['take'],
         {...GROUP_REFERENCE,visible:!!flags.reedsInspected&&!flags.reedsSearched}),
       e('cover','Cover at the reeds','cover',['cover','reeds','rushes','growth'], 'The reeds provide local obstruction beside the shallow water. They do not guarantee concealment.', ['conceal'], GROUP_REFERENCE)
     ];
@@ -211,7 +214,7 @@ function sceneEntities(scene, flags) {
     case 'fortress': return [
       e('throne','Ruined throne','object',['throne','seat'], 'A ruined throne stands beneath cracked banners; writing is carved into its arm.', ['search','read']),
       e('hatch','Moon-locked hatch','object',['hatch','lock','door','keyhole'], flags.vaultOpen ? 'The hatch is already open; the existing stair descends to the vault.' : 'The hatch beneath the throne is closed and locked with a crescent-moon lock. It may be opened with the silver charm or forced at a cost.', ['open','force']),
-      e('stair','Descending spiral stair','object',['stair','stairs','staircase','steps'], 'Pale light rises from the spiral stair beneath the keep. The hatch controls access.',[],{routeTarget:'route.vault'}),
+      e('stair','Descending spiral stair','object',['stair','stairs','staircase','steps'], spiralStair(flags)+' The hatch controls access.',[],{routeTarget:'route.vault'}),
       e('banners','Cracked banners','object',['banner','banners'], 'Old cracked banners hang over the ruined throne room.', [], GROUP_REFERENCE),
       e('cover','Cover beside the throne','cover',['cover','throne','seat'], 'The bulk of the ruined throne offers local obstruction. Taking cover does not change whether the hatch is open.', ['conceal'])
     ];
@@ -228,6 +231,12 @@ function sceneEntities(scene, flags) {
       e('lantern','Signal lantern','object',['lantern','signal','lamp'], flags.towerSignal ? 'The signal lantern is already burning.' : 'An unlit signal lantern hangs beside the stair.', ['light']),
       e('stair','Tower stair','object',['stair','stairs','steps'], 'The tower stair runs beside the hanging signal lantern.'),
       e('cover','Cover beside the tower stair','cover',['cover','stair','stairs','stonework'], 'The stair and surrounding tower stonework offer local obstruction. They do not establish that you are unseen.', ['conceal'])
+    ];
+    case 'sluice': return [
+      e('wheel','Bronze wheel','object',['bronze wheel','wheel','winch','handle'],flags.sluiceOpen?'The wheel is set against its stop. The grate is raised.':flags.sluiceJammed?'The wheel has caught on a tooth. It will only turn the other way.':'The bronze wheel sits between the water channel and the iron grate.'),
+      e('marks','Carved marks','object',['marks','carving','carvings','masonry','glyphs','inscription','carved marks','arrows'],flags.sluiceStudied?'A clockwise spiral leads from a closed gate to an open arch.':'A spiral of marks is cut into the masonry at the wheel.',['read'],GROUP_REFERENCE),
+      e('grate','Iron grate','object',['iron grate','grate','gate','bars'],flags.sluiceOpen?'The raised bars leave the water stair open.':'The iron bars block the stair to the keep. A chain leads back to the bronze wheel.'),
+      e('cover','Stone pier','cover',['pier','pillar','stone pier','cover'],'The stone pier screens you from the stair.',['conceal'])
     ];
     case 'vault': return [
       e('beacon','Moon beacon','object',['beacon','mechanism','machine','device','power','moonlight','core'], flags.ending ? `The beacon's fate is already ${flags.ending}; another ending cannot be chosen here.` : 'The moonlit mechanism hangs over a black pool with three stone rings around an empty lens.', flags.ending?[]:['restore','seal','claim']),
@@ -255,15 +264,16 @@ export function getSceneAffordances(state) {
       description:`You are at ${LOCATIONS[scene]}. Your recorded posture is ${flags.posture || 'standing'}.`+(flags.combatReady?' You are prepared defensively.':''),
       capabilities:['observe','stand','crouch','lie_down','ready','relax','rest'],visible:true},
     ...sceneEntities(scene,flags),
-    ...ROUTES[scene].map(destination=>({
+    ...knownExits(state).map(destination=>({
       id:`route.${destination}`,label:LOCATIONS[destination],kind:'route',aliases:[...ROUTE_ALIASES[destination]],
       description:`An established route leads toward ${LOCATIONS[destination]}. `+
-        (scene==='bridge'&&destination==='fortress'&&flags.ogre==='guarding'?'Gorren still blocks passage; approaching does not grant access.':
-         scene==='fortress'&&destination==='vault'&&!flags.vaultOpen&&!(state.inventory||[]).includes('Silver moon charm')?'The hatch is locked; travel cannot silently force it.':''),
+        (routeStatus(state,scene,destination)==='guarded'?'Gorren still blocks passage; approaching does not grant access.':
+         routeStatus(state,scene,destination)==='locked'&&[scene,destination].includes('sluice')?'The iron grate bars the stair.':
+         routeStatus(state,scene,destination)==='locked'?'The hatch is locked; travel cannot silently force it.':''),
       capabilities:[...PERCEPTION,'move'],visible:true,destination
     })),
     ...unique(Array.isArray(state.inventory)?state.inventory.filter(name=>typeof name==='string'):[]).map(name=>({
-      id:inventoryTargetId(name),label:name,kind:'item',aliases:unique([name.toLowerCase(),...(inventoryDefinition(name)?.aliases||[])]),
+      id:inventoryTargetId(name),label:name,kind:'item',aliases:unique([name.toLowerCase(),...(flags.maraVouched&&name==='Charcoal star map'?['marked map','marked star map']:[]),...(inventoryDefinition(name)?.aliases||[])]),
       description:`You carry ${name}.`+(flags.readiedWeapon===inventoryTargetId(name)?' You hold it ready.':''),
       ...(inventoryDefinition(name)?.description?{inspection:`You carry ${name}. `+inventoryDefinition(name).description}:{}),
       ...(inventoryDefinition(name)?.reading?{reading:inventoryDefinition(name).reading}:{}),
@@ -295,6 +305,8 @@ export function getSceneEntity(state,target) {
 // Existing discovery bindings (hoist, charts, inscriptions) retain authority.
 export function getSceneInspection(state,target){
   const flags=state.flags||{};
+  if(['valley.bowl','valley.coins'].includes(target)&&flags.reedsInspected&&flags.crownsTaken&&!flags.reedsSearched)
+    return 'The cracked bowl still holds '+crowns(remaining(flags))+'. You leave the rest in place.';
   switch(target){
     case 'crossroads.road':return 'The fork separates three routes: the valley path descends to the left, the broken bridge lies to the right, and the woodland trail runs ahead between the pines.';
     case 'crossroads.pines':return 'The trunks border the woodland trail. You can follow that opening into the forest without forcing your way through the branches.';
@@ -319,9 +331,10 @@ export function getSceneInspection(state,target){
     case 'camp.charts':return 'The night-sky charts belong to Mara. Their connection to the unfamiliar sky gives you something specific to ask her about.';
     case 'tower.lantern':return flags.towerSignal?'The signal lantern is already burning beside the stair. Its light persists; there is no need to light it again.':
       'The signal lantern hangs unlit beside the stair, ready to be lit as a signal. Examining it leaves the flame out; the nearby brass star chart can be studied separately.';
+    case 'sluice.wheel':return flags.sluiceOpen?'The wheel is at its stop. Its chain holds the grate up.':'Bronze teeth mesh with the chain above the grate. The carving beside the hub may show which way to turn it.';
     case 'vault.beacon':return flags.ending?'The beacon’s fate has already been decided. Examining it does not reopen that choice.':
       'The mechanism’s lens is empty and three stone rings surround it. The wall inscriptions offer a way to learn what those parts require before you commit to using it.';
-    case 'vault.pool':return flags.ending==='restored'?'The pool is clear now. Above it, the restored beacon shines with the charm in its lens.':
+    case 'vault.pool':return flags.ending==='restored'?'The pool is clear now. The restored beacon shines above it. You recovered the charm from its lens.':
       flags.ending?'The water lies beneath the quiet mechanism. Its fate has been decided; there is nothing further to collect from the pool.':
       'The dark water lies directly beneath the hanging mechanism. Its three rings and empty lens are above the surface; the wall inscriptions are a safer place to begin examining how it works.';
     default:return null;
@@ -340,9 +353,9 @@ function bindingFor(state,capability,target,catalog) {
   const map={
     'search:valley.reeds':'Search the reeds', 'search:fortress.throne':'Search the throne',
     'read:fortress.throne':'Examine the throne', 'read:chapel.bell':'Study the bell',
-    'read:tower.chart':'Read the star chart', 'read:vault.inscriptions':'Read the inscriptions',
+    'read:sluice.marks':'Study the carved marks', 'read:tower.chart':'Read the star chart', 'read:vault.inscriptions':'Read the inscriptions',
     'take:forest.branch':'Collect a sturdy branch', 'take:chapel.charm':'Take the relic',
-    'take:valley.coins':'Take the three crowns from the bowl',
+    'take:valley.coins':remaining(state.flags)===3?'Take the three crowns from the bowl':'Take the coins from the bowl',
     'eat:camp.stew':'Eat some stew', 'eat:inventory.dried_rations':'Eat dried rations',
     'pay:bridge.ogre':'Pay the ogre three crowns', 'warn:bridge.ogre':'Warn Gorren about the slab',
     'distract:bridge.ogre':'Throw a stone into the ravine', 'distract:bridge.ravine':'Throw a stone into the ravine',
@@ -363,7 +376,7 @@ function bindingFor(state,capability,target,catalog) {
       'bridge.hoist':'Examine the hoist', 'bridge.peg':'Examine the retaining peg',
       'bridge.slab':'Examine the slab', 'forest.tracks':'Inspect the tracks',
       'chapel.bell':'Study the bell', 'fortress.throne':'Examine the throne',
-      'tower.chart':'Read the star chart', 'vault.inscriptions':'Read the inscriptions',
+      'sluice.marks':'Study the carved marks', 'tower.chart':'Read the star chart', 'vault.inscriptions':'Read the inscriptions',
       'vault.rings':'Examine the rings'
     };
     if(Object.hasOwn(observations,target)){command=observations[target];kind='inspect';}
@@ -399,6 +412,7 @@ function contractFor(state,capability,target,command){
     contract.movement={mode:'travel',destination};
     effect({type:'scene',destination},'Travel to '+LOCATIONS[destination]);
     effect({type:'local_context',posture:'standing',coverId:null,focusId:null});
+    if([state.scene,destination].includes('sluice')&&[state.scene,destination].includes('fortress'))need({type:'flag',key:'sluiceOpen',value:true},'The iron grate must be raised');
     if(state.scene==='bridge'&&destination==='fortress')need({type:'passage',actor:'bridge.ogre'},'Gorren must allow passage or already be bypassed');
     if(state.scene==='fortress'&&destination==='vault'){
       need({type:'any',conditions:[{type:'flag',key:'vaultOpen',value:true},{type:'inventory',item:'Silver moon charm'}]},'Hatch must be open, or use the carried silver charm as its key');
@@ -485,11 +499,12 @@ function contractFor(state,capability,target,command){
     }
   }else if(capability==='take'){
     if(target==='valley.coins'){
-      method('collect_visible_coins','Take the three visible crowns from the bowl');
-      contract.amount={value:3,unit:'crowns'};
+      const n=remaining(flags);
+      method('collect_visible_coins','Take '+crowns(n)+' from the bowl');
+      contract.amount={value:n,unit:'crowns'};
       need({type:'flag',key:'reedsInspected',value:true},'The crowns must have been discovered');
       need({type:'flag',key:'reedsSearched',value:false},'The crowns must remain in the bowl');
-      effect({type:'resource',key:'gold',delta:3},'Collect exactly three crowns');setFlag('reedsSearched',true);return contract;
+      effect({type:'resource',key:'gold',delta:n},'Collect '+crowns(n));setFlag('reedsSearched',true);return contract;
     }
     const branch=target==='forest.branch',name=branch?'Sturdy branch':'Silver moon charm';
     method('take_item','Take the existing '+name.toLowerCase());contract.amount={value:1,unit:'item'};
@@ -518,7 +533,7 @@ function contractFor(state,capability,target,command){
   }else if(capability==='search'){
     method('search_local','Search '+(target==='valley.reeds'?'among the visible reeds':'the visible throne')+' for clues');
     effect({type:'discovery',target},'May reveal finds through searching');
-    if(target==='valley.reeds'){setFlag('reedsInspected',true);setFlag('reedsSearchPerformed',true);if(!flags.reedsSearched){setFlag('reedsSearched',true);effect({type:'resource',key:'gold',delta:3});}}
+    if(target==='valley.reeds'){setFlag('reedsInspected',true);setFlag('reedsSearchPerformed',true);if(!flags.reedsSearched){setFlag('reedsSearched',true);effect({type:'resource',key:'gold',delta:remaining(flags)});}}
   }else if(capability==='climb'){
     method('climb_pine','Climb the existing pine to survey nearby landmarks');contract.movement={mode:'local',destination:null};
     effect({type:'viewpoint',target:'forest.pines'},'Gain a higher view of the nearby camp and tower');
@@ -541,6 +556,7 @@ function contractFor(state,capability,target,command){
     if(target==='crossroads.noise')setFlag('noiseInvestigated',true);
     if(target.startsWith('bridge.'))setFlag('bridgeInspected',true);
     if(target==='tower.chart')setFlag('towerLore',true);
+    if(target==='sluice.marks')setFlag('sluiceStudied',true);
     if(['vault.inscriptions','vault.rings'].includes(target))setFlag('alignmentLearned',true);
     if(target==='chapel.bell'||capability==='listen'&&state.scene==='crossroads')setFlag('bellHeard',true);
   }

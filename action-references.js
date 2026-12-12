@@ -1,6 +1,6 @@
 // Resolve ordinary references from public identity and canonical attention,
 // never from generated prose, guessed gender, or unavailable world entities.
-import {commandHead,families,sourceConstraints,explicitExcludedTargets,objectOwnership,sourceActionSlots,TURN_SCOPE} from './action-sources.js';
+import {commandHead,families,sourceConstraints,explicitExcludedTargets,objectOwnership,sourceActionSlots,TURN_SCOPE,directedOperation} from './action-sources.js';
 
 const normalize=value=>String(value).toLowerCase().replace(/[’‘]/g,"'");
 const escape=value=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -269,6 +269,9 @@ function readinessReference(context,raw){
 export function resolveActionReference(context,raw,{capability,namedTargets=false}={}){
   if(['ready','relax'].includes(capability))return readinessReference(context,raw);
   if(['stand','crouch','lie_down','rest'].includes(capability))return {status:'none'};
+  const directed=directedOperation(raw,context.entities||[]);
+  if(directed&&directed.capability===capability)
+    return {status:'resolved',kind:'directed',target:directed.target};
   // Instrument-first syntax supplies its target through the operative verb:
   // "use it to open the hatch" refers to the hatch, not to the instrument.
   // The caller keeps the complete original source for method validation.

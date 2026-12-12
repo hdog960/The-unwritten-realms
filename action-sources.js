@@ -101,7 +101,8 @@ const HEAD_FAMILIES=[
   [/^(?:shoot|fire)\b/,['shoot']],
   [/^(?:open|unlock)\b/,['open']],
   [/^force\b/,['force']],
-  [/^(?:go|walk|travel|move|follow|approach|cross|enter|descend|ascend|visit)\b|^(?:return|head)\s+(?:to|toward|towards|back|for|into)\b/,['move']],
+  [/^(?:go|walk|travel|move|follow|approach|cross|enter|descend|ascend|visit)\b|^(?:return|head|rush|hurry|dash|sprint|race|run|bolt)\s+(?:to|toward|towards|back|for|into)\b/,['move']],
+  [/^see\s+(?:what|who|the source)\b/,['observe']],
   [/^(?:take|collect|grab|pick up)\b/,['take']],
   [/^(?:eat|consume|drink)\b/,['eat']],
   [/^(?:talk|speak|ask|discuss|negotiate|bargain|greet)\b/,['talk']],
@@ -153,6 +154,14 @@ function takesRoute(head){
   // still an item, and a route word inside a later phrase cannot rebind it.
   const object=/^take\s+(.+?)(?=\s+(?:and|or|but|then|while|to|into|onto|from|of|off|on|at|in|with|for|along|towards?|through|past|under|over|by|beside|near|behind|above|below|between|beyond|around|next to|within|inside|outside)\b|[,;.!?]|$)/.exec(head)?.[1];
   return !!object&&/^(?:(?:the|a|an|this|that|these|those)\s+)?(?:[a-z-]+\s+){0,4}(?:paths?|trails?|roads?|routes?|stairs|stairways?|staircases?|passages?)$/.test(object);
+}
+// A gift, a loan and payment of the toll have different recipients and
+// consequences. Resolve both positions of the indirect object before a
+// monetary transfer can supply a pay step. The contract checks the amount.
+export function immediateTollHandover(raw){
+  const head=directCommand(raw).replace(/ for (?:the |his )?(?:toll|passage|crossing)$/,'');
+  const match=/^(?:give|hand(?: over)?|pass) (?:(gorren|the ogre|him|you) )?(?:the |my |exactly )?(?:one|two|three|four|five|six|seven|eight|nine|ten|[0-9]{1,6}) (?:crowns?|coins?)(?: to (gorren|the ogre|him|you))?$/.exec(head);
+  return !!match&&!(match[1]&&match[2])&&!!(match[1]||match[2]||head.startsWith('hand over '));
 }
 function transferFamilies(head,entities){
   const verb=/^(give|lend|hand|donate)\b\s*(?:over\s+)?/.exec(head);
@@ -422,6 +431,77 @@ export function explicitExcludedTargets(raw,entities){
   return [...new Set(nouns.flatMap(noun=>namedObjectTargets(entities,noun,{allowRoutes:true}).targetIds))];
 }
 
+// Unlike commandHead (a family hint), recognition for a direct action must
+// consume the entire command. Never strip unknown tools, modifiers or quotes.
+export function directCommand(raw){
+  if(outsideQuotes(raw)!==raw)return '';
+  return normalized(raw).replace(/\s+/g,' ').replace(/[.!]+$/,'')
+    .replace(/^(?:and then|then),? /,'').replace(/^please /,'')
+    .replace(/^(?:i|we) /,'').replace(/^(?:want to|try to|attempt to|decide to|choose to) /,'')
+    .replace(/^(?:(?:please|just|only|carefully|cautiously|quickly|slowly|quietly|briefly|closely) ){1,3}/,'');
+}
+
+// Directions expressed by a landmark use only an authored route association.
+// A named sound without one does not permit travel to a more convenient exit.
+function directedRoute(entities,name){
+  const names=[ordinaryObjectName(name)];
+  const sound=names[0].replace(/^(?:sound of (?:the )?|ringing |tolling )/,'').replace(/s$/,'');
+  const routes=new Set();
+  for(const entity of entities){
+    if(!entity.visible||!(entity.kind==='route'||entity.routeTarget))continue;
+    const terms=entity.kind==='sound'?[...names,sound]:names;
+    if([entity.label,...entity.aliases||[]].some(alias=>terms.includes(ordinaryObjectName(alias))))
+      routes.add(entity.routeTarget||entity.id);
+  }
+  const [target]=routes;
+  return routes.size===1&&entities.some(e=>e.visible&&e.id===target&&e.capabilities?.includes('move'))?target:null;
+}
+
+// A method or purpose can put the operative noun somewhere other than the
+// direct-object slot. Bind that noun once for both the interpreter and the
+// admission checks. This is a proposal only. No text is removed from the
+// saved source, the method check or the turn's constraint compiler.
+export function directedOperation(raw,entities){
+  const head=directCommand(raw);
+  if(!head||/[,;?]|\b(?:and|or|then|while|but|unless|except|later|tomorrow)\b/.test(head))return null;
+  const travel=/^(?:go|move|walk|follow|travel|enter|return|approach|head|rush|hurry|dash|sprint|race|run|bolt) (?:back )?(?:(?:to|towards?|into|for) )?(.+)$/.exec(head);
+  if(travel){
+    const target=directedRoute(entities,travel[1]);
+    return target?{capability:'move',target}:null;
+  }
+  if(/^(?:look|peek|peer|peep|poke|stick|lean|tilt) (?:(?:my|our) heads? )?(?:out )?(?:around|round|past|over) (?:the |this |that )?(?:corner|edge)$/.test(head))
+    return {capability:'peek',target:'here'};
+  const identify=/^(?:(?:look|turn|turn around|turn back) to )?see (?:(?:what|who)(?:'s| is| was)? (?:making|made|caused|causing|produced|producing)|(?:the )?(?:source|cause) of) (.+?)(?: behind (?:me|us))?$/.exec(head);
+  const purpose=/^(?:inspect|look at|examine|study|check|investigate|observe) (.+?) to (?:see|check|learn|find out|figure out|determine) (?:if|whether|how) (.+)$/.exec(head);
+  const sight=/^(look|peer|peek|watch|gaze) (?:through|between) (.+?)(?: without (?:touching|disturbing|moving|handling) (.+))?$/.exec(head);
+  if(!identify&&!purpose&&!sight)return null;
+  const name=identify?.[1]||purpose?.[1]||sight[2];
+  const candidates=namedObjectTargets(entities,name).targetIds.map(id=>entities.find(e=>e.id===id))
+    .filter(e=>e.kind!=='cover'&&(!identify||e.kind==='sound'));
+  if(candidates.length!==1)return null;
+  const [entity]=candidates;
+  if(sight){
+    // Looking through a gap permits sight, looking through a pack can mean
+    // rummaging. Only interpret a public aperture or spaced group directly.
+    if(!/\b(?:gaps?|openings?|slits?|cracks?)\b/.test(name)&&
+      !(entity.kind==='object'&&entity.referenceNumber==='plural'))return null;
+    if(sight[3]&&!/^(?:it|them)$/.test(sight[3])&&!namedObjectTargets(entities,sight[3]).targetIds.includes(entity.id))return null;
+  }
+  return {capability:['peer','peek'].includes(sight?.[1])?'peek':'observe',target:entity.id};
+}
+
+// An open call addresses whoever can hear it at execution time. It is
+// speech, never a request to select an NPC or enact a conversation reward.
+export function isLocalCall(raw){
+  const spoken=outsideQuotes(raw).trim().replace(/,\s*$/,'');
+  const head=directCommand(spoken);
+  // Named calls keep the address slot consumed by explicitSpeechRecipients.
+  // A quoted command is speech content, never a second physical operation.
+  if(/^(?:call(?: out)?|shout(?: out)?|yell(?: out)?) to (?:mara|gorren|(?:the )?(?:hunter|ogre))$/.test(head))
+    return !/\b(?:try|want|attempt|choose|decide) to\b/i.test(spoken);
+  return /^(?:call out|shout(?: out)?|yell(?: out)?|hail)(?: (?:hello|a greeting|a challenge))?(?: (?:to|at) (?:whoever|anyone|someone|everybody|everyone)(?: (?:is |might be )?(?:there|here|nearby|around|within earshot))?)?$/.test(head);
+}
+
 export const SOURCE_DISPOSITIONS=Object.freeze(['attempt','question','statement','promise','conditional','cancel','constraint','clarify']);
 export const MAX_SOURCE_CLAUSES=8;
 const plain=value=>!!value&&typeof value==='object'&&!Array.isArray(value)&&(Object.getPrototypeOf(value)===Object.prototype||Object.getPrototypeOf(value)===null);
@@ -560,6 +640,7 @@ function sourceForm(raw,{entities=[]}={},includeConstraints=true){
     /^(?:decide|choose|intend|want|mean|plan|prefer)\s+not\b/.test(personal))return 'cancel';
   if(/\?$/.test(head)||QUESTION_HEAD.test(head)||NOUN_QUESTION_HEAD.test(head)||recallHead(head))return 'question';
   if(/^(?:promise|pledge|swear)\b/.test(personal))return 'promise';
+  if(isLocalCall(raw))return 'statement';
   const wordCommitment=wordCommitmentForm(head);
   if(wordCommitment)return wordCommitment.kind;
   if(/^(?:say|report|admit|claim\s+(?:that|to)|lie(?!\s+(?:down|flat|prone)\b))\b/.test(personal)||
@@ -579,6 +660,11 @@ function sourceForm(raw,{entities=[]}={},includeConstraints=true){
     /\b(?:if|unless)\b/.test(head)&&! /\b(?:look|peek|peer|inspect|check|observe|examine|study)\b.*\b(?:to see|to check) if\b/.test(head))return 'conditional';
   if(/^when\b/.test(head))return 'question';
   if(isDescriptiveContext(raw))return reportedCommandBoundary(raw,{entities})?'clarify':'statement';
+  // The legacy route adapter must not choose the first exit in an unresolved
+  // alternative, or move before an explicitly deferred prerequisite.
+  const choice=/^(.+?) (or|after|once|when) (.+)$/.exec(head);
+  if(choice&&directedOperation(choice[1],entities)?.capability==='move')
+    return choice[2]==='or'?'clarify':'conditional';
   // Quoted commands need an unquoted, explicit primary action to authorize a
   // physical step. A reported voice or inscription is statement/clarification.
   if(/["“”]/.test(raw)&&!families(raw))return 'statement';
@@ -698,8 +784,16 @@ export function createSourceClauses(raw,{entities=[]}={}){
     for(const match of local.matchAll(/,\s*(?:(?:and then|then|and|while)\s+)?|\s+(?:and then|then|and|while)\s+/gi)){
       const prefix=raw.slice(start+previous,start+match.index),next=raw.slice(start+match.index+match[0].length,end);
       const guard=classifySourceForm(raw.slice(start+previous,end),{entities});
-      const knownNext=families(next,{entities})&&!stayConstraint(next);
-      const knownCommands=!guard&&!unresolvedCompound&&families(prefix,{entities})&&knownNext;
+      const speech=/^(?:call out|shout|yell|hail|say|report|promise|pledge|swear)\b/.test(commandHead(next));
+      // Once a direction is complete an unknown coordinated predicate still
+      // needs interpretation. Splitting it prevents a legacy move from
+      // executing the known prefix and silently dropping the rest.
+      const continuation=/\b(?:and|then)\b/i.test(match[0])&&directedOperation(prefix,entities)?.capability==='move';
+      const knownNext=continuation||speech||isLocalCall(next)||families(next,{entities})&&!stayConstraint(next);
+      const regionHead=part=>/^(?:probe|sound|test|show|display|present|turn (?:the )?(?:bronze )?wheel|use .+ to (?:probe|sound|test)|ask (?:mara|the hunter) for (?:a |the )?rope)\b/.test(directCommand(part));
+      const joined=/\b(?:and|then)\b/i.test(match[0]);
+      const knownCommands=!guard&&!unresolvedCompound&&(
+        families(prefix,{entities})&&(knownNext||joined&&regionHead(next))||joined&&regionHead(prefix));
       const leadingRestriction=sourceConstraints(prefix,{entities}).complete&&knownNext;
       const restarted=/^,\s*(?:and\s+)?then\s+$/i.test(match[0])&&independentProtectedSequence(prefix,next,{entities});
       const questions=/^(?:,\s*(?:and\s+)?|\s+and\s+)$/i.test(match[0])&&independentQuestionPair(prefix,next,{entities});
@@ -721,7 +815,19 @@ export function createSourceClauses(raw,{entities=[]}={}){
     if(previous&&!previous.guard&&singlePaymentPurpose(previous.text,{entities})&&nominalPaymentDetail(text,{entities})){
       previous.end=end;previous.text=raw.slice(previous.start,end);
       previous.guard=classifySourceForm(previous.text,{entities});previous.families=['pay'];
-    }else result.push({id:'s'+result.length,start,end,text,guard:classifySourceForm(text,{entities}),families:families(text,{entities})});
+    }else{
+      const guard=classifySourceForm(text,{entities});
+      let family=families(text,{entities});
+      // A complete, owned preparation command can head one compound source.
+      // Do not let the model relabel that source as a statement to drop both
+      // acts. Subsequent slots still retain their independent capabilities.
+      if(!guard&&!family){
+        const first=text.split(/[,;]|\s+(?:and|then|while)\s+/i)[0];
+        if(/^(?:ready|draw|wield|unsheathe|raise)\b/.test(directCommand(first))&&catalogReadinessFamily(first,entities))
+          family=['ready'];
+      }
+      result.push({id:'s'+result.length,start,end,text,guard,families:family});
+    }
   }
   if(result.length>MAX_SOURCE_CLAUSES)throw new RangeError('The request has more than '+MAX_SOURCE_CLAUSES+' source clauses. Split it into shorter turns; nothing has been carried out.');
   return result;
@@ -950,7 +1056,8 @@ export function sourceActionSlots(source,{entities=[]}={}){
   for(const range of ranges){
     const part=raw.slice(range.start,range.end),object=slotObjectView(part,entities),family=slotFamilies(part,entities);
     const add=(text,spans,primary,extra={})=>{
-      const inferred=slotFamilies(text,entities)||family;
+      const directed=directedOperation(text,entities);
+      const inferred=directed?[directed.capability]:slotFamilies(text,entities)||family;
       const capability=range.methodFamilies?(inferred?inferred.filter(value=>range.methodFamilies.includes(value)):range.methodFamilies):inferred;
       const placement=!capability&&explicitCoverTargets(text,{entities}).length>0;
       const target=slotObjectView(text,entities);

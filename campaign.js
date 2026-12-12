@@ -1,0 +1,101 @@
+// Consequences are derived from typed changes, never from displayed text.
+// Only promises with a complete, measurable objective can settle automatically.
+export const MAX_REQUEST=800;
+export function objective(note){
+  if(note.audience.length!==1)return null;
+  const words=note.text.toLowerCase().replace(/[’]/g,"'").trim()
+    .replace(/^(?:mara|gorren|the hunter|the ogre),\s*/,'')
+    .replace(/^(?:i |we )?(?:promise|pledge|swear)(?: (?:to )?(?:mara|gorren|the hunter|the ogre|you))?[, ]+(?:that )?(?:i will |i'll |to )?/,'')
+    .replace(/[.!;,\s]+$/,'').replace(/ (?:later|afterwards)$/,'');
+  if(note.audience[0]==='mara'&&/^(?:light|ignite|kindle) (?:the )?(?:(?:starwatch|tower|signal) )*(?:lantern|lamp|signal)(?: (?:at|in) (?:the )?(?:starwatch )?tower)?$/.test(words))return 'signal';
+  if(note.audience[0]==='ogre'&&/^pay(?: (?:you|him|gorren|the ogre))?(?: (?:the )?(?:toll|(?:three|3) (?:crowns|coins)))?$/.test(words))return 'toll';
+  return null;
+}
+function proof(event,goal){
+  const changed=(field,value)=>event.changes.some(c=>c.field===field&&c.after===value&&c.before!==value);
+  if(goal==='signal'&&event.entities.includes('tower')&&changed('flags.towerSignal',true))return 'fulfilled';
+  if(goal==='toll'){
+    if(changed('flags.ogre','paid')&&event.changes.some(c=>c.field==='gold'&&c.before-c.after===3))return 'fulfilled';
+    if(changed('flags.ogre','waived')||changed('flags.ogre','charmed'))return 'waived';
+    if(changed('flags.ogre','fled')||changed('flags.ogre','dead'))return 'broken';
+  }
+  return null;
+}
+export function settlePromises(memory,event,{steps=[],renounce}={}){
+  for(const note of memory.commitments){
+    if(note.status!=='open')continue;
+    const goal=objective(note);
+    if(!goal)continue;
+    const next=renounce===goal?'broken':proof(event,goal);
+    if(!next)continue;
+    // For one aggregate event the actual successful step must follow the
+    // delivered pledge. An earlier payment cannot fulfil a later promise.
+    let source;
+    if(note.eventId===event.id){
+      const step=steps.find(s=>s.succeeded&&Number(s.sourceId?.slice(1))>Number(note.source?.slice(1))&&
+        (goal==='signal'?s.capability==='light':['pay','tell_story','attack','release','shoot'].includes(s.capability)));
+      if(!step)continue;
+      source=step.sourceId;
+    }
+    note.status=next;
+    (event.settlements??=[]).push({eventId:note.eventId,source:note.source??null,goal,status:next,...(source?{afterSource:source}:{})});
+  }
+}
+export function validSettlements(memory){
+  const key=(eventId,source)=>eventId+':'+(source??'-');
+  const notes=new Map(memory.commitments.map(n=>[key(n.eventId,n.source),n]));
+  const seen=new Set();
+  for(const event of memory.events){
+    if(!Object.hasOwn(event,'settlements'))continue;
+    if(!Array.isArray(event.settlements)||!event.settlements.length)return false;
+    for(const link of event.settlements){
+      if(!link||!Number.isSafeInteger(link.eventId)||link.eventId>event.id)return false;
+      const id=key(link.eventId,link.source),note=notes.get(id);
+      if(!note||seen.has(id)||!['fulfilled','waived','broken'].includes(link.status)||!link.goal||link.goal!==objective(note)||note.status!==link.status)return false;
+      if(link.eventId===event.id&&(!/^s[0-7]$/.test(link.afterSource)||!note.source||link.afterSource<=note.source))return false;
+      if(proof(event,link.goal)!==link.status&&!(link.status==='broken'&&event.resolvedAction==='renounce '+link.goal&&
+        event.scene===(link.goal==='signal'?'camp':'bridge')))return false;
+      seen.add(id);
+    }
+  }
+  return true;
+}
+// Legacy notes may contain a human-readable status but have no causal link.
+// Keep them readable. Only a linked settlement can earn or close an opportunity.
+export function pledged(state,goal,status='open'){
+  return state.memory.commitments.some(n=>n.status===status&&objective(n)===goal&&
+    (status==='open'||state.memory.events.some(event=>event.settlements?.some(link=>
+      link.goal===goal&&link.status===status&&link.eventId===n.eventId&&link.source===(n.source??null)))));
+}
+// A display of learned skills, derived from the save so Undo and imports
+// work without a second mutable experience counter.
+export function progression({flags}){
+  const lessons=[flags.hunterMap&&'Wayfinding', (flags.towerLore||flags.alignmentLearned)&&'Lunar alignment',
+    flags.sawUndertow&&'Reading currents',flags.bridgePeg==='repaired'&&'Hoist repair'].filter(Boolean);
+  return {lessons,level:1+Math.floor(lessons.length/2)};
+}
+export function relationship(state,id){
+  if(id==='ogre'){
+    if(['fled','dead'].includes(state.flags.ogre))return state.flags.ogre;
+    if(state.flags.gorrenFavor)return 'ally';
+    if(pledged(state,'toll','broken'))return 'distrustful';
+    if(pledged(state,'toll'))return 'awaiting payment';
+    if(state.flags.ogre==='paid'||state.flags.ogre==='charmed')return 'passage agreed';
+    return state.flags.ogreWarned?'grateful':'wary';
+  }
+  if(state.flags.maraVouched)return 'ally';
+  if(pledged(state,'signal','broken'))return 'distrustful';
+  if(pledged(state,'signal','fulfilled'))return 'saw the promised light';
+  if(pledged(state,'signal'))return 'watching the tower';
+  return state.flags.campMet?'acquainted':'wary';
+}
+// Public, relevant context only. No verbatim testimony, unused secrets or
+// inferred motives are promoted to planner facts.
+export function regionalMemory(state){
+  const facts=[];
+  if(state.scene==='camp')facts.push('Mara: '+relationship(state,'mara'));
+  if(state.scene==='bridge'&&!['dead','fled'].includes(state.flags.ogre))facts.push('Gorren: '+relationship(state,'ogre'));
+  if(state.scene==='tower'&&pledged(state,'signal'))facts.push('You promised Mara a light at Starwatch.');
+  if(state.flags.maraVouched&&state.scene==='bridge')facts.push('Mara marked your map for passage.');
+  return facts.filter(fact=>!fact.endsWith(': wary'));
+}

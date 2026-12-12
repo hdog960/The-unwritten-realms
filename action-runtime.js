@@ -2,7 +2,7 @@
 // Unfamiliar language is interpreted by the structured planner, using this same
 // catalog. Neither path accepts model-written state or invented scene entities.
 import {getSceneAffordances,getActionBinding,actionContracts} from './world-affordances.js';
-import {explicitExcludedTargets,createSourceClauses,readinessCapability} from './action-sources.js';
+import {immediateTollHandover,explicitExcludedTargets,createSourceClauses,readinessCapability,sourceActionSlots,directCommand,directedOperation,namedObjectTargets,isLocalCall} from './action-sources.js';
 import {canonicalReferenceHistory,resolveActionReference,rememberReference} from './action-references.js';
 
 const PERCEPTION=new Set(['observe','listen','peek','read']);
@@ -176,6 +176,63 @@ export function naturalActionPlan(state,input,guardedKind){
     if(PERCEPTION.has(capability)&&target!=='here'&&!target.endsWith('.scene')&&!target.endsWith('.environment'))rememberReference(context,target);
   }
   return {mode:'attempt',steps};
+}
+
+// Recognize only complete, publicly grounded source slots. They still go
+// through the ordinary v2 parser, precommit coverage and ordered simulation.
+// Unknown qualifiers, hidden objects and unsupported suffixes defer the
+// entire request to the contextual planner, never a pre-executed prefix.
+function groundedSlot(context,slot){
+  if(slot.methodRanges||slot.sharedVerb)return null;
+  const {entities}=context,head=directCommand(slot.text);
+  if(!head)return null;
+  if(immediateTollHandover(slot.text)&&entities.some(e=>e.visible&&e.id==='bridge.ogre'&&e.capabilities.includes('pay')))
+    return {capability:'pay',target:'bridge.ogre'};
+  const directed=directedOperation(slot.text,entities);
+  if(directed)return directed;
+  const preparation=readinessCapability(head);
+  if(preparation)return {capability:preparation,target:'self'};
+  if(/^(?:draw|ready|unsheathe|wield|raise) (?!it\b|this\b|that\b)[a-z -]+$/.test(head)&&
+    !/\b(?:and|or|with|without|then|to|for|from|before|after|while|against|in|at|up|out|across|beside|near|between|behind)\b/.test(head)){
+    const reference=resolveActionReference(context,head,{capability:'ready'});
+    if(reference.status==='resolved')return {capability:'ready',target:reference.target};
+  }
+  const simple=/^(take|collect|grab|pick up|search|inspect|study|examine|observe|look at|check) (.+?)(?: again| once more)?$/.exec(head);
+  if(!simple||/\b(?:one|two|three|some|all|half|each|every|\d+)\b/.test(simple[2]))return null;
+  const matches=namedObjectTargets(entities,simple[2]).targetIds.map(id=>entities.find(e=>e.id===id)).filter(e=>e.kind!=='cover');
+  if(matches.length!==1)return null;
+  const capability=simple[1]==='search'?'search':/^(?:take|collect|grab|pick up)$/.test(simple[1])?'take':'observe';
+  return matches[0].capabilities.includes(capability)?{capability,target:matches[0].id}:null;
+}
+
+export function groundedActionPlan(state,sources){
+  const context=getSceneAffordances(state),steps=[],clauses={};
+  let traveled=false;
+  for(const source of sources){
+    clauses[source.id]=source.guard||'attempt';
+    if(source.guard){
+      if(source.guard==='constraint'||source.guard==='statement'&&isLocalCall(source.text)||
+        traveled&&['statement','promise'].includes(source.guard))continue;
+      return null;
+    }
+    const slots=sourceActionSlots(source,context);
+    if(!slots?.length)return null;
+    for(const slot of slots){
+      if(steps.length>=4)return null;
+      // Only an explicitly local view is portable across travel. The
+      // executor resolves "here" after travel succeeds, at that step.
+      const operation=traveled&&/^(?:look|peek) around$/.test(directCommand(slot.text))?
+        {capability:directCommand(slot.text).startsWith('peek')?'peek':'observe',target:'here'}:groundedSlot(context,slot);
+      if(!operation)return null;
+      if(traveled&&operation.target!=='here')return null;
+      steps.push({source:source.id,...operation});
+      if(operation.capability==='move')traveled=true;
+    }
+  }
+  // Preserve existing single-step perception and posture semantics.
+  if(!steps.length||steps.length===1&&sources.length===1&&
+    (steps[0].target==='self'||steps[0].capability==='observe'&&!directedOperation(sources[0].text,context.entities)))return null;
+  return {version:2,mode:'attempt',clauses,steps};
 }
 
 // Compatibility for existing callers/evidence runners. Submitting a request

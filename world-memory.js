@@ -1,17 +1,18 @@
 // Consequential records are retained independently of the rolling chat display.
 // This module does not run a model or infer facts from generated prose.
 import {outsideQuotes,wordCommitmentForm} from './action-sources.js';
+import {MAX_REQUEST,settlePromises,validSettlements} from './campaign.js';
 import {inventoryDefinition} from './inventory-catalog.js';
 export const MEMORY_VERSION = 1;
 export const MAX_SAVE_CHARACTERS = 4 * 1024 * 1024;
 const copy=value=>JSON.parse(JSON.stringify(value));
 const plain=value=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.getPrototypeOf(value)===Object.prototype;
-const sceneIds=new Set(['crossroads','valley','bridge','forest','chapel','fortress','camp','tower','vault']);
+const sceneIds=new Set(['crossroads','valley','bridge','forest','chapel','fortress','camp','tower','vault','sluice']);
 const safeKey=value=>typeof value==='string'&&/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/.test(value)&&!['constructor','prototype','__proto__'].includes(value);
 const boundedText=(value,max)=>typeof value==='string'&&value.length<=max;
 const inventoryValid=value=>Array.isArray(value)&&value.length<=100&&value.every(x=>boundedText(x,160)&&x.length>0);
-const booleanFlags=new Set(['chapelRelic','campMet','bellHeard','reedsSearched','reedsInspected','reedsSearchPerformed','combatReady','hunterMap','stewUsed','branchFound','spearCrafted','towerLore','vaultOpen','alignmentLearned','bridgeInspected','ogreWarned','ogreDistracted','towerSignal','bridgeReleaseDisclosed','noiseInvestigated']);
-const enumFlags={readiedWeapon:[null,'inventory.rusty_sword','inventory.ash_wood_spear'],bellState:['tolling','silent','unknown'],ogre:['guarding','paid','charmed','evaded','fled','dead'],ogrePosition:['landing','clear','away','under-debris','unknown'],bridgeApproach:['west','east','unknown'],ending:[null,'restored','sealed','claimed'],bridgeSlab:['suspended','fallen','lowered','unknown'],bridgePeg:['split','released','repaired','unknown'],posture:['standing','crouched','prone']};
+const booleanFlags=new Set(['chapelRelic','campMet','bellHeard','reedsSearched','reedsInspected','reedsSearchPerformed','combatReady','hunterMap','stewUsed','branchFound','spearCrafted','towerLore','vaultOpen','alignmentLearned','bridgeInspected','ogreWarned','ogreDistracted','towerSignal','maraVouched','ropeGiven','bridgeReleaseDisclosed','probeValley','probeChapel','probeVault','probeReeds','sawUndertow','maraSawCharm','maraSawShard','gorrenSawShard','sluiceOpen','sluiceStudied','sluiceJammed','noiseInvestigated']);
+const enumFlags={readiedWeapon:[null,'inventory.rusty_sword','inventory.ash_wood_spear'],bellState:['tolling','silent','unknown'],gorrenFavor:[null,'signal','repair'],ogre:['guarding','waived','paid','charmed','evaded','fled','dead'],ogrePosition:['landing','clear','away','under-debris','unknown'],bridgeApproach:['west','east','unknown'],ending:[null,'restored','sealed','claimed'],bridgeSlab:['suspended','fallen','lowered','unknown'],bridgePeg:['split','released','repaired','unknown'],posture:['standing','crouched','prone']};
 const safeEntity=value=>typeof value==='string'&&/^[a-zA-Z][a-zA-Z0-9_.-]{0,95}$/.test(value)&&!['constructor','prototype','__proto__'].includes(value);
 const MAX_EVENT_SPEECH=8;
 const speechKeys=['source','start','end','text','kind','audience','scene'];
@@ -22,7 +23,7 @@ function sourceBoundary(text,index){
  return index===0||index===text.length||!(/[\uD800-\uDBFF]/.test(text[index-1])&&/[\uDC00-\uDFFF]/.test(text[index]));
 }
 function validSpeech(speech,action,{allowEmpty=false,entities}={}){
- if(!Array.isArray(speech)||speech.length>MAX_EVENT_SPEECH||!allowEmpty&&!speech.length||!boundedText(action,400))return false;
+ if(!Array.isArray(speech)||speech.length>MAX_EVENT_SPEECH||!allowEmpty&&!speech.length||!boundedText(action,MAX_REQUEST))return false;
  let lastSource=-1,lastEnd=0;
  for(const entry of speech){
   if(!exactKeys(entry,speechKeys)||typeof entry.source!=='string'||!/^s[0-7]$/.test(entry.source)||
@@ -44,6 +45,7 @@ function flagValueValid(key,value){
  if(booleanFlags.has(key))return typeof value==='boolean';
  if(Object.hasOwn(enumFlags,key))return enumFlags[key].includes(value);
  if(['coverId','focusId'].includes(key))return value===null||safeEntity(value);
+ if(key==='crownsTaken')return Number.isInteger(value)&&value>=0&&value<=3;
  if(key==='combatCount')return Number.isSafeInteger(value)&&value>=0;
  return value===null||typeof value==='boolean'||boundedText(value,256)||(Number.isSafeInteger(value)&&Math.abs(value)<=1000000);
 }
@@ -71,6 +73,7 @@ const aliases=[
  ['chain',/\b(chain|links)\b/i],['hoist',/\b(hoist|lifting frame)\b/i],['peg',/\b(peg|retaining pin)\b/i],
  ['slab',/\b(slab|stone cap)\b/i],['brake',/\b(brake|pawl|crank)\b/i],['bridge',/\b(bridge|ravine)\b/i],
  ['charm',/\b(charm|relic|reliquary)\b/i],['beacon',/\b(beacon|vault|shard)\b/i],
+ ['sluice',/\b(bellrace|sluice|watercourse|grate|wheel)\b/i],
  ['star-chart',/\b(chart|alignment|third moon)\b/i]
 ];
 export function mentionedEntities(text){
@@ -95,7 +98,7 @@ function speechRecipientSlot(slot){
 export function explicitSpeechRecipients(raw){
  // Read only a bounded present-address slot. Actor names in quoted words,
  // future promise contents, or reported subjects are not new listeners.
- let text=outsideQuotes(String(raw??'').slice(0,400)).trim().replace(/^(?:and then|then),?\s+/i,'');
+ let text=outsideQuotes(String(raw??'').slice(0,MAX_REQUEST)).trim().replace(/^(?:and then|then),?\s+/i,'');
  const vocative=/^([^,:;.!?]{1,96}),\s*(?=(?:i|we|you|please|tell|ask|say|report|promise|pledge|swear|greet|speak|talk)\b)/i.exec(text);
  if(vocative){
   const address=vocative[1].trim(),slot=speechRecipientSlot(address);
@@ -114,7 +117,7 @@ export function explicitSpeechRecipients(raw){
  text=text.replace(/^please\s+/i,'').replace(/^(?:i|we)\s+/i,'');
  for(let index=0;index<3;index++)text=text.replace(/^(?:please|[a-z]+ly)\s+/i,'');
  const direct=/^(?:promise|pledge|swear|tell|ask|greet|warn)\s+(?:to\s+)?(.+)$/i.exec(text);
- const prepositional=/^(?:report|say|speak|talk|admit|confess)\s+(?:to|with)\s+(.+)$/i.exec(text);
+ const prepositional=/^(?:report|say|speak|talk|admit|confess|call(?: out)?|shout(?: out)?|yell(?: out)?)\s+(?:to|with)\s+(.+)$/i.exec(text);
  const slot=direct||prepositional;
  return slot&&speechRecipientSlot(slot[1])||{explicit:false,ids:[]};
 }
@@ -156,9 +159,9 @@ export function validateWorldMemory(memory,{maxTurn=Number.MAX_SAFE_INTEGER}={})
  for(const event of memory.events){
   if(!plain(event)||event.id!==lastId+1||event.id>=memory.nextId||
    !Number.isSafeInteger(event.turn)||event.turn<=lastTurn||event.turn>maxTurn||!['world-change','statement','promise'].includes(event.kind)||
-   !sceneIds.has(event.scene)||!boundedText(event.action,400)||!boundedText(event.outcome,4096)||
+   !sceneIds.has(event.scene)||!boundedText(event.action,MAX_REQUEST)||!boundedText(event.outcome,4096)||
    !Array.isArray(event.entities)||event.entities.length>32||event.entities.some(x=>!safeEntity(x))||!Array.isArray(event.changes)||event.changes.length>132)return false;
-  if(Object.hasOwn(event,'resolvedAction')&&!boundedText(event.resolvedAction,400))return false;
+  if(Object.hasOwn(event,'resolvedAction')&&!boundedText(event.resolvedAction,MAX_REQUEST))return false;
   if(Object.hasOwn(event,'interpretationSource')&&!boundedText(event.interpretationSource,128))return false;
   if(Object.hasOwn(event,'referenceTrail')&&(!Array.isArray(event.referenceTrail)||event.referenceTrail.length>32||
    event.referenceTrail.some(id=>!safeEntity(id)||!event.entities.includes(id))))return false;
@@ -180,7 +183,7 @@ export function validateWorldMemory(memory,{maxTurn=Number.MAX_SAFE_INTEGER}={})
   }
   for(const note of notes){
    const event=memory.events[note?.eventId-1];
-   if(!plain(note)||!Number.isSafeInteger(note.eventId)||!event||!boundedText(note.text,400)||
+   if(!plain(note)||!Number.isSafeInteger(note.eventId)||!event||!boundedText(note.text,MAX_REQUEST)||
     !Array.isArray(note.audience)||!note.audience.length||note.audience.length>2||
     note.audience.some(x=>!['mara','ogre'].includes(x)||!event.entities.includes(x)))return false;
    let kind=event.kind,key=note.eventId+':legacy';
@@ -193,7 +196,7 @@ export function validateWorldMemory(memory,{maxTurn=Number.MAX_SAFE_INTEGER}={})
     expected.delete(key);
    }else if(Object.hasOwn(event,'speech')||note.text!==event.action)return false;
    if(noted.has(key))return false;
-   if(type==='commitments'&&(kind!=='promise'||!['open','fulfilled','withdrawn'].includes(note.status)))return false;
+   if(type==='commitments'&&(kind!=='promise'||!['open','fulfilled','withdrawn','broken','waived'].includes(note.status)))return false;
    if(type==='testimony'&&(!['promise','statement'].includes(kind)||note.authority!=='player-statement'))return false;
    noted.add(key);
   }
@@ -202,7 +205,7 @@ export function validateWorldMemory(memory,{maxTurn=Number.MAX_SAFE_INTEGER}={})
   // Legacy records keep their original optional-note rules.
   if(expected.size)return false;
  }
- return true;
+ return validSettlements(memory);
 }
 export function recordWorldEvent(state,before,intent,action,outcome,options={}){
  const composed=Object.hasOwn(options,'speech');
@@ -237,7 +240,7 @@ export function recordWorldEvent(state,before,intent,action,outcome,options={}){
  }
  const attention=new Set(referenceTrail).size>1||
   referenceTrail.length&&previousReference!==null&&referenceTrail.at(-1)!==previousReference;
- if(!changes.length&&!speech&&!speechEntries.length&&!attention)return null;
+ if(!changes.length&&!speech&&!speechEntries.length&&!attention&&!options.renounce)return null;
  const event={id:state.memory.nextId++,turn:state.turn,kind:speech?intent.kind:'world-change',
   scene:before.scene,action,outcome,
   entities:[...new Set([before.scene,after.scene,...(intent.targetIds||[]),...referenceTrail,...mentionedEntities(action),...(intent.audience||[]),
@@ -257,6 +260,7 @@ export function recordWorldEvent(state,before,intent,action,outcome,options={}){
   state.memory.testimony.push({...record,authority:'player-statement'});
   if(entry.kind==='promise')state.memory.commitments.push({...record,status:'open'});
  }
+ settlePromises(state.memory,event,options);
  return event;
 }
 export function retrieveWorldMemory(state,query='',{limit=6}={}){

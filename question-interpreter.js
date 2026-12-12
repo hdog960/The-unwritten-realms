@@ -1,3 +1,4 @@
+import {MAX_REQUEST} from './campaign.js';
 // The PC interprets unresolved information requests by selecting whole authored
 // facts from the state at each question's actual position in the turn. It has
 // no prose or action field, and it never receives a pairing token or raw save.
@@ -20,7 +21,7 @@ function copyQuestions(result){
     throw new TypeError('Question selection requires every pending question from one uncommitted result.');
   const ids=new Set();
   return result.pendingQuestions.map(question=>{
-    if(!plain(question)||!identifier(question.id)||ids.has(question.id)||!text(question.text)||question.text.length>400||
+    if(!plain(question)||!identifier(question.id)||ids.has(question.id)||!text(question.text)||question.text.length>MAX_REQUEST||
       !Array.isArray(question.facts)||question.facts.length>QUESTION_SELECTION_LIMITS.maxCandidates)
       throw new TypeError('Question selection requires complete, unique question frames and fact sets.');
     ids.add(question.id);

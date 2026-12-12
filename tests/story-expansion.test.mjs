@@ -18,7 +18,7 @@ test("new games retain old save schema and include story milestones", () => {
   assert.deepEqual(loadGame(JSON.stringify(game)), game);
   assert.ok(game.journal.length > 0);
   assert.deepEqual(game.visited, ["crossroads"]);
-  assert.equal(Object.keys(SCENES).length, 9);
+  assert.equal(Object.keys(SCENES).length, 10);
 });
 test("legacy v0.4 saves migrate without removing the old adventure", () => {
   const old = newGame();

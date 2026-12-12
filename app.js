@@ -1,3 +1,5 @@
+import {renderRealmMap} from './realm-map.js';
+import {MAX_REQUEST,relationship,progression} from './campaign.js';
 import { newGame, loadGame, applyAction, needsActionInterpretation, promptFor, prompts, SCENES, questStatus, recap, visibleSceneDetails, sceneKnowledge, canonicalActionForProposal } from "./game.js";
 import { inspectNarrationResponse } from "./narration.js";
 import {detectInterruptedAttempt,beginAttempt,updateAttempt,endAttempt,suspendAttempt} from "./ai-attempt.js";
@@ -36,7 +38,7 @@ let requestId = 0;
 let pcInfo=null,checkingHost=true,pageActive=true,discoveryEpoch=0,pcConnectionEpoch=0,turnEpoch=0;
 const pcClient=createPCClient();
 const aiAttemptStore=storage;
-const AI_BUILD="v0.9.7";
+const AI_BUILD="v0.9.8";
 let retryAllowed=true;
 let loadWatchdog = null;
 const LOAD_STALL_MS = 120000;
@@ -106,8 +108,11 @@ function render() {
     button.addEventListener("click", () => takeAction(phrase));
     return button;
   }));
+  const {lessons,level}=progression(state);
+  el("rank").textContent="LV "+level;
   el("character-info").replaceChildren(
-    textNode("p", "", "Level 1 Wanderer · " + SCENES[state.scene].name),
+    textNode("p", "", "Level "+level+" Wanderer · " + SCENES[state.scene].name),
+    textNode("p", "", lessons.length?"Learned · "+lessons.join(" · "):"You learn by exploring and solving problems."),
     textNode("p", "", "Health: " + state.hp + "/" + state.maxHp + " · Crowns: " + state.gold),
     textNode("p", "", "Inventory: " + state.inventory.join(", "))
   );
@@ -116,16 +121,16 @@ function render() {
   journal.replaceChildren(
     textNode("p", "goal", questStatus(state)),
     ...state.journal.slice(-12).map(item => textNode("p", "", "✧ " + item)),
+    ...state.memory.commitments.slice(-8).map(note=>textNode("p","","✧ "+note.audience.map(id=>id==="mara"?"Mara":"Gorren").join(" & ")+" · "+note.status+" — "+note.text)),
+    ...[["camp","mara","Mara"],["bridge","ogre","Gorren"]].filter(([scene])=>state.visited.includes(scene)).map(([,id,name])=>textNode("p","",name+" · "+relationship(state,id))),
     textNode("p", "", "Recent actions:"),
     ...actions.map(item => textNode("p", "", "• " + item.text))
   );
-  el("map-info").replaceChildren(
-    textNode("p", "", "You have explored " + state.visited.length + " of " + Object.keys(SCENES).length + " locations."),
-    ...state.visited.map(key => textNode("p", "", "✧ " + SCENES[key].name + " — " + SCENES[key].exits))
-  );
+  renderRealmMap(el("map-info"),state);
   el("undo-last").disabled = busy || !getUndo();
   const lastNarrator = [...state.history].reverse().find(item => item.role === "narrator");
-  el("clear-last").disabled = busy || !lastNarrator?.canonical || lastNarrator.text === lastNarrator.canonical;
+  el("clear-last").hidden = !lastNarrator?.canonical || lastNarrator.text === lastNarrator.canonical;
+  el("clear-last").disabled = busy || el("clear-last").hidden;
 }
 function setBusy(value) {
   busy = value;
@@ -150,7 +155,7 @@ function disableAI(message,{handledFailure=true}={}) {
   else if(handledFailure)suspendAttempt(aiAttemptStore);else endAttempt(aiAttemptStore,false);
   for(const pending of awaiting.values())pending.reject(new Error(message));
   awaiting.clear();
-  el("mode-label").textContent="Narrator unavailable";
+  el("mode-label").textContent="Story engine · AI off";
   el("retry-360m").hidden=Boolean(pcInfo);
   el("load-ai-mobile").hidden=true;
   if(wasLoading)setBusy(false);
@@ -161,7 +166,7 @@ function startAI(){
   if(pcInfo){connectPC();return;}
   if(loading||ready||!retryAllowed||busy)return;
   if(!("Worker" in window)||!navigator.gpu){
-    el("mode-label").textContent="Narrator unavailable";
+    el("mode-label").textContent="Story engine · AI off";
     el("load-ai-mobile").hidden=true;
     el("retry-360m").hidden=false;
     setAIStatus("GPU-01: WebGPU is unavailable to this browser. Your saved adventure is still playable; try Safari or a compatible device.",true);
@@ -176,7 +181,7 @@ function startAI(){
   armLoadWatchdog();
   setAIStatus("Preparing your 360M narrator… First use downloads model files; later launches reuse the browser cache.");
   try{
-    worker=new Worker("./ai-worker.js?v=097",{type:"module"});
+    worker=new Worker("./ai-worker.js?v=098",{type:"module"});
     const activeWorker=worker;
     worker.onmessageerror=()=>{if(worker===activeWorker)disableAI("WORKER-02: Narrator message failed. Your adventure is saved.");};
     worker.onerror=event=>{if(worker===activeWorker)disableAI("WORKER-03: "+String(event?.message||"Narrator worker failed").slice(0,150));};
@@ -263,6 +268,10 @@ async function takeAction(raw,options={}) {
   if(unreadableSave){saveMessage(startupSaveProblem,true);return;}
   const action = String(raw || "").trim();
   if (!action) return;
+  if(action.length>MAX_REQUEST){
+    el("story-message").textContent="This turn is over "+MAX_REQUEST+" characters. Split it at a natural pause. Nothing was submitted.";
+    el("action").focus({preventScroll:true});return;
+  }
   clearProposal();
   let result;
   try { result = applyAction(state, action,options); }
@@ -299,7 +308,7 @@ async function takeAction(raw,options={}) {
         result=planned;
       }else{
         // Keep the small browser model's bounded compatibility interpreter;
-        // the complete nine-scene planner packet needs the PC context budget.
+        // the regional planner packet needs the PC context budget.
         const knowledge=sceneKnowledge(state);
         const response=await generate(buildInterpretationPrompt(action,knowledge),{maxTokens:90,temperature:0,responseFormat:interpretationFormat(knowledge)});
         if(!isCurrent()){abandon();return;}
@@ -354,14 +363,14 @@ async function takeAction(raw,options={}) {
   el("recap-result").textContent = "";
   el("story-message").textContent = questionNotice?"Your turn is saved. Some questions still need clarification.":result.recordedClarification?"Your message and clarification are saved.":"Your latest action is saved.";
   el("narrator-diagnostic").textContent = "";
-  el("action").value = "";
+  el("action").value = "";updateRequestHint();
   if(result.recordedClarification)setAIStatus('Your clarification is saved. You can choose a different approach.');
   if (ready&&!result.recordedClarification) {
     setAIStatus(pcInfo?"Your PC is narrating the consequences…":"Your device is narrating the consequences…");
     try {
       let checked;
       if(pcInfo){
-        const composition=buildNarrationComposition(result,sceneKnowledge(result.state));
+        const composition=buildNarrationComposition(result,sceneKnowledge(result.state),{version:2});
         const response=await generate(composition.messages,composition.options);
         if(!isCurrent()){abandon();return;}
         checked=inspectNarrationCompositionResponse(response,composition.context);
@@ -413,7 +422,7 @@ async function takeAction(raw,options={}) {
     setAIStatus(questionNotice,true);
   }
   setBusy(false);
-  el("action").focus({ preventScroll: true });
+  if(!matchMedia("(pointer: coarse)").matches)el("action").focus({ preventScroll: true });
 }
 el("confirm-proposal").addEventListener("click",()=>{
   if(busy||!pendingProposal)return;
@@ -432,8 +441,15 @@ el("pc-disconnect").addEventListener("click",()=>{
   setAIStatus("PC narration paused. Your recorded adventure remains available; connect again when ready.");
 });
 el("action-form").addEventListener("submit", event => { event.preventDefault(); takeAction(el("action").value); });
+function updateRequestHint(){
+  const length=el("action").value.trim().length;
+  const hint=el("request-limit");
+  hint.textContent=length>MAX_REQUEST?"Over by "+(length-MAX_REQUEST)+" · Split this turn":length>=MAX_REQUEST*0.75?length+" / "+MAX_REQUEST:"Write in your own words";
+  hint.classList.toggle("warning",length>MAX_REQUEST);
+}
+el("action").addEventListener("input",updateRequestHint);
 el("action").addEventListener("keydown", event => {
-  if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+  if (!event.isComposing && event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
     event.preventDefault();
     takeAction(el("action").value);
   }

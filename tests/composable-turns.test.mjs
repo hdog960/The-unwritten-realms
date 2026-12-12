@@ -13,6 +13,7 @@ import {commitSave} from '../save-store.js';
 // The source IDs always come from the engine's exact original-text ranges.
 const BASE_PATHS = {
   crossroads: [],
+  sluice: ['Enter the forest','Collect a sturdy branch','Return to the road','Follow the bell','Probe the water with my branch','Enter the chapel','Probe the water with my branch','Enter the Bellrace'],
   valley: ['Follow the bell'],
   bridge: ['Approach the bridge'],
   forest: ['Enter the forest'],

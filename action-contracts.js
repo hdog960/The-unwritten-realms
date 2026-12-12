@@ -1,5 +1,5 @@
 import {getActionBinding,getSceneAffordances} from './world-affordances.js';
-import {commandHead,classifySourceForm,explicitExcludedTargets,explicitCoverTargets,sourceConstraints,createSourceClauses,validateSourceContext,validateSourcePlan,sourceDispositionOptions,families,outsideQuotes,namedObjectTargets,sourceActionSlots,objectOwnership} from './action-sources.js';
+import {directCommand,immediateTollHandover,commandHead,classifySourceForm,explicitExcludedTargets,explicitCoverTargets,sourceConstraints,createSourceClauses,validateSourceContext,validateSourcePlan,sourceDispositionOptions,families,outsideQuotes,namedObjectTargets,sourceActionSlots,objectOwnership,directedOperation} from './action-sources.js';
 import {canonicalReferenceHistory,resolveActionReference} from './action-references.js';
 
 // This is a bounded source/operation conflict check, not an unrestricted
@@ -174,7 +174,7 @@ function moneyConstraints(text){
 const currentPlaces={
   crossroads:'road|crossroads|fork',valley:'valley|reeds',bridge:'bridge|landing',forest:'forest|woods|pines',
   chapel:'chapel|altar',camp:'camp|campfire|fire',fortress:'throne(?: room)?|keep|fortress',
-  tower:'tower|watchtower',vault:'vault|beacon'
+  tower:'tower|watchtower',sluice:'sluice|bellrace|watercourse',vault:'vault|beacon'
 };
 function movementConstraint(state,text){
   const stationary=/\b(?:without\s+moving|(?:do not|don't|will not|won't)\s+(?:move|go anywhere)|(?:stay|remain)\s+(?:here|put|still|where i am))\b/.test(text);
@@ -305,6 +305,7 @@ function requiresVisualPerception(sourceText,entities){
     /\bto\s+(?:listen|hear)\b|\b(?:by|through)\s+(?:listening|hearing)\b|\bby\s+ear\b|\b(?:with|using)\s+(?:only\s+)?(?:my|our)\s+ears?\b/.test(positive);
   if(noLooking||hearing)return false;
   return heads.some(head=>{
+    if(/^see\s+(?:what|who|the source)\b/.test(head))return true;
     // Eyes/gaze name the visual instrument. A head/body turn needs a visual
     // or source-identification purpose; turning a crank, page, another
     // person's head or one's attention does not match this body grammar.
@@ -343,6 +344,24 @@ export function validateActionRequest(state,sourceText,plan,{discourseReferences
     allowed():denied('This non-action plan cannot contain executable steps.');
   const text=clean(unquoted(sourceText)),positive=positiveText(text),movement=movementConstraint(state,text);
   for(const step of plan.steps){
+    if((step.capability==='pay'||step.target==='valley.coins')&&/\b(?:no|none|nothing|zero|neither|not a single)\b(?! more than)/.test(positive))
+      return denied('You keep the coins where they are. No money changes hands.');
+    if(step.capability==='pay'){
+      const head=directCommand(sourceText);
+      if(/\b(?:tomorrow|later|afterwards?|eventually|someday|next (?:time|week|turn)|when i return|on my return|in (?:an? |one |two |three |\d+ )?(?:hour|day|week|turn)s?)\b/.test(positive.split(/[;.]/)[0]))
+        return denied('You’ve named a later payment. Your crowns stay in your purse.');
+      if(/^(?:give|hand|lend|donate|pass)\b/.test(head)&&!immediateTollHandover(sourceText)||
+        /\b(?:pay|give|hand|send|pass|offer|toss)\b.*\b(?:her|them|mara|hunter|stranger|someone else)\b/.test(positive))
+        return denied('That transfer does not settle Gorren’s toll. Nothing changes hands.');
+    }
+    if(step.capability==='tell_story'&&/\b(?:no|none|nothing|cannot|can.t|unable|never|not)\b/.test(positive))
+      return denied('Gorren hears no story in those words. The toll still stands.');
+    if(step.capability==='light'&&step.target==='tower.lantern'&&!/\b(?:lantern|lamp|it|that|this|signal)\b/.test(positive))
+      return denied('That is not the signal lantern. No signal is lit.');
+    if(['claim','seal','restore'].includes(step.capability)&&!/\b(?:beacon|rings|mechanism|it|this|that|moonlight|power|core)\b/.test(positive))
+      return denied('That names no part of the beacon. Its fate remains undecided.');
+    if(step.capability==='search'&&step.target==='valley.reeds'&&/\b(?:without|never|leave|not|no)\b.*\b(?:take|taking|coins?|crowns?|pocket|collect|collecting|touching|disturbing)\b/.test(text))
+      return denied('That kind of search would disturb the reeds or collect the coins. They remain as you found them.');
     if(step?.capability==='eat'){
       const consumption=consumptionRequest(state,sourceText,{proposed:true,discourseReferences});
       if(!consumption.allowed)return denied(consumption.reason);
@@ -373,7 +392,14 @@ export function validateActionRequest(state,sourceText,plan,{discourseReferences
     if(!contract)continue; // Public pair and generic sensory validation belong to the engine.
     if(contract.movement.mode==='travel'&&movement.noTravel||contract.movement.mode==='local'&&movement.stationary)
       return denied('That would change your position, but you asked to stay here. You remain where you are.');
-    if(contract.amount?.unit==='crowns'){
+    if(step.target==='valley.coins'&&step.capability==='take'){
+      // Quantity is income, not a toll. A model proposal for the whole
+      // pile cannot stand in for a request for a portion.
+      const n=contract.amount.value;
+      if(moneyConstraints(positive).some(x=>x.value!==n)||
+         /\b(?:half|some|few|couple|part|either|each|all but|another|one of|two of|leave|except)\b/.test(positive))
+        return denied('That would take a different number of coins. You leave them where they are.');
+    }else if(contract.amount?.unit==='crowns'){
       const fixed=contract.amount.value;
       const restrictions=sourceConstraints(sourceText,{entities:getSceneAffordances(state).entities});
       if(fixed>0&&restrictions.constraints.some(rule=>rule.type==='maxSpend'&&rule.amount===0))
@@ -406,6 +432,12 @@ function catalogRestrictionTargets(entities,phrase,{exact=true,allowRoutes=false
   const resolved=namedObjectTargets(entities,phrase,{exact,allowRoutes});
   return resolved.status==='resolved'?resolved.targetIds:[];
 }
+function refusalTargets(entities,command,capabilities){
+  const travel=capabilities.includes('move');
+  const directed=travel&&directedOperation(command,entities);
+  if(directed?.capability==='move')return {status:'resolved',targetIds:[directed.target]};
+  return namedObjectTargets(entities,command,{exact:false,allowRoutes:travel});
+}
 function excludedTargets(entities,rule){
   if(rule.targetKind==='route')return entities.filter(entity=>entity.visible&&entity.kind==='route').map(entity=>entity.id);
   const resolved=namedObjectTargets(entities,rule.name,{allowRoutes:true});
@@ -420,6 +452,8 @@ function excludedTargets(entities,rule){
 }
 function explicitRestrictionObject(entities,source){
   if(!source)return null;
+  const directed=directedOperation(source.text,entities);
+  if(directed&&['observe','peek'].includes(directed.capability)&&directed.target!=='here')return [directed.target];
   const parts=clean(outsideQuotes(source.text)).split(/\s*[,;]\s*(?:(?:and then|then|and|but|while)\s+)?|\s+(?:and then|then|and|but|while)\s+|\s+(?=without\b)/)
     .map(part=>part.trim()).filter(Boolean);
   let targets=null;
@@ -603,7 +637,7 @@ export function planningRestrictionsFor(context){
         const command=commandHead(parsed.body).replace(/^(?:do not|don't|never|will not|won't|refuse to|avoid)\s+/,'');
         const capabilities=families(command);
         if(capabilities){
-          const targets=namedObjectTargets(entities,command,{exact:false,allowRoutes:capabilities.includes('move')});
+          const targets=refusalTargets(entities,command,capabilities);
           // An unresolved owner is not a targetless ban on every other
           // person's object. Execution asks for the missing identity instead.
           if(targets.status==='ambiguous'||targets.explicitOwner&&targets.status!=='resolved')continue;
@@ -655,7 +689,7 @@ export function planningRestrictionsFor(context){
     const forbidden=pairs.filter(step=>{
       if(visual&&step.capability==='listen')return true;
       const operation=operations.get(step.capability+'|'+step.target);
-      const cost=operation?.amount?.unit==='crowns'?operation.amount.value:0;
+      const cost=step.capability==='pay'&&operation?.amount?.unit==='crowns'?operation.amount.value:0;
       return rules.some(rule=>operationRestriction(step,rule,operation)||rule.type==='maxSpend'&&cost>rule.amount);
       // Do not prune minimumGold: an earlier action might supply income. Nor
       // does an absent tool/prerequisite prove a later step cannot use it.
@@ -703,7 +737,7 @@ export function compileTurnConstraints(initial,raw,sources,plan){
       const command=commandHead(parsed.body).replace(/^(?:do not|don't|never|will not|won't|refuse to|avoid)\s+/,'');
       const deniedFamilies=families(command);
       if(!deniedFamilies)return constraintFailure('A restriction in your request has no established scope or target yet. Please make it explicit before the combined turn proceeds.');
-      const targets=namedObjectTargets(getSceneAffordances(initial).entities,command,{exact:false,allowRoutes:deniedFamilies.includes('move')});
+      const targets=refusalTargets(getSceneAffordances(initial).entities,command,deniedFamilies);
       if(targets.status==='ambiguous'||targets.explicitOwner&&targets.status!=='resolved')
         return constraintFailure('The object or owner in your restriction is not uniquely established here. No other possession has been substituted for it.');
       specs=[{type:'forbidAction',capabilities:deniedFamilies,targetIds:targets.targetIds,explicitTurn:true}];
@@ -748,7 +782,7 @@ export function compileTurnConstraints(initial,raw,sources,plan){
   const projected={crowns:0,sources:{},possibleGold:initial.gold};
   for(const step of ordered){
     const contract=getActionBinding(initial,step.capability,step.target)?.contract;
-    const cost=contract?.amount?.unit==='crowns'?Math.max(0,contract.amount.value):0;
+    const cost=step.capability==='pay'&&contract?.amount?.unit==='crowns'?Math.max(0,contract.amount.value):0;
     projected.crowns+=cost;projected.sources[step.source]=(projected.sources[step.source]||0)+cost;
     // An optimistic bound avoids rejecting a retention floor when an earlier
     // authored operation might supply money. The actual postcheck remains the
@@ -822,6 +856,14 @@ function positiveSlotTarget(context,slot,step,{afterTravel=false}={}){
   // not the original scene's public catalog. The neutral placeholder retains
   // the complete original method/target for ordered execution to resolve.
   if(afterTravel&&step.target==='here'&&['observe','listen','peek','read'].includes(step.capability))return null;
+  const directed=directedOperation(slot.text,context.entities||[]);
+  if(directed){
+    const local=directed.target==='here'&&step.target===context.scene+'.scene';
+    const relative=step.target==='here'&&['observe','peek'].includes(directed.capability);
+    if(directed.capability!==step.capability||directed.target!==step.target&&!local&&!relative)
+      return 'That proposal changes the requested method or its destination. No different target has been substituted.';
+    return null;
+  }
   const phrase=slot.targetText;
   if(step.capability==='ready'&&!phrase&&step.target!=='self')return 'Body readiness does not name an item to ready.';
   if(!phrase)return null;
