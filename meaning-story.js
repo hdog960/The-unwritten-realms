@@ -1,7 +1,7 @@
 // A story can buy permission. Only a separate player instruction can use it.
 import {MAX_REQUEST} from './campaign.js';
 
-const listener=/(?:gorren|him|the (?:bridge |big )?(?:ogre|tollkeeper|guard))/;
+const listener=/(?:gorren|him|the (?:bridge |big )?(?:ogre|toll[ -]?(?:keeper|collector)|guard)|the bridge[ -]?keeper)/;
 const telling=new RegExp("^(?:please )?(?:(?:i|we)(?:'ll)? )?(?:(?:tell|recount|relate|narrate|share|recite|spin)(?: ("+listener.source+"))?|(?:regale|entertain) ("+listener.source+") with) (.+)$");
 const recipient=new RegExp(' (?:to|with|for) '+listener.source+'$');
 const named=/^(?:(?:a|an|the|my|this|that) )?(?:(?:short|good|funny|silly|ridiculous|old|little|tall|long|wild|amusing|brief|favorite|favourite|true|fairy|comic|clever|absurd|hilarious) ){0,2}(?:story|tale|fable|yarn|anecdote|legend|parable|saga)\b/;
@@ -37,7 +37,7 @@ function presentsTale(intro){
   const noun=opening[1].replace(/ (?:for you|for (?:the |my |our )?(?:crossing|toll|passage)|instead of (?:gold|coins|crowns))$/,'');
   return spokenFare.test(noun)||named.exec(noun)?.[0]===noun;
 }
-const narrated=new RegExp(subject.source+'(?:'+past.source+'|(?:was|were|had|did|became|began|blew|burnt|dug|fed|fled|forgot|froze|heard|knew|left|lit|put|read|rose|said|sent|set|shone|showed|spoke|slept|spent|stood|told|taught|thought|threw|woke|wrote)\\b)');
+const narrated=new RegExp(subject.source+'(?:'+past.source+'|(?:was|were|had|did|became|began|blew|bought|burnt|dug|fed|fled|forgot|froze|heard|knew|left|lit|put|read|rose|said|sent|set|shone|showed|spoke|slept|spent|spun|stood|told|taught|thought|threw|woke|wrote)\\b)');
 // Only a named tale introduces a separate narrative. A player instruction
 // needs its own parse, even if the surrounding sentences describe the past.
 function plot(sentence,personal=false){
@@ -54,9 +54,17 @@ function plot(sentence,personal=false){
 const storyNoun=/\b(?:story|tale|anecdote|yarn|fable|legend|parable|saga)\b/;
 const consideration=/\b(?:(?:in|as|for|towards?) (?:the |my |our )?(?:payment|fare|fee|toll|passage|crossing)|(?:in (?:exchange|return) for|in lieu of|instead of) (?:the |my |our )?(?:passage|coins|crowns|gold|money|toll|fare|fee))\b/;
 const toGuard=new RegExp('\\b(?:to|with|for) '+listener.source+'\\b');
+const perform=new RegExp("^(?:please )?(?:(?:i|we)(?:'ll)? )?(?:give|offer|perform|present|deliver) (?:("+listener.source+") )?(.+)$");
 function offeredNarrative(intro){
   if(!storyNoun.test(intro)||!consideration.test(intro))return false;
   const spoken=intro.replace(address,'').replace(fareIntro,'');
+  // Giving a story is not a generic item transfer. Require the story to
+  // be the entire object of the offer, plus the actual narrated body.
+  const performance=perform.exec(spoken.replace(consideration,'').trim());
+  if(performance){
+    const [,target,object]=performance,title=object.replace(recipient,'');
+    return !!(target||recipient.test(object)||address.test(intro))&&named.exec(title)?.[0]===title;
+  }
   const act=telling.exec(spoken);
   if(!act||!(act[1]||act[2]||address.test(intro)||toGuard.test(spoken)))return false;
   if(/\b(?:tell|recount|narrate|recite|spin|share|read|write|order|instruct|demand)\b/.test(act[3]))return false;

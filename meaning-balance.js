@@ -4,6 +4,7 @@
 import {MAX_REQUEST} from './campaign.js';
 import {remaining} from './region-rules.js';
 import {recentMeaning} from './meaning-memory.js';
+import {getSceneEntity} from './world-affordances.js';
 
 function priorTransfers(s){
   const f=s?.flags;
@@ -77,4 +78,53 @@ export function additionalCoins(s,raw){
   }else return null;
   if(parts.length&&!deferred.test(parts[0])&&!(leaveOne.test(parts[0])&&left-count===1))return null;
   return count<=left&&s.gold+count<=9999?count:null;
+}
+
+// Extract only what the player asked for. Discovery, availability, and any
+// actual transfer are resolved later against the result of the inspection.
+const manualSearch=/^(?:part|spread|separate|search(?: through| among)?|push aside|pull apart|sift through|comb(?: through)?|rummage (?:in|through|among)|root (?:in|through|among)|run my (?:hands|fingers) through) /;
+const closeLook=/^(?:inspect|study|examine|investigate|scrutini[sz]e|check(?: out)?|look (?:closely|carefully) (?:at|through|among|between)|peer (?:into|through|between|among)|take a (?:proper|close|closer|careful) look at) /;
+const plants=/^(?:(?:the|those|these|that|this|a) )?(?:(?:nearby|thick|tall|dense|waterside|wet) )?(?:(?:edge|clump|stand|fringe|patch|tangle|thicket|mass|cluster|base) of )?(?:the )?(?:reeds|rushes|stalks|stems|reed ?bed|bulrushes|cattails|marsh grass)$/;
+const currency=/(?:any |some )?(?:(?:old |loose )?(?:coins|crowns|change|money|cash))/;
+const sought=new RegExp(' for '+currency.source+'$');
+const found=new RegExp("^(?:if|when) (?:there(?:'s| is| are)|(?:i|we) (?:see|find|spot|uncover|discover|come across|turn up)) "+
+  currency.source+'(?: (?:here|there|inside|in there|in them|among them|between them|in the reeds|at the waterline))?$');
+const counted=/^(a single|a pair|a couple|a|one|two|three|four|five|six|seven|eight|nine|[1-9])(?: (of )?(?:(?:the |those |these |any )?(?:old |loose )?(coins?|crowns?)|(them|these|those|one)))?$/;
+const cardinal={'a single':1,'a pair':2,'a couple':2,a:1,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9};
+
+export function discoveryTransfer(s,raw){
+  if(s?.scene!=='valley'||s.flags.bowlTaken||typeof raw!=='string'||raw.length>MAX_REQUEST||/[?"“”`]/.test(raw))return null;
+  const text=raw.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim().replace(/[.!]+$/,'').replace(/^(?:first|please), /,'');
+  const clauses=text.split(/\s*(?:[.!;,]+|[—–]|\b(?:and|then)\b)\s*| (?=(?:if|when) )/).filter(Boolean);
+  if(clauses.length<2||clauses.length>3)return null;
+  const search=clauses.shift().replace(/^(?:first |please )?(?:(?:i|we)(?:'ll| will)? |let's )?/,'')
+    .replace(/^(?:carefully|thoroughly|closely|gently) /,'').replace(/ (?:first|thoroughly|properly|closely|carefully|well)$/,'')
+    .replace(/^(pull|push) (.+) (apart|aside)$/,'$1 $3 $2');
+  const manual=manualSearch.test(search);
+  if(!manual&&!closeLook.test(search))return null;
+  const object=search.replace(manual?manualSearch:closeLook,'').replace(sought,'');
+  if(!plants.test(object))return null;
+  const site=getSceneEntity(s,'valley.reeds');
+  if(!site?.visible||!site.capabilities.includes(manual?'search':'observe'))return null;
+
+  // The only supported contingency is finding currency during this search.
+  const conditional=clauses.length===2;
+  if(conditional){
+    const index=clauses.findIndex(clause=>found.test(clause));
+    if(index<0)return null;
+    clauses.splice(index,1);
+  }
+  const transfer=order.exec(clauses[0]);
+  if(!transfer)return null;
+  const [,verb,target]=transfer;
+  if(!/^(?:pocket|take|grab|pick up|collect|stash|stow|snag|claim)$/.test(verb)&&!purse.test(target))return null;
+  const amount=counted.exec(target.replace(purse,''));
+  if(!amount)return null;
+  const [,quantity,subset,noun,pronoun]=amount;
+  if(!noun&&!conditional&&!sought.test(search))return null;
+  const count=cardinal[quantity]??Number(quantity);
+  if(noun&&(subset?!noun.endsWith('s'):noun.endsWith('s')!==(count>1)))return null;
+  if(!noun&&quantity==='a')return null;
+  if(pronoun&&(pronoun==='one'?quantity!=='a single':!subset))return null;
+  return {count,manual};
 }

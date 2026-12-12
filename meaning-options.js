@@ -2,8 +2,9 @@
 // and intent descriptions leave the browser. Commands and answers stay local.
 import {localPledge,recallPledge} from './meaning-pledge.js';
 export {localPledge};
-import {additionalCoins} from './meaning-balance.js';
-import {exploring,fieldTest,limitedSense,watchFromCover,followupReport,activeText,pickupScope,manualTest,handInWater,takeCover,currentOrder,travelOrder,directive,transport,standOrder,watchOrder,deepTest,priceQuestion,cashAndCross,followupOrder,landmarkChoice,callForLight,rod} from './meaning-language.js';
+import {explicitToll} from './meaning-payment.js';
+import {additionalCoins,discoveryTransfer} from './meaning-balance.js';
+import {studyingDesign,exploring,fieldTest,limitedSense,watchFromCover,followupReport,activeText,pickupScope,manualTest,handInWater,takeCover,currentOrder,travelOrder,directive,transport,standOrder,watchOrder,deepTest,priceQuestion,cashAndCross,followupOrder,landmarkChoice,callForLight,rod} from './meaning-language.js';
 import {knownAnswers} from './meaning-facts.js';
 import {storyOption} from './meaning-story.js';
 import {memoryHints} from './meaning-memory.js';
@@ -48,7 +49,7 @@ const reference=/\b(?:they|their|theirs|them|those|these|it|its|that one|that|th
 
 // An explicit method, limit or prior reference narrows the interpretation
 // without assuming that the player has changed targets or moved.
-const sightFixed=/\b(?:eyes? (?:stay |fixed |trained |firmly )?(?:closed|shut|ahead|forward|straight|on (?:the |my )?(?:road|way|path|trail|ground|feet))|face (?:ahead|forward)|facing (?:front|ahead|forward|the same way|this way)|never turn|without (?:turning|looking|glancing)|(?:can't|won't|don't|not|never) (?:turn\w*|look\w*|glanc\w*)|back (?:still )?(?:to|turned)|by (?:sound|ear) alone|ears? only|just (?:my ears|listen))\b/;
+const sightFixed=/\b(?:eyes? (?:stay |fixed |trained |firmly )?(?:closed|shut|ahead|front|forward|straight|on (?:the |my )?(?:road|way|path|trail|ground|feet))|face (?:ahead|forward)|facing (?:front|ahead|forward|the same way|this way)|never turn|without (?:turning|looking|glancing)|(?:can't|won't|don't|not|never) (?:turn\w*|look\w*|glanc\w*)|back (?:still )?(?:to|turned)|by (?:sound|ear) alone|ears? only|just (?:my ears|listen))\b/;
 const directionOfAttention=/\b(?:keep (?:an|my) eye|with my eyes|gaze|without moving|stay put|from here|from afar|from where)\b/;
 export const inTransit=/\b(?:on (?:the|my|our) (?:way|walk|trek|route) (?:down|up|back|in|out|to|towards?|through|into|over|across)|all the way (?:there|up|down|to|back|across|through)|en route|as (?:i|we) (?:head|walk|go|proceed|make|move|follow|return|climb))\b/;
 const journey=/\b(?:go (?:back|over|down|up|left|right|to)|off (?:we|i) go|take (?:the )?(?:fork|path|road|route|trail)|walk|hike|head (?:back|to|up|down|toward|for|off)|follow|make (?:for|my way|our way)|downhill|uphill|lead me|travel|march|climb|take me|retrace|backtrack|get (?:us|me) (?:to|past|across|over)|come back|return|venture|set (?:off|out)|enter|cross the|pass through|approach|toward|keep going|onward|off to|track down|step (?:into|over|through)|come (?:to|over)|go in|take us)\b/;
@@ -384,6 +385,19 @@ export function meaningOptions(s,raw){
   const text=activeText(normalize(raw)),positive=affirmations(text).join(' ');
   const {entities}=getSceneAffordances(s);
   if(watchFromCover(s,text))return senseOptions(s,entities).filter(o=>o.id==='wait_watch');
+  const discovery=discoveryTransfer(s,raw);
+  if(discovery){
+    const id=discovery.manual?'part_reeds':'study_reeds';
+    return senseOptions(s,entities).filter(o=>o.id===id).map(o=>({...o,
+      id:'seek_then_collect',onDiscovery:discovery.count,
+      label:(discovery.manual?'physically search the reeds':'study the reeds closely')+
+        ', then pocket '+discovery.count+' coin(s) only if that many are found there'}));
+  }
+  const payment=explicitToll(s,raw);
+  if(payment)return [{id:payment.cross?'pay_cross':'pay_here',kind:'fare',fare:true,ops:[],
+    cross:payment.cross,label:'Pay the full current toll to Gorren now'+(payment.cross?', then cross to the keep':', stay on this side')}];
+  const tale=storyOption(s,raw);
+  if(tale)return [tale];
   const more=additionalCoins(s,raw);
   if(more)return itemOptions(s,entities,raw).filter(o=>o.count===more).map(o=>({...o,additional:true}));
   const dialogue=addressedDialogue(s,text);
@@ -401,9 +415,7 @@ export function meaningOptions(s,raw){
   if(recalled)return [recalled];
   const facts=knownAnswers(s,text);
   if(facts.length)return facts;
-  const conflict=routeConflict(s,text,entities),hints=memoryHints(s,raw);
-  const tale=storyOption(s,raw);
-  if(tale)return [tale];
+  const conflict=routeConflict(s,text,entities),hints=memoryHints(s,text);
   if(crossingOrder(s,raw))return [{id:'pay_cross',kind:'fare',fare:true,cross:true,ops:[],
     label:'Pay the full toll to Gorren now, then cross into the keep'}];
   const choices=[...localOptions(s,entities,text),...senseOptions(s,entities),...itemOptions(s,entities,raw,hints),...socialOptions(s,entities,raw)];
@@ -422,6 +434,14 @@ export function meaningOptions(s,raw){
   }
   if(exploring(text)&&allowed.filter(o=>o.kind==='move').length===1)
     allowed=allowed.filter(o=>['move','pose','take'].includes(o.kind));
+  if(studyingDesign(text)&&allowed.some(o=>o.id==='study_bowl'))
+    allowed=allowed.filter(o=>o.id==='study_bowl'||o.kind==='pose');
+  if(manualTest(text)&&allowed.some(o=>o.kind==='touch')&&
+     !/\b(?:read|inspect|watch|examine|look at|study|compare|check out|take|pick up|listen|also|then|move|travel|smell|walk)\b/.test(positive))
+    allowed=allowed.filter(o=>o.kind==='touch'||o.kind==='pose'&&o.id!=='lie_down');
+  if(sightFixed.test(text)&&allowed.some(o=>o.kind==='pose')&&
+      !/\b(?:listen\w*|ear\w*|hear\w*|wait|watch|catch|sound|noise|audible|look|peek|see|attend|focus|notice|observe|sniff|smell)\b/.test(positive))
+    allowed=allowed.filter(o=>!['listen','look','peek','wait','smell'].includes(o.kind));
   const by=limitedSense(text);
   if(by==='listen')allowed=allowed.filter(o=>o.kind==='listen'&&
       !(s.scene==='crossroads'&&o.id==='hear_bell'&&!/\b(?:bell|chimes?|toll|ring)\b/.test(positive)));

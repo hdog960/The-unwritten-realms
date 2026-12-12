@@ -224,3 +224,24 @@ test('amusement alone does not authorize crossing and unmet conditions cannot be
     'I cross if he laughs and lowers the bridge.', 'If he laughs, I stay here and pay.'
   ])assert.equal(storyOption(bridge,tale+' '+ending),null,ending);
 });
+
+test('a performed tale needs a recipient, a stated exchange and actual plot',()=>{
+  const before=applyAction(newGame(),'Go to the bridge').state;
+  const plot=' A dragon bought the sea. A weaver spun the waves into silk.';
+  for(const intro of [
+    'I perform a silly fable for the bridge keeper in exchange for passage.',
+    'We give the toll collector a legend as our fee.',
+    'For passage, offer the guard a short anecdote.'
+  ]){
+    assert.equal(storyOption(bridge,intro),null);
+    const turn=resolveMeaning(before,intro+plot,['tell_story']);
+    assert.ok(turn,intro);
+    assert.equal(turn.state.flags.ogre,'charmed');
+    assert.equal(turn.state.scene,'bridge');
+    assert.equal(turn.state.gold,before.gold);
+    assert.deepEqual(turn.steps.map(s=>s.capability),['tell_story']);
+  }
+  for(const intro of ['I give him a map and a story for passage.', 'I offer the hunter a legend as my fee.',
+    'I give him a story.', 'I give the guard a fable as my fee if he likes it.'])
+    assert.equal(storyOption(bridge,intro+plot),null,intro);
+});

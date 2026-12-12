@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyAction,newGame,loadGame} from '../game.js';
-import {additionalCoins} from '../meaning-balance.js';
+import {additionalCoins,discoveryTransfer} from '../meaning-balance.js';
 import {resolveMeaning} from '../meaning-runtime.js';
 
 const play=(s,...steps)=>steps.reduce((s,t)=>loadGame(JSON.stringify(applyAction(s,t).state)),s);
@@ -76,4 +76,48 @@ test('conditions, unrelated sources, conflicting quantities and extra actions ar
     'Take one more or two.', 'Take a third of those coins.', 'I took two earlier. Take the last one.',
     'Transfer another crown.', 'Pocket another one, then hand it to her.', 'I pocket one more. I will pay later.'
   ])assert.equal(additionalCoins(one,raw),null,raw);
+});
+
+test('a search and an ordered exact pickup stay distinct and read-only in preview',()=>{
+  const valley=play(newGame(),'Go to the valley');
+  const before=structuredClone(valley);
+  for(const [raw,count,manual] of [
+    ['I examine those rushes and pocket one crown.',1,false],
+    ['First, peer between the stems. If I spot some money, take two.',2,false],
+    ['Take a careful look at the reed bed, then put three coins in my purse.',3,false],
+    ['I sift through the reeds. Collect a pair of the coins.',2,true],
+    ['Rummage among those stalks for coins and grab one.',1,true],
+    ['Part the reeds and take two of the crowns if we find coins.',2,true],
+    ['I spread the tall reeds. If there are crowns here, I’ll stash a couple.',2,true],
+    ['Pull the reeds apart, then pick up exactly 1 coin.',1,true],
+  ])assert.deepEqual(discoveryTransfer(valley,raw),{count,manual},raw);
+  assert.deepEqual(valley,before);
+});
+
+test('a discovery request does not infer unobserved amounts, contents or a different site',()=>{
+  const valley=play(newGame(),'Go to the valley');
+  const ask='Inspect the reeds. Take five crowns.';
+  for(const state of [valley,seen,one,two])
+    assert.deepEqual(discoveryTransfer(state,ask),{count:5,manual:false});
+  assert.equal(discoveryTransfer(play(seen,'Take the bowl'),ask),null);
+  assert.equal(discoveryTransfer(play(valley,'Go to the chapel'),ask),null);
+  assert.equal(discoveryTransfer(newGame(),ask),null);
+});
+
+test('unsupported contingencies, other acts, negation and ambiguous amounts cannot authorize a discovery transfer',()=>{
+  const valley=play(newGame(),'Go to the valley');
+  for(const raw of [
+    'Check the reeds and pocket a pair.', 'Part the reeds. Take one of them.',
+    'Inspect the reeds. Take the coins.', 'Inspect the reeds, take some coins.',
+    'Inspect the reeds and take one or two crowns.', 'Inspect the reeds, take zero crowns.',
+    'Search the reeds. If there is loot, grab two coins.', 'Inspect the reeds. If the coast is clear, take a crown.',
+    'Study the reeds and pocket a coin if I hear a bell.', 'Study the reeds unless somebody is nearby. Take two coins.',
+    'Check the reeds, then take two crowns if I find exactly three coins.',
+    'Glance at the reeds and grab one coin.', 'Listen to the reeds. Pocket two crowns.',
+    'Inspect the reeds. If I find some coins, give one to Mara.', 'Check the rushes, put one coin in her pocket.',
+    'Part the reeds, take one crown and grab the bowl.', 'Study the reeds. Take two coins. Head back.',
+    'I might check the reeds and take one coin.', 'Don’t inspect the reeds and collect two crowns.',
+    'Inspect the reeds but do not pocket a coin.', 'I say “Part the reeds and take two crowns.”',
+    'Can I inspect the reeds and pocket two coins?'
+  ])assert.equal(discoveryTransfer(valley,raw),null,raw);
 });

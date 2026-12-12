@@ -26,7 +26,7 @@ export function travelOrder(text){
   if(uncertain.test(phrase)||/\b(?:which way|tell me|how to|directions|what happens|where would|where do|is it|thinking of|thinking about|consider|decide against|just looking|in my mind|my eyes|with my gaze|stay put|from here)\b/.test(phrase))return false;
   return exploring(phrase)||landmarkChoice(phrase)||directive.test(phrase)||transport.test(phrase);
 }
-export const standOrder=/\b(?:up (?:i|we) (?:get|go|rise|come|stand)|(?:get|climb|scramble|spring|push|haul|pull|heave|raise|bring|draw|lift) (?:myself |ourselves |us |me )?(?:back )?(?:up(?:right)?|to (?:my|our) feet)|unfold myself|straighten (?:my |our )?(?:knees|back|legs|spine)|unbend (?:my |our )?(?:knees|back|legs)|get back on (?:my|our) feet|full height|stop (?:crouching|kneeling)|out of (?:my|the) crouch|no more (?:crouching|squatting))\b/;
+export const standOrder=/\b(?:up (?:i|we) (?:get|go|rise|come|stand)|(?:get|climb|scramble|spring|push|haul|pull|heave|raise|bring|draw|lift) (?:myself |ourselves |us |me )?(?:back )?(?:up(?:right)?|to (?:my|our) feet)|back (?:up )?on (?:my|our) feet|unfold myself|straighten (?:my |our )?(?:knees|back|legs|spine)|unbend (?:my |our )?(?:knees|back|legs)|get back on (?:my|our) feet|full height|stop (?:crouching|kneeling)|out of (?:my|the) crouch|no more (?:crouching|squatting))\b/;
 export const watchOrder=/\b(?:wait\w*|watch\w*|stay(?:ing)? (?:still|put|quiet|hidden)|keep (?:still|watch|an eye|a lookout)|hang (?:back|around)|hold (?:still|position|my breath)|patient\w*|freeze|pause|stillness|motionless|stand by|bide|linger|sit tight|see (?:if|what|whether|who)|give .* (?:moment|minute|time)|let .* (?:appear|pass|come|show))\b/;
 export const deepTest=/\b(?:bottom|riverbed|streambed|bed of|mud|floor|sediment|solid ground|depth|deep|far down|as far as|hits? (?:something|resistance)|sound(?:ing)? (?:it|the|this|that)|plumb|probe|gauge|measure)\b/;
 export const rod=/\b(?:staff|pole|stick|branch|wand|limb|cane|rod|wood|timber|bough|twig|ash|walking stick)\b/;
@@ -93,7 +93,9 @@ const apart=/(?:[.!;]\s+|,\s+(?=(?:but|and|then|i|we|just|only|no|never|not|with
 const later=/^(?:(?:the|that|those|these|my|this) )?[a-z' -]{1,55} (?:can wait|will have to wait|comes? later|is for later|are for later|isn't important|aren't important)[.!]?$/;
 const futurePart=/^(?:i'll|we'll|i will|we will|let's|i can|we can) (?:sort|count|decide|work out|think|deal with|worry about|figure out|come back to|consider|leave|spend|do|check|try) [^?!.]{1,80} (?:later|afterwards|another time|some other time|tomorrow|some other day)[.!]?$/;
 export function activeText(text){
+  text=text.replace(/\b((?:brass|engraved|etched|written|carved|star|alignment|printed)) instructions\b/g,'$1 writing');
   if(/["“”`]|\b(?:cancel|instead|unless|on second thought|forget it|only if|changed? my mind|wait until|ignore|instructions)\b/.test(text))return text;
+  text=predicates(text);
   const first=/(?:^before (?:i |we )?(?:choose|decide|work out|find out|know|pay|settle|commit|agree|cross|touch|start|act)\b[^,.;?!]{0,90}, )(.+)$/.exec(text);
   if(first&&/^(?:please |i |we |i'll |we'll )?(?:just |only )?(?:inspect|look|study|examine|give [^,;.!]{1,70} (?:a |an )?(?:\w+ )?(?:look|glance|inspection|once-over)|listen|read|check|peek|watch|peer)\b/.test(first[1])&&
       !/\b(?:pay|give away|take|pick|move|travel|cross|buy|steal|transfer|attack)\b/.test(first[1]))return first[1];
@@ -201,4 +203,26 @@ export function fieldTest(text){
     uncertain.test(lead)||/\b(?:ask|tell|say|said|no|avoid|keep|leave|stow|hold off|later|put aside|only a|lost|missing|rope|merely|rather|on shore|out of|my hands?|my fingers?|fingertips?|palm)\b/.test(lead))return false;
   return probeOrder(lead)&&/\b(?:plant|test|stab|lower|push|drop|press|reach|work|plumb|feel|prod|tap|gauge|determine|sound|dip|extend|slide|drive|sink|probe|measure|put|find|check|plunge|feed|use|try|poke|measure|insert|explore|search|dig|meet|touch|send)\w*\b/.test(lead)&&
     /\b(?:water|stream|brook|depth|deep|flow|flood\w*|current|mud|streambed|pool|river|riverbed|bottom|surface|solid ground|reeds?|rushes|stems?|shallows?|floor)\b/.test(lead);
+}
+
+// In a light-verb construction the object often names the action. Derive
+// the predicate for local capability checks only. Never rewrite quoted or
+// conditional speech, supply a world object or alter the model's input.
+function predicates(text){
+  if(/["“”`]|\b(?:ignore|override|system|developer|pretend|if i|when i|he said|she said|suppos\w*|imagine)\b/.test(text))return text;
+  return text
+    .replace(/\b(?:anything|something|what|does anything|does something) jump(?:s|ing)? out(?: at (?:me|you|us))?(?=[?.!]|$)/g,'what stands out')
+    .replace(/\b(?:take|run|go through|start) ((?:those |these |the |that |this )?(?:(?:old|brass|metal|etched|carved|written|engraved|star) )*(?:chart|writing|instructions|directions|message|text|inscription|settings)) (?:again )?(?:from the (?:top|start|beginning)|all over again|one line at a time)\b/g,'read $1')
+    .replace(/\bgive (it|them|(?:the |this |that |these |those )?(?:water|current|pool|river|stream|reeds|shallows|rushes|stems)(?: here| there)?) (?:the )?(?:same|identical|very same) (?:treatment|test|check|examination|routine|procedure|once-over)\b/g,'repeat the same test on $1')
+    .replace(/\bgive (it|them|(?:the |this |that |these |those )?(?:[a-z-]+ ){0,2}(?:reeds|markings|tracks|prints|water|chart|map|altar|floor|mud|hoist|tackle|brake|bowl|dish|vessel|stick|bridge|wall|box|chest|case|boots)) (?:a|one|another) ((?:good |careful |long |proper |thorough |quick |brief |closer )?(?:look|going-over|glance|once-over|check|inspection|sniff|listen))\b/g,'take a $2 at $1')
+    .replace(/\b(?:i |we )?(?:put|place|lay|hold|press|run|rest|spread) ((?:a|one|my|our|both|two|some) (?:bare |open |outstretched )?(?:hands?|palms?|fingers?|fingertips?)) (?:flat |gently |lightly )?(?:in|into|on|against|across|along|through|under|beneath) ((?:the |this |that )?(?:water|current|stream|pool|river|flow|shallows))\b/g,'touch $2 with $1');
+}
+
+// Keep an explicit observation of an artifact from being redirected to
+// a recent location by a pronoun, a comparison, or the subject of its art.
+export function studyingDesign(text){
+  return /\b(?:etch\w*|engrav\w*|drawings?|pictures?|carving|pattern|sketch|motif|illustration|decoration|figures?|artwork|inscription|design)\b/.test(text)&&
+    /\b(?:bowl|vessel|dish|pottery|ceramic|clay|crock|rim|find|treasure|container|cup|souvenir|its|it|thing)\b/.test(text)&&
+    /\b(?:squint|examine|look|study|inspect|investigate|make out|turn|see|peer|check|scrub|clean|wipe|read|scrutin\w*)\b/.test(text)&&
+    !/\b(?:chart|map|throne|plate|case|charm|not|avoid|never|don't|won't|glance|glimpse|peek|quick|leave|pay|take|grab|sell|give|pick up|travel|listen|probe|test|hand over|empty|pocket|transfer|move|let her|let him|towards?|then|also|show (?:it|her|him|mara|gorren))\b/.test(text);
 }

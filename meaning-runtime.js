@@ -1,4 +1,6 @@
 import {displayFocus} from './social-options.js';
+import {itemOptions} from './item-options.js';
+import {getSceneAffordances} from './world-affordances.js';
 import {inventoryDefinition} from './inventory-catalog.js';
 import {cargo,limitedSense,watchFromCover,activeText,takeCover,transport,standOrder,travelOrder,lookAround,followupOrder} from './meaning-language.js';
 // An interpreter can suggest IDs only. Resolve each against the live scene,
@@ -32,7 +34,7 @@ const perceptual=new Set(['listen','smell','peek','look','read','search','wait']
 
 function covered(s,text,choices,catalog){
   if(watchFromCover(s,text))return choices.length===1&&choices[0].id==='wait_watch';
-  if(catalog[0]?.additional)return choices.length===1&&choices[0]===catalog[0];
+  if(catalog[0]?.onDiscovery||catalog[0]?.additional)return choices.length===1&&choices[0]===catalog[0];
   if(catalog[0]?.kind==='fare')return choices.length===1&&choices[0]===catalog[0];
   if(catalog.some(o=>o.speech))return choices.length===catalog.length&&choices.every((o,i)=>o===catalog[i]);
   text=activeText(text);
@@ -55,7 +57,7 @@ function covered(s,text,choices,catalog){
   const renewed=!!limitedSense(text)||!!followupOrder(text)||/(?:[.!,;] | but )(?:(?:i'm|i am|we are) )?(?:all ears|ears? only|eyes? only|(?:my )?ears? (?:open|pricked)|[a-z]+ by ear)\b/.test(text)||/(?:[.!,;] | but )(?:(?:i|we) )?(?:just |only )?(?:look|listen|peek|watch|hear|study|observe|inspect|examine|glance|sniff|smell|check|read)\b/.test(text);
   const immediatePose=physical.every(c=>c.kind==='pose'&&c.anchor.test(positive.split(/\bif\b/)[0]))&&!/^if\b/.test(text);
   if(!positive||scopeDeny.test(text)&&!(renewed&&physical.every(c=>perceptual.has(c.kind)))||contingent(text)&&!immediatePose&&!(has('request')&&/\bask\b.*\bif\b/.test(text)))return false;
-  if(/\b(?:show|give|hand|throw|bring|offer|pass|toss) (?:it|the |my |him|her|them|these|those)/.test(positive)&&
+  if(/\b(?:show|give|hand|throw|bring|offer|pass|toss) (?:it|the |my |him|her|them|these|those)/.test(positive.replace(/\b(?:a|my|one|the|bare|open) hand\b/g,'palm'))&&
      !has('show')&&!has('request')&&!has('take')&&!/\b(?:(?:closer?|careful|quick|good|proper|thorough|detailed|long) (?:look|inspection|examination)|look at|once.over)\b/.test(positive))return false;
   if(has('move')&&/\b(?:and|then|next|while|also) (?:i |we )?(?:talk|call(?! (?:a )?(?:halt|stop))|take|pay|ask|greet|shout|tell|inspect|check|read|study|show|examine|search|pick|give|say|look|watch|listen|speak|use)\b/.test(text))return false;
   if(has('move')&&/\b(?:walk|enter|climb|travel|go|head|follow)\b.*\b(?:and|then|next) (?:i |we )?(?:walk|enter|climb|travel|go|head|follow)\b/.test(positive))return false;
@@ -160,10 +162,27 @@ export function resolveMeaning(s,raw,acts){
     if(choices.length===1&&['sensory observation','regional rule','field observation','sight line'].includes(turn.event?.interpretationSource))
       source=turn.event.interpretationSource;
     const detail=observationDetail(state,turn.state,available);
-    lines.push(detail?turn.outcome+' '+detail:turn.outcome);
+    const account=available.onDiscovery?turn.outcome.replace(/ You leave the money where it lies\.$/,''):turn.outcome;
+    lines.push(detail?account+' '+detail:account);
     steps.push(...turn.steps.map(z=>({...z,source:raw})));
     trail.push(...(turn.event?.referenceTrail??[]));
     state=turn.state;
+  }
+  const requested=choices[0].onDiscovery;
+  if(requested){
+    // Sample the follow-up capability from the new state only. Never tell
+    // the model whether the search will succeed or how much could be there.
+    const coin=itemOptions(state,getSceneAffordances(state).entities,'').find(o=>o.count===requested);
+    if(!coin){
+      lines.push('You cannot collect that many here. You leave the find as it is.');
+    }else{
+      const collected=applyAction(state,coin.command);
+      if(!verify(state,collected.state,coin,collected))return null;
+      lines.push(collected.outcome);
+      steps.push(...collected.steps.map(z=>({...z,source:raw})));
+      trail.push(...(collected.event?.referenceTrail??[]));
+      state=collected.state;
+    }
   }
   if(story){
     // The story buys permission only. A separate player instruction
@@ -219,7 +238,7 @@ export function resolveMeaning(s,raw,acts){
   const targetIds=steps.flatMap(z=>[z.resolvedTarget||z.target,...(z.item?[z.item]:[])]);
   const intent={kind:steps.length?'region':'question',question:!steps.length,targetIds,normalized:normalize(raw)};
   if(choices[0].kind==='promise')Object.assign(intent,{kind:'promise',question:false,audience:choices[0].audience});
-  const resolvedAction=fare||story?steps.map(z=>z.capability+' '+(z.resolvedTarget||z.target)).join('; '):choices.flatMap(c=>{
+  const resolvedAction=fare||story||requested?steps.map(z=>z.capability+' '+(z.resolvedTarget||z.target)).join('; '):choices.flatMap(c=>{
     const method={probe:'sound',skim:'dip',touch:'hand'}[c.kind];
     if(method)return [c.ops[0]+' ['+method+']'];
     return c.ops.length?c.ops:[(c.kind==='promise'?'pledge ':'ask ')+c.id];

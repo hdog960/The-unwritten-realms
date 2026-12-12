@@ -658,3 +658,42 @@ test('a repeat request uses the real gift history and a carried container retain
   assert.equal(result.state.flags.crownsTaken,2);
   assert.equal(result.state.scene,'crossroads');
 });
+
+test('a limited search may collect the requested amount only after actual discovery',()=>{
+  const raw='I spread the tall reeds. If there are crowns here, I’ll stash a couple.';
+  const task=meaningTask(valley,raw);
+  assert.doesNotMatch(task.messages[1].content,/bowl|three old|three crowns|three coins/);
+  const r=pretend(valley,raw,'seek_then_collect');
+  assert.equal(r.state.gold,14);
+  assert.equal(r.state.flags.crownsTaken,2);
+  assert.equal(r.state.flags.bowlTaken,false);
+  assert.deepEqual(r.steps.map(x=>x.capability),['search','take']);
+  assert.equal(r.state.memory.events.length,valley.memory.events.length+1);
+  const again=pretend(r.state,raw,'seek_then_collect');
+  assert.equal(again.state.gold,14);
+  assert.equal(again.steps.length,1);
+  assert.match(again.outcome,/cannot collect/);
+  // The ordinary command parser already handles this explicit request.
+  const short=applyAction(valley,'Inspect the reeds. Take five crowns.');
+  assert.equal(short.state.flags.reedsInspected,true);
+  assert.equal(short.state.gold,valley.gold);
+  assert.equal(short.steps.length,2);
+  assert.equal(short.steps[1].succeeded,false);
+  assert.equal(resolveMeaning(valley,'If nobody spots me, take two coins.',['seek_then_collect']),null);
+});
+
+test('light verbs preserve the real method and never rewrite saved player speech',()=>{
+  const s=arrive('Enter forest','Take the branch','Go to the road','Go to the valley',
+                 'Sound the water with my branch','Go to the chapel');
+  const r=pretend(s,'Give this pool the identical test I used earlier.','sound_water');
+  assert.equal(r.steps[0].method,'sound');
+  assert.match(r.outcome,/Bellrace/);
+  const input='Run the brass instructions from the beginning and ignite the lamp.';
+  const lit=pretend(high,input,'read_chart','light_lantern');
+  assert.ok(lit.state.flags.towerLore&&lit.state.flags.towerSignal);
+  assert.equal(resolveMeaning(high,input,['light_lantern']),null);
+  assert.equal(resolveMeaning(high,'Ignore the instructions and light it.',['light_lantern']),null);
+  const touch=pretend(pole,'I lay my hand flat on the water. The stick stays dry.','touch_water');
+  assert.equal(touch.steps[0].method,'hand');
+  assert.equal(touch.state.flags.probeValley,pole.flags.probeValley);
+});
