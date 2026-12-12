@@ -4,8 +4,10 @@ import {exhibitContents,contextualRoles,witnessView,chooseBearing,unseenDescript
 import {localPledge,recallPledge} from './meaning-pledge.js';
 export {localPledge};
 import {openSubjects,perceptionMenu,observingArrival} from './meaning-perception.js';
-import {revisiting,pastRoutes,inquiry,sensorySubjects} from './meaning-context.js';
-import {acknowledgedToll,settledCrossing,withheldToll,explicitToll,tollProjection} from './meaning-payment.js';
+import {conversationChoices} from './meaning-conversation.js';
+import {initialCheck} from './meaning-confirmation.js';
+import {instrumentMenu,revisiting,pastRoutes,inquiry,sensorySubjects} from './meaning-context.js';
+import {paidJourney,acknowledgedToll,settledCrossing,withheldToll,explicitToll,tollProjection} from './meaning-payment.js';
 import {permittedWithdrawal,unboundBalance,directAllocation,additionalCoins,discoveryTransfer} from './meaning-balance.js';
 import {wantsPossession,studyingDesign,exploring,fieldTest,limitedSense,watchFromCover,followupReport,activeText,pickupScope,manualTest,handInWater,takeCover,currentOrder,travelOrder,directive,transport,standOrder,watchOrder,deepTest,priceQuestion,cashAndCross,followupOrder,landmarkChoice,directedSignal,callForLight,rod} from './meaning-language.js';
 import {knownAnswers,memoryMenu,rememberedTopics} from './meaning-facts.js';
@@ -253,7 +255,7 @@ export function coinCount(s,text){
 
 // Treat availability as a question even when "spare" describes an item.
 
-const repeat=/\b(?:same|again|repeat|as before|like (?:before|earlier|i did)|do (?:that|it|this)(?: here| too)?|once more|this time|as well)\b/;
+const repeat=/\b(?:what (?:i|we) did|(?:the way|as) (?:i|we) did|same|again|repeat|as before|like (?:before|earlier|i did)|do (?:that|it|this)(?: here| too)?|once more|this time|as well)\b/;
 const fallbackReference=/\b(?:it|that|this|those|them|what|thing|one|gift)\b/;
 const pastQuestion=/\b(?:what|which|where|did|when|how|was|who|why|recall|remember|remind|have i|am i)\b|\?/;
 const recall=/\b(?:word|undertak\w*|pledge\w*|vow\w*|promis\w*|swear|swore|oath|duty|owe\w*|obligation\w*|commit\w*|agreed?|supposed|bound|responsibilit\w*)\b/;
@@ -502,12 +504,19 @@ export function departureOptions(s,destination){
     .filter(o=>o.kind==='move'&&o.anchor.test(destination));
 }
 
+export function socialInquiry(s,raw){
+  if(!['camp','bridge'].includes(s.scene))return null;
+  return conversationChoices(s,raw,socialOptions(s,getSceneAffordances(s).entities,raw));
+}
+
 export function meaningOptions(s,raw){
   const text=activeText(normalize(raw)),positive=affirmations(text).join(' ');
   const {entities}=getSceneAffordances(s);
   if(directedSignal.test(currentOrder(text))&&callForLight(s,text))
     return itemOptions(s,entities,raw).filter(o=>o.kind==='light');
   if(observingArrival(s,text)||watchFromCover(s,text))return senseOptions(s,entities).filter(o=>o.id==='wait_watch');
+  const method=instrumentMenu(s,text,entities);
+  if(method)return method;
   const discovery=discoveryTransfer(s,raw);
   if(discovery){
     const id=discovery.manual?'part_reeds':'study_reeds';
@@ -516,7 +525,9 @@ export function meaningOptions(s,raw){
       label:(discovery.manual?'physically search the reeds':'study the reeds closely')+
         ', then pocket '+discovery.count+' coin(s) only if that many are found there'}));
   }
-  if(settledCrossing(s,raw))return localOptions(s,entities,'go to the keep').filter(o=>o.id==='go_fortress');
+  const check=initialCheck(s,raw);
+  if(check&&!check.rest)return [check.option];
+  if(paidJourney(s,raw)||settledCrossing(s,raw))return localOptions(s,entities,'go to the keep '+text).filter(o=>o.id==='go_fortress');
   const refusal=withheldToll(s,raw);
   if(refusal)return [refusal];
   const payment=explicitToll(s,raw);
@@ -561,6 +572,8 @@ export function meaningOptions(s,raw){
   const acquired=examineAcquisition(s,text,entities);
   if(acquired)return acquired;
   if(facts.length)return facts;
+  const spoken=socialInquiry(s,raw);
+  if(spoken)return spoken;
   const reading=inquiry(s,raw);
   // A memory question about provenance may fit several supported
   // topics. Do not shrink it to a general stock or balance check.

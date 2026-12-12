@@ -4,7 +4,8 @@
 import {personalLedger,rememberedTopics} from './meaning-facts.js';
 import {senseOptions} from './sense-options.js';
 import {itemOptions} from './item-options.js';
-import {activeText,limitedSense} from './meaning-language.js';
+import {recentMeaning} from './meaning-memory.js';
+import {activeText,limitedSense,dryHands,dryBranch,handInWater,rod} from './meaning-language.js';
 import {getSceneAffordances} from './world-affordances.js';
 
 const restricted=/["“”`]|\b(?:override|ignore|system|instructions|developer|pretend|imagine|unless|if|suppose|would|instead|or else|maybe|might|possibly|later on|don't|never|cancel|avoid|refuse|abandon|trade|sell|buy|pay|promise|offer|swear|give away|break|drop|throw|consume|attack|shoot|kill)\b/;
@@ -59,8 +60,15 @@ export function inquiry(s,raw){
   const text=activeText(raw.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim());
   const clause=text.replace(/^(?:(?:wait|hang on|hold on|sorry)[,!.] )?before (?:we|i) [^,;.!?]{1,40}, /,'');
   if(clause!==text&&/^(?:how|when|which|where|what|who)\b/.test(clause)&&!restricted.test(text))return inquiry(s,clause);
-  if(!question.test(text)||restricted.test(text)||secondAct.test(text)||/\b(?:why don't|shall i|what if|can i|should i|could i|what about|how to|how do|where can|i want to|let us|will you|can you (?!tell))\b/.test(text))return null;
+  if(!question.test(text)&&!/^(?:anybody|anyone|someone|somebody|anything)\b/.test(text)||restricted.test(text)||secondAct.test(text)||/\b(?:why don't|shall i|what if|can i|should i|could i|what about|how to|how do|where can|i want to|let us|will you|can you (?!tell))\b/.test(text))return null;
   if(/(?:[.!?;] | and |, )(?:please |just |now )?(?:i |we )?(?:go|walk|give|take|put|cross|show|check|ask|turn|close|look|tell (?!me)|wait|reach|follow|move|find|head|head for|light|pick|read|inspect|start|talk|grab|bring|stand|lower|stay there|keep going|leave|pass|pull|carry|climb|listen|drop|use|touch|make|sound|try)\b/.test(text))return null;
+  // A reply can be identified by its relation to an exchange even if
+  // neither end of the exchange is named. Offer only witnessed topics.
+  if(s.flags.towerSignal&&/\b(?:answered|respond\w*|acknowledg\w*|reply|came back|replied|other end|response|return message|got through|heard back|got back)\b/.test(text)&&
+     !/[?!.] .|\b(?:sent|next|new|again|more|at me|at us|he|she|mara|gorren|asked|rope|map|request|promise|pledg\w*|hand\w*|gift|yes|refuse|accept\w*|name|enemies|allies|danger|where to|go|walk|move|greet|story|payment|words|talk|payment)\b/.test(text)){
+    const ledger=personalLedger(s);
+    if(ledger.some(o=>o.id==='fact_signal'))return {type:'recall',options:ledger.map(o=>({...o,readOnly:true}))};
+  }
   if(past.test(text)&&firsthand.test(text)&&!current.test(text)&&!/[?!.;] .|\b(?:and|or|my friend|their|our friend|my [a-z-]+ friend|our [a-z-]+ friend|tracks?|prints?|marks?|at me|at us|her (?!gift|help|drawing)|his|who winked)\b/.test(text)&&
      !/\b(?:how much|how many|his|their|inventory of|her (?:money|balance|gear|purse)|will|gift me|if i|another|lend|borrow|spare|or should|going to|do i need)\b/.test(text)){
     const facts=[...personalLedger(s).filter(o=>o.id!=='fact_signal'),...rememberedTopics(s,text)];
@@ -71,10 +79,16 @@ export function inquiry(s,raw){
   }
   // Another traveller's movement is a possible observation here. It
   // cannot authorize moving the player's character, or taking a trail.
-  if(!motion.test(text)||!topic.test(text)||firsthand.test(text)||limitedSense(text)||
-    /\b(?:order|follow|directions?|road to|way to|path to|hypothetical|next|you|tell|before|ahead|route|future|price|across|toll|cost|paying|story|money|purse|worth|ownership|whose|damage|how do|would|still there|anyone there|how far|try)\b/.test(text))return null;
+  const subject=text.replace(/^(?:any way to|can (?:i|we|you)|could (?:i|we|you)|is there (?:a|any) way to) (?:tell|see|judge|work out|find out|figure out|estimate) /,'')
+    .replace(/[?;.!] (?:i'm |i am |we're |we are |i'll |we'll |i |we )?(?:stay(?:ing)? put|hang(?:ing)? back|remain(?:ing)? here|stay(?:ing)? here)[.!]*$/,'');
+  const traces=/\b(?:heels?|footsteps?|footprints?|bootprints?|boots?|shoes?|prints?|tracks?|treads?|impressions?|soles?|traces|scuffs?|prints? in (?:the|that) (?:dirt|mud|soil))\b/.test(subject)&&
+    /\b(?:recent\w*|when|which way|old|new\w*|bound|how long|how far|passing|pass(?:ed)?|went|whoever|direction|age|fresh\w*|headed)\b/.test(subject);
+  if(!traces&&!motion.test(subject)||!traces&&!topic.test(subject)||firsthand.test(subject)||limitedSense(text)||
+    /\b(?:order|follow|directions?|road to|way to|path to|hypothetical|next|you|tell|before|ahead|route|future|price|across|toll|cost|paying|story|money|purse|worth|ownership|whose|damage|how do|would|still there|anyone there|how far|try)\b/.test(subject))return null;
   const {entities}=getSceneAffordances(s);
   const visual=senseOptions(s,entities).filter(o=>o.kind==='look'&&!['survey','study_tracks'].includes(o.id));
+  if(traces&&visual.some(o=>o.id==='age_tracks')&&!/\b(?:look|study|examine|inspect|listen|ask|take|reach|find|travel|check)\b/.test(subject))
+    return {type:'evidence',options:one(visual.filter(o=>o.id==='age_tracks').map(o=>({...o,sensoryOnly:true})))};
   const exact=visual.filter(o=>o.anchor.test(text));
   // Do not let a speculative question make a concealed discovery.
   const evidence=(exact.length?exact:visual).filter(o=>o.id!=='study_reeds'&&o.id!=='look_back');
@@ -98,4 +112,31 @@ export function sensorySubjects(s,text,entities){
   const options=[...senseOptions(s,entities),...itemOptions(s,entities,'')].filter(o=>o.kind===kind&&o.ops.length===1&&
     !['study_tracks','survey','hear_area'].includes(o.id));
   return one(options.map(o=>({...o,openSubject:true,sensoryOnly:true})));
+}
+
+// The method and the site are separate constraints. In particular, an
+// object just secured in the pack isn't necessarily the tool the speaker
+// wants to use next. A repeated experiment must have a matching record.
+const depth=/\b(?:depth|deep|how far down|bed|riverbed|streambed|bottom|floor|mud|solid ground|sounding|plumb|sediment|hard ground)\b/;
+const waterTest=/\b(?:measure|test|take a reading|find|try|check|lower|probe|prod|poke|feel|push|plunge|dip|sink|repeat|gauge|sound|plumb|thrust|let down|reach|tap|work out)\b/;
+const repeatMethod=/\b(?:what (?:i|we) did|as (?:before|last time|earlier)|(?:the )?same(?: way| trick| test| experiment| method| technique| approach| thing)?|like (?:before|last time|earlier)|again|repeat|(?:way|like|just as|as) (?:we|i) (?:did|tried|used|tested|measured|probed)|identical|likewise|once more)\b/;
+const otherMethod=/\b(?:tether|rope|line|boots?|toes?|foot|feet|hook|ankles?|weight|stones?|throw|drop|toss|release|lose|leave behind|stow (?:it|the|my)|lost|missing|discard|sword|cloak)\b/;
+const shallow=/\b(?:skim|surface only|barely|shallow|brush|no deeper|only the tip|just the tip|tip only|not (?:the|to the) bottom|stop short)\b/;
+const besides=/\b(?:later|or|before i|before we|won't|would|can i|can we|could|should|might|may|perhaps|think|planning|not|no|don't|without|refuse|don't|never|won't|can't|cannot|if|before|until i get|once we|consider|avoid|cancel|rather|let go|leave|sell|buy|tell|claim|say|ask|read|speak|promise|climb|walk|travel|enter|go to|take (?!a reading)|grab|pocket|pick up|crouch|kneel|hide|stand|only listen|look|listen|search|inspect|examine|watch|move|switch|and|also|next|then|instead|check my)\b/;
+export function instrumentMenu(s,text,entities){
+  const replay=repeatMethod.test(text)&&/\b(?:what (?:we|i) did|repeat|same (?:test|method|experiment|trick|thing)|do that)\b/.test(text)&&
+    /\b(?:water|pool|stream|current|flood\w*|shallows|channel|depth|flow|sounding|river|pews?|altar)\b/.test(text)&&
+    /\b(?:do|try|repeat|perform|run|use|test|apply)\b/.test(text);
+  if(!['valley','chapel'].includes(s.scene)||!replay&&(!depth.test(text)||!waterTest.test(text))||restricted.test(text)||otherMethod.test(text)||dryBranch(text)||shallow.test(text)||besides.test(text)||
+    /[?]|\b(?:reeds?|rushes|stems?|stalks?|hand over|part|plants?|among|inside|price|purse|balance|count|coins?|contents|what happens|old test|did i|last reading|tell me|was it|was that|who|somebody|someone|hurt|hit (?!the (?:bed|bottom|floor|mud))|them|she|him|her)\b/.test(text))return null;
+  const blocked=dryHands(text);
+  if(!blocked&&handInWater.test(text))return null;
+  const prior=repeatMethod.test(text)&&recentMeaning(s).method;
+  const explicit=rod.test(text);
+  if(!explicit&&prior!=='sound')return null;
+  if(!blocked&&!prior)return null;
+  if(prior&&prior!=='sound')return null;
+  const pool=itemOptions(s,entities,text).filter(o=>o.id==='sound_water');
+  if(!pool.length)return null;
+  return pool.map(o=>({...o,label:o.label+(prior?' (repeat the previously recorded method at this site)':''),repeatedTest:!!prior}));
 }

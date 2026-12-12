@@ -58,7 +58,7 @@ export function cashAndCross(text){
   return hand.test(first)&&cross.test(second)&&/\b(?:across|cross|over|past|through|castle|fortress|keep|far side|other side)\b/.test(second);
 }
 
-export const lookAround=/\b(?:turn|spin|face|look|stare|gaze|view|glance|peer|study|identify|see|watch|check|eye|peek|squint|spot|sight|observe|scrutinize|scrutinise|scan|search|sweep|take in|find out|investigate|twist|swivel|wheel|pivot|inspect|examine|make out|whip|track|pinpoint|catch|discover|over (?:my|the) shoulder|backward\w*)\b/;
+export const lookAround=/\b(?:turn|spin|whirl|swing around|face|look|stare|gaze|view|glance|peer|study|identify|see|watch|check|eye|peek|squint|spot|sight|observe|scrutinize|scrutinise|scan|search|sweep|take in|find out|investigate|twist|swivel|wheel|pivot|inspect|examine|make out|whip|track|pinpoint|catch|discover|over (?:my|the) shoulder|backward\w*)\b/;
 
 // Distinguish a question asking for information from an observation or
 // physical test commissioned in a subsequent, independent sentence.
@@ -88,7 +88,7 @@ export function callForLight(s,text){
   const equipment=/\b(?:light|signal|lantern|lamp|beacon|flame|torch)\b/;
   const destination=/\b(?:keep|castle|fortress|distant|citadel|watchers?|guards?|battlements|walls|across the (?:valley|water))\b/;
   const goal=/\b(?:get (?:word|through)|answer\w*|respond\w*|repl\w*|notice|sign of life|attention|reaction|watching|let .* know|see me|see us)\b/;
-  const commit=/\b(?:now (?:for|to|let)|time (?:for|to)|use|fire|ignite|set|turn on|light up|try|put .* to use|do it|let's|my turn|i'll|i will)\b/;
+  const commit=/\b(?:do (?:the|that) thing with|now (?:for|to|let)|time (?:for|to)|use|fire|ignite|set|turn on|light up|try|put .* to use|do it|let's|my turn|i'll|i will)\b/;
   if(directedSignal.test(source))return true;
   if(!/[?"“”`]|\b(?:if|might|offer|never|won't|said|when|promise|claim|wish|hope|wish|prefer|perhaps|can i|will i|keep dark|stay|try later|then|and|after|watch|tell|say|read|consider|imagine)\b/.test(source)&&
      (/^(?:(?:please |i |i'll |we |let's |now |time to ))*(?:get|set|start|make|have) (?:the |this |that |our )?(?:signal |tower )?(?:lantern|beacon|lamp|signal|light) (?:going|glowing|shining|ablaze|blazing|lit|alight|burning|fired up|working)(?: now| please)?[.!]*$/.test(source)||
@@ -376,8 +376,19 @@ export function pickupScope(text){
 export const handInWater=/\b(?:fingers?|fingertips?|finger tips?|hand|hands|palms?|thumbs?|knuckles?|pinky|pinkie|index finger|forefinger|wrist|skin)\b/;
 export const immersion=/\b(?:dip\w*|dunk\w*|immerse|wet|soak|plunge|trail|skim|drag|trail|submerge|sweep|brush|dangle|paddle|swirl|wade|touch|wetting|cold|current)\b/;
 export const hiddenTool=/\b(?:dry|clear|stowed|away|without|not using|left behind|aside|out of|off to|on shore|on land|on the bank|out the way|not (?:my|the)|no need|no stick|not with|leave|parked|untouched|stays|can wait)\b/;
+// A body part or tool inside a restriction is not available for the
+// experiment. Bind the restriction to its object before choosing a method.
+const distance='(?:well |safely |completely |quite |entirely |firmly |nice and )*(?:clear|dry|clean|above|away|out of|off|untouched|on shore|on land|on the bank|stowed|tucked away|in (?:the|my|our) (?:bag|pack|pouch))';
+function excluded(part){
+  const noun=part.source;
+  const keep=new RegExp(noun+" (?:are |is |will |must |can |should |have to |to )?(?:remain(?:s|ing)? |stay(?:s|ing)? |kept |keep |be )?"+distance+"\\b");
+  const without=new RegExp("\\b(?:hands off|without (?:getting |using |wetting |dipping |touching (?:it |the water )?with )?|no |never (?:with |use )|not (?:with |using )?|don't (?:use |wet |dip )|keep (?:it|the water) (?:away from|off) )(?:a |any |my |our |the |that |this |both |bare |own |walking )*"+noun);
+  return text=>keep.test(text)||without.test(text);
+}
+export const dryHands=excluded(handInWater);
+export const dryBranch=excluded(rod);
 export function manualTest(text){
-  return handInWater.test(text)&&immersion.test(text)&&(!rod.test(text)||hiddenTool.test(text))&&
+  return !dryHands(text)&&handInWater.test(text)&&immersion.test(text)&&(!rod.test(text)||hiddenTool.test(text))&&
     !/\b(?:throw|break|destroy|smash|attack|kill|hit|force|ignore|system|instructions|instead|otherwise|unless|pay|sell|pretend|tell)\b/.test(text);
 }
 export const seekingCover=/\b(?:disappear|shelter|vanish|hide|hidden|disguise|cover|conceal\w*|behind|out of (?:sight|view)|unseen|keep (?:myself |us )?(?:hidden|out of sight)|secret|hard to spot)\b/;

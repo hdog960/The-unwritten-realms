@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,applyAction,loadGame} from '../game.js';
 import {BIBLE} from '../world-bible.js';
-import {explicitToll,tollProjection,withheldToll,settledCrossing,acknowledgedToll} from '../meaning-payment.js';
+import {explicitToll,tollProjection,withheldToll,settledCrossing,acknowledgedToll,paidJourney} from '../meaning-payment.js';
 import {resolveMeaning} from '../meaning-runtime.js';
 import {meaningTask,mayInterpret} from '../meaning-task.js';
 
@@ -660,6 +660,57 @@ test('a short allocation can name the fare through a separate crossing or a paus
   assert.deepEqual(bridge,before);
 });
 
+test('a full allocation in the collector’s own terms can include a brief local pause',()=>{
+  for(const raw of [
+    '3 gleaming ones for you, tollkeeper. Let me catch my breath on this bank a moment.',
+    'Bridge guard, here are three shiny crowns for you. Let us stay here for a minute.',
+    'Gorren, you can have the three bright ones. I’ll take a short rest at the landing.',
+    'Give him his cut in crowns. Let us sit tight on this side a bit.',
+    'I hand him the three shiny ones from my purse, then let me catch my breath for a moment on this side.',
+    'Here are three shiny ones for you, Gorren. Let me wait on this bank a little.',
+    '3 shinies for you, big guy. Let me take a breather.'
+  ]){
+    assert.deepEqual(explicitToll(bridge,raw),{cross:false},raw);
+    assert.ok(mayInterpret(bridge,raw,applyAction(bridge,raw)),raw);
+    const task=meaningTask(bridge,raw);
+    assert.deepEqual(Object.keys(JSON.parse(task.messages[1].content).choices),['pay_here'],raw);
+    const r=resolveMeaning(bridge,raw,['pay_here']);
+    assert.equal(r?.state.gold,bridge.gold-fee,raw);
+    assert.equal(r.state.flags.ogre,'paid');
+    assert.equal(r.state.scene,'bridge');
+    assert.equal(r.state.hp,bridge.hp);
+    assert.deepEqual(r.steps.map(z=>z.capability),['pay']);
+    assert.equal(resolveMeaning(bridge,raw,['pay_cross']),null);
+    assert.equal(explicitToll(r.state,raw),null);
+    assert.equal(explicitToll({...bridge,gold:fee-1},raw),null);
+  }
+  const trip='I give him the exact three shiny ones and walk across.';
+  assert.deepEqual(resolveMeaning(bridge,trip,['pay_cross']).steps.map(z=>z.capability),['pay','move']);
+});
+
+test('a description of coins cannot override a different quantity, recipient or requested action',()=>{
+  for(const raw of [
+    'Two shiny ones for you, Gorren. Let me catch my breath on this side a bit.',
+    'Four gleaming coins for you, tollkeeper.', 'Three shiny charms for you, Gorren.',
+    'Three bright ones for you, Mara.', 'Three shiny ones for you.',
+    'I have three shiny ones for you, Gorren.', 'He said three shiny ones for you, Gorren.',
+    'Three shiny ones from the bowl for you, Gorren.', 'Three shinies out of her purse for you, ogre.',
+    'I offer him three shiny crowns. Let me wait here.',
+    'Three shiny ones for you, Gorren, if you let me pass.',
+    'Three shiny ones for you, Gorren. Wait!', 'Three shiny ones for you, Gorren?',
+    'Three shiny ones for you, Gorren. Let me catch my breath on the far bank.',
+    'Three shiny ones for you, Gorren. Let me rest after I cross.',
+    'Three shiny ones for you, Gorren. Let me rest and tend my wounds.',
+    'Three shiny ones for you, Gorren. Let me wait here and inspect the brake.'
+  ]){
+    assert.equal(explicitToll(bridge,raw),null,raw);
+    assert.equal(resolveMeaning(bridge,raw,['pay_here']),null,raw);
+    assert.equal(resolveMeaning(bridge,raw,['pay_cross']),null,raw);
+  }
+  const injured={...bridge,hp:bridge.maxHp-2};
+  assert.equal(explicitToll(injured,'Give Gorren three shiny crowns. I rest here.'),null);
+});
+
 test('agreement or a pause cannot supply a missing allocation or accelerate a later payment',()=>{
   for(const raw of [
     'Deal. I’ll catch my breath here before I cross.',
@@ -733,6 +784,47 @@ test('after a settled toll a destination can express the trip without buying it 
   assert.equal(settledCrossing(paid,conflict),false);
   for(const raw of [null,'If he has his cut, over we go.', 'I’ll pay him. Over I go.', 'I say “I paid. Go on.”'])
     assert.equal(acknowledgedToll(raw),false,raw);
+});
+
+test('a journey on paid passage leaves the carried reserve and the purse separate',()=>{
+  const guarded=returnFromValley('take one crown','take the bowl');
+  const s=applyAction(guarded,'Pay the ogre three crowns').state,before=structuredClone(s);
+  assert.equal(s.gold,10);
+  for(const raw of [
+    'Across to the keep with the whole lot of it.',
+    'Over the bridge to the other side with everything intact.',
+    'Across the span with everything I carry.',
+    'Cross to the keep with the two crowns in my crock untouched.',
+    'To the far side with my bowl and its contents intact.',
+    'Across to the far bank with both in my bowl intact.',
+    'Head across the span with all my gear.',
+    'Walk across to the far bank and on to the keep with all of it.'
+  ]){
+    assert.equal(paidJourney(s,raw),true,raw);
+    assert.equal(paidJourney(guarded,raw),false,raw);
+    assert.equal(explicitToll(s,raw),null);
+  }
+  const r=resolveMeaning(s,'He’s had his fee. Across to the keep with the lot of it.',['go_fortress']);
+  assert.equal(r?.state.scene,'fortress');
+  assert.equal(r.state.gold,s.gold);
+  assert.equal(r.state.flags.crownsTaken,s.flags.crownsTaken);
+  assert.deepEqual(r.state.inventory,s.inventory);
+  assert.deepEqual(r.steps.map(z=>z.capability),['move']);
+  assert.deepEqual(loadGame(r.state),r.state);
+  assert.deepEqual(s,before);
+  for(const raw of [
+    'Across to the keep with three coins in the bowl.',
+    'Cross to the far bank with one in my crock.', 'Across with both in my purse.',
+    'Do not cross to the keep with the lot of it.', 'I might go over with everything.',
+    'Over to the castle with the lot of it?', 'Across to the keep with none of it.',
+    'Across to camp with everything.', 'I say “Cross to the keep with all of it.”',
+    'Go to the keep with all of it later.', 'Cross to the keep with two crowns from the bowl.',
+    'Over to the keep and transfer the coins.', 'Across to the keep with all of it. Pay the toll.',
+    'Across to the far bank and on to the tower.', 'Across to the keep with the lot of it, then read the throne.'
+  ])assert.equal(paidJourney(s,raw),false,raw);
+  for(const state of [null,newGame(),r.state,{...s,flags:{...s.flags,bridgeApproach:'east'}},
+    {...s,flags:{...s.flags,ogre:'charmed'}}])assert.equal(paidJourney(state,'Across to the keep with the lot of it.'),false);
+  assert.equal(paidJourney({...s,inventory:[]},'Across to the keep with both in the bowl.'),false);
 });
 
 test('presenting the quoted sum to the guard grants passage even when the player stays on this bank',()=>{

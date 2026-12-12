@@ -1,7 +1,7 @@
 // The model selects a currently available action, never a quantity, a
 // destination inventory, a tool, or an award of its own. All material changes
 // still go through the world's handlers when the chosen command is replayed.
-import {handInWater,immersion} from './meaning-language.js';
+import {handInWater,immersion,dryHands,dryBranch} from './meaning-language.js';
 import {letObserve} from './social-options.js';
 import {remaining,crowns} from './region-rules.js';
 import {getSceneAffordances} from './world-affordances.js';
@@ -182,7 +182,8 @@ export function itemOptions(s,entities,raw,hints={}){
   if(carried('inventory.charcoal_star_map')&&can('inventory.charcoal_star_map','read'))
     add('read_map','read landmarks on carried map','read','Read my map',['read inventory.charcoal_star_map'],anchor('inventory.charcoal_star_map',map));
 
-  const hasBranch=carried('inventory.sturdy_branch');
+  const instruction=(raw||'').toLowerCase().replace(/’/g,"'");
+  const hasBranch=carried('inventory.sturdy_branch')&&!dryBranch(instruction);
   // An explicit site takes precedence over a pronoun from the previous turn.
   const namedSite=raw&&(reeds.test(raw)?'reeds':surface.test(raw)?'water':null);
   for(const [target,site,bed] of waterSites){
@@ -195,7 +196,7 @@ export function itemOptions(s,entities,raw,hints={}){
     const manual=raw&&handInWater.test(raw.toLowerCase())&&immersion.test(raw.toLowerCase())&&
       /\b(?:dip\w*|plunge|dunk|immerse|submerge|trail|sweep|dangle)\b[^.!?;]*\b(?:in|into|through|under|across|wet|current)\b/i.test(raw)&&
       !/\b(?:mud|dirt|sand|stew|pot|bowl|bag|pocket|blood|pack)\b/i.test(raw);
-    if((relevant(touch)||repeatHand||manual&&!among)&&(!namedSite||namedSite===noun))
+    if(!dryHands(instruction)&&(relevant(touch)||repeatHand||manual&&!among)&&(!namedSite||namedSite===noun))
       add('touch_'+noun,'feel the water with bare fingers '+site,'touch',
         'Dip my fingers in the water'+(among?' among the reeds':''),['probe '+target],manual?either(touch,handInWater):touch,{method:'hand'});
     if(hasBranch&&(!among||relevant(reeds))){

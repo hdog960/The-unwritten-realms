@@ -2,7 +2,7 @@
 // subject indirectly, let the model ground it against visible candidates
 // for that sense. The scene authorizes every operation. This can never
 // choose travel, a hand search, a payment, a promise or an item transfer.
-const noises=/\b(?:slurp|gurgle?|bubble?|rattle?|roar|churn|trickle?|splash|drip|rumble?|croak|lap|tinkle?|patter|clatter|crackle?|scrape?|rustle?|creak|gulp|glug|hiss|whisper|murmur|squeak|groan|chime?|ringing|tolling|tap|clink|clank|slosh|squelch|knock|thud|howl|whistle?|buzz|hum|drum|snap|crunch|swish|whoosh|plop|plink|clunk|jangle?|peal|drone?|echo|footfall|racket|din|ruckus|clamou?r)(?:s|es|ing|ping|ming|ding|ning)?\b/;
+const noises=/\b(?:sputter|splutter|splash|burble|slurp|gurgle?|bubble?|rattle?|roar|churn|trickle?|splash|drip|rumble?|croak|lap|tinkle?|patter|clatter|crackle?|scrape?|rustle?|creak|gulp|glug|hiss|whisper|murmur|squeak|groan|chime?|ringing|tolling|tap|clink|clank|slosh|squelch|knock|thud|howl|whistle?|buzz|hum|drum|snap|crunch|swish|whoosh|plop|plink|clunk|jangle?|peal|drone?|echo|footfall|racket|din|ruckus|clamou?r)(?:s|es|ing|ping|ming|ding|ning)?\b/;
 const sourceQuery=/\b(?:hear|listen|ears?|audible|sound|noise|where|(?:what|who)(?:'s| is| makes| made| goes| causes)|any|is that|source|coming from|make out|pick out|pinpoint|locate|place that|identify)\b/;
 const aural=/\b(?:listen\w*|hear(?:s|ing)?|ears?|audible|by sound|noise\w*|sounds? like|sound of|(?:that|this|a|the|any|some|those) sounds?|tune in|eavesdrop\w*)\b/;
 const scent=/\b(?:smell\w*|nose|nostrils?|noseful|sniff\w*|scent\w*|whiff|inhal\w*|breath\w* in|aroma|odou?r|fragra\w*|perfume|stench|stink\w*|reek\w*|pong|waft\w*)\b/;
@@ -17,7 +17,10 @@ const noSight=/\b(?:eyes? (?:are |stay |remain |tight |firmly )?(?:closed|shut|f
 export function perceptionMenu(text,available){
   // "if I close my eyes" describes the means of listening now. Any
   // condition on an external event still needs the conditional resolver.
-  const t=text.replace(new RegExp('(?:if (?:i|we) )?'+noSight.source,'g'),' ').trim()
+  const t=text
+    .replace(/,? before (?:i|we) (?:meet|speak|talk|eat|say hello|greet (?:her|him|them)|get introduced)[.!]*$/,'')
+    .replace(/\b(?:draw |take |have )?(?:one |a |another )?(?:long |deep |good |slow |big )+breath\b/g,'sniff')
+    .replace(new RegExp('(?:if (?:i|we) )?'+noSight.source,'g'),' ').trim()
     // A standing restriction on equipment is not a request to inspect
     // or use that equipment. Only peel it from an actual sense question.
     .replace(/^(?:sh+h*|hush|quiet|silence)[.!,;]+ /,'')

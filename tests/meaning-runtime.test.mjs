@@ -1742,3 +1742,69 @@ test('acknowledging a paid bill never licenses travel to an unsupported destinat
   const paid=arrive('go to the bridge','pay the ogre three crowns');
   assert.equal(resolveMeaning(paid,'I have paid. Over we go to the far bank and then on to camp.',['go_fortress']),null);
 });
+
+test('balance confirmations and a second act form one ordered turn with no extra debit',()=>{
+  const paid=arrive('go to Thornwood','take the branch','go to the road','go to the valley','inspect the reeds',
+    'take one crown','take the bowl','go to the road','go to the bridge','pay the ogre three crowns');
+  const q='Ten in my purse and a couple in the crock, yes? ';
+  const txt=q+'Right then, across to the keep with the lot of it.';
+  const result=pretend(paid,txt,'confirm_balance','go_fortress');
+  assert.match(result.outcome,/10 spendable.*two old crowns.*\n\nYou cross/);
+  assert.equal(result.state.scene,'fortress');
+  assert.deepEqual(result.steps.map(z=>z.capability),['move']);
+  assert.equal(result.state.gold,10);
+  assert.equal(result.state.flags.crownsTaken,1);
+  assert.deepEqual(result.state.inventory,paid.inventory);
+  for(const plan of [['go_fortress'],['confirm_balance'],['go_fortress','confirm_balance'],['pay_cross'],['confirm_balance','pay_cross']])
+    assert.equal(resolveMeaning(paid,txt,plan),null);
+  for(const tail of ['Go to the keep with the three crowns inside the bowl intact.', 'I may walk to the keep later.', 'If so I cross.', 'Cross and pay again.'])
+    assert.equal(resolveMeaning(paid,q+tail,['confirm_balance','go_fortress']),null,tail);
+  const keep=arrive('go to the valley','inspect the reeds','take one crown','take one crown','go to the road',
+    'go to the bridge','pay the ogre three crowns','cross to the keep');
+  const read="Eleven left, assuming I counted right? And while I'm here I'll sound out the words on that throne.";
+  const r=pretend(keep,read,'confirm_balance','read_throne');
+  assert.equal(r.state.gold,11);
+  assert.match(r.outcome,/11 spendable[\s\S]*THIRD MOON REMEMBERS/);
+  assert.equal(resolveMeaning(keep,read,['read_throne']),null);
+});
+
+test('a repeated experiment uses the earlier method despite intervening inventory events',()=>{
+  const earlier=['go to the valley','inspect the reeds','take one crown','take the bowl','go to the road',
+    'go to Thornwood','take the branch','go to the road','go to the valley'];
+  const there=['go to the chapel','take the silver moon charm'];
+  const active=arrive(...earlier,'sound the water with my branch',...there);
+  const q='Silver goes safely in my pack. I test for depth under that altar the way I did outdoors.';
+  const r=pretend(active,q,'sound_water');
+  assert.equal(r.steps[0].method,'sound');
+  assert.equal(r.steps[0].item,'inventory.sturdy_branch');
+  assert.match(r.outcome,/Bellrace/);
+  assert.equal(r.state.flags.probeChapel,true);
+  assert.deepEqual(r.state.inventory,active.inventory);
+  assert.equal(r.state.gold,13);
+  for(const id of ['touch_water','skim_water','inspect_charm','view_altar'])assert.equal(resolveMeaning(active,q,[id]),null);
+  assert.equal(resolveMeaning(arrive(...earlier,...there),q,['sound_water']),null);
+});
+
+test('keeping one instrument clear excludes it even when a different one is missing',()=>{
+  const raw="I've got a perfectly good bit of timber for this. Dip one end till I hit the bed, keeping my hands clear.";
+  for(const t of [raw,'I test the depth with my staff. My hands stay dry.','Keeping my fingers out of the water, I use the branch to feel for the bottom.']){
+    const result=pretend(pole,t,'sound_water');
+    assert.equal(result.steps[0].method,'sound');
+    assert.equal(result.state.flags.probeValley,true);
+    assert.equal(result.state.flags.probeChapel,undefined);
+    assert.equal(resolveMeaning(valley,t,['sound_water']),null);
+    for(const state of [valley,pole])assert.equal(resolveMeaning(state,t,['touch_water']),null);
+  }
+  const other='The stick stays clear. Feel the current with bare hands.';
+  assert.equal(pretend(pole,other,'touch_water').steps[0].method,'hand');
+  assert.equal(resolveMeaning(pole,other,['sound_water']),null);
+});
+
+test('a question about traces has no second action when staying in place',()=>{
+  const q="Any way to tell how long ago those soles went through here, and where they were bound? I'm staying put.";
+  const r=pretend(wood,q,'age_tracks');
+  assert.match(r.outcome,/watchtower[\s\S]*recent/);
+  assert.equal(r.steps.length,1);
+  assert.equal(r.state.scene,'forest');
+  assert.equal(resolveMeaning(wood,q,['go_tower']),null);
+});

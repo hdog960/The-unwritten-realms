@@ -103,7 +103,7 @@ const acquired=/\b(?:received|acquired|got|picked up|collected|found|obtained|bo
 const gift=/\b(?:gift|handout|given|handed|lent|(?:gave|passed|slipped|entrusted) (?:over |along )?(?:to )?(?:me|us)|(?:put|placed|pressed|slipped) (?:in|into) (?:my|our) (?:hands?|palms?|pack)|shared with (?:me|us)|drawn|drew|sketched|made for (?:me|us)|from (?:her|mara|the (?:hunter|cook)))\b/;
 const examined=/\b(?:what|(?:thing|item|object|one)(?: that)?) (?:i|we) (?:just |last |recently )?(examined|studied|inspected|looked at|read)\b/;
 const denied=/\b(?:never|not|don't|won't|can't|avoid|without|instead|unless|would|could|might|should|if|later|pretend|imagine|said|told)\b/;
-const replay=/\b(?:same|again|repeat|as before|like (?:before|earlier|i did)|once more|this time|as well|do (?:that|this|it)|likewise)\b/;
+const replay=/\b(?:what (?:i|we) did|(?:the way|as) (?:i|we) did|same|again|repeat|as before|like (?:before|earlier|i did)|once more|this time|as well|do (?:that|this|it)|likewise)\b/;
 const water=/\b(?:water|current|flow|stream|pool|reeds?|depth|deep|bottom|surface|shallows|flood\w*|pews?|probe|sounding|dip|skim|reedbed|pews?|altar|stick|rod|branch|staff|riverbed|reading|measurement|test)\b/;
 const generic=/\b(?:same (?:way|method|thing|test|trick|approach|reading|measurement|result|depth|pull)|(?:do|try|repeat) (?:that|this|it|the same)|as i did|likewise)\b|^(?:again|once more|repeat|same)(?: here)?[.!]?$/;
 // A check without a named subject can refer back to the previous site.

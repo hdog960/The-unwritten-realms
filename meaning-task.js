@@ -1,17 +1,19 @@
+import {initialCheck} from './meaning-confirmation.js';
 import {inquiry,revisiting} from './meaning-context.js';
 import {reservesFunds} from './action-contracts.js';
 import {introductoryGift} from './social-options.js';
 import {applyAction,loadGame} from './game.js';
 import {covered,viableMenu} from './meaning-constraints.js';
 import {observingArrival} from './meaning-perception.js';
-import {settledCrossing,withheldToll,explicitToll} from './meaning-payment.js';
+import {paidJourney,settledCrossing,withheldToll,explicitToll} from './meaning-payment.js';
 import {permittedWithdrawal,directAllocation,discoveryTransfer,additionalCoins} from './meaning-balance.js';
 import {travelOrder,watchFromCover,fieldTest,manualTest,activeText,probeOrder,currentOrder,priceQuestion,followupOrder} from './meaning-language.js';
 import {recallPledge} from './meaning-pledge.js';
 import {knownAnswers,memoryMenu} from './meaning-facts.js';
 import {asksStory,storyOption} from './meaning-story.js';
 import {transactionContext,memoryHints} from './meaning-memory.js';
-import {personalRecall,meaningPlan,meaningOptions,normalize,addressedDialogue,askedAboutPledge,speculative,inTransit,afterInspection,crossingOrder,settleHere,localPledge} from './meaning-options.js';
+import {witnessedContext} from './meaning-scene.js';
+import {socialInquiry,personalRecall,meaningPlan,meaningOptions,normalize,addressedDialogue,askedAboutPledge,speculative,inTransit,afterInspection,crossingOrder,settleHere,localPledge} from './meaning-options.js';
 import {getSceneAffordances} from './world-affordances.js';
 import {selectLessons} from './dm-lessons.js';
 import {MAX_REQUEST} from './campaign.js';
@@ -32,10 +34,22 @@ export function mayInterpret(s,raw,direct){
   // Keep independent questions with their own sets of facts. The
   // single-answer path can still handle an informal combined stock check.
   if(direct.pendingQuestions?.length>1&&knownAnswers(s,text).some(o=>o.id==='fact_recap'))return false;
+  if(initialCheck(s,raw)||paidJourney(s,raw)||afterQuestion(s,raw))return true;
   if((kind==='question'||direct.freeform)&&inquiry(s,raw)||revisiting(s,text))return true;
   if(beforePromise(s,raw)||itinerary(s,raw)||afterTravel(s,raw))return true;
   if(introductoryGift(s,text)||observingArrival(s,text)||watchFromCover(s,text)||permittedWithdrawal(s,raw)||directAllocation(s,raw)||additionalCoins(s,raw)||discoveryTransfer(s,raw)||explicitToll(s,raw)||withheldToll(s,raw)||settledCrossing(s,raw))return true;
   if(priceQuestion(s,text)||recallPledge(s,raw)||localPledge(s,raw)||settleHere(s,raw)||knownAnswers(s,text).length)return true;
+  if(!(direct.pendingQuestions?.length>1)&&(direct.freeform||direct.recordedClarification||direct.pendingQuestions?.length||
+    ['ambiguous','unsupported'].includes(kind))&&socialInquiry(s,raw))return true;
+  if(!(direct.pendingQuestions?.length>1)&&!defer.test(text)&&['question','ambiguous','statement','composite','action'].includes(kind)&&
+    !/["“”`]|\b(?:said|told|tells|claim|tell|statement|remember|might|would|if|could we|tomorrow|later|think|suppose|merely|wonder|decide against)\b/.test(text)){
+    const menu=meaningOptions(s,raw);
+    if(menu.length&&menu.every(o=>o.sensoryOnly&&['listen','smell','peek'].includes(o.kind)))return true;
+    if(kind==='question'&&menu.length===1&&menu[0].kind==='look'&&menu[0].anchor.test(text)&&
+       /^(?:what|where|who|which|any|how|can i (?:tell|see|make out|spot))\b/.test(text)&&
+       !/\b(?:could|should|must|did i|why|when|will|if|never|before|no |without|instead|how to|how (?:do|can|might|would|should) (?:i|we)|and|then|or|also|leave|stay|take|grab|put|only|move|ask|light|what did|what was|what is my)\b/.test(text)&&
+       !['look_back','survey','study_reeds','study_bowl'].includes(menu[0].id))return true;
+  }
   if(asksStory(s,raw)||storyOption(s,raw)||addressedDialogue(s,text))return true;
   if(!(direct.pendingQuestions?.length>1)&&(personalRecall(s,text).length||kind==='question'&&memoryMenu(s,text).length))return true;
   if(askedAboutPledge(text)&&s.memory.commitments.length&&
@@ -194,8 +208,36 @@ function beforePromise(s,raw){
     {...vow,speech,pledgeClause:rest}]};
 }
 
+// A fact check followed by an independently executable instruction is
+// different from asking whether that instruction would be possible.
+// Compile the two sources independently. Never expose either half alone.
+const followingAct=/^(?:(?:i|we)(?:'ll| will)? |let's |now |please |just |briefly |carefully |quickly )*(?:sound out|read|listen|look|inspect|study|peek|glance|check|examine|decipher|investigate|sniff|smell|follow|go|walk|travel|return|head|make for|climb|cross|enter|stand up|crouch|take cover|raise my guard|hide)\b/i;
+const extraGoal=/[?;"“”`]|\b(?:then|and|also|or|while|until|if|unless|when|after|before|someday|later|instead|without|except|don't|not|never|only if|avoid|refuse|might|should|could|maybe|perhaps|would|pretend|say|ignore|attack|drop|give|use|eat|pay|pledge|promise|leave|sell|ask|tell|bring|pocket|carry|pack up|take (?!cover|a look|a peek|a glance))\b|[.!] ./i;
+function afterQuestion(s,raw){
+  const at=raw.indexOf('?');
+  if(at<1||!raw.slice(at+1).trim())return null;
+  const check=initialCheck(s,raw);
+  const clause=check?.option.clause||raw.slice(0,at+1).trim();
+  const rest=check?check.rest:raw.slice(at+1).trim().replace(/^(?:and then|and|then|next|now)[, ]+ */i,'');
+  const paid=paidJourney(s,rest);
+  if(!rest||!paid&&(extraGoal.test(normalize(rest))||defer.test(normalize(rest))||!followingAct.test(normalize(rest))))return null;
+  if(check&&s.scene==='bridge'&&!paid&&/\bwith\b/i.test(rest))return null;
+  const facts=check?[check.option]:knownAnswers(s,normalize(clause));
+  if(facts.length!==1||!facts[0].answer||facts[0].ops.length||facts[0].kind!=='query'||
+     !check&&(!facts[0].id.startsWith('fact_')||/["“”`]|\b(?:if|would|might|should|could|suppose|maybe|after|before|only|unless|or|never|not|don't)\b/i.test(clause)))return null;
+  const first=meaningOptions(s,clause);
+  if(first.length!==1||first[0].id!==facts[0].id||!covered(s,normalize(clause),first,first))return null;
+  const catalog=meaningOptions(s,rest);
+  const actions=catalog.filter(o=>['read','look','listen','smell','peek','move','pose'].includes(o.kind)&&
+    o.ops.length===1&&!o.fare&&!o.cross&&!o.story&&!o.count&&covered(s,normalize(rest),[o],catalog));
+  if(!actions.length||(!check&&actions.some(o=>o.openSubject)))return null;
+  return {action:raw,report:null,options:[{...facts[0],clause,precedes:true},...actions.map(o=>({...o,clause:rest}))]};
+}
+
 export function planForTurn(s,raw){
-  const plan=beforePromise(s,raw)||itinerary(s,raw)||afterTravel(s,raw)||meaningPlan(s,raw);
+  const prefix=afterQuestion(s,raw);
+  if(!prefix&&initialCheck(s,raw)?.rest)return {action:raw,options:[],report:null};
+  const plan=prefix||beforePromise(s,raw)||itinerary(s,raw)||afterTravel(s,raw)||meaningPlan(s,raw);
   // Offering a fare is never permission to move other money into a
   // purse. An unresolved settlement stays unresolved.
   if(s.scene==='bridge'&&/\b(?:settl(?:e|ing)(?: up)? with|settle (?:the |my |our )?(?:toll|fare|debt)|pay (?:up|off|the|my|gorren|him))\b/i.test(raw))
@@ -220,6 +262,8 @@ export function meaningTask(s,raw){
     return [o.id,o.label+(subject?' ('+subject.label+')':'')+(report?', '+report.label:'')];
   }));
   const memory={...memoryHints(s,activeText(normalize(raw))),...transactionContext(s,options)};
+  const witnessed=witnessedContext(s,options);
+  if(witnessed)memory.witnessed=witnessed;
   // Name the available instrument separately from the most recently
   // acquired object. A demonstrative in front of a tool noun is not a
   // free pronoun. Do not attach an unrelated recent subject to that tool.
@@ -240,11 +284,15 @@ export function meaningTask(s,raw){
   const context={where,...(Object.keys(memory).length?{memory}:{}),posture:s.flags.posture,...(s.flags.combatReady?{guard:'up'}:{}),focus,
     carried:s.inventory,...(s.turn&&prior?{previous:prior}:{}),choices,request:raw};
   if(s.scene==='crossroads')context.behind=s.flags.noiseInvestigated?'animal gone':'unidentified snap';
-  const content=JSON.stringify(context);
+  let content=JSON.stringify(context);
   const schema={type:'object',properties:{acts:{type:'array',minItems:1,maxItems:options[0]?.sensoryOnly?1:Math.min(options.length,maxActions),
     items:{type:'string',enum:[...options.map(o=>o.id),'unsure']}}},required:['acts'],additionalProperties:false};
   const settings={temperature:0,maxTokens:64,responseFormat:{type:'json_object',schema:JSON.stringify(schema)}};
   const fits=system=>system.length+content.length<=8000&&new TextEncoder().encode(system+content).length+settings.maxTokens+512<=12288;
+  if(!fits(guide)&&memory.witnessed){
+    delete memory.witnessed;
+    content=JSON.stringify(context);
+  }
   if(!fits(guide))return null;
   const [example]=selectLessons(raw,{limit:1});
   const directions=options.every(o=>o.id.startsWith('way_'));
@@ -288,7 +336,9 @@ export function meaningTask(s,raw){
     '\n"Where does the staircase go?" asks for a direction. "Up the stairs we go!" actually travels. A remark about a previous route need not name the new destination.':
     options.some(o=>o.id==='meet_mara')?
     '\nA greeting introducing yourself to a stranger starts a conversation. The subject of a friendly remark is not a separate investigation.':'';
-  const tip=ordered?
+  const tip=options[0]?.precedes?
+    '\nTwo independent parts. Answer the initial question first, then perform the requested action. Choose the check followed by exactly one compatible act, or decline if either is unsupported.':
+    ordered?
     '\nThe game supports these ordered sequences for this request: '+JSON.stringify(ordered)+'. Choose one complete sequence that meets every goal in order, or choose ["unsure"]. Never stop after the first part of a two-part action.':
     requiredTogether?
     '\nThese actions are needed together. Select them in the requested order or decline.':
@@ -320,7 +370,9 @@ export function meaningTask(s,raw){
     memory.method?'\nFor a repeat, match the previous method at the new site. A new target is not a new method.':
     memory.received?'\nThe received item is the last addition to the pack. Distinguish displaying an object from handing it over.':
     example&&!(example.topic==='condition'&&raw.includes('?'))?'\nUnrelated example: '+JSON.stringify(example.raw)+' means '+example.meaning+'.':'';
-  const system=tip&&fits(guide+tip)?guide+tip:guide;
+  const history=memory.witnessed?
+    '\nThe witnessed entries are past events in time order. Use them to identify a person, find, method or route. Do not perform them again merely because the player mentions them.':'';
+  const system=[guide+tip+history,guide+tip,guide].find(fits);
   const messages=[{role:'system',content:system},{role:'user',content}];
   function decode(response){
     if(response?.finishReason!=='stop'||typeof response.text!=='string'||response.text.length>256||

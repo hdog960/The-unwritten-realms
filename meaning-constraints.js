@@ -22,6 +22,7 @@ const costs=new Set(['take','talk','request','light','show','touch','probe','ski
 export const perceptual=new Set(['listen','smell','peek','look','read','search','wait']);
 
 export function covered(s,text,choices,catalog){
+  if(catalog[0]?.precedes)return choices.length===2&&choices[0]===catalog[0]&&choices[1].clause!==choices[0].clause;
   if(catalog[0]?.singleContext)return choices.length===1&&choices[0].singleContext;
   if(catalog[0]?.introduction)return choices.length===1&&choices[0]===catalog[0];
   // Ordered travel and observation are validated separately in their
@@ -140,6 +141,7 @@ export function covered(s,text,choices,catalog){
 // possible list of up to three distinct actions. This checks coherence,
 // never simulates a turn and never uses an outcome as a selection hint.
 export function viableMenu(s,raw,catalog){
+  if(catalog[0]?.precedes)return {options:catalog,maxActions:2};
   if(catalog[0]?.singleContext)return {options:catalog,maxActions:1};
   if(catalog.length<2||catalog.length>8)return {options:catalog};
   const text=normalize(raw);

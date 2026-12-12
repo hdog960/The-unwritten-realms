@@ -11,7 +11,12 @@ const collector='(?:him|'+named+')';
 const price=BIBLE.rules.toll;
 const numeral=price===3?'(?:three|3)':String(price);
 const fare="(?:(?:the|his|my|our|your|"+named+"'s) )?(?:(?:exact|full|whole|required|entire|agreed|usual) )?(?:bridge |crossing )?(?:toll|fee|fare)";
-const cash='(?:the |his |my |our |your )?(?:full |exact |required |agreed )?'+numeral+' (?:coins|crowns)(?: (?:as|for|to cover) (?:'+fare+'|passage|the crossing))?';
+// Gorren asks for shiny crowns. Accept references to their appearance
+// only as a complete, correctly numbered description of the currency.
+const coins='(?:coins|crowns|shinies|(?:shiny|gleaming|glinting|shining|bright|golden|jingling|clinking)(?: little)? (?:ones|coins|crowns|pieces))';
+const exactCoins=numeral+' '+coins;
+const quotedAmount=numeral+'(?: '+coins+')?';
+const cash='(?:the |his |my |our |your )?(?:full |exact |required |agreed )?'+exactCoins+'(?: (?:as|for|to cover) (?:'+fare+'|passage|the crossing))?';
 const amount='(?:'+fare+'|'+cash+')';
 const personalSource=' (?:only )?(?:my|our) (?:own )?';
 const loose='(?:loose |spendable |ready |pocket )?(?:coins|crowns|money|cash|change|funds)';
@@ -62,7 +67,7 @@ const afterReceipt=new RegExp('^'+settlement+' ');
 // A carried container is independent of the purse. Recognize a whole
 // sentence preserving it, never a fragment of a second action.
 const keepsake=/(?:my|our) (?:souvenir|keepsake|memento|find)/;
-const container='(?:(?:the|this|that|my|our) (?:cracked |clay |cracked clay )?(?:bowl|dish|vessel|cup|pot)|'+keepsake.source+')';
+const container='(?:(?:the|this|that|my|our) (?:cracked |clay |cracked clay )?(?:bowl|dish|vessel|cup|pot|crock)|'+keepsake.source+')';
 const contents="(?:its contents|(?:the )?(?:coins|crowns|money|everything|anything|what's) (?:in it|inside(?: it)?))";
 const cardinal='(?:one|1|two|2|both|three|3)';
 const reserved=new RegExp('\\b(?:all )?(?:(?:the|that|those|my|our|these) )?(?:(?:last|only|remaining|final) )?'+
@@ -88,8 +93,11 @@ function heldContents(s,part){
   const count=number?(amounts[number]??Number(number)):left;
   return left>0&&count===left&&(!item[2]||item[2].endsWith('s')===(left>1));
 }
+function verifiedVessel(s,part){
+  return reserved.test(part)?heldContents(s,part):heldBowl(s,part);
+}
 function preserved(s,part){
-  return preserve.test(part)&&(reserved.test(part)?heldContents(s,part):heldBowl(s,part));
+  return preserve.test(part)&&verifiedVessel(s,part);
 }
 // A player can earmark proceeds they actually pocketed. A reference to
 // something they saw, or coins still sitting in the bowl, is insufficient.
@@ -165,16 +173,17 @@ function fullAmount(s,pair){
 // of what the guard gets is a description, not an instruction to pay.
 const assent=/^(?:all right|alright|fine|okay|ok|fair enough|agreed|deal|so be it|very well|you win|sure|yes|(?:(?:let's )?call (?:it|that)|(?:you|we)(?:'ve got| have(?: got)?)|(?:it|that)(?:'s| is)) a deal)(?: then)?[,.!:]? /;
 const consent=new RegExp('^(?:'+subject+' can have '+funds+'|let '+collector+' have '+funds+'|'+
-  '(?:my|our) '+numeral+' (?:crowns|coins) go to '+collector+')(?: now)?$');
+  '(?:my|our) '+exactCoins+' go to '+collector+')(?: now)?$');
 const agreed=new RegExp('^'+subject+' gets '+funds+'(?: now)?$');
 // Addressed payment can be a direct allocation from the player's purse
 // or a present handover of the quoted amount. In both forms require the
 // collector as addressee, not just a statement that the player has money.
 const addressee='(?:gorren|ogre|bridge guard|tollkeeper|toll collector|big (?:guy|fella|fellow|man))';
-const personalTender='(?:'+numeral+'(?: crowns| coins)?'+source+'|'+numeral+' (?:crowns|coins)) (?:for|to) you';
-const yourShare='(?:your|the) '+numeral+'(?: coins| crowns)?'+purse;
-const handover="(?:here(?:'s| is| are)|take|you can have) "+yourShare;
-const yours='(?:(?:the|my|our) '+numeral+'(?: coins| crowns)?|'+numeral+' (?:coins|crowns))'+purse+' are yours';
+const present="here(?:'s| is| are)";
+const personalTender='(?:'+present+' )?(?:'+quotedAmount+source+'|'+exactCoins+') (?:for|to) you';
+const yourShare='(?:(?:your|the) '+quotedAmount+'|'+exactCoins+')'+purse;
+const handover='(?:'+present+'|take|you can have) '+yourShare;
+const yours='(?:(?:the|my|our) '+quotedAmount+'|'+exactCoins+')'+purse+' are yours';
 const tender='(?:'+personalTender+'|'+handover+'|'+yours+')';
 function addressedToCollector(allocation){
   return new RegExp('^(?:'+addressee+'[,!:] '+allocation+'|'+allocation+',? '+addressee+')(?=$|[,;.!] | (?:and|but|then) )');
@@ -194,14 +203,14 @@ const currency=/ (?:in|with|using) (?:(?:cold )?hard cash|cash|ready money|hard 
 const fromWallet=new RegExp(source+'$');
 const quotation="(?:the|his|your|"+named+"'s) (?:full (?:asking )?price|(?:asking|quoted|stated|listed|posted|usual) price|"+
   '(?:going|usual|standard) rate|(?:full|whole|entire|required) (?:amount|sum|cost|rate))';
-const collectorsPrice="(?:his|"+named+"'s) (?:price|(?:full )?due)";
+const collectorsPrice="(?:his|"+named+"'s) (?:price|(?:full )?(?:due|cut|share))";
 const passage='the (?:price|cost|charge) (?:of|for) (?:passage|the crossing|crossing the bridge)';
 const demand="(?:what|the (?:price|amount|sum)) (?:he|"+named+")(?:(?:'s| is) asking(?: for)?| asks(?: for)?| asked for| charges| quoted)";
 const pricedInMoney=new RegExp(' (?:'+quotation+'|'+collectorsPrice+'|'+passage+'|'+demand+')(?= |$)');
 // These verbs already specify paying money. An offer to negotiate, an
 // intention to save up and a quoted demand convey no such instruction.
 const cashVerb=/^(?:pony up|stump up|cough up|shell out|fork over|fork out|ante up) /;
-const exactCash=new RegExp('^(?:the |his )?'+numeral+'(?: coins| crowns)? (?:for|to) (?:'+collector+'|'+fare+'|passage|the crossing)$');
+const exactCash=new RegExp('^(?:the |his )?'+quotedAmount+' (?:for|to) (?:'+collector+'|'+fare+'|passage|the crossing)$');
 function monetaryFare(clause){
   const order=clause.replace(lead,'');
   const monetary=cashVerb.test(order);
@@ -217,9 +226,10 @@ function monetaryFare(clause){
   return transfer.replace(pricedInMoney,' the toll');
 }
 const local='(?:here(?: on this (?:side|bank))?|this (?:side|bank|end)|(?:on|at) (?:this|the near|the west|my|our) (?:bank|side|end)|at the landing)';
-const remain=new RegExp("^(?:(?:i|we)(?: will|'ll|'m|'re| am| are)? |let's )?"+
+const duration='(?: (?:for )?a (?:little(?: while)?|bit|moment|minute|while)(?: longer| yet)?)?';
+const remain=new RegExp("^(?:(?:i|we)(?: will|'ll|'m|'re| am| are)? |let (?:me|us) |let's )?"+
   '(?:(?:stay|remain|linger|pause|hang (?:around|about)|wait)|(?:be )?(?:staying|remaining|lingering|pausing|hanging (?:around|about)|waiting)) (?:right )?(?:put|'+local+')'+
-  '(?: for now| for a (?:bit|moment|while)| a (?:bit|little|while)(?: longer| yet)?| a moment longer)?(?: though)?$');
+  '(?: for now|'+duration+')(?: though)?$');
 const lead=/^(?:please,? )?(?:(?:i|we)(?: will|'ll)? |let's )?(?:now |just |promptly |carefully )?/;
 const keep='(?:the )?(?:ashen keep|keep|fortress|castle|ruins)';
 const farBank='(?:the )?(?:far|other|opposite) (?:side|bank|end)';
@@ -252,17 +262,19 @@ const orientation=new RegExp(" (?:to |(?:till|until|while) (?:i|we)(?:'ve| have)
 // or a different vantage point would be a separate request.
 const scenery='(?:enjoy|admire|savou?r|take in|soak (?:in|up)|appreciate) (?:the |this |my |our )(?:view|scenery|surroundings|landscape|sights)';
 const vantage='(?: (?:from (?:right )?(?:here|(?:this|the near|the west) (?:side|bank|end))|'+local+'))?';
-const duration='(?: (?:for )?a (?:little(?: while)?|bit|moment|minute|while)(?: longer)?)?';
 // A brief pause on this bank can defer crossing. A request to heal,
 // sleep, or perform another action requires its own resolution.
-const breather=new RegExp("^(?:(?:i|we)(?: will|'ll)? |let's )?"+
-  '(?:(?:take|have) a (?:brief |quick |short )?(?:breather|break)|catch (?:my|our) breath)(?: '+local+')?'+duration+'$');
-const scenicPause=new RegExp("^(?:(?:i|we)(?: will|'ll)? |let (?:me|us) |let's )?"+
+const pauseLead="^(?:(?:i|we)(?: will|'ll)? |let (?:me|us) |let's )?";
+const breather=new RegExp(pauseLead+
+  '(?:(?:take|have) a (?:brief |quick |short )?(?:breather|break|rest)|(?:catch|get back) (?:my|our) breath|rest|sit tight)'+
+  '(?: (?:right )?'+local+duration+'|'+duration+'(?: (?:right )?'+local+')?)$');
+const scenicPause=new RegExp(pauseLead+
   '(?:(?:pause|stop|linger|wait|stay)(?: '+local+')?'+duration+' to |take a (?:moment|minute) to )?'+
   scenery+vantage+duration+'$');
-function staying(part){
+function staying(s,part){
   const text=part.replace(/^(?:but |while )/,'').replace(unfinished,'');
   const pause=text.replace(beforeJourney,'');
+  if(/\brest\b/.test(pause)&&s.hp!==s.maxHp)return false;
   return remain.test(pause.replace(orientation,''))||breather.test(pause)||later.test(text)||scenicPause.test(text);
 }
 const move='(?:walk|head|stride|step|make (?:my|our) way|go|hike|travel|move|continue|march|stroll|proceed|run|carry on|get (?:me|us)|take (?:me|us))';
@@ -307,13 +319,28 @@ function afterPaymentClaim(raw){
 export function acknowledgedToll(raw){
   return afterPaymentClaim(raw)!==null;
 }
-export function settledCrossing(s,raw){
+// A balance check may precede a journey without mentioning the prior
+// payment. The route must already be paid and open. A carried amount is
+// a constraint on that same move, never an instruction to transfer it.
+const directCourse=new RegExp('^(?:(?:'+course+' )?(?:to|into|towards?) '+destination+
+  '|(?:across|over) (?:the|this|that) (?:bridge|span))$');
+const allCarried=new RegExp(' with (?:everything(?: (?:i|we) (?:carry|have|own))?|all (?:of )?(?:it|that|them)|'+
+  'the (?:whole )?lot(?: of (?:it|them|that))?|(?:all )?(?:my|our) (?:gear|belongings|possessions|things))'+intact+'$');
+const carriedVessel=new RegExp(' with '+protectedItem+intact+'$');
+export function paidJourney(s,raw){
   if(s?.scene!=='bridge'||s.flags?.ogre!=='paid'||s.flags.bridgeApproach!=='west'||
-    routeStatus(s,'bridge','fortress')!=='open')return false;
+    routeStatus(s,'bridge','fortress')!=='open'||typeof raw!=='string'||raw.length>MAX_REQUEST)return false;
+  const text=raw.toLowerCase().replace(/’/g,"'").replace(/\s+/g,' ').trim().replace(/[.!]$/,'');
+  const vessel=carriedVessel.exec(text);
+  if(vessel&&!verifiedVessel(s,vessel[0]))return false;
+  const route=vessel?text.slice(0,vessel.index):text.replace(allCarried,'');
+  const direction=route.replace(sameRoute,' $1');
+  return crossing(direction)||directCourse.test(direction)||destinationChoice.test(direction);
+}
+export function settledCrossing(s,raw){
   const rest=afterPaymentClaim(raw);
   if(!rest)return false;
-  const direction=rest.replace(noExtra,'').replace(/,? (?:thanks|thank you)$/,'').replace(sameRoute,' $1');
-  return destinationChoice.test(direction)||crossing(direction);
+  return paidJourney(s,rest.replace(noExtra,'').replace(/,? (?:thanks|thank you)$/,''));
 }
 
 function activeToll(s){
@@ -378,7 +405,7 @@ export function explicitToll(s,raw){
     clauses.splice(0,2,'pay the toll');
   if(clauses.length===3&&receipt.test(clauses[1]))clauses.splice(1,2,clauses[1]+' '+clauses[2]);
   if(clauses.length===3&&remain.test(clauses[1])&&scenicPause.test(clauses[2]))clauses.pop();
-  if(clauses.length===3&&staying(clauses[1])&&trailingReason.test(clauses[2]))clauses.pop();
+  if(clauses.length===3&&staying(s,clauses[1])&&trailingReason.test(clauses[2]))clauses.pop();
   if(clauses.length>2||clauses.some(clause=>!clause))return null;
   const [request,followup]=clauses;
   const first=monetaryFare(request);
@@ -386,7 +413,7 @@ export function explicitToll(s,raw){
   const carry=!!second&&carryingAcross(s,second);
   if(carry&&pair)return null;
   const cross=carry||!!second&&crossing(second);
-  if(second&&!cross&&!staying(second))return null;
+  if(second&&!cross&&!staying(s,second))return null;
   // A numeral alone has no unit. Require a second clause that ties
   // this allocation to passage or explicitly acknowledges settlement.
   if(short&&!cross){
