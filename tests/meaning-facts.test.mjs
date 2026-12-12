@@ -1,0 +1,109 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {applyAction,loadGame,newGame} from '../game.js';
+import {resolveMeaning} from '../meaning-runtime.js';
+import {knownAnswers} from '../meaning-facts.js';
+
+const play=(s,...commands)=>commands.reduce((state,cmd)=>loadGame(JSON.stringify(applyAction(state,cmd).state)),s);
+const start=(...commands)=>play(newGame(),...commands);
+const tower=start('Go to Thornwood','Go to the tower');
+const camp=start('Go to Thornwood','Go to camp','Talk to Mara');
+function answer(s,text,id){
+  const before=structuredClone(s);
+  const choices=knownAnswers(s,text);
+  assert.equal(choices.length,1,text);
+  const [choice]=choices;
+  assert.equal(choice.id,'fact_'+id);
+  assert.equal(choice.kind,'query');
+  assert.deepEqual(choice.ops,[]);
+  assert.ok(choice.anchor.test(text.toLowerCase()));
+  assert.equal(choice.command,undefined);
+  assert.deepEqual(s,before);
+  return choice.answer;
+}
+
+test('readings and responses are separate even if the player claims otherwise',()=>{
+  const chart=play(tower,'Read the chart');
+  assert.doesNotMatch(answer(tower,'Have I read the brass plate yet?','chart'),/moonlight|iron/i);
+  assert.match(answer(chart,'Remind me what was written on the chart.','chart'),/moonlight opens/i);
+  chart.history.push({role:'narrator',text:'A matching light answered.'});
+  const dark=answer(chart,'Did the star chart send a signal to anyone?','signal');
+  assert.match(dark,/still dark.*haven’t sent/);
+  assert.doesNotMatch(dark,/\b(?:keep|ring|silver)\b/i);
+  const lit=play(tower,'Light the signal lantern');
+  assert.match(answer(lit,'Was there a reply from anywhere? No need to touch anything.','signal'),/answered from the Ashen Keep/);
+  assert.match(answer(lit,'Did that work?','signal'),/couldn’t see who/);
+  assert.doesNotMatch(answer(lit,'Did I decipher the chart already?','chart'),/moonlight|iron/i);
+});
+
+test('only a real acquisition changes the inventory answer, including immediately after a gift',()=>{
+  assert.match(answer(camp,'What did she hand me?','receipt'),/Charcoal star map/);
+  const rope=play(camp,'Ask Mara for rope');
+  assert.match(answer(rope,'What was just added to my pack?','receipt'),/Hemp rope/);
+  assert.match(answer(rope,'What am I carrying now?','possession'),/Charcoal star map.*Hemp rope/);
+  const claim=play(camp,'I tell Mara that I have a rope.');
+  assert.doesNotMatch(answer(claim,'What am I carrying now?','possession'),/hemp|rope/i);
+  assert.deepEqual(knownAnswers(camp,'What is she carrying?'),[]);
+  assert.deepEqual(knownAnswers(camp,'Could you lend me your rope?'),[]);
+});
+
+test('contents do not count as spending money and toll questions preserve the agreement',()=>{
+  const valley=start('Go to the valley');
+  assert.deepEqual(knownAnswers(valley,'What does the bowl hold?'),[]);
+  const lifted=play(valley,'Inspect the reeds','Take one crown','Take the bowl');
+  assert.match(answer(lifted,'How many coins remain in that vessel?','bowl'),/carry the bowl.*two old crowns.*13 spendable/);
+  assert.match(answer(lifted,'How much cash have I got?','purse'),/^You have 13/);
+  assert.doesNotMatch(answer(lifted,'What did I learn from the etching on the bowl?','etching'),/stick|figure/i);
+  assert.match(answer(play(lifted,'Inspect my bowl'),'What was that drawing on the pottery again?','etching'),/figure.*stick/);
+  const bridge=start('Go to the bridge');
+  assert.match(answer(bridge,'Are we square with the ogre?','toll'),/unpaid.*12 spendable/);
+  assert.match(answer(play(bridge,'Pay the toll'),'Did I already settle the fare?','toll'),/paid.*9 spendable/);
+  assert.match(answer(play(bridge,'Tell Gorren a good story'),'Did he accept my bargain?','toll'),/story.*12 spendable/);
+});
+
+test('only earned discoveries can be recalled, including routes after two soundings',()=>{
+  const unseen='What was that sudden noise back on the road?';
+  assert.deepEqual(knownAnswers(start('Listen behind me'),unseen),[]);
+  assert.match(answer(start('Look behind me'),unseen,'tracks'),/deer/);
+  const valley=start('Go to Thornwood','Take the branch','Go to the road','Go to the valley');
+  const question='What did my water readings tell me?';
+  assert.deepEqual(knownAnswers(play(valley,'Skim the water with my branch'),question),[]);
+  const chapel=play(valley,'Sound the water with my branch','Go to the chapel');
+  const first=answer(chapel,question,'current');
+  assert.match(first,/gravel/);
+  assert.doesNotMatch(first,/Bellrace|altar/);
+  assert.match(answer(play(chapel,'Sound the water with my branch'),question,'current'),/gravel.*altar.*Bellrace/);
+});
+
+test('queries never stand in for a new task or an unresolved claim',()=>{
+  const lit=play(tower,'Light the signal lantern');
+  for(const request of [
+    'Who answered the signal? Then read the chart.',
+    'Did they respond, and go down to camp.',
+    'I announce “Who lit the lantern?”',
+    'What if I lit the lamp?',
+    'Did I promise to send a signal?',
+    'What did I tell her about the light?',
+    'Read the chart and see if the light is on.',
+    'Did the lantern burn yesterday?',
+    'What did I say about my inventory?',
+    'I say I have a map.',
+    "Did that work? "+'a'.repeat(800)
+  ])assert.deepEqual(knownAnswers(lit,request),[],request);
+});
+
+test('resolving a recall checks the live flags and adds no operations',()=>{
+  const question='Was there a reply from anywhere? No need to touch anything.';
+  for(const command of ['Read the chart','Light the signal lantern']){
+    const at=play(tower,command);
+    const result=resolveMeaning(at,question,['fact_signal']);
+    assert.deepEqual(result.steps,[]);
+    assert.equal(result.state.scene,at.scene);
+    assert.deepEqual(result.state.flags,at.flags);
+    assert.deepEqual(result.state.inventory,at.inventory);
+    assert.equal(result.state.gold,at.gold);
+    assert.deepEqual(result.state.journal,at.journal);
+    assert.equal(result.outcome,knownAnswers(at,question)[0].answer);
+    assert.equal(resolveMeaning(at,question,['light_lantern']),null);
+  }
+});

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {storyOption} from '../meaning-story.js';
+import {applyAction,newGame,loadGame} from '../game.js';
+import {resolveMeaning} from '../meaning-runtime.js';
 
 const bridge={scene:'bridge',flags:{ogre:'guarding',bridgeApproach:'west'}};
 
@@ -56,4 +58,37 @@ test('the offer needs the current guard and crossing needs the west approach',()
   for(const ogre of ['fled','dead','charmed','paid','waived','evaded'])
     assert.equal(storyOption({...bridge,flags:{...bridge.flags,ogre}},raw),null);
   assert.equal(storyOption({...bridge,flags:{...bridge.flags,bridgeApproach:'east'}},raw+' and cross.'),null);
+});
+
+test('a personal adventure requires an explicit offer and a separate onward instruction',()=>{
+  const before=applyAction(newGame(),'Go to the bridge').state;
+  const story='I tell the guard how I caught a rainbow, bottled it and sold it to a prince.';
+  for(const [request,cross] of [
+    [story+' Take that as payment.',false],
+    [story+' Take that as payment. Over the span we stride, coins untouched.',true],
+    ['I tell Gorren how I won a card game. That counts as our fee, then we cross without paying a coin.',true],
+    ['I tell him how I beat a dragon as my toll, but I stay put.',false]
+  ]){
+    const turn=resolveMeaning(before,request,['tell_story']);
+    assert.ok(turn,request);
+    const after=loadGame(turn.state);
+    assert.equal(after.scene,cross?'fortress':'bridge');
+    assert.equal(after.flags.ogre,'charmed');
+    assert.equal(after.gold,before.gold);
+    assert.equal(after.turn,before.turn+1);
+    assert.deepEqual(turn.steps.map(step=>step.capability),cross?['tell_story','move']:['tell_story']);
+  }
+  assert.equal(before.flags.ogre,'guarding');
+});
+
+test('fare language never converts a prior payment claim, an extra order or a conditional into a story',()=>{
+  for(const raw of [
+    'I tell the guard how I paid him before. That is my payment.',
+    'I tell Gorren how I won the race. Over the bridge I go.',
+    'I tell Gorren how I won the race and inspect the gap. That is my fee.',
+    'I tell Gorren how I won the race. That is my fee. We go across if Mara returns.',
+    'I tell the ogre how I lost my crowns as payment.',
+    'I tell Gorren how I won the race. That is my fare. I pay three crowns and cross.',
+    'I tell Gorren how I fell into a stream, but I never offer it as payment.'
+  ])assert.equal(storyOption(bridge,raw),null,raw);
 });

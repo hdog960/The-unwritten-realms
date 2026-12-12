@@ -3,12 +3,12 @@
 // still go through the world's handlers when the chosen command is replayed.
 import {remaining,crowns} from './region-rules.js';
 
-const bowl=/\b(?:bowl|dish|vessel|container|crock|cup|pottery|clay|crockery|ceramic|pot|thing)\b/i;
+const bowl=/\b(?:bowl|dish|vessel|container|crock|cup|pottery|clay|crockery|earthenware|crockpot|ceramic|pot|thing)\b/i;
 const art=/\b(?:etch(?:ing|ings|ed)?|rim|lip|picture|drawing|image|design|engraving|markings?|pattern|carving|sketch|motif|illustration|grime|silt|decoration|figures?)\b/i;
-const coins=/\b(?:coins?|crowns?|money|cash|change|contents|treasure|currency|pieces?|purse|pocket|pair|couple|both|those|them|these|others|rest)\b/i;
-const charm=/\b(?:charm|silver|trinket|talisman|relic|pendant|amulet|treasure|keepsake|necklace)\b/i;
-const branch=/\b(?:branch|ash|stick|wood|bough|limb|pole|rod|staff|twig|cane|timber)\b/i;
-const lantern=/\b(?:lantern|lamp|signal(?:ing|ling)?|flame|beacon|light|flash|fire)\b/i;
+const coins=/\b(?:coins?|crowns?|money|pouch|metal|cash|change|contents|treasure|currency|pieces?|purse|pocket|pair|couple|both|those|them|these|others|rest)\b/i;
+const charm=/\b(?:charm|silver|moon|trinket|talisman|relic|pendant|amulet|treasure|keepsake|necklace)\b/i;
+const branch=/\b(?:branch|ash|stick|wood|bough|limb|pole|rod|staff|sapling|baton|twig|cane|timber)\b/i;
+const lantern=/\b(?:lantern|lamp|wick|blaze|signal(?:ing|ling)?|flame|beacon|light|flash|fire)\b/i;
 const map=/\b(?:map|copy|paper|parchment|sketch|landmarks?|places|locations|charcoal|drawing|unfold|unroll|directions)\b/i;
 const surface=/\b(?:water|pool|pond|current|flow|stream|shallows|flood(?:waters?)?|flooded steps|surface|ripples?|foam)\b/i;
 const reeds=/\b(?:reeds?|rushes|stems?|stalks?|reed ?bed)\b/i;

@@ -1,11 +1,12 @@
 // Candidate meanings come from the current world. Only their public names
 // and intent descriptions leave the browser. Commands and answers stay local.
 import {objective,pledged} from './campaign.js';
+import {knownAnswers} from './meaning-facts.js';
 import {storyOption} from './meaning-story.js';
 import {memoryHints} from './meaning-memory.js';
 import {senseOptions} from './sense-options.js';
 import {itemOptions} from './item-options.js';
-import {socialOptions} from './social-options.js';
+import {socialOptions,socialIntent,displayIntent,gift,stock,request} from './social-options.js';
 import {getSceneAffordances} from './world-affordances.js';
 import {createSourceClauses,sourceClauseContent} from './action-sources.js';
 import {BIBLE,routeStatus} from './world-bible.js';
@@ -20,11 +21,11 @@ const poses=[
   ['relax','lower guard','Lower my guard',/\b(?:relax|guard|ease|lower|defen\w*|stand down)\b/]
 ];
 const roads={
-  forest:['forest',/\b(?:pines?|wooded|woods?|woodland|trees?|forest|timber|thorn ?wood|trail|straight ahead)\b/],
-  crossroads:['road',/\b(?:fork|hollow|crossroads?|road|junction|back|return|split)\b/],
+  forest:['forest',/\b(?:pines?|wooded|woods?|woodland|trees?|forest|canopy|timber|thorn ?wood|trail|straight ahead)\b/],
+  crossroads:['road',/\b(?:fork|hollow|crossroads?|road|junction|back|return|split|start|intersection|retrace|backtrack)\b/],
   valley:['valley',/\b(?:valley|mist\w*|fog\w*|bells?|chimes?|ringing|tolling|left|reeds?|marsh)\b/],
   bridge:['bridge',/\b(?:bridge|right|crossing|toll|span|ogre|gorren)\b/],
-  fortress:['keep',/\b(?:keep|castle|fortress|citadel|ruins?|across|cross|other side|far side|stronghold)\b/],
+  fortress:['keep',/\b(?:keep|castle|fortress|citadel|ruins?|across|cross|(?:(?:other|far|opposite) (?:end|side|bank))|stronghold)\b/],
   chapel:['chapel',/\b(?:ruins?|chapel|church|bell\w*|tolling|ringing|shrine|altar|sanctuary)\b/],
   camp:['camp',/\b(?:camp\w*|smok\w*|cook\w*|plumes?|fire|haze|wisp\w*|mara|hunter|downhill|down the slope)\b/],
   tower:['tower',/\b(?:tower|watchtower|starwatch|climb|boots?|prints?|\w*prints|tracks?|footsteps?|uphill|trail|up the slope)\b/],
@@ -37,7 +38,7 @@ const via={
   'forest.tower':'along bootprints uphill','valley.chapel':'beside the water',
   'bridge.fortress':'across the toll bridge','fortress.vault':'down through hatch'
 };
-const travel=/\b(?:double back|wind|amble|trudge|tramp|jog|saunter|slink|make|bear|veer|cut through|off|go|move|walk|follow\w*|pursu\w*|head|cross|reach|enter|climb|descend|ascend|take|travel|make|set|return|back|hike|trek|continue|carry on|through|towards?|off|stride|leave|bound|into|toward|downhill|uphill|race|over|lead|leads|end up|brings?|where|leaving|venture|step|check out|down|up|to|after|out|visit|approach|trail|try|rush|sprint|hurry|push|slip|creep|sneak|advance|wander|march|tracking|trace|track|find|way|path|route|runs?)\b/;
+const travel=/\b(?:turn back|retrace|backtrack|get (?:us|me)|double back|wind|amble|trudge|tramp|jog|saunter|slink|make|bear|veer|cut through|off|go|move|walk|follow\w*|pursu\w*|head|cross|reach|enter|climb|descend|ascend|take|travel|make|set|return|back|hike|trek|continue|carry on|through|towards?|off|stride|leave|bound|into|toward|downhill|uphill|race|over|lead|leads|end up|brings?|where|leaving|venture|step|check out|down|up|to|after|out|visit|approach|trail|try|rush|sprint|hurry|push|slip|creep|sneak|advance|wander|march|tracking|trace|track|find|way|path|route|runs?)\b/;
 const negative=/\b(?:against|cancel|scrap|forget about|hold off on|decide not to|don't|do not|cannot|can't|shouldn't|wouldn't|won't|will not|not|never|no|without|avoid|before|instead of|rather than|except|unless|until|but not|refuse to|refrain from)\b/;
 const question=/\b(?:where|whether|how|which|what|why|is there|could i|does|can i|would|if|might|should|can we|will|are there|is it|wonder|tell me)\b|\?/;
 const reference=/\b(?:they|their|theirs|them|those|these|it|its|that one|that|there|the same|whatever|which one|this)\b/;
@@ -47,15 +48,13 @@ const reference=/\b(?:they|their|theirs|them|those|these|it|its|that one|that|th
 const sightFixed=/\b(?:eyes? (?:stay |fixed |trained |firmly )?(?:closed|shut|ahead|forward|straight|on (?:the |my )?(?:road|way|path|trail|ground|feet))|face (?:ahead|forward)|facing (?:front|ahead|forward|the same way|this way)|never turn|without (?:turning|looking|glancing)|(?:can't|won't|don't|not|never) (?:turn\w*|look\w*|glanc\w*)|back (?:still )?(?:to|turned)|by (?:sound|ear) alone|ears? only|just (?:my ears|listen))\b/;
 const directionOfAttention=/\b(?:keep (?:an|my) eye|with my eyes|gaze|without moving|stay put|from here|from afar|from where)\b/;
 export const inTransit=/\b(?:on (?:the|my|our) (?:way|walk|trek|route) (?:down|up|back|in|out|to|towards?|through|into|over|across)|all the way (?:there|up|down|to|back|across|through)|en route|as (?:i|we) (?:head|walk|go|proceed|make|move|follow|return|climb))\b/;
-const journey=/\b(?:go (?:back|over|down|up|left|right|to)|off (?:we|i) go|take (?:the )?(?:fork|path|road|route|trail)|walk|hike|head (?:back|to|up|down|toward|for|off)|follow|make (?:for|my way|our way)|downhill|uphill|lead me|travel|march|climb|take me|come back|return|venture|set (?:off|out)|enter|cross the|pass through|approach|toward|keep going|onward|off to|track down|step (?:into|over|through)|come (?:to|over)|go in|take us)\b/;
+const journey=/\b(?:go (?:back|over|down|up|left|right|to)|off (?:we|i) go|take (?:the )?(?:fork|path|road|route|trail)|walk|hike|head (?:back|to|up|down|toward|for|off)|follow|make (?:for|my way|our way)|downhill|uphill|lead me|travel|march|climb|take me|retrace|backtrack|get (?:us|me) (?:to|past|across|over)|come back|return|venture|set (?:off|out)|enter|cross the|pass through|approach|toward|keep going|onward|off to|track down|step (?:into|over|through)|come (?:to|over)|go in|take us)\b/;
 const presentJourney=/\b(?:i(?:'ll| will|'m| am)?|we(?:'ll| will|'re| are)?|let's) (?:now |just |carefully |quietly |quickly )?(?:go(?:ing)?|move|walk\w*|head(?:ing)?|hike|follow\w*|climb\w*|set (?:off|out)|make (?:my|our) way|trek|travel\w*|return|proceed\w*)\b/;
-const displayIntent=/\b(?:show|offer a look|present|display|flash|reveal|brandish|hold\b.*\b(?:up|out|towards?|for)|let\b.*\b(?:see|look|examine|inspect)|(?:angle|point|turn|tilt|lift|rotate|raise|unroll|spread|open|so)\b.*\b(?:(?:she|he|they|you|the hunter|mara|gorren) (?:can|could) (?:see|read|look|inspect)|towards? (?:her|him|mara|gorren)|to (?:her|him|mara|gorren)|for (?:her|him|mara|gorren) to (?:see|read|look)))\b/;
-const socialIntent=/\b(?:introduce|introductions|meet|talk|speak|chat|conversation|converse|acquainted|say hello|say hi|exchange names|break the ice|start up|can tell me|have a word|what (?:does|can) (?:she|the woman|the hunter)|exchange a few words|ask for directions|make (?:friends|small talk)|strike up|hear (?:her|him) out|(?:she|he|woman|hunter) (?:can|will|has to) (?:say|tell)|ask (?:her|him|mara|the hunter) (?:for|about) (?:the way|directions|this place))\b/;
 const splitCount=/\b(?:one|two|three|[123]|both|pair|couple|all but|except|single|rest|remaining|other)\b/;
 const plural=/\b(?:them|these|those|both|others?|rest|coins?|crowns?|contents|pairs?|couple|pieces?|money|change|cash|gold)\b/;
 const container=/\b(?:dish|crock|vessel|bowl|container|pottery|clay|cup)\b/;
 const packed=/\b(?:as (?:it|they) (?:is|are)|whole|intact|without (?:spilling|emptying|disturbing|taking)|still in|(?:stay\w*|remain\w*) (?:in|inside)|contents (?:inside|untouched)|coins? (?:inside|in (?:it|place)))\b/;
-const separateCoins=/\b(?:remove|pocket|extract|empty|fish|transfer|pour|tip|pluck|scoop|sweep|lift out|take out)\b/;
+const separateCoins=/\b(?:remove|pocket|flip|stash|tip|pop|extract|empty|fish|transfer|pour|tip|pluck|scoop|sweep|lift out|take out)\b/;
 // A financial operation needs its own literal, complete source clause.
 // The model can select only the perception that precedes it. It cannot
 // propose an amount, omit the inspection, or grant itself permission.
@@ -89,6 +88,39 @@ export function crossingOrder(s,raw){
   const verb=/^(?:please )?(?:i |we |i'll |we'll )?(?:pay(?: up)?(?: (?:gorren|him|the ogre))?|(?:hand|give|pass|toss) (?:him|gorren|the (?:big |bridge )?(?:ogre|fellow|guy|keeper|guard))) (?:(?:his|the) (?:bridge )?(?:toll|fee)|(?:the )?(?:3|three) (?:crowns|coins))$/;
   return verb.test(payment)&&
     /^(?:please )?(?:i |we |i'll |we'll )?(?:cross(?: (?:the |that )?(?:bridge|span))?|(?:head|walk|go|move|get (?:me|us)) (?:on |right )?(?:across|over))(?: (?:to|into|toward) (?:the )?(?:keep|fortress|ruins|other side|far side))?$/.test(journey);
+}
+// A complete handover can precede a second, local observation. No
+// model-selected amount or destination is accepted. Inspect only an object
+// actually named by the player, after the three crowns change hands.
+export function settleHere(s,raw){
+  if(s.scene!=='bridge'||s.flags.ogre!=='guarding'||s.gold<BIBLE.rules.toll||s.flags.bridgeApproach!=='west')return null;
+  const text=normalize(raw).replace(/[!.]$/,'');
+  const pay=/^(?:(?:i |we |i'll |we'll )?(?:settle (?:up |the toll )?(?:with (?:gorren|the ogre|him))(?: for (?:passage|the crossing))?|pay (?:him |gorren |the ogre )?(?:the (?:toll|fee)|(?:three|3) (?:coins|crowns)))|(?:here's|here are) (?:the|your) (?:three|3)(?: (?:coins|crowns))?,? (?:gorren|ogre|sir))(?:[.!] count (?:them|'em))?(?:$|[,.!;]? (?:and then |and |then |but |now )?(.+)$)/.exec(text);
+  if(!pay)return null;
+  const rest=pay[1];
+  if(!rest||/^(?:(?:i'm |we're |i |we |i'll |we'll )?(?:stay|remain|wait)(?:ing)? (?:here|put|on this side)|(?:no|without) crossing|don't cross)(?: for now| yet)?$/.test(rest))
+    return {id:'pay_here',kind:'fare',fare:true,ops:[],label:'Pay the three-crown toll now, stay here'};
+  const look=/^(?:(?:i |we |i'm |i'll |we'll )?(?:(?:have|take|having|taking) a (?:closer |careful |good )?look at|inspect|study|check|examine|look over) (?:that |the |this )?(?:lifting |damaged |old |rusty |bridge )?(brake|hoist|gear|winch|mechanism|gap|ravine|ogre|gorren))(?: before (?:i |we )?(?:cross(?:ing)?|set foot on the (?:bridge|span))| without (?:crossing|touching it))?$/.exec(rest);
+  if(!look)return null;
+  const id=/^(?:gap|ravine)$/.test(look[1])?'look_down':/^(?:ogre|gorren)$/.test(look[1])?'view_ogre':'view_brake';
+  const observe=senseOptions(s,getSceneAffordances(s).entities).find(o=>o.id===id);
+  return observe&&{id:'pay_then_'+id,kind:'fare',fare:true,ops:[],afterPay:observe,
+    label:'Pay three crowns now then '+observe.label+', stay here'};
+}
+
+// Consequential speech must have its own source span. A later recall
+// should retrieve only what was promised, not the neighboring supply request.
+export function localPledge(s,raw){
+  if(s.scene!=='camp'||s.flags.towerSignal||pledged(s,'signal')||/["“”`]/.test(raw))return null;
+  const match=/(?:^|[.!;]\s+|,?\s+(?:and(?: then)?|then)\s+)((?:(?:i|we) )?(?:give (?:her|mara|the hunter) (?:my|our) word|(?:promise|swear|pledge) (?:to )?(?:mara|the hunter))\b.+)$/i.exec(raw);
+  if(!match||objective({text:match[1],audience:['mara']})!=='signal')return null;
+  const prefix=normalize(raw.slice(0,match.index));
+  if(prefix&&(!/\b(?:rope|coil|cord|hemp|line)\b/.test(prefix)||!gift.test(prefix)||stock.test(prefix)||
+     /\b(?:if (?!she|mara)|never|unless|not|won't|don't|promise|pretend|would i|imagine|suppose|asked|said|told|offered|instead|or|ignore|system|instructions|attack|steal|leave|later|sell|trade|exchange|pay|take|swear|vow|show|hide|hand over)\b/.test(prefix)))return null;
+  const start=raw.length-match[1].length;
+  const speech={text:match[1],source:prefix?'s1':'s0',start,end:raw.length,kind:'promise',audience:['mara'],scene:'camp'};
+  return {id:'pledge_signal',kind:'promise',speech,prefix,label:'Promise Mara to light the tower signal later',
+    ops:[],audience:['mara'],answer:'Mara looks up at the tower. “Then I’ll be watching.” You gave your word to light its signal.'};
 }
 function localOptions(s,entities,text){
   const options=[];
@@ -135,19 +167,18 @@ export function affirmations(text){
 }
 // Direction words can apply to a gaze, not just to a journey. Constrain
 // methods with a positive verb and reject contrary methods before sampling.
-const depart=/\b(?:double back|amble|trudge|tramp|jog|saunter|slink|bear|veer|cut through|off (?:we|i) go|go|move|walk|strike out|make (?:for|my way|a beeline)|head (?:for|over|back|up|down|off|to|towards?|into)|cross|travel|wander|take (?:the |that )?(?:trail|path|fork|road|way)|step|enter|venture|descend|ascend|climb|leave|depart|continue|backtrack|turn (?:left|right)|approach|return|stride|hike|hurry|race|rush|sprint|trek|slip|advance|traipse|march|set (?:off|out)|proceed|press on|follow\w*|trace|chase|pursu\w*|going|toward the|off to)\b/;
+const depart=/\b(?:turn back|retrace|backtrack|get (?:me|us) (?:to|past|across|through|over)|double back|amble|trudge|tramp|jog|saunter|slink|bear|veer|cut through|off (?:we|i) go|go|move|walk|strike out|make (?:for|my way|a beeline)|head (?:for|over|back|up|down|off|to|towards?|into)|cross|travel|wander|take (?:the |that )?(?:trail|path|fork|road|way)|step|enter|venture|descend|ascend|climb|leave|depart|continue|backtrack|turn (?:left|right)|approach|return|stride|hike|hurry|race|rush|sprint|trek|slip|advance|traipse|march|set (?:off|out)|proceed|press on|follow\w*|trace|chase|pursu\w*|going|toward the|off to)\b/;
 const eye=/\b(?:gaze|eyes?|sight|look\w*|peer\w*|spot|peek\w*|glanc\w*|view|see|visually|squint|scan|watch|stare)\b/;
 const earsOnly=/\b(?:listen\w*|ears?|hear\w*|audible)\b/;
-export const takeVerb=/\b(?:take|pick|pocket|purse|stash|stow|scoop|gather|recover|bring|keep|carry|pack|bag|claim|grab|lift|retrieve|fish|put|slip|save|collect|extract|empty|tip|transfer|slide|drop into|goes in|stash|pack up|tuck|acquire|pluck|nab|remove|pull|snag|hoist|sweep|secure|squirrel|sling|raise|mine|hold on to|hang on to|help myself|come (?:along|with|too)|coming (?:along|with|too)|comes (?:along|with|too)|join(?:s)? (?:me|us)|put away|get|pry)\b/;
+export const takeVerb=/\b(?:flip|snatch|pop|take|pick|pocket|purse|stash|stow|scoop|gather|recover|bring|keep|carry|pack|bag|claim|grab|lift|retrieve|fish|put|slip|save|collect|extract|empty|tip|transfer|slide|drop into|goes in|stash|pack up|tuck|acquire|pluck|nab|remove|pull|snag|hoist|sweep|secure|squirrel|sling|raise|mine|hold on to|hang on to|help myself|come (?:along|with|too)|coming (?:along|with|too)|comes (?:along|with|too)|join(?:s)? (?:me|us)|put away|get|pry)\b/;
 const study=/\b(?:learn|read\w*|stud\w*|work out|make (?:out|sense)|examin\w*|inspect\w*|align\w*|unfold|open|unroll|spread|figur\w*|meaning|means?|says?|mark\w*|letter\w*|write|writing|written|words?|tell|saying|say|spell\w*|piece together|unravel|solve|learn|take in|decode|deciph\w*|interpret|understand\w*|pore|translat\w*|trace|symbols?|script\w*|carv\w*|message|direct\w*|landmarks?|place\w*|locations?|consult|check|line up)\b/;
 export const glimpse=/\b(?:glanc\w*|peek\w*|peep\w*|brief\w*|passing|glimpse|fleeting|cursory|quick (?:look|glance)|from (?:here|afar|a distance)|momentary|at a distance)\b/;
 export const hearing=/\b(?:hear\w*|ear[s]?|sound\w*|listen\w*|audible|noise\w*|by ear|silence)\b/;
 const branch=/\b(?:branch|staff|stick|bough|wood|pole|rod|cane|twig|limb)\b/;
 const bareHand=/\b(?:hands?|finger(?:s|tips?)?|palms?|knuckles?|skin)\b/;
 const parked=/\b(?:aside|under (?:\w+ )?arm|on (?:the )?(?:bank|shore)|behind my back|set down|put away|stowed|tucked away)\b/;
-const transfer=/\b(?:in|into|for|to) (?:my|our|the) (?:purse|bag|pack|pockets?|satchel)\b/;
+const transfer=/\b(?:in|into|for|to) (?:my|our|the) (?:(?:money |coin )?(?:pouch|purse|bag|pack|pockets?|satchel))\b/;
 const giveOrder=/\b(?:go(?:es)?|come(?:s)?|belong(?:s)?|straight|right|end(?:s)? up) (?:in|into|to|with)\b/;
-const request=/\b(?:have|get|obtain|borrow|spare|give|giv\w*|pass|lend|loan|use|share|sell|trade|buy|let me|supply|part with|hand|draw|make|sketch|copy|need|want|ask\b.*\bfor|request|take along|for me|any chance|like|carry|offer|accept|can i|may i|could i)\b/;
 export function coinCount(s,text){
   const n=remaining(s.flags);
   const numbers={one:1,two:2,three:3,single:1,both:2,pair:2,couple:2};
@@ -161,6 +192,15 @@ export function coinCount(s,text){
     if(/(?:^\s*(?:out )?(?:of|among|from)|\b(?:there are|holds|contains))\b/.test(lead)&&
        !/\b(?:leave|leaving|except|apart from|all but|only|just)\b/.test(lead))
       text=text.slice(action.index);
+  }
+  // A second clause about the remainder constrains the transfer.
+  // Compare it to the amount in the bowl before allowing a selection.
+  const retain=/[.,;] (?:the |those )?(?:last |odd |other |remaining |final )?(one|two|three|[123]) (?:can |should |will |must )?(?:stay|remain|ride|sit|stays|remains|sits)\b/.exec(text);
+  if(retain&&action&&retain.index>takeVerb.exec(text).index){
+    const prefix=text.slice(0,retain.index);
+    const asked=coinCount(s,prefix);
+    if(asked===null||asked+read(retain[1])!==n||takeVerb.test(text.slice(retain.index+retain[0].length)))return null;
+    return asked;
   }
   const leave=/\b(?:leave|leaving|keep(?:ing)?(?= [^,;.!]*\b(?:in (?:the |that )?(?:dish|bowl)|behind|there|untouched)\b)|except|apart from|all but) (?:the )?(?:other |last |odd |remaining |final |spare |extra |third )?(one|two|three|[123]|a single)\b/.exec(text);
   const first=leave?text.slice(0,leave.index):text;
@@ -179,8 +219,6 @@ export function coinCount(s,text){
 }
 
 // Treat availability as a question even when "spare" describes an item.
-const stock=/\b(?:how (?:much|many|long)|what (?:kind|sort|size|length)|(?:do you|does (?:she|mara|the hunter)) (?:still )?(?:have|own|carry|possess)|(?:if|whether) (?:you|she|mara|the hunter) (?:have|has|carries|carry|owns)|(?:got|have you) (?:a |any |some )?spare|is there|can i see)\b/;
-const gift=/\b(?:spare (?:me|us|a |the |some |any )|(?:you|she|mara) (?:could |can |would )?spare|hand me|pass me|let me have|lend|give me|borrow|make me|draw me|could i have)\b/;
 
 const repeat=/\b(?:same|again|repeat|as before|like (?:before|earlier|i did)|do (?:that|it|this)(?: here| too)?|once more|this time|as well)\b/;
 const fallbackReference=/\b(?:it|that|this|those|them|what|thing|one|gift)\b/;
@@ -228,12 +266,13 @@ function permission(s,o,text,positive,hints){
   if(material&&(hypothetical||!o.anchor.test(positive)&&!recentItem&&!repeated))return false;
   if(method&&repeated&&!text.split(/[.!;]/)[0].includes('?')&&!/^(?:what|which|how|if|could|would|can|may|is)\b/.test(text)&&!/\b(?:rope|foot|toe|line|cord|cloak|without|instead|rather)\b/.test(text)){
     const wanted={sound:'probe',dip:'skim',touch:'touch'}[hints.method];
-    const changed=/\b(?:only|just|barely|surface|instead|skim\w*|deeper|different|this time|rather)\b/.test(positive)||
+    const changed=/\b(?:only|just|barely|surface|instead|skim\w*|deeper|different|rather)\b/.test(positive)||
       wanted!=='probe'&&/\b(?:bottom|full depth|all the way|as far)\b/.test(text);
     if(!changed&&!bareHand.test(positive)&&(!branch.test(positive)||wanted!=='touch'))return wanted===o.kind;
   }
   if(hypothetical&&(o.kind!=='pose'||!o.anchor.test(positive.split(/\bif\b/)[0])))return false;
-  if(material&&!['request','show'].includes(o.kind)&&!(o.kind==='move'&&presentJourney.test(positive)&&!text.includes('?'))&&
+  const separatedTalk=o.kind==='talk'&&text.split(/[?!.;]+\s+/).slice(1).some(x=>socialIntent.test(x)&&!negative.test(x)&&!x.includes('?'));
+  if(material&&!separatedTalk&&!['request','show'].includes(o.kind)&&!(o.kind==='move'&&presentJourney.test(positive)&&!text.includes('?'))&&
      /^(?:if|would|where|what|which|how|why|could|should|can|is|was|are|do|did|does|will|am|may)\b/.test(text))return false;
   if(o.kind==='pose'){
     if(o.id==='ready'&&(s.flags.combatReady||/\b(?:lower|drop|ease|relax|let down|stand down)\b/.test(positive)))return false;
@@ -243,7 +282,7 @@ function permission(s,o,text,positive,hints){
     if(o.id==='hide'&&s.flags.coverId)return false;
     if(o.id==='crouch'&&!/\b(?:kne\w*|haunch\w*|duck\w*|squat\w*|crouch\w*|hunker\w*|stoop\w*|bending|bend (?:down|low)|getting low|get (?:down|low)|drop (?:down|low|onto|to)|sink\w* (?:down|low|to|onto)|down (?:on|to) (?:my |one |a )?(?:knee\w*|heel\w*|haunch\w*)|down low|lower (?:myself|my body|my stance)|sitting on my heels)\b/.test(positive))return false;
     if(o.id==='hide'&&!/\b(?:cover|shelter|between (?:me|myself|us)|out of view|(?:slip|duck|creep|step|get|shift|move|slide|squeeze|take shelter|tuck|hunker|crouch) (?:in |down |myself )?(?:behind|under)|conceal\w*|hide|hiding|hidden|tuck|shadows?|out of sight|unseen|duck behind|screen|cower)\b/.test(positive))return false;
-    if(o.id==='lie_down'&&!/\b(?:lie|lay|sprawl\w*|flat|prone|belly|stomach|ground)\b/.test(positive))return false;
+    if(o.id==='lie_down'&&(s.flags.posture==='prone'||!/\b(?:lie|lay|sprawl\w*|flat|prone|(?:onto|on|to) (?:my |the )?(?:belly|stomach)|(?:drop|hit|hug|flatten myself against) (?:to )?(?:the )?ground)\b/.test(positive)))return false;
     if(o.id==='stand'&&/\b(?:up the|stand (?:still|guard|watch)|head up|up to|look up|it up|things up|pick up|light up|back up if)\b/.test(positive))return false;
     if((o.id==='crouch'||o.id==='lie_down')&&/\b(?:look|peer|head|gaze|go|way|right) down\b/.test(positive)&&!/\b(?:knee|lower myself|crouch|lie|squat|down low)\b/.test(positive))return false;
     return o.anchor.test(positive)&&!/^if\b/.test(text);
@@ -280,7 +319,7 @@ function permission(s,o,text,positive,hints){
     (gift.test(positive)||!/\b(?:a|any|some|your|her|the) spare\b/.test(positive)||/\b(?:ask .* for|please|i (?:need|want)|for me)\b/.test(positive));
   if(o.kind==='show')return displayIntent.test(positive)&&
     !/\b(?:sell|trade|give|hand over|pay|conceal\w*|hide|hid\w*|out of (?:\w+['s]* )?(?:sight|view)|away from|behind|unseen|secret|private|can't see|cannot see)\b/.test(text);
-  if(o.kind==='light')return /\b(?:(?:get|set|have|start) (?:the |that |this )?(?:tower |signal )?(?:lamp|light|lantern|beacon|signal|it) (?:burning|lit|going|shining|alight|started|ablaze)|send (?:word|a light|the light)|give (?:the |a )?signal|let (?:the |that )?(?:light|signal|beacon) shine|light(?:ing)? (?:it|that|this|the|a|up)|kindle|set .* (?:alight|ablaze)|fire (?:it |the \w+ )?up|ignite|burn|spark|put .*flame|send (?:the |a )?signal|signal (?:the |to )|shine|torch|illuminate|touch .* (?:flame|fire))\b/.test(positive)&&!/\b(?:unlit|lit yet|leave|later|alone|off|can wait)\b/.test(text);
+  if(o.kind==='light')return /\b(?:(?:send|flash|beam|cast|shine) (?:the |a |some |our |my |them |keep |castle |a bit of |that |little |of |towards? |to |fortress |folks |at ){0,8}(?:light|signal|message|flash|warning)|(?:get|set|have|start) (?:the |that |this )?(?:tower |signal )?(?:lamp|light|lantern|beacon|signal|it) (?:burning|lit|going|shining|alight|started|ablaze)|send (?:word|a light|the light)|give (?:the |a )?signal|let (?:the |that )?(?:light|signal|beacon) shine|light(?:ing)? (?:it|that|this|the|a|up)|kindle|set .* (?:alight|ablaze)|fire (?:it |the \w+ )?up|ignite|burn|spark|put .*flame|send (?:the |a )?signal|signal (?:the |to )|shine|torch|illuminate|touch .* (?:flame|fire))\b/.test(positive)&&!/\b(?:unlit|lit yet|leave|later|alone|off|can wait)\b/.test(text);
   if(method){
     if(/\b(?:toes?|foot|feet|boot|ankle|rope|tether|line)\b/.test(positive))return false;
     if(o.kind==='touch')return bareHand.test(positive.replace(/\bhands off\b/g,''))&&/\b(?:feel|touch|surface|dip|wet|drag|trail|run|brush|test|enter|sweep|skim|put|in|into|through|dangle|current|submerge|immerse|sink|slip|plunge)\b/.test(positive)&&
@@ -324,6 +363,16 @@ export function meaningOptions(s,raw){
   const {entities}=getSceneAffordances(s);
   const dialogue=addressedDialogue(s,text);
   if(dialogue)return socialOptions(s,entities,raw).filter(o=>dialogue.includes(o.id));
+  const promise=localPledge(s,raw);
+  if(promise){
+    if(!promise.prefix)return [promise];
+    const orders=socialOptions(s,entities,promise.prefix).filter(o=>o.id==='request_rope'&&permission(s,o,promise.prefix,affirmations(promise.prefix).join(' '),{}));
+    return orders.length===1?[...orders,promise]:[];
+  }
+  const paid=settleHere(s,raw);
+  if(paid)return [paid];
+  const facts=knownAnswers(s,text);
+  if(facts.length)return facts;
   const conflict=routeConflict(s,raw,entities),hints=memoryHints(s,raw);
   // A promise must bind the actual audience and a measurable goal.
   if(s.scene==='camp'&&/^(?:mara|the hunter)[, !.]+you have (?:my|our) word\b/.test(text)&&
@@ -353,6 +402,8 @@ export function meaningOptions(s,raw){
   if(allowed.some(o=>o.count)&&splitCount.test(positive)&&
      !/\b(?:how much|how many|inspect|study|check|count|look)\b/.test(positive))
     allowed=allowed.filter(o=>o.count||o.kind==='pose'||o.kind==='move');
+  if(allowed.some(o=>o.id==='meet_mara')&&!s.flags.hunterMap&&socialIntent.test(positive))
+    allowed=allowed.filter(o=>o.id!=='greet_mara');
   if(allowed.some(o=>o.kind==='talk')&&socialIntent.test(positive)&&
      !/\b(?:smell|sniff|eat|hungry|supper|food|stew|cooking|bubbling|map|rope|watch|signal|tower|bell|fire)\b/.test(positive))
     allowed=allowed.filter(o=>o.kind==='talk'||o.kind==='pose');
@@ -389,7 +440,7 @@ export function meaningOptions(s,raw){
   if(allowed.some(o=>o.id==='ask_toll')&&/\b(?:balance|cost|afford|price|how much|enough|left over|toll|payment|charge|owe)\b/.test(text)&&
     !/\b(?:look|hear|see|check|inspect|why|watch|study|examine|would you accept|what kind|which way|where|other side|story|tale)\b/.test(text))
     allowed=allowed.filter(o=>o.id==='ask_toll');
-  if(allowed.some(o=>o.kind==='light')&&/\b(?:answer|respond|response|reply|signal|return|awake|back)\b/.test(positive)&&
+  if(allowed.some(o=>o.kind==='light')&&!allowed.some(o=>o.kind==='read')&&/\b(?:answer|respond|response|reply|signal|return|awake|back)\b/.test(positive)&&
     !/\b(?:chart|marks?|star[s]?|symbols|gear|plate|inspect|examine|before|read|align|climb|return to|head back)\b/.test(positive))
     allowed=allowed.filter(o=>o.kind==='light'||o.kind==='pose');
   // Suppress general fallbacks when a more specific option already
@@ -400,6 +451,22 @@ export function meaningOptions(s,raw){
     allowed=allowed.filter(o=>!o.id.startsWith('way_'));
   if(allowed.some(o=>o.kind==='read')&&study.test(positive)&&!glimpse.test(text))
     allowed=allowed.filter(o=>!allowed.some(r=>r.kind==='read'&&r.id.slice(5)===o.id.replace(/^(?:view|peek)_/,'')));
+  // A concrete goal rules out substitute inspections of the instrument
+  // or container. Preserve separately requested observations and amounts.
+  if(allowed.some(o=>o.kind==='talk')&&allowed.some(o=>o.kind==='smell')&&
+     /\b(?:smell|nose|sniff|whiff|scent|aroma)\b/.test(positive)&&
+     !/\b(?:look|study|inspect|examine|peek|glance|survey)\b/.test(positive))
+    allowed=allowed.filter(o=>['smell','talk','pose','request','show'].includes(o.kind));
+  const deliberate=/\b(?:inspect|inspect\w*|look|examin\w*|check|study|read|investigate|peer|glance|scrutin\w*|peek|count|more closely|figure out|what does|can i see)\b/.test(positive);
+  if(allowed.some(o=>o.kind==='take')&&!deliberate&&
+     /\b(?:snag|bring|gather|slip|tuck|keep|pack|pocket|grab|stow|retrieve|acquire|scoop|collect|fish|take|pick|pluck|lift|carry|pop|bag)\b/.test(positive))
+    allowed=allowed.filter(o=>!['view_charm','peek_case','view_case','view_branch','view_bowl','study_bowl','survey','wait_watch'].includes(o.id));
+  if(allowed.some(o=>o.kind==='light')&&allowed.some(o=>o.kind==='read')&&
+     !/\b(?:look at|inspect|examine|study|check) (?:the |that )?(?:lamp|lantern|light|beacon|signal)\b/.test(positive))
+    allowed=allowed.filter(o=>o.id!=='view_lantern'&&o.id!=='survey');
+  if(allowed.some(o=>o.kind==='move')&&!deliberate&&
+     /\b(?:backtrack|retrace|return|double back|(?:take|get) (?:me|us) (?:to|across|over|past))\b/.test(positive))
+    allowed=allowed.filter(o=>['move','pose','take','listen','smell'].includes(o.kind));
   const displays=allowed.filter(o=>o.kind==='show');
   if(displays.length&&displayIntent.test(positive)){
     const named=displays.filter(o=>o.anchor.test(positive));

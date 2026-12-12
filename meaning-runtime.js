@@ -5,7 +5,7 @@ import {observationDetail} from './sense-options.js';
 import {BIBLE} from './world-bible.js';
 import {applyAction,loadGame} from './game.js';
 import {recordWorldEvent,materialSnapshot} from './world-memory.js';
-import {meaningOptions,normalize,addressedDialogue,affirmations,glimpse,hearing,contingent,inTransit} from './meaning-options.js';
+import {meaningOptions,normalize,addressedDialogue,affirmations,glimpse,hearing,contingent,inTransit,localPledge} from './meaning-options.js';
 import {mayInterpret} from './meaning-task.js';
 import {remaining} from './region-rules.js';
 
@@ -28,17 +28,26 @@ const costs=new Set(['take','talk','request','light','show','touch','probe','ski
 const perceptual=new Set(['listen','smell','peek','look','read','search','wait']);
 
 function covered(s,text,choices,catalog){
+  if(catalog[0]?.kind==='fare')return choices.length===1&&choices[0]===catalog[0];
+  if(catalog.some(o=>o.speech))return choices.length===catalog.length&&choices.every((o,i)=>o===catalog[i]);
   const positive=affirmations(text).join(' ');
   const has=kind=>choices.some(x=>x.kind===kind);
   const physical=choices.filter(x=>x.kind!=='query');
   if(!physical.length)return choices.every(x=>x.answer);
   if(choices.length===1&&(choices[0].cross||choices[0].story||addressedDialogue(s,text)?.includes(choices[0].id)))return true;
+  // Do not silently drop an independent command in a two-part request.
+  const ordered=/\b(?:and|then|next|afterwards|followed by|also|first)\b|[.!?;] /.test(text);
+  if(ordered&&catalog.some(o=>o.kind==='light')&&catalog.some(o=>o.kind==='read')&&
+     /\b(?:read|decode|decipher|translate|understand|make sense|interpret|study|learn|means?|says?|say)\b/.test(positive)&&
+     (!has('read')||!has('light')))return false;
+  if(ordered&&catalog.some(o=>o.kind==='talk')&&catalog.some(o=>o.kind==='smell')&&
+     smell.test(positive)&&(!has('smell')||!has('talk')))return false;
   const renewed=/(?:[.!,;] | but )(?:(?:i|we) )?(?:just |only )?(?:look|listen|peek|watch|hear|study|observe|inspect|examine|glance|sniff|smell|check|read)\b/.test(text);
   const immediatePose=physical.every(c=>c.kind==='pose'&&c.anchor.test(positive.split(/\bif\b/)[0]))&&!/^if\b/.test(text);
   if(!positive||scopeDeny.test(text)&&!(renewed&&physical.every(c=>perceptual.has(c.kind)))||contingent(text)&&!immediatePose&&!(has('request')&&/\bask\b.*\bif\b/.test(text)))return false;
   if(/\b(?:show|give|hand|throw|bring|offer|pass|toss) (?:it|the |my |him|her|them|these|those)/.test(positive)&&
      !has('show')&&!has('request')&&!has('take')&&!/\b(?:closer look|look at|once.over)\b/.test(positive))return false;
-  if(has('move')&&/\b(?:and|then|next|while|also) (?:i |we )?(?:talk|call|take|pay|ask|greet|shout|tell|inspect|check|read|study|show|examine|search|pick|give|say|look|watch|listen|speak|use|enter|walk)\b/.test(text))return false;
+  if(has('move')&&/\b(?:and|then|next|while|also) (?:i |we )?(?:talk|call(?! (?:a )?(?:halt|stop))|take|pay|ask|greet|shout|tell|inspect|check|read|study|show|examine|search|pick|give|say|look|watch|listen|speak|use|enter|walk)\b/.test(text))return false;
   if(has('move')&&!has('take')&&(/\b(?:pick|grab|bring|carry|collect|lift|pocket|stow|retrieve|sling|snag)\b.*\b(?:then|and|before)\b/.test(text)||inTransit.test(text)&&/\b(?:pick|grab|bring|carry|collect|lift|pocket|stow|retrieve|sling|snag)\b/.test(positive)))return false;
   if(has('move')&&choices.at(-1).kind!=='move')return false;
   const costly=choices.filter(x=>costs.has(x.kind));
@@ -59,7 +68,8 @@ function covered(s,text,choices,catalog){
   // Explicit posture, hearing and visible searches remain independent
   // requirements even when the utterance describes a single purpose.
   for(const [id,cue] of Object.entries(poseCues)){
-    if(cue.test(positive)&&!choices.some(x=>x.id===id)&&!(id==='crouch'&&choices.some(x=>x.id==='hide'))&&
+    if(cue.test(positive)&&!(id==='crouch'&&s.flags.posture==='crouched')&&!(id==='hide'&&s.flags.coverId)&&
+       !(id==='stand'&&s.flags.posture==='standing')&&!(id==='lie_down'&&s.flags.posture==='prone')&&!choices.some(x=>x.id===id)&&!(id==='crouch'&&choices.some(x=>x.id==='hide'))&&
        !(id==='ready'&&s.flags.combatReady)&&!questionLead.test(text))return false;
   }
   if(positive.match(/\b(?:listen|strain my ears|cup my ear|cock an ear)\b/)&&!has('listen'))return false;
@@ -75,7 +85,7 @@ function covered(s,text,choices,catalog){
   if(choices.some(o=>o.kind==='show')&&choices.length>1&&
     !/\b(?:then|after|also|while)\b/.test(positive))return false;
   if(!has('move')&&catalog.some(o=>o.kind==='move')&&inTransit.test(positive)&&!questionLead.test(text))return false;
-  if(!has('move')&&motion.test(positive.replace(/\b(?:step|walk|go|move) (?:right )?(?:over |up )?to (?:her|him|mara|gorren|the (?:woman|hunter|man|ogre))\b/g,''))&&!questionLead.test(text)&&
+  if(!has('move')&&motion.test(positive.replace(/\b(?:(?:my|our|your|his|her|their) head|head (?:held|kept)) (?:down|up|back|low)\b/g,'').replace(/\b(?:step|walk|go|move) (?:right )?(?:over |up )?to (?:her|him|mara|gorren|the (?:woman|hunter|cook|artist|man|ogre))\b/g,''))&&!questionLead.test(text)&&
      !/\b(?:my eyes|with my gaze|listening|visually|follow (?:the )?(?:current|flow|line|water))\b/.test(positive))return false;
   if((has('look')||has('peek')||has('wait')||has('read'))&&limitSight.test(text))return false;
   if(choices.some(o=>o.id==='look_back'||o.id==='wait_watch')&&
@@ -122,9 +132,9 @@ export function resolveMeaning(s,raw,acts){
   let state=loadGame(s),source='PC semantic interpretation';
   const steps=[],trail=[],lines=[];
   for(const choice of choices){
-    const available=meaningOptions(state,raw).find(c=>c.id===choice.id);
+    const available=choice.speech?localPledge(state,raw):meaningOptions(state,raw).find(c=>c.id===choice.id);
     if(!available||available.command!==choice.command||available.kind!==choice.kind)return null;
-    if(available.cross||available.story)continue;
+    if(available.kind==='fare'||available.story)continue;
     if(available.answer){
       lines.push(available.answer);
       continue;
@@ -170,6 +180,15 @@ export function resolveMeaning(s,raw,acts){
       state=r.state;
     }
   }
+  const extra=choices[0].afterPay;
+  if(extra){
+    const r=applyAction(state,extra.command);
+    if(!verify(state,r.state,extra,r))return null;
+    steps.push(...r.steps.map(z=>({...z,source:raw})));
+    trail.push(...(r.event?.referenceTrail??[]));
+    lines.push(r.outcome);
+    state=r.state;
+  }
   const outcome=lines.join('\n\n');
   if(!outcome||outcome.length>4096)return null;
   const origin=loadGame(s);
@@ -182,8 +201,9 @@ export function resolveMeaning(s,raw,acts){
     if(method)return [c.ops[0]+' ['+method+']'];
     return c.ops.length?c.ops:[(c.kind==='promise'?'pledge ':'ask ')+c.id];
   }).join('; ');
+  const pledge=choices.find(c=>c.speech);
   const event=recordWorldEvent(state,materialSnapshot(s),intent,raw,outcome,
-    {resolvedAction,referenceTrail:trail,steps,interpretationSource:source,observed:choices.some(c=>perceptual.has(c.kind)||['touch','probe','skim','show'].includes(c.kind))});
+    {resolvedAction,referenceTrail:trail,steps,...(pledge?{speech:[pledge.speech]}:{}),interpretationSource:source,observed:choices.some(c=>perceptual.has(c.kind)||['touch','probe','skim','show'].includes(c.kind))});
   state.history=[...origin.history,{role:'player',text:raw},{role:'narrator',text:outcome,canonical:outcome}].slice(-60);
   if(!loadGame(state))return null;
   return {state,action:raw,previousScene:s.scene,outcome,steps,executedSteps:steps.length,intent,freeform:false,

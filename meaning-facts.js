@@ -1,0 +1,97 @@
+// Read-only questions about results already reached. Authored flags, actual
+// possessions and the most recent material change take precedence over claims.
+import {MAX_REQUEST} from './campaign.js';
+import {BIBLE} from './world-bible.js';
+import {inventoryDefinition} from './inventory-catalog.js';
+import {crowns,remaining} from './region-rules.js';
+
+const question=/^(?:(?:well|wait|hang on|so|okay|quick check|please)[,.:! ]+)*(?:did|didn't|do|does|have|has|haven't|had|where|which|how|what|who|any|was|were|are|is|am|remind me|tell me whether|can you remind me|can i recall|i forget|i wonder|i can't remember)\b/;
+const past=/\b(?:did|had|have i|have we|has|was|were|already|just|still|earlier|last|before|previous|yet|again|recall|remember|remind|learned|found|noticed|know|forgot|forget|happened|gone|got|saw|told|showed|heard|sounded|left|back)\b/;
+const signal=/\b(?:signals?|signall?ed|lit|lantern|lamp|flashes|flash(?:ed)?|flare[ds]?|beacon|lights?|blink(?:ed)?|respond(?:ed)?|repl(?:y|ied)|answer(?:ed)?|response|alert(?:ed)?|notice[ds]?|sent word)\b/;
+const chart=/\b(?:chart|brass|plate|stars?|alignment|third moon|inscription|writing|rings?)\b/;
+const toll=/\b(?:toll|passage|crossing|gorren|ogre|fee|fare|paid|payment|debt|square|settled|bargain)\b/;
+const purse=/\b(?:balance|purse|cash|gold|money|funds|crowns?|coins?|spendable|pocket change)\b/;
+const bowl=/\b(?:bowl|pottery|dish|clay|vessel|container)\b/;
+const finds=/\b(?:engraving|etching|drawing|markings?|figures?|design|pattern|picture|scratches)\b/;
+const current=/\b(?:soundings?|measurements?|depths?|currents?|water|probes?|bottom|readings?|undertow|riverbed|how deep)\b/;
+const disturbance=/\b(?:crack|snap|noise|sound|racket|commotion|rustling|animal|deer|broke|snapped)\b/;
+const pack=/\b(?:carrying|carry|carried|pack|bag|backpack|pouch|inventory|holding|belongings|possessions|gear|have (?:i|we) got|(?:do|did) (?:i|we) (?:actually |already |still )?(?:get|take|bring|pick up|receive|keep|have|hold)|with (?:me|us)|gave me|handed me|give me|hand me|mine)\b/;
+const acquired=/\b(?:received|gave|give|handed|hand|brought|took|picked up|added|new|latest|last|just)\b/;
+
+function onlyQuestion(text){
+  if(!question.test(text)||/["“”`]|\b(?:would|might|should|will|suppose|unless|if (?!any(?:one|body|thing)?\b)|say|said|claim(?:ed)?|told|tell (?!me\b)|yesterday|before that|used to|promise\w*|vow\w*|oath|my word|pledge\w*|pretend|ignore)\b/.test(text))return '';
+  // A restriction can accompany a question. Leave sequences and conditionals
+  // to the whole-turn interpreter, so a fact cannot replace a requested act.
+  const [q,...rest]=text.split(/[?!.;]+/).map(x=>x.trim()).filter(Boolean);
+  if(rest.some(x=>!/^(?:just (?:checking|asking)|(?:i |we )?(?:don't|do not|won't|no|nothing)\b|leave .* (?:alone|untouched|as is)\b)/.test(x)))return '';
+  if(/\b(?:then|next|after that|before i|once i|and (?:i|we)('| will| now))\b|(?:,|\band\b|\bthen\b) (?:please |also )?(?:light|take|pick|go|read|pay|inspect|show|talk|ask|wait|search|try|walk|follow|cross|raise|lower|use|enter|check|examine|stand|hide|tell)\b/.test(text))return '';
+  return q;
+}
+
+export function knownAnswers(s,text){
+  if(!s?.flags||!text||text.length>MAX_REQUEST)return [];
+  const q=onlyQuestion(text.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim());
+  if(!q)return [];
+  const f=s.flags,visited=site=>s.scene===site||s.visited.includes(site);
+  const answer=(id,label,anchor,words)=>[{id:'fact_'+id,label,kind:'query',ops:[],anchor,answer:words}];
+  const balance='You have '+s.gold+' spendable '+(s.gold===1?'crown':'crowns')+' in your purse.';
+  const previous=s.memory?.events.at(-1);
+  const change=field=>previous?.turn===s.turn&&previous.changes.find(c=>c.field===field);
+  const pastQuestion=past.test(q);
+
+  // Reading a chart and sending a signal are independent. Even after a
+  // reply, only the site of the light is known, never who held it.
+  const implicit=/\b(?:it|that|they|anyone|anybody) (?:work(?:ed)?|answer|see|notice|hear|reply|flash|signal|get through)\b/;
+  const reply=change('flags.towerSignal')?.after&&implicit.test(q);
+  if(visited('tower')&&(s.scene==='tower'||/\b(?:tower|starwatch|signal|lantern|keep)\b/.test(q))&&
+     (reply||signal.test(q)&&(pastQuestion||/\b(?:who|any|burning|lit|alight|out|dark|unlit)\b/.test(q)))){
+    return answer('signal','Recall tower signal and any answer',signal.test(q)?signal:implicit,
+      f.towerSignal?'The lantern at Starwatch burns. A matching light answered from the Ashen Keep. You couldn’t see who sent it.':
+      (f.towerLore?'You read the chart. ':'')+'The tower lantern is still dark. You haven’t sent a signal or seen an answering light.');
+  }
+  if(visited('tower')&&chart.test(q)&&pastQuestion&&(s.scene==='tower'||/\b(?:starwatch|tower|chart)\b/.test(q)))
+    return answer('chart','Recall the reading of the star chart',chart,f.towerLore?
+      'You copied the alignment from the brass chart. A silver ring marks the third moon. The note reads “'+BIBLE.discoveries.sky.truth+'”':
+      'You haven’t deciphered the star chart yet.');
+
+  if(visited('bridge')&&toll.test(q)&&/\b(?:paid|waived|settled|still owe|square|already|accepted|did (?:i|we) pay|did (?:he|gorren) (?:take|accept))\b/.test(q)){
+    const result={guarding:'Gorren still bars the bridge. The toll remains unpaid.',paid:'You paid Gorren three crowns. You have passage.',
+      charmed:'Gorren accepted your story for passage. He took no coins.',waived:'Gorren waived the toll. You have passage.'}[f.ogre];
+    if(result)return answer('toll','Recall the passage agreement and current balance',toll,result+' '+balance);
+  }
+
+  if(f.reedsInspected&&bowl.test(q)&&finds.test(q)&&pastQuestion)
+    return answer('etching','Recall the marks on the clay bowl',finds,f.bowlStudied?
+      'On the bowl a line joins the reeds to a low arch. A figure at each end dips a stick in the water.':
+      'You haven’t studied the surface of the bowl yet.');
+  if(f.reedsInspected&&bowl.test(q)&&/\b(?:many|left|remain\w*|inside|contents|hold\w*|coins?|crowns?|money)\b/.test(q)){
+    const n=remaining(f);
+    return answer('bowl','Recall bowl contents and separate purse balance',bowl,
+      (f.bowlTaken?'You carry the bowl. ':'The bowl stayed in the reeds. ')+(n?'It holds '+crowns(n)+'. ':'It is empty. ')+balance);
+  }
+  if(purse.test(q)&&/\b(?:how many|how much|my balance|have left|still have|still got)\b/.test(q)&&
+     !/\b(?:afford|worth|earn|hers?|his|their|you|your|mara|gorren|ogre|hunter|they|he|she|spend|pay|price|cost|charge|bowl|reeds|toll|spare|lend)\b/.test(q))
+    return answer('purse','Count spendable crowns',purse,balance);
+  if(pack.test(q)&&/\b(?:i|we|me|us|my|our|mine|inventory)\b/.test(q)&&!/\b(?:your|her|his|their|offer|lend|borrow|spare|another|more|cost|worth|enough|yesterday)\b/.test(q)){
+    // Never use text supplied by an unrecognized inventory entry as an answer.
+    const items=s.inventory.filter(name=>inventoryDefinition(name));
+    const inventory=change('inventory');
+    const added=inventory&&items.filter(name=>inventory.after.includes(name)&&!inventory.before.includes(name));
+    if(added?.length&&acquired.test(q)&&/\b(?:what|which|where)\b/.test(q)&&
+       !/\b(?:he|gorren|ogre|they|you)\b/.test(q)&&(!/\b(?:mara|she|hunter)\b/.test(q)||previous.scene==='camp'))
+      return answer('receipt','Recall what just entered my pack',pack,'You just added '+added.join(', ')+' to your pack.');
+    if(/\b(?:she|he|they|mara|gorren|gave|handed|ogre|hunter|you)\b/.test(q))return [];
+    if(items.length===s.inventory.length&&!/\b(?:did|before|earlier|previously|was|were)\b/.test(q))
+      return answer('possession','Check what I carry now',pack,items.length?'You carry '+items.join(', ')+'.':'Your pack is empty.');
+  }
+
+  if(current.test(q)&&pastQuestion&&/\b(?:readings?|measure\w*|probe\w*|soundings?|sounded|tested|depth|connect\w*|join\w*|again|compare|learn\w*|discover\w*)\b/.test(q)){
+    const findings=Object.values(BIBLE.soundings).filter(([flag])=>f[flag]).map(([,words])=>words);
+    if(f.sawUndertow)findings.push('The currents join under the chapel floor at the Bellrace.');
+    if(findings.length)return answer('current','Recall completed water soundings',current,findings.join(' '));
+  }
+  if(f.noiseInvestigated&&disturbance.test(q)&&pastQuestion&&/\b(?:what|which|who|remember|remind)\b/.test(q)&&
+     (s.scene==='crossroads'||/\b(?:fork|road|twig|branch|snap|deer)\b/.test(q)))
+    return answer('tracks','Recall the source of the snap',disturbance,'An ivy-antlered deer broke the branch behind you and vanished into the trees.');
+  return [];
+}

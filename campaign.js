@@ -4,14 +4,15 @@ export const MAX_REQUEST=800;
 export function objective(note){
   if(note.audience.length!==1)return null;
   const words=note.text.toLowerCase().replace(/[’]/g,"'").trim()
-    .replace(/^(?:i |we )?give (mara|the hunter|gorren|the ogre) (?:my|our) word(?: that)?[ ,]+(?:i'll|i will|we'll|we will|to) (.+?)(?: for (?:her|him|you))?[.!]?$/,'i promise $1 to $2')
+    .replace(/^(?:i |we )?give (mara|the hunter|her|gorren|the ogre) (?:my|our) word(?: that)?[ ,]+(?:i'll|i will|we'll|we will|to) (.+?)(?: for (?:her|him|you))?[.!]?$/,'i promise $1 to $2')
+    .replace(/^i promise her to /,note.audience[0]==='mara'?'i promise mara to ':'i promise her to ')
     .replace(/^you have my word,? (mara|gorren)[.,!] (?:i'll|i will) (.+?)(?: for you)?[.!]?$/,'i promise $1 to $2')
     .replace(/^(?:mara|gorren|the hunter|the ogre),\s*/,'')
     .replace(/^you have (?:my|our) word[.,! ]+(?:i'll|i will|we'll|we will) /,'')
     .replace(/^(?:i |we )?(?:promise|pledge|swear)(?: (?:to )?(?:mara|gorren|the hunter|the ogre|you))?[, ]+(?:that )?(?:i will |i'll |to )?/,'')
     .replace(/[.!;,\s]+$/,'').replace(/ (?:later|afterwards)$/,'');
-  if(note.audience[0]==='mara'&&/^(?:light|ignite|kindle|fire up|set|get) (?:(?:the|that|this) )?(?:(?:starwatch|tower|signal) )*(?:lantern|lamp|signal|beacon)(?: (?:burning|lit|alight))?(?: (?:up )?(?:at|in) (?:the )?(?:(?:starwatch )?tower|starwatch))?$/.test(words)&&
-    (!/^(?:get|set) /.test(words)||/\b(?:burning|lit|alight)\b/.test(words)))return 'signal';
+  if(note.audience[0]==='mara'&&/^(?:light|ignite|kindle|fire up|set|get) (?:(?:the|that|this) )?(?:(?:starwatch|tower|signal) )*(?:lantern|lamp|signal|beacon)(?: (?:burning|lit|alight|going))?(?: (?:up )?(?:at|in|on) (?:the )?(?:(?:starwatch )?tower|starwatch))?$/.test(words)&&
+    (!/^(?:get|set) /.test(words)||/\b(?:burning|lit|alight|going)\b/.test(words)))return 'signal';
   if(note.audience[0]==='ogre'&&/^pay(?: (?:you|him|gorren|the ogre))?(?: (?:the )?(?:toll|(?:three|3) (?:crowns|coins)))?$/.test(words))return 'toll';
   return null;
 }

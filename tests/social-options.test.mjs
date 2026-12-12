@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyAction,loadGame,newGame} from '../game.js';
 import {getSceneAffordances} from '../world-affordances.js';
-import {socialOptions} from '../social-options.js';
+import {socialOptions,socialIntent,displayIntent,request,gift,stock} from '../social-options.js';
 
 const play=(s,...commands)=>commands.reduce((previous,command)=>loadGame(JSON.stringify(applyAction(previous,command).state)),s);
 const camp=play(newGame(),'Go to Thornwood','Go to camp');
@@ -188,4 +188,48 @@ test('showing a carried object preserves ownership and binds the present witness
   const trusted=structuredClone(crossing);
   trusted.flags.maraVouched=true;
   assert.equal(option(trusted,'show_map'),undefined);
+});
+
+test('the first meeting can follow a sensory request, and a job can stand in for a name',()=>{
+  const meet=option(camp,'meet_mara');
+  for(const input of ['I sniff the air, then greet the cook.','I step over to exchange pleasantries with the cartographer.',
+    'Good afternoon, chef!','Time to make her acquaintance.']){
+    assert.ok(meet.anchor.test(input)&&socialIntent.test(input),input);
+  }
+  assert.ok(!socialIntent.test('I watch the woman at the fire from here.'));
+  assert.ok(!socialIntent.test('Hey, do you have a map?'));
+  assert.ok(option(bridge,'greet_gorren').anchor.test('A nod to the toll collector.'));
+  const greeted=execute(camp,meet);
+  assert.equal(greeted.flags.hunterMap,true);
+  assert.equal(option(greeted,'meet_mara'),undefined);
+});
+
+test('casual borrowing requests and checks on remaining stock have separate cues',()=>{
+  const met=play(camp,'Talk to Mara');
+  const ask=option(met,'request_rope');
+  for(const input of ['Any chance you could spot me some cord?','Think the hunter could part with a hank of hemp?',
+    'Might we take a coil with us?','I ask her for a length of twine.']){
+    assert.ok(ask.anchor.test(input)&&request.test(input)&&gift.test(input)&&!stock.test(input),input);
+  }
+  for(const input of ['Have you got any line?', 'Has she still got any twine?', 'Just curious, is that spare rope?',
+    'I ask the cook if she has a length of cord.']){
+    assert.ok(stock.test(input)&&option(met,'ask_rope').anchor.test(input),input);
+  }
+});
+
+test('an item can be tilted toward its maker without changing hands',()=>{
+  const s=play(camp,'Talk to Mara','Ask Mara for rope');
+  const list=raw=>socialOptions(s,getSceneAffordances(s).entities,raw);
+  for(const raw of ['I unfold the drawing for the mapmaker to study.',
+    'I lay out my parchment where the artist can read it.', 'I place the diagram in front of her.']){
+    const seen=list(raw).find(o=>o.id==='show_map');
+    assert.ok(seen.anchor.test(raw)&&displayIntent.test(raw),raw);
+    assert.deepEqual(execute(s,seen).inventory,s.inventory);
+  }
+  for(const raw of ['I turn my sketch toward Gorren.', 'Show me your charcoal drawing.',
+    'I let him see my parchment.','I ask Mara to show us the chart.']){
+    assert.ok(!list(raw).some(o=>o.kind==='show'),raw);
+  }
+  for(const raw of ['I unfold my copy for a closer look.','I raise the drawing. Can she see the path?'])
+    assert.ok(!displayIntent.test(raw),raw);
 });

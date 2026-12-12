@@ -4,25 +4,65 @@ import {answerConversation} from './conversation.js';
 import {objective,pledged,relationship} from './campaign.js';
 import {BIBLE} from './world-bible.js';
 
-const rope=/\b(?:rope|cord(?:age)?|coil|line|hemp|twine|tether|length|lashings?)\b/i;
-const map=/\b(?:maps?|copy|chart|sketch|drawing|charcoal|parchment|directions|route|paper|draw|drawn|landmarks?)\b/i;
-const hunter=/\b(?:mara|hunt(?:er|ress)|woman|lady|stranger|her|she|you|chat|talk|speak|conversation|introduce|introductions|company|acquaintance|meet|hello|greet|hail|hi|name)\b/i;
+// Share the same dialogue cues when offering and checking actions. The
+// player can address the local actor by name, role or pronoun. An item
+// description is only a cue, never evidence of ownership.
+const words=(...patterns)=>new RegExp('\\b(?:'+patterns.map(p=>p.source).join('|')+')\\b','i');
+const greeting=/hello|hi|howdy|greetings|salutations|good (?:day|morning|evening|afternoon)|greet|hail/;
+const hunter=words(greeting,/hey|mara|hunt(?:er|ress)|woman|lady|stranger|her|she|you|cook|chef|artist|cartographer|mapmaker|host|chat|talk|speak|conversation|introduce|introductions|company|acquaintance|meet|name/);
+const rope=words(/ropes?|cord(?:s|age)?|coils?|line|hemp|twine|tether|length|lashings?|hank|hawser|cable|cording/);
+const map=words(/maps?|copy|chart|sketch|drawing|charcoal|parchment|directions|route|paper|draw|drawn|landmarks?|diagram|layout/);
+
+export const socialIntent=words(greeting,
+  /introduce|introductions|meet|talk|speak|chat|conversation|converse|acquainted|exchange names|break the ice|start up|can tell me|have a word/,
+  /what (?:does|can) (?:she|the woman|the hunter)|exchange a few words|ask for directions|make (?:friends|small talk)|strike up|hear (?:her|him) out/,
+  /(?:she|he|woman|hunter) (?:can|will|has to) (?:say|tell)|ask (?:her|him|mara|the hunter) (?:for|about) (?:the way|directions|this place)/,
+  /(?:offer|give|exchange|trade) (?:a |her |him |my )?(?:friendly |polite |warm )?(?:greeting|greetings|pleasantries|salute|welcome)/,
+  /(?:make|strike up) (?:her |his |an |the )?acquaintance|(?:get to know|address|chat up) (?:her|him|mara|the hunter|the cook)/);
+
+// Deliberately turning a carried item towards a witness is distinct from
+// turning it for a personal inspection. Keep the witness in the same clause.
+const witness=/(?:she|he|they|you|mara|gorren|the (?:woman|man|hunter|cook|artist|mapmaker|cartographer|ogre|guard|keeper))/;
+const recipient=/(?:her|him|them|you|mara|gorren|the (?:woman|man|hunter|cook|artist|mapmaker|cartographer|ogre|guard|keeper))/;
+const view=/(?:see|read|look|inspect|study|examine|view|check|recognize|recognise|make out|get a look|get a good look)/;
+const displayVerb=/(?:angle|point|turn|tilt|lift|rotate|raise|unroll|spread|open|unfold|orient|lay out|face|so)/;
+const toward=new RegExp(displayVerb.source+'\\b[^.!?;]*\\b(?:'+
+  witness.source+' (?:can|could|may|might|will) '+view.source+
+  '|(?:towards?|to|facing) '+recipient.source+'|for '+recipient.source+' to '+view.source+')');
+export const displayIntent=words(toward,
+  /show|offer a look|present|display|flash|reveal|brandish/,
+  /hold\b[^.!?;]*\b(?:up|out|towards?|for)|let\b[^.!?;]*\b(?:see|look|examine|inspect)/,
+  /(?:put|bring|place|dangle|wave|raise)\b[^.!?;]*\b(?:in front of (?:her|him|them|mara|gorren)|(?:in|into|within) (?:her|his|their) (?:sight|view))/);
+
+// A request for supplies is different from a question about stock. Use
+// explicit handovers or borrowing language to narrow ambiguous questions.
+export const stock=words(
+  /how (?:much|many|long)|what (?:kind|sort|size|length)|(?:do you|does (?:she|mara|the hunter|the cook)) (?:still )?(?:have|own|carry|possess)/,
+  /(?:if|whether) (?:you|she|mara|the hunter|the cook) (?:have|has|carries|carry|owns)|(?:got|have you) (?:a |any |some )?spare|is there|can i see/,
+  /(?:have you|has (?:she|mara|the hunter)) (?:still )?got|(?:any|some) (?:left|available)|(?:in|on) (?:stock|hand)|just (?:checking|curious|asking)/);
+export const gift=words(
+  /spare (?:me|us|a|the|some|any)|(?:you|she|mara) (?:could |can |would )?spare|(?:hand|pass|give|make|draw) (?:me|us)|let (?:me|us) have/,
+  /lend|borrow|could i have|(?:may|can|could|might) (?:i|we) (?:get|have|keep|take|use)|(?:lend|loan|offer|swing|toss|throw|slide|spot|float) (?:me|us)/,
+  /(?:you|she|mara|the hunter) (?:could |can |would |will )?(?:part with|let go of|share)|(?:ask|beg) (?:her|mara|the hunter) for/);
+export const request=words(gift,
+  /have|get|obtain|borrow|spare|give|giv\w*|pass|lend|loan|use|share|sell|trade|buy|let me|supply|part with|hand|draw|make|sketch|copy|need|want|ask\b.*\bfor|request|take along|for me|any chance|like|carry|offer|accept|can i|may i|could i/,
+  /(?:ask|beg|request) (?:her|mara|the hunter) to|(?:spare|share|loan|lend) (?:a|one|some)|(?:could|would) (?:you|she) (?:help me out|set me up|fix me up) with/);
 const tower=/\b(?:signal|starwatch|tower|watchtower|keep|fortress|reply|answer|light(?:s|ing)?|lantern|flame|fire|flare|beacon|watch(?:ing)?|gaze|wait(?:ing)?|hill|higher|uphill|flash|saw|see)\b/i;
-const ogre=/\b(?:gorren|ogre|tollkeeper|guard|keeper|giant|fellow|him|you|greet|hail|hello|talk|speak|chat|hey|hi)\b/i;
-const toll=new RegExp('\\b(?:'+[
+const ogre=words(greeting,/hey|gorren|ogre|tollkeeper|guard|keeper|giant|fellow|him|you|talk|speak|chat|gatekeeper|doorman|toll collector|big guy/);
+const toll=words(
   /toll|payments?|pay(?:ing)?|price|charges?|costs?|give|ask(?:ing)?|wants?|fees?|fare|damage|terms|rate/,
   /coins?|gold|crowns?|money|purse|cash|balance|funds|afford|spend(?:able|ing)?|how much|have left|leave me with/,
   /enough|suffice|accept|take less|partial|install?ments?|discount|dues?|debt|square|settled?|owed?|paid/,
   /past|pass(?:age)?|bridge|let|through|cross(?:ing)?|across|story|stories|tale|yarn|bargain|deal|free|waive[ds]?/,
   /instead|another way|other ways?|else|alternatives?|other means|any way|besides|other options|Mara['’]s mark/
-].map(re=>re.source).join('|')+')\\b','i');
+);
 const display=[
   ['rope','hemp_rope',rope],
-  ['branch','sturdy_branch',/\b(?:stick|branch|staff|wood|limb|pole)\b/i],
-  ['bowl','clay_bowl',/\b(?:bowl|dish|vessel|cup|clay|pottery|rim|etching|picture|figures?)\b/i],
-  ['charm','silver_moon_charm',/\b(?:charm|amulet|relic|pendant|silver|talisman|trinket)\b/i],
+  ['branch','sturdy_branch',/\b(?:stick|branch|staff|wood|limb|pole|bough|rod|cane|twig)\b/i],
+  ['bowl','clay_bowl',/\b(?:bowl|dish|vessel|cup|clay|pottery|rim|etching|picture|figures?|container|crock|ceramic|pot|engraving)\b/i],
+  ['charm','silver_moon_charm',/\b(?:charm|amulet|relic|pendant|silver|talisman|trinket|keepsake|necklace)\b/i],
   ['shard','dark_moon_shard',/\b(?:shard|splinter|fragment|sliver)\b/i],
-  ['map','charcoal_star_map',/\b(?:map|copy|hook|mark|stroke|sign|seal|countersign|vouch|charcoal|paper)\b/i]
+  ['map','charcoal_star_map',/\b(?:map|copy|hook|mark|stroke|sign|seal|countersign|vouch|charcoal|paper|parchment|sketch|drawing|diagram|handiwork|drew|sketched)\b/i]
 ];
 const query=(id,label,anchor,answer)=>({id,label,anchor,answer,kind:'query',ops:[]});
 const act=(id,label,anchor,kind,command,op)=>({id,label,anchor,kind,command,ops:[op]});
@@ -47,7 +87,7 @@ function camp(s,carried){
   const f=s.flags,options=[];
   if(!f.hunterMap&&!carried('charcoal_star_map')){
     options.push(act('request_map','Ask Mara to give me a map to carry',map,'request','Ask Mara for a map','talk camp.mara'));
-    options.push(act('meet_mara','Meet Mara in conversation, accepting her introduction',hunter,'talk','Introduce myself to Mara','talk camp.mara'));
+    options.push(act('meet_mara','Greet or talk to Mara for the first time, get her map',hunter,'talk','Introduce myself to Mara','talk camp.mara'));
   }else{
     options.push(query('map_status','Ask for another copy of Mara’s map',map,
       'Mara shakes her head. “I already gave you a copy. Keep it out of the rain.”'));
@@ -59,12 +99,12 @@ function camp(s,carried){
     relationship(s,'mara')==='distrustful'?'“I trusted you once,” Mara says. “The rope stays here.”':
     !f.hunterMap?'Mara rests a hand on the coil of hemp. “We’ve hardly met. Sit and talk with me first.”':null;
   options.push(ropeLimit?query('rope_limit','Ask Mara to lend me a length of rope',rope,ropeLimit):
-    act('request_rope','Ask to borrow or receive rope from Mara',rope,'request','Ask Mara for rope','request camp.mara'));
+    act('request_rope','Request rope from Mara to take or borrow',rope,'request','Ask Mara for rope','request camp.mara'));
   options.push(query('ask_rope','Ask if Mara has rope, without requesting it',rope,
     hasRope?ropeLimit:'“One coil of hemp rope,” Mara says, patting her pack.'));
   options.push(query('ask_map','Ask what Mara’s map shows, no copy requested',map,
     'Mara points to three charcoal marks. “The keep, the chapel and Starwatch Tower.”'));
-  options.push(query('greet_mara','Brief greeting or ask who the hunter is',hunter,
+  options.push(query('greet_mara','Ask who the hunter is or acknowledge her in passing',hunter,
     'The hunter raises a hand in greeting. “Mara. Come warm yourself by the fire.”'));
   for(const [id,label,anchor,prompt] of [
     ['ask_watch','Ask Mara why she watches or what signal she saw',tower,'Mara, why do you care about the tower?'],
@@ -134,6 +174,11 @@ export function socialOptions(s,entities,raw=''){
   const carried=item=>entities.some(e=>e.visible&&e.owner==='self'&&e.id==='inventory.'+item&&s.inventory.includes(e.label));
   const name=atCamp?'Mara':'Gorren';
   options.push(...(atCamp?camp(s,carried):bridge(s,carried,raw)));
+  // A visit to one speaker cannot deliver an exhibition to a different
+  // one. A mention of who made the object need not name its recipient.
+  const elsewhere=atCamp?/(?:\b(?:show|towards?|to|for|let) (?:gorren|him|the ogre|the guard)|\b(?:gorren|he|the ogre) (?:can|could|may|will) (?:see|inspect|read|look))\b/i:
+    /(?:\b(?:show|towards?|to|for|let) (?:mara|her|the hunter|the cook)|\b(?:mara|she|the hunter) (?:can|could|may|will) (?:see|inspect|read|look))\b/i;
+  if(elsewhere.test(raw)||/\b(?:show (?:me|us)|let (?:me|us) (?:see|read|look)|(?:she|he|mara|gorren) (?:shows|displays))\b/i.test(raw))return options;
   for(const [noun,item,anchor] of display){
     if(!carried(item))continue;
     // The marked copy at the bridge can settle a toll. Leave that special

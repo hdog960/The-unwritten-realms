@@ -376,3 +376,67 @@ test('a contextual question about my word preserves the memory and audience',()=
   assert.match(r.outcome,/Mara.*light the signal/);
   assert.deepEqual(r.state.memory,s.memory);
 });
+
+test('a current posture and a body part being held down are not movement orders',()=>{
+  const s=arrive('Crouch','Hide');
+  const r=pretend(s,'Any rustling back there? Keeping my head down, using only my ears.','hear_snap');
+  assert.equal(r.state.flags.coverId,s.flags.coverId);
+  assert.equal(r.state.flags.noiseInvestigated,false);
+  const low=arrive('Crouch','Look behind me');
+  const words='From down here I want to inspect the hoofprints on the ground.';
+  assert.equal(resolveMeaning(low,words,['lie_down','find_tracks']),null);
+});
+
+test('a supplied amount and an explicit remainder must agree in a carried container',()=>{
+  const s=arrive('Go to the valley','Inspect the reeds','Take one crown','Take the bowl');
+  const raw='From the two remaining coins, pop one into my pouch. The other one stays inside.';
+  assert.equal(pretend(s,raw,'pocket_1').state.gold,14);
+  for(const text of [raw.replace('one stays','two stay'),raw.replace('my pouch','his pouch')])
+    assert.equal(resolveMeaning(s,text,['pocket_1']),null);
+});
+
+test('separate observed facts, a new investigation and a subsequent action',()=>{
+  const r=pretend(high,'Have I already deciphered this brass plate?','fact_chart');
+  assert.deepEqual(r.state.flags,high.flags);
+  const order='I decipher the brass diagram and then flash the keep a signal.';
+  const lit=pretend(high,order,'read_chart','light_lantern');
+  assert.ok(lit.state.flags.towerSignal&&lit.state.flags.towerLore);
+  const answer=pretend(lit.state,'Which place answered that flash earlier?','fact_signal');
+  assert.match(answer.outcome,/keep/i);
+  assert.deepEqual(lit.state.flags,answer.state.flags);
+});
+
+test('a second sounding can change location while keeping its recorded method',()=>{
+  const s=applyAction(applyAction(pole,'Sound the water with my branch').state,'Go to the chapel').state;
+  const raw='Again with the branch, this time beside the pews. Any connection to upstream?';
+  assert.ok(pretend(s,raw,'sound_water').state.flags.sawUndertow);
+  assert.equal(resolveMeaning(s,raw,['skim_water']),null);
+});
+
+test('an explicit on-the-spot payment can precede a check without authorizing a crossing',()=>{
+  const bridge=arrive('Go to the bridge');
+  const r=pretend(bridge,'Here are your three crowns, Gorren. Then look over the winch.','pay_then_view_brake');
+  assert.equal(r.state.gold,9);
+  assert.equal(r.state.scene,'bridge');
+  assert.deepEqual(r.steps.map(x=>x.capability),['pay','observe']);
+  assert.equal(resolveMeaning(r.state,r.action,['pay_then_view_brake']),null);
+  for(const raw of ["Here's your three, Gorren, if you help.",'I paid Gorren the toll.',
+    'Can I settle up with him?', 'Pay Gorren three crowns unless he objects.',
+    'Here are two, Gorren.','Here are your three, Gorren, or maybe not.'])
+    assert.equal(resolveMeaning(bridge,raw,['pay_here']),null);
+});
+
+test('a separate promise stores only its own words and settles after reload',()=>{
+  const words="give her my word I'll set the signal lantern going.";
+  const raw='Will you lend me some rope, and '+words;
+  const r=pretend(camp,raw,'request_rope','pledge_signal');
+  assert.equal(resolveMeaning(camp,raw,['request_rope']),null);
+  assert.equal(resolveMeaning(camp,raw,['pledge_signal','request_rope']),null);
+  assert.equal(r.state.memory.commitments.at(-1).text,words);
+  assert.equal(r.state.memory.commitments.at(-1).status,'open');
+  assert.ok(r.state.inventory.includes('Hemp rope'));
+  const after=['Go to the forest','Go to the tower','Light the signal lantern'].reduce(
+    (s,x)=>loadGame(applyAction(s,x).state),loadGame(r.state));
+  assert.equal(after.memory.commitments.at(-1).status,'fulfilled');
+  assert.equal(resolveMeaning(camp,"Don't "+words,['pledge_signal']),null);
+});
