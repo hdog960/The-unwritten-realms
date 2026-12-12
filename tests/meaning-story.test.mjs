@@ -636,6 +636,50 @@ test('a journey cannot turn an ordinary gift, testimony or additional orders int
   assert.equal(storyOption(bridge,story+'. I cross using that and take his money.'),null);
 });
 
+test('an embellished encounter earns passage while the storyteller chooses whether to cross',()=>{
+  const s=['look behind me','go to the bridge'].reduce((state,command)=>applyAction(state,command).state,newGame());
+  for(const [raw,cross] of [
+    ["I give Gorren the whole sorry tale of how a deer in a wig of ivy gave me the fright of my life. I even do the voices. Reckon that's my fare paid in full, and I'll wait here.",false],
+    ["We deliver a yarn about a goose that stole our hats to the guard. We add some sound effects. I figure that’s our toll settled, but we won't cross yet.",false],
+    ["I tell him the full story about a frog who chased me. I do all the voices and sound effects. That’s my fare. I'm not crossing just yet.",false],
+    ['I present the ogre a story about a baker who made us a pie, complete with different voices. That is our payment.',false],
+    ['I give him a tale about the day a mouse scared me. I do the voices. That counts as my fee. Then I cross.',true]
+  ]){
+    assert.ok(mayInterpret(s,raw,applyAction(s,raw)),raw);
+    const task=meaningTask(s,raw);
+    assert.deepEqual(Object.keys(JSON.parse(task.messages[1].content).choices),['tell_story'],raw);
+    const turn=resolveMeaning(s,raw,['tell_story']);
+    assert.ok(turn,raw);
+    assert.equal(turn.state.scene,cross?'fortress':'bridge');
+    assert.equal(turn.state.flags.ogre,'charmed');
+    assert.equal(turn.state.gold,12);
+    assert.deepEqual(turn.state.inventory,s.inventory);
+    assert.deepEqual(turn.steps.map(step=>step.capability),cross?['tell_story','move']:['tell_story']);
+    assert.deepEqual(loadGame(turn.state),turn.state);
+    assert.equal(resolveMeaning(s,raw,['pay_here']),null);
+    assert.equal(resolveMeaning(s,raw,['go_fortress']),null);
+  }
+});
+
+test('voices and a closing declaration cannot replace an episode or conceal a separate act',()=>{
+  const s=applyAction(newGame(),'go to the bridge').state;
+  const opening='I give the guard a story about a raven that surprised me.';
+  const ending=' I even do the voices. I reckon that’s my fare paid in full.';
+  for(const raw of [
+    ending.trim(),'I give the guard a tale.'+ending,'I give the guard a story about the wind.'+ending,
+    'I give Mara a tale of how a raven startled me.'+ending,
+    'I give the guard a story about how I already paid him.'+ending,
+    'I give the guard a tale about a man who waved me through.'+ending,
+    'I give Gorren a tale about a fox that scared me and inspect the chain.'+ending,
+    opening+' I add sound effects.',opening+' I do the voices. I paid my fare in full yesterday.',
+    opening+' I do the voices and pay him three coins. That is my fare.',
+    opening+ending+' I wait here and inspect the brake.',opening+ending+' I cross if the weather improves.'
+  ]){
+    assert.equal(storyOption(s,raw),null,raw);
+    assert.equal(resolveMeaning(s,raw,['tell_story']),null,raw);
+  }
+});
+
 test('a penniless third party in a hypothetical crossing question is not testimony',()=>{
   const s=applyAction(newGame(),'Go to the bridge').state;
   for(const raw of [

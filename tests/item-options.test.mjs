@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,applyAction,loadGame} from '../game.js';
 import {getSceneAffordances} from '../world-affordances.js';
-import {itemOptions} from '../item-options.js';
+import {itemOptions,wantsSurfaceStudy} from '../item-options.js';
 import {remaining} from '../region-rules.js';
 
 const play=(s,...commands)=>commands.reduce((state,text)=>loadGame(applyAction(state,text).state),s);
@@ -94,6 +94,39 @@ test('inspection after acquisition uses the carried identity and preserves all c
   assert.equal(find(saved,'take_study_charm'),undefined);
 });
 
+test('surface questions may accompany a pickup without emptying the vessel or revealing its design',()=>{
+  const oneLeft=play(found,'Take two crowns');
+  for(const text of ['Pick up the dish. Any marks on its rim?',
+    'Carry away the container with its change inside. Is there an engraving on it?',
+    'Lift the vessel and see if there are any carvings on it.']){
+    assert.ok(wantsSurfaceStudy(text),text);
+    const row=find(oneLeft,'take_study_bowl',text);
+    assert.match(row.label,/coins inside.*inspect/);
+    assert.doesNotMatch(row.label,/figure|reeds|arch|stick/);
+    const {state}=execute(oneLeft,row);
+    assert.ok(state.flags.bowlStudied);
+    assert.equal(remaining(state.flags),1);
+    assert.equal(state.gold,oneLeft.gold);
+    assert.equal(find(valley,'take_study_bowl',text),undefined);
+  }
+  for(const text of ['Take the engraved bowl.','Take the dish. Do not inspect it.',
+    'Lift the vessel. Examine its pattern later.','Take the bowl and study the marks on those coins.']){
+    assert.equal(wantsSurfaceStudy(text),false,text);
+    assert.equal(find(oneLeft,'take_study_bowl',text),undefined,text);
+  }
+});
+
+test('different descriptions of fallen wood still refer to the one available branch',()=>{
+  for(const wood of ['deadfall','deadwood','firewood']){
+    const text='Collect a solid length of '+wood;
+    const choice=find(forest,'take_branch',text);
+    assert.match(text,choice.anchor);
+    const {state}=execute(forest,choice);
+    assert.equal(find(state,'take_branch',text),undefined);
+    assert.equal(find(state,'inspect_branch','Examine that '+wood).ops[0],'observe inventory.sturdy_branch');
+  }
+});
+
 test('surface and depth have distinct evidence and never assume an unavailable tool',()=>{
   for(const state of [valley,chapel])assert.equal(menu(state).some(o=>['probe','skim'].includes(o.kind)),false);
   for(const [s,site,flag] of [[bank,'water','probeValley'],[bank,'reeds','probeReeds'],
@@ -106,6 +139,20 @@ test('surface and depth have distinct evidence and never assume an unavailable t
       assert.deepEqual(state.inventory,s.inventory);
     }
   }
+});
+
+test('a tool description names the local site and intended contact without promising a result',()=>{
+  for(const [s,place] of [[bank,/streambed/],[play(bank,'Enter the chapel'),/chapel floor/],[vault,/pool bottom/]]){
+    const depth=find(s,'sound_water'),skim=find(s,'skim_water'),touch=find(s,'touch_water');
+    assert.match(depth.label,/depth.*wooden branch.*feel for/);
+    assert.match(depth.label,place);
+    assert.match(skim.label,/only the surface.*branch tip/);
+    assert.match(touch.label,/bare fingers/);
+    assert.doesNotMatch([depth,skim,touch].map(o=>o.label).join(' '),/handspan|gravel|two feet|ledge|undertow|Bellrace/i);
+  }
+  const stems=find(bank,'sound_reeds');
+  assert.match(stems.label,/branch.*between.*reed/);
+  assert.doesNotMatch(stems.label,/depth|bed|bowl/);
 });
 
 test('finger contact works at each water site with or without a branch, without sounding or searching',()=>{

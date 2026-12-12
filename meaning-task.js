@@ -31,9 +31,7 @@ export function mayInterpret(s,raw,direct){
   // Keep independent questions with their own sets of facts. The
   // single-answer path can still handle an informal combined stock check.
   if(direct.pendingQuestions?.length>1&&knownAnswers(s,text).some(o=>o.id==='fact_recap'))return false;
-  if(beforePromise(s,raw))return true;
-  if(/\b(?:greet|say hi|say hello|talk to|speak to|introduce|conversation with|say howdy|say good)\b/.test(text)&&
-    afterTravel(s,raw)?.options.at(-1)?.kind==='talk')return true;
+  if(beforePromise(s,raw)||afterTravel(s,raw))return true;
   if(introductoryGift(s,text)||observingArrival(s,text)||watchFromCover(s,text)||directAllocation(s,raw)||additionalCoins(s,raw)||discoveryTransfer(s,raw)||explicitToll(s,raw)||withheldToll(s,raw)||settledCrossing(s,raw))return true;
   if(priceQuestion(s,text)||recallPledge(s,raw)||localPledge(s,raw)||settleHere(s,raw)||knownAnswers(s,text).length)return true;
   if(asksStory(s,raw)||storyOption(s,raw)||addressedDialogue(s,text))return true;
@@ -108,7 +106,11 @@ function afterTravel(s,raw){
     const first=text.slice(0,match.index).replace(/[.,;!]$/,'');
     const last=text.slice(match.index+match[0].length);
     const greet=greeting.test(last);
-    if(forbidden.test(first)||!greet&&(forbidden.test(last)||!atSite.test(last))||
+    // Keep the original clauses for revalidation. Permit a nominal
+    // observation only when it yields a bounded sensory action.
+    const firstAct=first.replace(/^(?:(?:i've |i have |we have |we've )?seen enough of|done with|tired of) (?:that |this |the )?(?:drop|climb|sight|view|scene|place|spot|stretch|road|woods|bridge|water|mist|fog|tower|camp|valley|forest|ravine)(?: for (?:now|today|one day))?[.!;] /,'');
+    const lastAct=activeText(last).replace(/^(?:quick|brief|cursory|careful|close|thorough) /,'');
+    if(forbidden.test(firstAct)||!greet&&(forbidden.test(lastAct)||!atSite.test(lastAct))||
        !travelOrder(activeText(first))||
        /\b(?:look|read|listen|inspect|search|examine|check|study|take (?!the .*(?:fork|road|route|turn|path|trail|way)|the (?:fork|road|route|path|trail|turn|way)|that (?:fork|road|path|trail))|and then|then|speak|talk|ask|tell|signal|light|pick up|pack|take up|carry|bring|raise|followed by)\b/.test(first)||
        !greet&&/\b(?:then|also|next|go|head for|travel|bring|take|find and|speak|tell|ask|leave|climb|cross|follow)\b/.test(last))continue;
@@ -170,7 +172,7 @@ export function planForTurn(s,raw){
 export function meaningTask(s,raw){
   if(!raw||raw.length>MAX_REQUEST)return null;
   const {options:all,action,report}=planForTurn(s,raw);
-  const {options,requiredTogether,ordered}=viableMenu(s,action,all);
+  const {options,requiredTogether,ordered,maxActions=3}=viableMenu(s,action,all);
   if(!options.length||options.length>60||new Set(options.map(o=>o.id)).size!==options.length)return null;
   if(/\b(?:go to|head for|walk|hasten|rush|sprint|travel|in the direction of)\b/i.test(activeText(normalize(raw)))&&
       !options.some(o=>o.kind==='move'||o.kind==='query'||o.cross||o.kind==='talk'||o.kind==='request')&&!/\b(?:look|inspect|examine|see|what|how|where|when)\b/i.test(raw))return null;
@@ -204,7 +206,7 @@ export function meaningTask(s,raw){
     carried:s.inventory,...(s.turn&&prior?{previous:prior}:{}),choices,request:raw};
   if(s.scene==='crossroads')context.behind=s.flags.noiseInvestigated?'animal gone':'unidentified snap';
   const content=JSON.stringify(context);
-  const schema={type:'object',properties:{acts:{type:'array',minItems:1,maxItems:options[0]?.sensoryOnly?1:Math.min(options.length,3),
+  const schema={type:'object',properties:{acts:{type:'array',minItems:1,maxItems:options[0]?.sensoryOnly?1:Math.min(options.length,maxActions),
     items:{type:'string',enum:[...options.map(o=>o.id),'unsure']}}},required:['acts'],additionalProperties:false};
   const settings={temperature:0,maxTokens:64,responseFormat:{type:'json_object',schema:JSON.stringify(schema)}};
   const fits=system=>system.length+content.length<=8000&&new TextEncoder().encode(system+content).length+settings.maxTokens+512<=12288;
@@ -215,12 +217,14 @@ export function meaningTask(s,raw){
   const active=currentOrder(normalize(raw));
   // Transfer patterns between unrelated situations. Demonstrations never
   // contain the current scene, the outcome, or a candidate action ID.
-  const lesson=options.every(o=>o.openSubject&&o.sensoryOnly)?
+  const lesson=options.every(o=>o.openSubject&&o.kind==='move')?
+    '\nChoose only the single destination implied by the requested landmark, activity or direction. Use earlier descriptions of the area. If the landmark is unknown or conflicts with a direction, choose unsure.':
+    options.every(o=>o.openSubject&&o.sensoryOnly)?
     '\nUse the location, previous description, material, function and spatial relations to identify the object, even without its name. There is only one requested observation. Do not substitute a different object if there is no match.':
     options.every(o=>o.readOnly)?
     '\nThis is a question about my own past or present status. Match descriptions and pronouns to available facts without making anything happen. Assets being carried, money available to spend and commitments are distinct. Do not infer a fact about an unseen person or an unknown subject. If no topic answers the question choose unsure.':
     options.some(o=>o.kind==='probe')?
-    '\nA rod, cane, long piece of wood or walking stick can be the carried branch. Lowering or poking one until the tip reaches the bed is a depth test. An instruction to keep other carried possessions dry is compatible with probing using only the named tool. A repeat test at a new location is a new observation. Do not inspect the tool itself.':
+    '\nA rod, cane, length of wood or walking stick can be the carried branch. Taking an object out of your own pack to use it is part of using it. Lowering or poking one until the tip reaches the bed is a depth test. An instruction to keep other carried possessions dry is compatible with probing using only the named tool. A repeat test at a new location is a new observation. Do not inspect the tool itself.':
     memory.presentReading?
     '\nThe present reading is a hint about which words concern the immediate action. Check the original request for all limits and further actions. Never resolve a postponed question, transfer an object merely mentioned, or add an inspection of a hiding place.':
     options.every(o=>o.openSubject&&o.kind==='read')?

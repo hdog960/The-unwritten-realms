@@ -163,5 +163,8 @@ export function viableMenu(s,raw,catalog){
   // path. Absence of a plan is never permission to change the world.
   const ordered=enumerate&&plans.length<=8&&plans.some(p=>p.length>1)&&
     (minimum>1||options.length>singles.length)?plans:null;
-  return {options:options.length?options:catalog,ordered,requiredTogether:options.length>1&&minimum===options.length};
+  // When alternatives are mutually exclusive, the response grammar
+  // can rule out invalid combinations before the model generates them.
+  const maxActions=enumerate&&plans.length?Math.max(...plans.map(p=>p.length)):3;
+  return {options:options.length?options:catalog,ordered,maxActions,requiredTogether:options.length>1&&minimum===options.length};
 }

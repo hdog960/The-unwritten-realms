@@ -955,3 +955,56 @@ test('passive assurances bind the promised result to the player without repeatin
     assert.equal(resolveMeaning(s,raw,['pledge_signal']),null,raw);
   }
 });
+
+test('voluntary assurances about a visible effect can acknowledge a past favor',()=>{
+  const s=play(camp,'Ask Mara for rope');
+  for(const raw of [
+    'That coil was mighty kind of you, Mara. In return I pledge to get Starwatch shining. You can hold me to that.',
+    'That star chart was very generous of you, hunter. I will have the tower flashing. Hold me to it.',
+    'Mara, it was thoughtful of you to lend us the rope. We will get Starwatch to gleam. You may hold us to our word.',
+    '“I’ll make the tower light up.” Feel free to hold me to that.',
+    'You can hold me to this, Mara. I will get Starwatch sending a signal.',
+    'Thanks for the chart. I promise to have Starwatch glowing.'
+  ]){
+    assert.ok(mayInterpret(s,raw,applyAction(s,raw)),raw);
+    assert.deepEqual(Object.keys(JSON.parse(meaningTask(s,raw).messages[1].content).choices),['pledge_signal'],raw);
+    const result=resolveMeaning(s,raw,['pledge_signal']);
+    assert.ok(result,raw);
+    assert.deepEqual(result.steps,[]);
+    const saved=loadGame(JSON.stringify(result.state));
+    assert.deepEqual(saved.flags,s.flags);
+    assert.deepEqual(saved.inventory,s.inventory);
+    assert.equal(saved.scene,s.scene);
+    assert.equal(saved.memory.commitments.length,1);
+    const [note]=saved.memory.commitments;
+    assert.equal(note.text,raw);
+    assert.deepEqual(note.audience,['mara']);
+    assert.ok(pledged(saved,'signal'));
+    assert.ok(pledged(play(saved,'Return to forest','Go to tower','Light the lantern'),'signal','fulfilled'));
+  }
+  // Gratitude is speech, not proof of the earlier acquisition.
+  const raw='The rope was kind of you, Mara. I promise to get Starwatch shining.';
+  const result=resolveMeaning(camp,raw,['pledge_signal']);
+  assert.ok(result);
+  assert.deepEqual(result.state.flags,camp.flags);
+  assert.deepEqual(result.state.inventory,camp.inventory);
+  assert.equal(recallPledge(result.state,'What did I promise the person who gave me the rope?'),null);
+  for(const raw of [
+    'That chart was kind of you. I will make the tower shine.',
+    'That coil was kind of Gorren. In return I promise to get Starwatch shining.',
+    'It would be nice of you to give me the rope. In return I swear to light the lamp.',
+    'I’ll make the tower shine. You can hold her to that.',
+    'I will make the tower gleam. Do not hold me to that.',
+    'I will make the tower gleam. Will you hold me to it?',
+    'He will get Starwatch flashing. Hold me to it.',
+    'I might get Starwatch flashing. Hold me to it.',
+    'I will get Starwatch burning. Hold me to that.',
+    'I will get the valley glowing. You may hold me to my word.',
+    'I will see Starwatch from the road. Hold me to it.',
+    'I’ll have the tower shining if you lend me rope. You can hold me to that.',
+    'I will make the tower gleam. Hold me to it and lend me some rope.'
+  ]){
+    assert.equal(localPledge(s,raw),null,raw);
+    assert.equal(resolveMeaning(s,raw,['pledge_signal']),null,raw);
+  }
+});

@@ -193,7 +193,7 @@ const beyondPile=new RegExp('\\b(?:'+balances.slice(4).join('|')+'|[4-9]|[0-9]{2
 const otherOwner=new RegExp("\\b(?:his|her|their|your|[a-z]+'s) "+vesselName+"\\b");
 export function unboundBalance(text){
   return otherOwner.test(text)||/\bof (?:the|those|these) (?:little |old |loose |shiny |gleaming )?ones\b/.test(text)||
-    beyondPile.test(text)||/\b(?:enough|the (?:difference|shortfall|balance)|top up|what (?:i|we) need|purse balance|wallet balance)\b/.test(text);
+    beyondPile.test(text)||/\b(?:(?:is|are) all (?:i|we|she|he|they|you|mara|gorren) (?:want|intend|mean)s? to|enough|the (?:difference|shortfall|balance)|top up|what (?:i|we) need|purse balance|wallet balance)\b/.test(text);
 }
 function purseWithdrawal(s,parts){
   if(parts.length===1&&parts[0].includes(' so '))parts=parts[0].split(' so ');
@@ -228,6 +228,22 @@ function targetWithdrawal(s,part){
   if(s.memory.events.slice(first).some(e=>e.changes.some(c=>c.field==='gold'&&c.after<c.before)))return null;
   const goal=allocationCount(quantity,remaining(s.flags));
   return goal>taken?goal-taken:null;
+}
+
+// In a short allocation the source may frame the quantity or come after
+// the destination. Move only a complete source next to an exact amount.
+const onlySource=new RegExp('^(?:out of|from) '+vessel+'$');
+const sourceFirst=new RegExp('^((?:out of|from) '+vessel+') ');
+const sourceLast=new RegExp(' ((?:out of|from) '+vessel+')$');
+function orderedShare(part){
+  const from=sourceFirst.exec(part)||sourceLast.exec(part);
+  if(!from)return part;
+  const order=part.replace(from[0],'');
+  const to=toSelf.exec(order)?.[0];
+  if(!to||!/^ (?:for|to|into|in) (?:my|our) /.test(to))return part;
+  const quantity=order.slice(0,-to.length);
+  if(!counted.test(quantity)&&!/^both(?: (?:coins|crowns))?$/.test(quantity))return part;
+  return quantity+' '+from[1]+to;
 }
 
 function pocketAmount(s,part,left,reserve,checked,vesselKept){
@@ -290,6 +306,28 @@ const withFunds=/ (?:in with|with|to) (?:the rest of )?(?:my|our) (?:other |own 
 // verb and matching pronoun are required to act on a previous selection.
 const destination='(?:straight |right )?(?:in|into|to) (?:my|our) (?:coin |money )?(?:purse|wallet|pouch|pockets?)';
 const directed=new RegExp('^(?:'+destination+' (it goes|they go)|(it goes|they go) '+destination+')$');
+// A bare count and a destination can refer to a just-discovered find.
+// Bind figurative descriptions only to the event that revealed the coins.
+// Once any are carried, "all I want to keep" could refer to those instead.
+const ownDestination=new RegExp('^(?:straight |right )?(?:into|to) '+ownPurse+'$');
+const limitedClaim=/^(.+) (?:is|are) all (?:i|we) (?:want|intend|mean) to (?:take|keep|pocket|collect|claim|carry away)$/;
+const keepsake=/ (?:for (?:good |extra )?luck|as a (?:keepsake|memento|good luck charm|lucky charm))$/;
+function discoveryShare(s,parts,left){
+  if(parts.length>2||!parts.length||s.flags.crownsTaken||s.flags.bowlTaken)return null;
+  const claim=parts.length===1&&limitedClaim.exec(parts[0]);
+  const motion=parts.length===2&&directed.test(parts[1]);
+  if(!claim&&!motion&&!(parts.length===2&&ownDestination.test(parts[1])))return null;
+  const event=s.memory?.events.at(-1);
+  if(!event||event.turn!==s.turn||!event.entities.includes('valley.coins')||!event.changes.some(c=>c.field==='flags.reedsInspected'&&c.before===false&&c.after===true)||
+     recentMeaning(s).reference!=='valley.coins')return null;
+  const amount=(claim?claim[1]:parts[0]).replace(keepsake,'')
+    .replace(/ (?:glint|gleam|sparkle|flash)(s?) of gold$/,' coin$1')
+    .replace(/ (?:shiny|gleaming|glinting|golden) (coins?|crowns?)$/,' $1');
+  if(!counted.test(amount)||claim&&!/\b(?:crowns?|coins?|of them|of those|of these)$/.test(amount))return null;
+  const count=allocationCount(amount,left);
+  return motion&&!claimsShare(parts[1],count)?null:count;
+}
+
 function claimsShare(part,nearbyCount){
   const order=part.replace(/^(?:then )?(?:i(?:'ll| will)? )?(?:just |only |simply )?/,'');
   const motion=directed.exec(order);
@@ -338,12 +376,17 @@ export function directAllocation(s,raw){
   const orderText=checked?tail.trim().replace(/^(?:then|now|so),? /,''):text;
   const clauses=orderText.split(/\s*(?:[,.!;:—–]+|\band\b)\s*/).filter(Boolean);
   if(accounting.test(clauses[0]))clauses.shift();
-  const creditGoal=checked?null:purseWithdrawal(s,clauses);
+  if(!checked&&clauses.length>1&&onlySource.test(clauses[0])){
+    const order=clauses[0]+' '+clauses[1];
+    const share=orderedShare(order);
+    if(share!==order)clauses.splice(0,2,share);
+  }
+  const creditGoal=checked?null:purseWithdrawal(s,clauses)??discoveryShare(s,clauses,left);
   if(creditGoal!==null)return creditGoal>0&&creditGoal<=left&&s.gold+creditGoal<=9999?creditGoal:null;
   let creditPart=null,reserve=null,container=false,adjacent=false,retained=null;
   for(const clause of clauses){
     if(clause==='please')continue;
-    const part=clause.replace(/^(?:please |let me |let's |(?:i|we)(?:'ll| will)? )/,'').replace(/ (?:please|now)$/,'');
+    const part=orderedShare(clause.replace(/^(?:please |let me |let's |(?:i|we)(?:'ll| will)? )/,'').replace(/ (?:please|now)$/,''));
     const holding=f.bowlTaken&&holdVessel.exec(part);
     if(holding||(f.bowlTaken?stillHeld:setAside).test(part)){
       if(container)return null;
@@ -363,13 +406,17 @@ export function directAllocation(s,raw){
     const pointsBack=clauses.length===2&&!creditPart&&directed.test(clauses[1])&&nested.test(part);
     // A reason for leaving the remainder does not modify the withdrawal.
     // Remove only a terminal aside, and only for the reserve parser.
-    const hold=part.replace(/ (?:for (?:good |extra )?luck|as a (?:keepsake|memento|good luck charm|lucky charm))$/,'');
+    const hold=part.replace(keepsake,'')
+      .replace(/^let (?=.+ (?:stay|remain) )/,'')
+      .replace(/ (?:right|exactly|just|precisely) (?=where (?:it is|they are)$|(?:in|inside|within) )/,' ');
     if(nextVisitor.test(hold)||!pointsBack&&!collectFromPool(part)&&stays.test(hold)||unmoved.test(hold)||/^(?:leave|leaving) /.test(hold)){
       // A future passerby can find coins left on the bank. This is never
       // a gift to another actor or a request to drop carried currency.
-      if(reserve!==null||f.bowlTaken&&!insideVessel.test(hold)&&!unmoved.test(hold))return null;
+      const leaveInPlace=/^(?:leave|leaving) .+ (?:untouched|where (?:it is|they are))$/.test(hold);
+      if(reserve!==null||f.bowlTaken&&!insideVessel.test(hold)&&!unmoved.test(hold)&&!leaveInPlace)return null;
       const kept=hold.replace(nextVisitor,'').replace(unmoved,'').replace(stays,'').replace(/(?:'s| is| are)$/,'')
-        .replace(/^(?:leave |leaving )?(?:the )?/,'').replace(/^(?:other|last|final|remaining) (coin|crown)$/,'one $1')
+        .replace(/^(?:leave |leaving )?(?:the )?/,'').replace(/^(?:other|last|final)$/,'one')
+        .replace(/^(?:other|last|final|remaining) (coin|crown)$/,'one $1')
         .replace(/^(?:other|last|final|remaining) /,'');
       reserve=/^(?:rest|remainder|others)$/.test(kept)?'rest':allocationCount(kept,left);
       if(!reserve)return null;

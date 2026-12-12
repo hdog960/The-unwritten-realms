@@ -6,10 +6,10 @@ import {letObserve} from './social-options.js';
 import {remaining,crowns} from './region-rules.js';
 
 const bowl=/\b(?:bowl|dish|vessel|container|crock|cup|pottery|clay|crockery|earthenware|crockpot|ceramic|pot|thing)\b/i;
-const art=/\b(?:etch(?:ing|ings|ed)?|rim|lip|picture|drawing|image|design|engraving|markings?|pattern|carving|sketch|motif|illustration|grime|silt|decoration|inscription|relief|figures?)\b/i;
+const art=/\b(?:etch(?:ing|ings|ed)?|rim|lip|pictures?|drawings?|image|designs?|engrav(?:ed|ings?)|markings?|patterns?|carv(?:ed|ings?)|sketch|motif|illustration|grime|silt|decoration|inscriptions?|relief|figures?|workmanship)\b/i;
 const coins=/\b(?:coins?|crowns?|money|pouch|wallet|loot|metal|mates?|twins?|remainder|cash|change|contents|treasure|currency|pieces?|purse|pocket|pair|couple|both|those|them|these|others?|rest|last|remaining|additional)\b/i;
 const charm=/\b(?:charm|silver|moon|jewel\w*|locket|bauble|ornament|token|accessory|medallion|crescent|bauble|jewellery|jewelry|keepsake|trinket|talisman|relic|pendant|amulet|treasure|keepsake|necklace)\b/i;
-const branch=/\b(?:branch|ash|stick|wood|bough|limb|pole|rod|staff|wooden|walking aid|walking stick|sapling|baton|twig|cane|timber)\b/i;
+const branch=/\b(?:branch|ash|stick|wood|deadwood|deadfall|firewood|bough|limb|pole|rod|staff|wooden|walking aid|walking stick|sapling|baton|twig|cane|timber)\b/i;
 const lantern=/\b(?:lantern|lamp|wick|blaze|signal(?:ing|ling)?|flame|beacon|light|flash|flame|torch|wick|lighthouse|fire)\b/i;
 const map=/\b(?:map|copy|paper|parchment|sketch|landmarks?|places|locations|charcoal|drawing|unfold|unroll|directions)\b/i;
 const surface=/\b(?:water|pool|pond|current|flow|stream|shallows|flood(?:waters?)?|flooded steps|surface|ripples?|foam)\b/i;
@@ -20,6 +20,19 @@ const plural=/\b(?:those|these|them|rest|others|remaining|both)\b/i;
 const either=(a,b)=>new RegExp(a.source+'|'+b.source,'i');
 const water=either(surface,/\b(?:depth|deep|bottom|riverbed|altar|pews?|steps?)\b/i);
 
+// Keep the question together with its subject. An adjective describing
+// the pickup (e.g. “the engraved bowl”) asks for no extra observation.
+function studyClauses(raw){
+  if(!raw||/["“”`]/.test(raw))return [];
+  return raw.split(/(?:[.!?;]+\s*|\s+(?:and|then)\s+)/i).filter(clause=>
+    !/\b(?:not|no|never|don['’]t|won['’]t|without|avoid|skip|later|eventually|instead|might|maybe|someone|else|coins?|crowns?|chart|map|tracks?|wall|reeds?|altar|bell)\b/i.test(clause));
+}
+// A follow-up like “Any marks on the rim?” needs no inspection verb.
+const surfaceStudy=clause=>(art.test(clause)||/\bmarks?\b/i.test(clause))&&
+  (study.test(clause)||/\b(?:make out|decipher|trace|discern|spot|search for|find out|squint|is there|are there|does it have|what['’]s|what is|what are)\b/i.test(clause)||
+    /^\s*(?:any|anything|what|which)\b/i.test(clause));
+export const wantsSurfaceStudy=raw=>studyClauses(raw).some(surfaceStudy);
+
 const personal=[
   ['travel_cloak','cloak',/\b(?:cloak|cape|garment|clothing|cloth)\b/i],
   ['dried_rations','rations',/\b(?:rations?|trail food|provisions|dry food|supplies|packed meal)\b/i],
@@ -27,6 +40,12 @@ const personal=[
   ['hemp_rope','rope',/\b(?:rope|line|coil|hemp|cord)\b/i],
   ['silver_moon_charm','charm',charm],
   ['dark_moon_shard','shard',/\b(?:shard|fragment|splinter|crystal)\b/i]
+];
+const waterSites=[
+  ['valley.water','in the stream','streambed'],
+  ['valley.reeds','between the reeds',null],
+  ['chapel.water','beside the pews','chapel floor'],
+  ['vault.pool','in the pool','pool bottom']
 ];
 
 export function itemOptions(s,entities,raw,hints={}){
@@ -50,11 +69,14 @@ export function itemOptions(s,entities,raw,hints={}){
   function pickup(key,name,noun,inventory,allowsStudy){
     if(!can(key,'take')||visible.get(key).owner||carried(inventory))return false;
     const match=anchor(key,noun);
-    const label=name==='bowl'&&remaining(s.flags)?'lift bowl, leave coins inside':'pick up '+name;
+    const full=name==='bowl'&&remaining(s.flags);
+    const label=full?'lift bowl with coins still inside':
+      name==='branch'?'pick up the fallen ash branch (solid piece of deadwood)':'pick up '+name;
     add('take_'+name,label,'take','Take the '+name,['take '+key],match);
     // The second step is validated against the identity after pickup.
-    if(allowsStudy&&relevant(match)&&relevant(study))
-      add('take_study_'+name,'pick up '+name+' then inspect it','take',
+    if(allowsStudy&&relevant(match)&&(!raw||studyClauses(raw).some(c=>study.test(c)||surfaceStudy(c))))
+      add('take_study_'+name,full?'lift bowl with coins inside, then inspect its surface':
+        'pick up '+name+' then inspect its surface','take',
         'Take the '+name+' and examine it',['take '+key,'observe '+inventory],match);
     return true;
   }
@@ -99,11 +121,10 @@ export function itemOptions(s,entities,raw,hints={}){
   const hasBranch=carried('inventory.sturdy_branch');
   // An explicit site takes precedence over a pronoun from the previous turn.
   const namedSite=raw&&(reeds.test(raw)?'reeds':surface.test(raw)?'water':null);
-  for(const target of ['valley.water','valley.reeds','chapel.water','vault.pool']){
+  for(const [target,site,bed] of waterSites){
     if(!visible.has(target))continue;
     const among=target==='valley.reeds';
     const noun=among?'reeds':'water';
-    const site=among?'among reeds':'in water';
     const impliedSurface=/\b(?:dip|dipping|trail|wet|submerge|immerse|dangle)\b.*\b(?:finger\w*|hands?|palm)\b|\b(?:fingers?|fingertips?|hands?|palm)\b.*\b(?:wet|in|through|under|across)\b/i;
     const touch=among?anchor(target,reeds,/\b(?:it|them|these|those|this|that)\b/i):anchor(target,either(surface,impliedSurface));
     const repeatHand=hints.method==='touch'&&(!among||namedSite==='reeds');
@@ -111,20 +132,26 @@ export function itemOptions(s,entities,raw,hints={}){
       /\b(?:dip\w*|plunge|dunk|immerse|submerge|trail|sweep|dangle)\b[^.!?;]*\b(?:in|into|through|under|across|wet|current)\b/i.test(raw)&&
       !/\b(?:mud|dirt|sand|stew|pot|bowl|bag|pocket|blood|pack)\b/i.test(raw);
     if((relevant(touch)||repeatHand||manual&&!among)&&(!namedSite||namedSite===noun))
-      add('touch_'+noun,'feel water surface with fingers '+(among?'among reeds':'at edge'),'touch',
+      add('touch_'+noun,'feel the water with bare fingers '+site,'touch',
         'Dip my fingers in the water'+(among?' among the reeds':''),['probe '+target],manual?either(touch,handInWater):touch,{method:'hand'});
     if(hasBranch&&(!among||relevant(reeds))){
       const match=among?reeds:either(water,branch);
-      add('sound_'+noun,'use the carried branch '+site+' to measure the depth','probe','Sound the '+noun+' with my branch',['probe '+target],match);
-      add('skim_'+noun,'skim the carried branch '+site+' at surface only','skim','Skim the '+noun+' with my branch',['probe '+target],match);
+      // A sounding is an attempt to find the bed. It need not reach
+      // it, and a probe among the stems tests the reeds instead.
+      const depth=among?'push my wooden branch down between the reed stems':
+        'test depth with my wooden branch, feel for the '+bed;
+      add('sound_'+noun,depth,'probe','Sound the '+noun+' with my branch',['probe '+target],match);
+      add('skim_'+noun,'skim only the surface '+site+' with my branch tip','skim','Skim the '+noun+' with my branch',['probe '+target],match);
     }
   }
-  // Avoid offering every routine inventory inspection on every turn.
+  // “That faint noise” points to a sound. Keep independent references
+  // to possessions intact when matching the pronoun of a recent item.
+  const itemText=raw?.replace(/\b(?:that|this)(?=\s+(?:[a-z-]+\s+){0,3}(?:noise|sound)\b)/gi,' ');
   for(const [key,noun,re] of personal){
     const id='inventory.'+key;
     if(!carried(id)||!can(id,'observe'))continue;
     const match=anchor(id,re);
-    if(relevant(match))add('inspect_'+noun,'inspect my '+noun,'look','Inspect my '+noun,['observe '+id],match);
+    if(!raw||match.test(itemText))add('inspect_'+noun,'inspect my '+noun,'look','Inspect my '+noun,['observe '+id],match);
   }
   return options;
 }

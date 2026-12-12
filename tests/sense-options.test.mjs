@@ -180,3 +180,39 @@ test('scent, age and hearing return local evidence without hidden discoveries',(
   assert.match(run(bridge,'look_down').outcome,/river.*ravine/);
   assert.ok(!run(bridge,'look_down').state.flags.bridgeInspected);
 });
+
+test('sound descriptions retrieve local listening options without disclosing the source in advance',()=>{
+  for(const [s,id,words] of [
+    [road,'hear_snap',['crunching','rustle']],
+    [road,'hear_bell',['clanging','peals']],
+    [valley,'hear_reeds',['swishing','rustling']],
+    [valley,'hear_water',['trickling','splashing']],
+    [bridge,'hear_river',['roaring','rumble','splash']],
+    [chapel,'hear_water',['gulping','glug-glug','gurgles','lapping']]
+  ]){
+    const row=select(s,id);
+    assert.equal(row.kind,'listen');
+    for(const word of words)assert.match(word,row.anchor);
+    assert.doesNotMatch(row.label,/deer|hoof|bowl|coin|under.*altar|undertow|Bellrace/i);
+  }
+  assert.doesNotMatch('gulping',select(chapel,'view_water').anchor);
+  assert.doesNotMatch('swishing',select(valley,'part_reeds').anchor);
+  assert.doesNotMatch('splashing',select(valley,'hear_bell').anchor);
+});
+
+test('a specific noise is distinct from an ambient survey or an inspection of a recent item',()=>{
+  const s=play(forest,'Take the branch','Go to the road','Go to the valley','Enter the chapel','Take the charm');
+  for(const word of ['gulping','glugging']){
+    const raw='I try to place that '+word+' noise. No prodding with my stick.';
+    const task=meaningTask(s,raw);
+    assert.deepEqual(Object.keys(JSON.parse(task.messages[1].content).choices),['hear_water']);
+    const heard=resolveMeaning(s,raw,['hear_water']);
+    assert.deepEqual(heard.steps.map(step=>step.capability+' '+step.target),['listen chapel.water']);
+    assert.deepEqual(heard.state.inventory,s.inventory);
+    for(const flag of ['probeValley','probeChapel','sawUndertow'])assert.equal(heard.state.flags[flag],s.flags[flag]);
+    for(const id of ['hear_area','inspect_charm','sound_water'])assert.equal(resolveMeaning(s,raw,[id]),null);
+  }
+  for(const raw of ['Do not listen for that gulping noise.','If I hear a glug, inspect the altar.','What can I hear around me?'])
+    assert.equal(resolveMeaning(s,raw,['hear_water']),null,raw);
+  assert.ok(resolveMeaning(s,'What can I hear around me?',['hear_area']));
+});

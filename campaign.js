@@ -12,10 +12,13 @@ const assurance=/(?:you (?:can (?:count on|trust|rely on) (?:me|us)|have (?:got 
 const ownWord=/(?:my|our) (?:(?:solemn|personal|sworn|sacred|binding) )?(?:oath|pledge|vow|promise|word(?: of honou?r)?)/;
 const presentation=/(?:(?:here|this|that)(?:'s| is)|you(?:'ve| have)(?: got)?|take|(?:i|we) give (?:you|her|mara|the cook|the hunter))/;
 const formal=new RegExp('(?:'+presentation.source+' )?'+ownWord.source+'(?: on (?:it|this|that))?');
-const binding=new RegExp('(?:'+formal.source+'|'+assurance.source+')');
+// A voluntary invitation to enforce the player's own word may open
+// or close the assurance. A demand about another person cannot.
+const invitation=/(?:(?:you (?:can|may)|feel free to|please) )?hold (?:me|us) to (?:this|that|it|(?:my|our) (?:word|promise|pledge))/;
+const binding=new RegExp('(?:'+formal.source+'|'+assurance.source+'|'+invitation.source+')');
 const assent=new RegExp('^'+binding.source+'(?:, (?:mara|hunter|the hunter|the cook)(?! (?:will|shall) ))?(?: that)?[,.! :;—]+');
 const ending=new RegExp('[,!.;: —]+(?:(?:i |we )?(?:promise|swear|vow)(?: it| to you)?|'+binding.source+')$');
-const formalTag=new RegExp('^'+formal.source+'[.!]?$');
+const formalTag=new RegExp('^(?:'+formal.source+'|'+invitation.source+')[.!]?$');
 // A generic "light" needs a signal or station to disambiguate it. A
 // result may sit on either side of the location ("get ... lit at ..." or
 // "get ... at ... lit"). Getting a lamp alone is not lighting it.
@@ -32,14 +35,20 @@ function signalLamp(words){
   if(/\b(?:starwatch|tower|signal|beacon)\b/.test(words))return true;
   return words===object&&!/\blight\b/.test(object);
 }
+// A named station can stand for its visible signal. A promise to ignite
+// the structure, visit it or see it in the distance is a different act.
+const stationEffect=new RegExp('^(?:get|have) '+station.source+' (.+)$');
+const stationAct=new RegExp('^(?:make '+station.source+'|get '+station.source+' to) (.+)$');
 function lighting(words){
+  const result=stationEffect.exec(words);
+  if(result&&(result[1]==='lit'||ongoingSignal.test(result[1])))return true;
+  const act=stationAct.exec(words);
+  if(act&&lightEffect.test(act[1]))return true;
   const command=/^(light|ignite|kindle|fire up|set|get) (.+)$/.exec(words);
   if(!command)return false;
   const target=command[2].replace(/ (?:burning|lit|alight|going|shining|blazing|glowing|ablaze)(?=$| (?:up )?(?:at|in|on|above|atop) )/,'');
   if(/^(?:get|set)$/.test(command[1])&&target===command[2])return false;
-  // One can get a station lit or shining by lighting its beacon.
-  // A promise to ignite the structure itself has a different meaning.
-  return signalLamp(target)||command[1]==='get'&&stationGoal.test(target)&&/ (?:lit|shining|glowing)$/.test(command[2]);
+  return signalLamp(target);
 }
 // The station can stand for the light it sends. In a future declaration
 // the subject must be the station or its lamp, never an unrelated light.
@@ -140,7 +149,11 @@ const addressed=new RegExp('^'+vocative.source+'[,!.—]+ *');
 export const cordGift=/(?:(?:coil|length|hank) of )?(?:(?:sturdy|spare|climbing|braided|hemp) ){0,2}(?:rope|cord|line)|coil/;
 const favour=new RegExp('(?:it|this|that|everything|(?:your|her|the) (?:help|kindness|generosity|hospitality)|(?:the|that|this|your|her) (?:'+cordGift.source+'|(?:charcoal )?(?:star )?(?:map|chart)))');
 const thanks=/(?:(?:many )?thanks|thank you|(?:(?:i(?:'m| am)|we(?:'re| are)) )?(?:much obliged|(?:very |so )?grateful))/;
-const greeting=new RegExp('^(?:'+thanks.source+'(?:,? '+vocative.source+'(?:,(?= for ))?)?(?: for '+favour.source+')?|(?:i|we) appreciate '+favour.source+')[.,!;—]+ *(?:(?:and )?so |and )?');
+// A completed favor may itself be the subject of the acknowledgement.
+// Never infer that an item changed hands from this remark alone.
+const recognition=new RegExp(favour.source+' was (?:(?:very|so|really|mighty|awfully|most|quite) )?(?:kind|nice|generous|thoughtful|good|decent) of '+localListener.source+
+  '(?: to (?:lend|give|hand|pass) (?:me|us) '+favour.source+')?');
+const greeting=new RegExp('^(?:'+thanks.source+'(?:,? '+vocative.source+'(?:,(?= for ))?)?(?: for '+favour.source+')?|(?:i|we) appreciate '+favour.source+'|'+recognition.source+')[.,!;—]+ *(?:(?:and )?so |and )?');
 // A sequence marker can introduce this speech act. Match only a local
 // addressee and an optional present player voice, in either order.
 const speaker=/(?:i|we) (?:then )?/;
@@ -237,7 +250,6 @@ export function signalAssurance(raw){
   if(!future.test(declaration)&&!(undertaking&&/^to /.test(declaration)))return false;
   const act=declaration.replace(future,'').replace(/^to /,'').replace(personalStart,'').replace(personalEnd,'');
   if(lighting(act)||/^(?:send|give|raise|flash) (?:the |a )?(?:tower |starwatch )?signal(?: (?:at|from|on) (?:the )?(?:tower|starwatch))?$/.test(act))return true;
-  if(/^make (?:the )?(?:starwatch(?: tower)?|tower) (?:shine|glow|light up)$/.test(act))return true;
   const ensure=ensuring.exec(act);
   return !!ensure&&signalResult(ensure[1],true);
 }

@@ -18,12 +18,17 @@ const loose='(?:loose |spendable |ready |pocket )?(?:coins|crowns|money|cash|cha
 const source=' (?:(?:from|out of)'+personalSource+'(?:coin |money )?(?:purse|pouch|pockets?|wallet|bag)'+
   '|(?:from|out of|with|using)'+personalSource+loose+')(?: only)?';
 const purse='(?:'+source+')?';
-const hand='(?:hand|give|send|pass|slide|toss|flip|pay)';
+// In a handover to the collector, "his three" or "the three" names the
+// quoted sum. A bare numeral still needs an explicit monetary source.
+const quotedSum='(?:the|his|my|our) (?:full |required |agreed )?'+numeral;
+const due='(?:'+amount+'|'+quotedSum+')';
+const funds='(?:'+due+purse+'|'+numeral+source+')';
+const hand='(?:hand|give|send|pass|slide|toss|flip|pay|tender)';
 const receiver='(?:to|over to|into the hands of) '+collector;
 const palm="(?:his|"+named+"'s) (?:open |outstretched |waiting )?(?:palm|hands?)";
 // Direction matters when counting. Counting coins already in someone's
 // hand is not a transfer. Counting them into that hand is.
-const deposit='(?:(?:put|drop|place|lay|set|press|slip|slide|deposit|tip|hand|pay) '+amount+purse+' (?:in|on|into|onto) '+
+const deposit='(?:(?:put|drop|place|lay|set|press|slip|slide|deposit|tip|hand|pay) '+funds+' (?:in|on|into|onto) '+
   '|count(?: out)? '+amount+purse+' (?:into|onto) )'+palm;
 const payment=new RegExp('^(?:'+
   // Paying the toll names a unique recipient. Other transfers require
@@ -34,9 +39,9 @@ const payment=new RegExp('^(?:'+
   // and an explicit source of spendable money.
   '|settle(?: up)? with '+collector+source+
   '|(?:pay|cover|settle) (?:the |his )?(?:bridge |crossing )?(?:toll|fee|fare) in full'+
-  '|'+hand+' '+collector+' '+amount+purse+
-  '|'+hand+' (?:over )?'+amount+purse+' '+receiver+
-  '|'+hand+' (?:over )?'+amount+' '+receiver+purse+
+  '|'+hand+' '+collector+' '+funds+
+  '|'+hand+' (?:over )?'+funds+' '+receiver+
+  '|'+hand+' (?:over )?'+due+' '+receiver+source+
   '|'+deposit+
   ')(?: now| in (?:cash|coins|crowns)| for (?:passage|the crossing))?$');
 // Bare counting is insufficient. A count "for" someone needs additional
@@ -47,7 +52,7 @@ const countFare=new RegExp('^count out '+fare+source+'$');
 // amount, beneficiary or condition on the collector's behaviour.
 const subject='(?:he|'+named+')';
 const received=subject+"(?: has| gets| receives|(?:'s| has) (?:got|received|taken|pocketed)) "+
-  '(?:'+fare+'|'+cash+'|his '+numeral+'|(?:his|the) (?:payment|money))(?: in hand)?';
+  '(?:'+due+'|(?:his|the) (?:payment|money))(?: in hand)?';
 const settlement="(?:once|after|when|as soon as) (?:(?:we're|we are) (?:all )?(?:square|even|settled)|"+
   "(?:"+subject+"|the toll)(?:'s| is) (?:been )?(?:fully )?paid|(?:i|we)(?:'ve| have) (?:paid|settled up)|"+received+')';
 const settled=new RegExp(' '+settlement+'$');
@@ -158,8 +163,7 @@ function fullAmount(s,pair){
 }
 // Accept a player's assent to the collector taking the fee. A bare account
 // of what the guard gets is a description, not an instruction to pay.
-const assent=/^(?:all right|alright|fine|okay|ok|fair enough|agreed|deal|so be it|very well|you win|sure|yes)(?: then)?[,.!:]? /;
-const funds='(?:'+amount+purse+'|(?:his |the |my |our )?'+numeral+source+')';
+const assent=/^(?:all right|alright|fine|okay|ok|fair enough|agreed|deal|so be it|very well|you win|sure|yes|(?:(?:let's )?call (?:it|that)|(?:you|we)(?:'ve got| have(?: got)?)|(?:it|that)(?:'s| is)) a deal)(?: then)?[,.!:]? /;
 const consent=new RegExp('^(?:'+subject+' can have '+funds+'|let '+collector+' have '+funds+'|'+
   '(?:my|our) '+numeral+' (?:crowns|coins) go to '+collector+')(?: now)?$');
 const agreed=new RegExp('^'+subject+' gets '+funds+'(?: now)?$');
@@ -167,10 +171,17 @@ const agreed=new RegExp('^'+subject+' gets '+funds+'(?: now)?$');
 // or a present handover of the quoted amount. In both forms require the
 // collector as addressee, not just a statement that the player has money.
 const addressee='(?:gorren|ogre|bridge guard|tollkeeper|toll collector|big (?:guy|fella|fellow|man))';
-const personalTender=numeral+'(?: crowns| coins)?'+source+' (?:for|to) you';
-const handover="here(?:'s| is| are) (?:your "+numeral+'(?: coins| crowns)?|the '+numeral+' (?:coins|crowns))'+purse;
-const tender='(?:'+personalTender+'|'+handover+')';
+const personalTender='(?:'+numeral+'(?: crowns| coins)?'+source+'|'+numeral+' (?:crowns|coins)) (?:for|to) you';
+const yourShare='(?:your|the) '+numeral+'(?: coins| crowns)?'+purse;
+const handover="(?:here(?:'s| is| are)|take|you can have) "+yourShare;
+const yours='(?:(?:the|my|our) '+numeral+'(?: coins| crowns)?|'+numeral+' (?:coins|crowns))'+purse+' are yours';
+const tender='(?:'+personalTender+'|'+handover+'|'+yours+')';
 const addressedTender=new RegExp('^(?:'+addressee+'[,!:] '+tender+'|'+tender+',? '+addressee+')(?=$|[,;.!] | (?:and|but|then) )');
+// An offer names the coins and their recipient but cannot spend them.
+// A separate, affirmative transfer of those same coins can complete it.
+const offeredCoins='(?:'+cash+'|'+quotedSum+')'+purse;
+const offer=new RegExp('^offer (?:'+collector+' '+offeredCoins+'|'+offeredCoins+' '+receiver+')$');
+const deliver=new RegExp('^(?:hand|give|pass|toss) them (?:over|'+receiver+')$');
 const allocated=new RegExp('^'+subject+' gets '+amount+source+'(?: now)?$');
 // Resolve an unnumbered price only when the player specifies a monetary
 // tender. A story is also a valid way to satisfy Gorren, so the word
@@ -334,6 +345,8 @@ export function explicitToll(s,raw){
   const instructions=limited?acts.join('. '):priced;
   const addressed=pair?instructions:instructions.replace(addressedTender,'pay the toll');
   const clauses=addressed.split(/(?:[,;.!] (?!so )(?:and then |and |then )?| (?:and then|and|then|but) | (?=without crossing\b))/);
+  if(!pair&&clauses.length>=2&&offer.test(clauses[0].replace(lead,''))&&deliver.test(clauses[1].replace(lead,'')))
+    clauses.splice(0,2,'pay the toll');
   if(clauses.length===3&&receipt.test(clauses[1]))clauses.splice(1,2,clauses[1]+' '+clauses[2]);
   if(clauses.length===3&&remain.test(clauses[1])&&scenicPause.test(clauses[2]))clauses.pop();
   if(clauses.length===3&&staying(clauses[1])&&trailingReason.test(clauses[2]))clauses.pop();

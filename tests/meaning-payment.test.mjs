@@ -376,6 +376,63 @@ test('an agreement cannot be inferred from a quote, question, forecast or unsupp
   ])assert.equal(explicitToll(bridge,text),null,text);
 });
 
+test('the quoted sum can be handed to the keeper without repeating the currency',()=>{
+  const before=structuredClone(bridge);
+  for(const [raw,cross] of [
+    ['Call that a deal! I pass him the three and head across.',true],
+    ['We have a deal. I slip the three into his palm. I stay put.',false],
+    ['It’s a deal, I give the three to the toll collector and go over.',true],
+    ['You’ve got a deal. We tender the keeper the agreed three. We linger on this side.',false],
+    ['Give the keeper 3 from my coin purse and wait here.',false],
+    ['The three are yours, Gorren. We cross.',true],
+    ['Tollkeeper, you can have the three. I cross.',true],
+    ['Take your 3, ogre. I will head to the fortress.',true],
+    ['Three coins for you, Gorren. We stay here.',false],
+    ['You have a deal. He gets the three. I cross.',true],
+    ['I offer the three crowns to the bridge keeper and hand them over.',false],
+    ['I offer Gorren three coins, give them to him, then cross.',true]
+  ]){
+    assert.deepEqual(explicitToll(bridge,raw),{cross},raw);
+    assert.ok(mayInterpret(bridge,raw,applyAction(bridge,raw)),raw);
+    const id=cross?'pay_cross':'pay_here',task=meaningTask(bridge,raw);
+    assert.deepEqual(Object.keys(JSON.parse(task.messages.at(-1).content).choices),[id],raw);
+    const result=resolveMeaning(bridge,raw,[id]);
+    assert.equal(result?.state.gold,bridge.gold-fee,raw);
+    assert.equal(result.state.scene,cross?'fortress':'bridge');
+    assert.equal(result.state.flags.ogre,'paid');
+    assert.deepEqual(result.steps.map(z=>z.capability),cross?['pay','move']:['pay']);
+    assert.deepEqual(loadGame(result.state),result.state);
+    assert.equal(explicitToll(result.state,raw),null);
+    assert.equal(explicitToll({...bridge,gold:fee-1},raw),null);
+    assert.equal(resolveMeaning(bridge,raw,[cross?'pay_here':'pay_cross']),null);
+  }
+  assert.deepEqual(bridge,before);
+});
+
+test('a proposed deal still needs one complete and unconditional transfer to the collector',()=>{
+  for(const raw of [
+    'We have a deal. I head across.', 'The guard gets his three.', 'Hand him three.',
+    'Call it a deal. I give him the two and cross.', 'You have a deal. Hand over the three.',
+    'It’s a deal. Give the three to Mara.', 'Deal. I hand him the three maps.',
+    'Agreed, he gets three friends.', 'I might slip him the three. I cross.',
+    'Call it a deal. I hand him the three if he agrees.', 'Should I give him the three?',
+    'I said I would hand him the three.', '“It’s a deal. Hand him the three.”',
+    'Take your three.', 'Take your three, hunter.', 'The three are yours, Gorren, tomorrow.',
+    'Gorren, take the three from the bowl.', 'Gorren, you can have the three if you help.',
+    'Three for you, Gorren.', 'The three are yours, Gorren. Take three more.',
+    'I offer him three crowns as payment.', 'We have a deal. I offer him the three.',
+    'Offer the guard three coins for passage and cross.',
+    'I offer him two coins and hand them over.', 'I offer Mara three crowns and hand them over.',
+    'I offer him three coins and give them to Mara.', 'I offer three coins and hand them over.',
+    'I offer the guard the three and might hand them over.',
+    'I offer the keeper the three and give them to him. I pay him again.'
+  ]){
+    assert.equal(explicitToll(bridge,raw),null,raw);
+    assert.equal(resolveMeaning(bridge,raw,['pay_here']),null,raw);
+    assert.equal(resolveMeaning(bridge,raw,['pay_cross']),null,raw);
+  }
+});
+
 test('a player can accept the full quoted price in money and pause before crossing',()=>{
   for(const raw of [
     'Give him the price he asks in crowns and stay here.',

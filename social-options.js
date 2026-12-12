@@ -43,7 +43,13 @@ const attribution=new RegExp('^(?:to '+host+'|(?:(?:i|we) )?(?:(?:say|call|speak
 const welcome=/^(?:hello|hey|hi|hail|howdy|greetings|salutations|(?:good )?(?:morning|day|evening|afternoon)|well met|nice to meet you|pleased to meet you|excuse me)(?: there| friend| stranger| mara| hunter| cook| miss| ma'am)?$/;
 const newcomer=/^(?:i'm|i am|we're|we are) (?:just |only |quite |a little |a bit )?(?:new(?: (?:here|around here|to (?:these parts|the area|this place|the valley|the region|these lands)))?|passing through|lost|a (?:travell?er|visitor|wanderer|newcomer|stranger|guest)|travell?ers|visitors|wanderers|newcomers|strangers|guests)(?: here| in these parts| around here| on the road| in town)?$/;
 const arrival=/^(?:(?:i|we)(?:'ve| have)? (?:only )?(?:just )?(?:arrived|got here|come to town)|(?:it's |this is )?(?:my|our) first (?:time|visit|day) (?:here|in these parts)|(?:my name is|name's|call me) [a-z][a-z'-]{1,23})$/;
-const pleasantry=/^(?:(?:it |that |this |(?:the|that|this|your) (?:stew|soup|meal|cooking|broth) )?(?:looks|smells) (?:really |quite |very |pretty |rather )?(?:good|nice|great|delicious|lovely|amazing|wonderful|promising|inviting|tasty|tempting|fantastic|heavenly|like (?:onions?|soup|stew|dinner|supper|home))|(?:mara|friend|miss|ma'am|stranger|there|hunter|cook|hello there))$/;
+const praise=new RegExp('^(?:(?:it|that|this|(?:(?:the|that|this|your) )?(?:'+dish+'|cooking)) )?'+
+  '(?:looks|smells) (?:really |quite |very |pretty |rather )?(?:good|nice|great|delicious|lovely|amazing|wonderful|promising|inviting|tasty|tempting|fantastic|heavenly|like (?:onions?|soup|stew|dinner|supper|home))(?: to (?:me|us))?$');
+const pleasantry=part=>praise.test(part)||/^(?:mara|friend|miss|ma'am|stranger|there|hunter|cook|hello there)$/.test(part);
+const spokenHello='(?:say|offer|call(?: out)?|shout|holler|give|send) (?:a )?(?:cheery |cheerful |friendly |polite |warm |loud )?(?:hello|hi|hail|howdy|greetings?|good (?:morning|afternoon|day|evening))';
+const callGreeting=new RegExp("^(?:(?:i|we)(?:'ll| will)? |let's |let me |please )?(?:politely |warmly )?"+
+  spokenHello+'(?: (?:to|at) '+host+')?$');
+const presence=/^(?:is )?(?:anyone|anybody|someone|somebody) (?:here|there|around|(?:at )?home|in camp)\?$/;
 // Describing a smell or a sound in passing need not request a new
 // investigation. Require a complete, unquoted order to begin a conversation.
 const courtesy='(?:a |an )?(?:warm |friendly |small |polite |courteous |brief |quick )?(?:smile|nod|wave|bow)';
@@ -63,7 +69,7 @@ function startingConversation(text){
   const join=last.indexOf(' and ');
   if(join>0&&greetingGesture.test(last.slice(0,join)))last=last.slice(join+5).replace(/^then /,'');
   return beginChat.test(last)&&parts.every(part=>welcome.test(part)||greetingGesture.test(part)||
-    pleasantry.test(part.replace(/ (?:to me|to us)$/,''))||sceneRemark.test(part));
+    pleasantry(part)||sceneRemark.test(part));
 }
 // Listening for a response is part of the greeting only if the entire
 // following clause asks for the local speaker's reply and nothing else.
@@ -74,7 +80,7 @@ const hearBack=new RegExp("^(?:(?:then |and )?(?:(?:i|we)(?:'ll| will| want to|'
   "|(?:wait for|let) (?:her|mara|the (?:cook|hunter|woman)) (?:to )?(?:answer|reply|respond)|hear (?:her|mara) out)$");
 export function conversationOpener(s,raw){
   if(s.scene!=='camp'||s.flags.hunterMap||s.flags.campMet||s.inventory.includes('Charcoal star map')||
-     !raw||raw.length>800||/[?\x60]/.test(raw))return false;
+     !raw||raw.length>800||/\x60/.test(raw))return false;
   // Only apostrophes outside a word delimit speech. Preserve contractions.
   let text=normalized(raw).replace(/[“”]/g,'"');
   if(!text.includes('"'))text=text.replace(/(^|[^a-z])'|'(?![a-z])/g,(_,prefix)=>(prefix||'')+'"');
@@ -82,19 +88,26 @@ export function conversationOpener(s,raw){
   let speech=text,awaitingReply=false;
   if(quote){
     const [before,after]=[quote[1],quote[3]].map(p=>p.replace(/^[ ,.:!]+|[ ,.:!]+$/g,''));
+    if(presence.test(quote[2]))return !(before&&after)&&callGreeting.test(before||after);
     awaitingReply=hearBack.test(after);
     if(before&&!attribution.test(before))return false;
     if(after&&!awaitingReply&&(before||!attribution.test(after)))return false;
     speech=quote[2];
   }else if(text.includes('"'))return false;
   else if(startingConversation(text))return true;
-  const parts=speech.split(/[,.!:;]+/).map(x=>x.trim()).filter(Boolean);
+  const parts=speech.split(/[,.!:;]+|(?<=\?) /).map(x=>x.trim()).filter(Boolean);
   if(!parts.length||parts.length>5)return false;
   // Require the whole utterance to consist of a greeting and/or a
   // self-introduction, plus harmless small talk. Never swallow an order.
   const intro=part=>newcomer.test(part)||arrival.test(part);
-  if(!parts.every(part=>intro(part)||welcome.test(part)||pleasantry.test(part)))return false;
-  return parts.some(intro)||awaitingReply&&parts.some(part=>welcome.test(part))||parts.some(part=>/^(?:well met|nice to meet you|pleased to meet you)$/.test(part));
+  const greeting=part=>!quote&&callGreeting.test(part);
+  // A call for attention is only a greeting when the player says so.
+  // Preserve the question mark on all other questions to reject them.
+  if(!parts.every(part=>intro(part)||welcome.test(part)||pleasantry(part)||greeting(part)||presence.test(part)))return false;
+  if(parts.some(greeting))return true;
+  if(parts.some(part=>presence.test(part)))return false;
+  return parts.some(intro)||(awaitingReply||parts.some(part=>praise.test(part)))&&parts.some(part=>welcome.test(part))||
+    parts.some(part=>/^(?:well met|nice to meet you|pleased to meet you)$/.test(part));
 }
 // First contact can be a plea for orientation. Require an actual address
 // to the local speaker. Wondering about a route or seeing a landmark alone
@@ -251,7 +264,7 @@ const normalized=raw=>raw.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,
 // Availability and duplicate requests are decided by camp(), not here.
 const supplyHost="(?:mara|her|(?:the|our|my) (?:cook|chef|hunter|huntress|host|hostess|woman|lady|guide|cartographer|mapmaker))";
 const requestLead="(?:(?:please|now|just|politely|kindly|i|we|i'll|we'll|let's|let me|i'd like to|i want to) ){0,4}";
-const provision="(?:(?:kit|fit|deck) (?:me|us) out with|(?:fix|set|hook) (?:me|us) up with|(?:equip|outfit|supply|provide|help) (?:me|us) with|(?:lend|spare|hand|pass|give|loan|offer|bring|fetch|find|toss) (?:me|us)|let (?:me|us) (?:have|borrow|take|use))";
+const provision="(?:(?:kit|fit|deck) (?:me|us) out with|(?:fix|set|hook) (?:me|us) up with|(?:equip|outfit|supply|provide|help) (?:me|us) with|(?:lend|spare|hand|pass|give|loan|offer|bring|fetch|find|toss|spot|float|slide|throw|swing) (?:me|us)|let (?:me|us) (?:have|borrow|take|use))";
 const material="(?:(?:her|your|the|that|a|one|another|any|some|an extra|a spare|a little) )?(?:(?:coil|length|piece|bit|hank|stretch) of )?(?:hemp |sturdy |spare |climbing )?(?:rope|cord|line|cordage|twine|hemp|tether|coil)";
 // An indirect request still needs an active appeal and a transfer to
 // the speaker. Merely wondering about someone else's supplies is not one.
@@ -265,15 +278,31 @@ const assertion=new RegExp("^(?:(?:i|we) (?:think|guess|suppose|believe) (?:that
 const purpose='(?:the|my|our) (?:next |upcoming )?(?:trip|road|journey|climb|hike|descent|crossing|ascent)';
 const saving="(?:(?:this|that|it)(?:'d| would| could| might| will|'ll) (?:save|spare) (?:me|us) (?:from )?(?:having to (?:buy|purchase|pay for|find) (?:one|it|some)|money|(?:some )?crowns)|(?:this|that|it)(?:'d| would| could| might) (?:help|come in handy|be useful) (?:for|on|with) "+purpose+")";
 const motive=new RegExp('^(?:'+saving+'|for '+purpose+'|to save (?:money|crowns)|to avoid (?:buying|paying for) (?:one|it|some))$');
+// Polite questions can ask for a handover in either direction of
+// phrasing ("could I borrow" or "could you lend"). The role of an
+// unnamed tool is meaningful only within a complete supply request.
+const climbingAid='(?:something|anything) (?:(?:(?:that )?(?:i|we) (?:can|could)|to) (?:climb with|use (?:for climbing|to climb))|for climbing)';
+const chance='(?:is there )?any chance (?:that )?';
+const permission='(?:would it be|is it) (?:all right|alright|ok|okay|possible) (?:for (?:me|us) )?to ';
+const receive='(?:(?:(?:can|could|may|might) (?:i|we) |'+chance+'(?:i|we) (?:can|could|may|might) |'+permission+')'+
+  '(?:please |possibly )?(?:borrow|have|get|(?:ask|trouble|bother) you for)|'+chance+'of (?:borrowing|getting|having))';
+const give='(?:(?:can|could|might|would|will) (?:you|she|'+supplyHost+') |'+chance+willing+')(?:please |possibly )?';
+const appeal="(?:(?:mara|hunter|cook|miss|friend|ma'am)[,! ]+)?(?:"+receive+'|(?:'+give+'|please )?'+provision+
+  '|'+give+'(?:spare|lend|loan|part with|share))';
 const supplyIntent=new RegExp('^(?:'+indirect+'|'+requestLead+'(?:(?:ask|beg|petition) '+supplyHost+' (?:for|to '+provision+')|(?:borrow|request))'+
-  '|(?:(?:mara|hunter|cook|miss|friend|ma\x27am)[,! ]+)?(?:(?:can|could|might|would|will) (?:you|she|'+supplyHost+') (?:please |possibly )?|please )?'+provision+
-  ') '+material+'(?: from '+supplyHost+')?(?: for (?:me|us|'+purpose+'))?$');
+  '|'+appeal+') (?:'+material+'|'+climbingAid+')(?: from '+supplyHost+')?(?: for (?:me|us|'+purpose+'))?$');
+const politeInquiry=words(/any chance|(?:trouble|bother) (?:you|her|him) for/);
+const chanceStock=words(/any chance (?:that )?(?:(?:you|i|we|they)(?:'ve got| (?:already |still )?(?:have|carry|own|got))|(?:she|mara|the cook|the hunter) (?:still )?(?:has|owns|carries))/);
+function uncertainGift(text){
+  if(!politeInquiry.test(text))return false;
+  return chanceStock.test(text)&&!/\b(?:to (?:spare|lend|loan)|going spare|you (?:can|could) spare)\b/.test(text)||
+    /\b(?:him|he|gorren|ogre|guard|map|then|leave|climb with (?:a|that|the|your)|and (?:a|the|some|my|i|we))\b/.test(text);
+}
 // A first meeting can include a second, explicit request for a loan.
 // Match both parts in order. "Have any spare rope?" can be an inventory
 // check, while "have any rope to spare?" asks the host to part with it.
-const spokenHello='(?:say|offer|call(?: out)?|shout|holler|give|send) (?:a )?(?:cheery |cheerful |friendly |polite |warm |loud )?(?:hello|hi|hail|howdy|greetings?|good (?:morning|day|evening)) (?:to|at)';
 const meeting=new RegExp("^(?:(?:i|we)(?:'ll| will)? |let's |let me |please )?(?:politely |warmly )?"+
-  '(?:'+spokenHello+'|greet|hail|introduce (?:myself|ourselves|us) to) '+host+'(?: with '+courtesy+')?$');
+  '(?:'+spokenHello+' (?:to|at)|greet|hail|introduce (?:myself|ourselves|us) to) '+host+'(?: with '+courtesy+')?$');
 const ownerHas="(?:(?:they|you)(?:'ve| have)|she(?:'s| has)|"+supplyHost+" has)(?: got)?";
 const spareOffer=new RegExp("^(?:(?:i |we )?(?:politely )?ask(?: "+supplyHost+")? (?:if|whether) "+ownerHas+
   "|(?:have you(?: got)?|do you have|got)) "+material+" (?:going spare|to spare|to (?:lend|loan)(?: (?:me|us))?|(?:you|she|they) (?:can|could) spare)(?: for (?:me|us))?$");
@@ -608,7 +637,10 @@ function camp(s,carried,raw){
   const ropeLimit=hasRope?'“You’ve already had my only coil,” Mara says.':
     relationship(s,'mara')==='distrustful'?'“I trusted you once,” Mara says. “The rope stays here.”':
     !f.hunterMap?'Mara rests a hand on the coil of hemp. “We’ve hardly met. Sit and talk with me first.”':null;
-  if(!assertion.test(normalized(raw).replace(conversation,'')))options.push(ropeLimit?query('rope_limit',hasRope?'Ask Mara to spare a second length of rope and hear her response':'Ask Mara to give or lend me a length of rope now',rope,ropeLimit):
+  // A tentative stock question can also contain "have" or "borrow".
+  // Keep the broader menu from inferring a transfer on those words alone.
+  const text=normalized(raw).replace(conversation,'');
+  if(!assertion.test(text)&&(!uncertainGift(text)||supplyOrder(s,raw)))options.push(ropeLimit?query('rope_limit',hasRope?'Ask Mara to spare a second length of rope and hear her response':'Ask Mara to give or lend me a length of rope now',rope,ropeLimit):
     act('request_rope','Request rope from Mara to take or borrow',rope,'request','Ask Mara for rope','request camp.mara'));
   options.push(query('ask_rope','Ask if Mara has rope, without requesting it',rope,
     hasRope?ropeLimit:'“One coil of hemp rope,” Mara says, patting her pack.'));

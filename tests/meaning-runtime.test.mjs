@@ -1569,3 +1569,77 @@ test('unknown descriptions can select one subject of the specified sense without
     assert.equal(resolveMeaning(valley,raw,bad),null);
   assert.equal(resolveMeaning(valley,'I only glance at those tall green things.',['study_reeds']),null);
 });
+
+test('a desired posture can end a previous stance without repeating it',()=>{
+  const low=arrive('crouch','look behind me');
+  for(const raw of ["Well, it's gone. Knees straight, please. I've had quite enough of squatting.",'Get vertical again.']){
+    const r=pretend(low,raw,'stand');
+    assert.equal(r.state.flags.posture,'standing');
+    assert.equal(r.steps.length,1);
+    assert.equal(resolveMeaning(low,raw,['stand','crouch']),null);
+  }
+});
+
+test('assign the viewpoint to the person looking at a possession',()=>{
+  const s=arrive('go to Thornwood','take the branch','go to camp','talk to Mara');
+  const raw='Mara gets a close-up of my piece of deadwood. I rotate it slowly in my hands so she sees both ends.';
+  const r=pretend(s,raw,'show_branch');
+  assert.deepEqual(r.state.inventory,s.inventory);
+  assert.equal(r.steps[0].item,'inventory.sturdy_branch');
+  assert.equal(resolveMeaning(s,raw,['view_hunter']),null);
+  assert.equal(resolveMeaning(s,raw.replace('Mara','Gorren'),['show_branch']),null);
+  assert.equal(pretend(camp,'A look for her at the paper she gave me, please.','show_map').steps[0].item,'inventory.charcoal_star_map');
+});
+
+test('past evidence and present travel do not place a future condition',()=>{
+  const s=arrive('look behind me');
+  const r=pretend(s,'Hang on, what did that critter leave in the dirt when it scarpered?','find_tracks');
+  assert.match(r.outcome,/split hoofprints/i);
+  const prior=arrive('go to Thornwood','inspect the bootprints');
+  const t=pretend(prior,"Whichever way the owner of those boots was bound, that's where I'm headed.",'go_tower');
+  assert.equal(t.state.scene,'tower');
+  assert.equal(resolveMeaning(prior,'Which way was the owner of those boots headed?',['go_tower']),null);
+});
+
+test('an object, a route and a destination observation each keep their own place in time',()=>{
+  const raw="That solid bit of deadfall's coming with me. Then I'll nose downhill after the smell of somebody's fire.";
+  const r=pretend(wood,raw,'take_branch','go_camp');
+  assert.equal(r.state.scene,'camp');
+  assert.ok(r.state.inventory.includes('Sturdy branch'));
+  assert.equal(resolveMeaning(wood,raw,['go_camp']),null);
+  const prior=arrive('go to the bridge','go to the road');
+  const travel="Seen enough of that drop for one day. From this fork I'll take the misty way, then give the reeds a cursory once-over from a distance.";
+  const q=pretend(prior,travel,'go_valley','on_arrival_peek');
+  assert.equal(q.state.scene,'valley');
+  assert.equal(q.state.flags.reedsInspected,false);
+  assert.equal(resolveMeaning(prior,travel,['go_valley']),null);
+  assert.equal(resolveMeaning(prior,travel,['go_valley','on_arrival_look']),null);
+});
+
+test('approaching a viewpoint is local, going in search of a landmark can choose an open exit',()=>{
+  const s=arrive('go to the bridge');
+  const raw='I go right up to the edge and peer into the depths.';
+  assert.equal(pretend(s,raw,'look_down').state.scene,'bridge');
+  assert.equal(resolveMeaning(s,raw,['go_crossroads']),null);
+  const menu=JSON.parse(meaningTask(wood,'I go where the embers are.').messages[1].content);
+  assert.deepEqual(Object.keys(menu.choices).sort(),['go_camp','go_crossroads','go_tower']);
+  assert.equal(pretend(wood,'I go where the embers are.','go_camp').state.scene,'camp');
+});
+
+test('surface observations use the newly acquired item even when coins remain inside',()=>{
+  const s=arrive('go to the valley','inspect the reeds','take one crown','take one crown');
+  const raw="I'll carry that container away with its lonely little bit of change still inside. Let's see if there's any engraving on it.";
+  const r=pretend(s,raw,'take_study_bowl');
+  assert.equal(r.state.gold,14);
+  assert.equal(r.state.flags.bowlStudied,true);
+  assert.equal(resolveMeaning(s,raw,['take_bowl']),null);
+});
+
+test('the request for a resulting effect retains the selected instrument',()=>{
+  for(const raw of ['Get that beacon blazing!','Reach out to those folks across the valley with the beacon.']){
+    assert.equal(pretend(high,raw,'light_lantern').state.flags.towerSignal,true);
+    assert.equal(resolveMeaning(high,'Could I '+raw.toLowerCase().replace(/[.!]/,'?'),['light_lantern']),null);
+  }
+  const t=pretend(pole,'How strong is the current? My hand will tell me.','touch_water');
+  assert.equal(t.steps[0].method,'hand');
+});

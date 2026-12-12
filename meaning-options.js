@@ -1,6 +1,6 @@
 // Candidate meanings come from the current world. Only their public names
 // and intent descriptions leave the browser. Commands and answers stay local.
-import {unseenDescription,examineAcquisition,pickupDeparture,routeFocus} from './meaning-frames.js';
+import {contextualRoles,witnessView,chooseBearing,unseenDescription,examineAcquisition,pickupDeparture,routeFocus} from './meaning-frames.js';
 import {localPledge,recallPledge} from './meaning-pledge.js';
 export {localPledge};
 import {openSubjects,perceptionMenu,observingArrival} from './meaning-perception.js';
@@ -11,7 +11,7 @@ import {knownAnswers,memoryMenu,rememberedTopics} from './meaning-facts.js';
 import {asksStory,storyOption} from './meaning-story.js';
 import {giftsAtCamp,memoryHints} from './meaning-memory.js';
 import {senseOptions} from './sense-options.js';
-import {itemOptions} from './item-options.js';
+import {wantsSurfaceStudy,itemOptions} from './item-options.js';
 import {introductoryGift,findAt,supplyOrder,displayToWitness,conversationOpener,repeatSupply,tollEstimate,wantsDirections,socialOptions,displayFocus,socialIntent,displayIntent,gift,stock,request} from './social-options.js';
 import {getSceneAffordances} from './world-affordances.js';
 import {createSourceClauses,sourceClauseContent} from './action-sources.js';
@@ -133,7 +133,8 @@ function localOptions(s,entities,text){
   const cover=entities.find(e=>e.visible&&e.kind==='cover'&&e.capabilities.includes('conceal'));
   if(cover)options.push({id:'hide',kind:'pose',command:'Hide',ops:['conceal '+cover.id],
     label:'hide behind '+cover.label,anchor:/\b(?:cover|conceal\w*|hide|hiding|between|shelter|behind|hidden|out of sight|unseen|tuck|vanish|screen|shadows?|cower)\b/});
-  if(!landmarkChoice(text)&&!directive.test(text)&&!transport.test(text)&&!travel.test(text)&&!question.test(text)&&!inTransit.test(text)&&!journey.test(text))return options;
+  const declared=/\b(?:heading|headed|head|bound|destination|my route|our route|which way|that way|this way)\b/.test(text);
+  if(!declared&&!landmarkChoice(text)&&!directive.test(text)&&!transport.test(text)&&!travel.test(text)&&!question.test(text)&&!inTransit.test(text)&&!journey.test(text))return options;
   for(const e of entities){
     if(!e.visible||e.kind!=='route'||!e.capabilities.includes('move'))continue;
     const dest=e.id.slice(6),road=roads[dest];
@@ -150,7 +151,7 @@ function localOptions(s,entities,text){
       options.push({id:'way_'+dest,kind:'query',label:'where route leads: '+road[0]+viaText,
         anchor,ops:[],answer:'That path leads to '+e.label.replace(/^The /,'the ')+(viaName?' — '+viaName:'')+'.'+block});
     }
-    if(!landmarkChoice(text)&&!directive.test(text)&&!transport.test(text)&&!travel.test(text)&&!inTransit.test(text)&&!journey.test(text)||status!=='open'||dest==='vault'&&!s.flags.vaultOpen)continue;
+    if(!declared&&!landmarkChoice(text)&&!directive.test(text)&&!transport.test(text)&&!travel.test(text)&&!inTransit.test(text)&&!journey.test(text)||status!=='open'||dest==='vault'&&!s.flags.vaultOpen)continue;
     const command='Go to the '+road[0];
     options.push({id:'go_'+dest,kind:'move',label:'travel to '+road[0]+viaText,
       anchor,command,ops:['move '+e.id]});
@@ -259,6 +260,10 @@ export function askedAboutPledge(text){return recall.test(text)&&pastQuestion.te
 // A condition governs an action only if it is a contingency. Evidence
 // sought by an investigation ("check whether ...") is its purpose.
 export function contingent(text){
+  // A relative clause in the past names an event. It cannot make
+  // a question about its visible traces into a deferred order.
+  if(/\b(?:what|where|who|how|which) (?:did|was|were|had)\b/.test(text))
+    text=text.replace(/\b(?:when|after) (?:he|she|it|they) (?:[a-z]+ed|ran|went|left|took|saw|got|gave|drew|came|broke|fell|spoke|fled|was|were|had)\b/g,'earlier');
   return /\b(?:if|unless|once (?:i|we|you|he|she|they|it)(?:\x27re|\x27ve|\x27m|\x27s)? (?:finish|finishes|done|are|have|is|am|start|starts|stop|stops|leave|leaves|go|goes|get|gets|see|hear|speak|talk|turn|turns|signal|signals|return|returns)|when (?:he|she|it|they) (?!did|was|were|went|had|ran|left|took)|after (?:he|she|it|they)|or else)\b/.test(
     text.replace(/\b(?:see|learn|try|find out|discover|determine|test|check|know|tell|hear|look|watch|listen) if\b/g,''));
 }
@@ -569,6 +574,10 @@ export function meaningOptions(s,raw){
   if(crossingOrder(s,raw))return [{id:'pay_cross',kind:'fare',fare:true,cross:true,ops:[],
     label:'Pay the full toll to Gorren now, then cross into the keep'}];
   const choices=[...localOptions(s,entities,text),...senseOptions(s,entities),...itemOptions(s,entities,manualTest(text)?text:raw,hints),...socialOptions(s,entities,raw)];
+  const witness=witnessView(s,text,choices);
+  if(witness)return witness;
+  const bearing=!conflict&&chooseBearing(text,choices);
+  if(bearing)return bearing;
   const departure=!conflict&&pickupDeparture(text,choices);
   if(departure)return departure;
   let allowed=choices.filter(o=>(!conflict||o.kind!=='move')&&permission(s,o,text,positive,hints));
@@ -577,6 +586,12 @@ export function meaningOptions(s,raw){
   // Offer every visible, unowned object for a clear indirect pickup
   // in this scene. Leave the subject to the interpreter. A currency
   // transfer or a concealed object never enters this expanded menu.
+  if(wantsSurfaceStudy(raw)){
+    const combined=allowed.filter(o=>o.id.startsWith('take_study_'));
+    if(combined.length===1&&!allowed.some(o=>o.count||['pose','light','move','search','talk','request'].includes(o.kind))&&
+      !/\b(?:first|else|before|later|afterwards|tomorrow|trade|give|when|once|show|hear|listen|smell|tell|ask)\b/.test(text))
+      return combined;
+  }
   if(wantsPossession(text)){
     const candidates=choices.filter(o=>o.kind==='take'&&!o.count&&o.ops.length===1);
     if(candidates.length&&candidates.some(o=>o.anchor.test(positive)))return candidates;
@@ -797,7 +812,8 @@ export function meaningOptions(s,raw){
   // as an extra way to investigate a specific named subject.
   if(allowed.length>1&&!/\b(?:surroundings|everything|around me|survey|look around|nearby|all around|area|anything else)\b/.test(positive))
     allowed=allowed.filter(o=>o.id!=='survey');
-  return unseenDescription(text,routeFocus(text,allowed),choices);
+  const focused=contextualRoles(s,text,choices,routeFocus(text,allowed),conflict);
+  return unseenDescription(text,focused,choices);
 }
 
 // The suffix is part of every candidate in this turn. It cannot be

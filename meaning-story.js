@@ -6,7 +6,7 @@ const listener=new RegExp('(?:him|'+guard.source+')');
 const receiver='(?:he|'+guard.source+')';
 const telling=new RegExp("^(?:please )?(?:(?:i|we)(?:'ll)? )?(?:(?:tell|recount|relate|narrate|share|recite|spin)(?: (?:to )?("+listener.source+"))?|(?:regale|entertain) ("+listener.source+") with) (.+)$");
 const recipient=new RegExp(' (?:to|with|for) '+listener.source+'$');
-const named=/^(?:(?:a|an|the|my|our|this|that) )?(?:(?:short|good|best|funny|funniest|silly|ridiculous|old|little|tall|tallest|long|wild|wildest|amusing|brief|favorite|favourite|true|fairy|comic|clever|absurd|hilarious) ){0,2}(?:story|tale|fable|yarn|anecdote|legend|parable|saga)\b/;
+const named=/^(?:(?:a|an|the|my|our|this|that) )?(?:(?:short|good|best|funny|funniest|silly|ridiculous|old|little|tall|tallest|long|wild|wildest|amusing|brief|favorite|favourite|true|fairy|comic|clever|absurd|hilarious|whole|full|sorry|sad|embarrassing) ){0,2}(?:story|tale|fable|yarn|anecdote|legend|parable|saga)\b/;
 const topic=/^(?:about|of|how|where|in which|from) [a-z]/;
 const described=/^(?:a|an|my|the|this|that) ([a-z-]{3,24}) (?:story|tale|fable|yarn|anecdote|legend|parable|saga) (?:about|of|how|where|in which) (.+)$/;
 // With no story noun, look for a third-person subject and a past event.
@@ -17,11 +17,12 @@ const past=/(?:[a-z]{3,}ed|ate|beat|broke|brought|built|caught|came|drew|drove|f
 const event=new RegExp(subject.source+past.source);
 // A personal anecdote is ordinarily just testimony. Require an explicit
 // offer of the story as fare before treating it as a way past the guard.
-const fareDeclaration=/(?:[,.;!]|(?<=['"”])) (?:(?:this|that|it)(?:'s| is| counts as)|(?:here|there)(?:'s| is)|take (?:that|this|it) as) (?:my |our |the )?(?:payment|toll|fare|fee)(?:, (?:gorren|friend|sir|ogre|guard|tollkeeper))?$/;
+const fareDeclaration=/(?:[,.;!]|(?<=['"”])) (?:(?:(?:(?:i|we) )?(?:reckon|figure|guess|think) )?(?:this|that|it)(?:'s| is| counts as)|(?:here|there)(?:'s| is)|take (?:that|this|it) as) (?:my |our |the )?(?:payment|toll|fare|fee)(?: (?:paid|settled)(?: in full)?)?(?:, (?:gorren|friend|sir|ogre|guard|tollkeeper))?$/;
 const asFare=/ (?:for (?:safe )?passage|instead of (?:paying|coins|crowns|money)|as (?:the |my |our )?(?:payment|toll|fare|fee))$/;
+const priorDeal=/\b(?:paid|owed|promised|swore|claimed|already|told|shared|offered|gave him|went across|gorren|ogre|bridge|crossing|crossed|passage|permission|allowed|accepted|debt|fare|toll|crowns?|coins?)\b/;
 function personalEpisode(content){
   const first=/^(?:about |of )?(?:how |the time |when )(?:i|we) (.+)$/.exec(content);
-  if(!first||/\b(?:paid|owed|promised|swore|claimed|already|told|shared|offered|gave him|went across|gorren|ogre|bridge|crossing|crossed|passage|permission|allowed|accepted|debt|fare|toll|crowns?|coins?)\b/.test(content))return false;
+  if(!first||priorDeal.test(content))return false;
   // Every additional predicate must still belong to the narrated past.
   const parts=first[1].split(/, (?:and )?| and /);
   return parts.every(part=>pastAction.test(part)&&/^[a-z '-]+$/.test(part)&&!(/\b(?:i|we)\b/.test(part)))&&plot(content,true);
@@ -86,6 +87,14 @@ function validEpisode(account,rest){
   if(!hasEvent(parts[0])||parts.slice(1).some(part=>!continued.test(part)&&
     !(/^(?:he|she|it|they|a|an|the|his|her|their)\b/.test(part)&&hasEvent(part))))return false;
   return spokenPlot([plotLine,...rest]);
+}
+
+// An adventure may have happened to the speaker. Keep first-person
+// actions on the stricter path and reject claims about a prior crossing.
+function deliveredEpisode(account){
+  if(/\b(?:i|we)\b/.test(account))return personalEpisode(account);
+  return (topic.test(account)||episode.test(account))&&!priorDeal.test(account)&&
+    !/\b(?:guard|tollkeeper|(?:let|waved|sent|took) (?:me|us) (?:through|past|across))\b/.test(account)&&validEpisode(account,[]);
 }
 
 // Do not require a particular order of title, recipient and consideration.
@@ -187,6 +196,7 @@ function offeredNarrative(intro){
 }
 
 const singleQuote=/‘|(?:^|\W)'|'(?:\W|$)/;
+const embellishment=/(?:[.!;] |, )(?:(?:i|we) (?:even |also )?(?:do|add|include|perform|supply)|(?:complete )?with) (?:all |some )?(?:the )?(?:(?:different |funny |character )?voices(?: and (?:the )?sound effects)?|sound effects)$/;
 const purpose=/ to (?:earn|buy|win|gain|secure|get) (?:(?:my|our) way (?:across|over|through|past)|(?:safe |free )?passage|a crossing)$/;
 function trailingQuote(clause){
   return /^(.+?)[.!:;,] ['‘](.+)'$/.exec(clause)||
@@ -197,6 +207,12 @@ function tellsStory(clause,usedForTravel=false){
   // traveler has just finished quoting it. It cannot supply the story.
   const declared=fareDeclaration.test(clause);
   if(declared)clause=clause.replace(fareDeclaration,'');
+  // A performance detail can decorate an actual episode, never supply it.
+  if(declared||usedForTravel||consideration.test(clause)){
+    const story=clause.replace(embellishment,'');
+    if(story!==clause&&!hasEvent(story))return false;
+    clause=story;
+  }
   // Only unwrap a whole story after an explicit introduction. The caller
   // has already separated any actual travel instruction outside the quote.
   if(singleQuote.test(clause)||/["“”]/.test(clause)){
@@ -243,7 +259,7 @@ function tellsStory(clause,usedForTravel=false){
     if(!delivery||!(delivery[1]||recipient.test(delivery[2])))return false;
     const tale=delivery[2].replace(recipient,''),title=named.exec(tale);
     if(!title)return false;
-    return personalEpisode(tale.slice(title[0].length).trim());
+    return deliveredEpisode(tale.slice(title[0].length).trim());
   }
   // A third-person synopsis can include several actions in the past.
   // Personal testimony still goes through the stricter checks below.
@@ -253,6 +269,8 @@ function tellsStory(clause,usedForTravel=false){
   if(body.length&&(!title||!body.every(line=>plot(line))))return false;
   const content=(title?tale.slice(title[0].length).trim():tale).replace(/, (?=who |when |how |where )/g,' ');
   if(!content)return !!title;
+  if(title&&offer&&(match[1]||match[2]||recipient.test(match[3]))&&/\b(?:me|us)\b/.test(content))
+    return deliveredEpisode(content);
   if(title&&body.length&&/^(?:i know|i remember|i've got|i've ever heard)$/.test(content))return true;
   // Don't absorb conditions, personal claims, reversals or extra orders as plot.
   if(/\b(?:you|me|us|pay|payment|toll|owe|promise|if|unless|would|could|might|later|instead|but|then|not|never|cancel|actually|to mara|to her|(?:my|our) (?:debt|dues|fee|fare|wages|bill|coins?|crowns?))\b/.test(content))return false;
@@ -308,7 +326,8 @@ function toldBeforeQuestion(text){
   const [,offer,question]=parts;
   return (asksVerdict.test(question)||asksPermission.test(question))&&hasEvent(offer)&&tellsStory(offer);
 }
-const stay=/^(?:but )?(?:(?:(?:i|we) )?(?:do not|don't|won't) cross(?: the bridge)?|(?:(?:i|we)(?:'ll| will)? )?(?:stay|wait|remain|linger) (?:put|(?:right )?here(?: on this (?:side|bank))?|on this (?:side|bank)))(?: for now| for a (?:bit|moment|while))?$/;
+const stay=/^(?:but )?(?:(?:(?:i|we) )?(?:do not|don't|won't) cross(?: the bridge)?(?: (?:just )?yet)?|(?:(?:i|we)(?:'ll| will)? )?(?:stay|wait|remain|linger) (?:put|(?:right )?here(?: on this (?:side|bank))?|on this (?:side|bank)))(?: for now| for a (?:bit|moment|while))?$/;
+const notCrossing=/^(?:but )?(?:i'm|we're|i am|we are) not crossing(?: the bridge)?(?: (?:just )?yet| for now)?$/;
 const verdictOwner=/(?:his|the|gorren's|the ogre's|the guard's)/;
 const pause=/(?:(?:wait|pause|stay|remain)(?: (?:right here|here|put|on this side))? for|await)/;
 const waitForAnswer=pause.source+' '+verdictOwner.source+' (?:answer|response|reaction|decision|verdict|reply|judgment|judgement)';
@@ -332,12 +351,12 @@ export function storyOption(s,raw){
   for(const m of frame.matchAll(split)){
     const next=frame.slice(m.index+m[0].length);
     const crossing=journey.test(next)||requestPassage.test(next);
-    if(!crossing&&!stay.test(next))continue;
     const first=frame.slice(0,m.index);
+    if(!crossing&&!stay.test(next)&&!(notCrossing.test(next)&&hasEvent(first)))continue;
     // An unsupported condition must not become an extra sentence of the
     // tale when the scanner reaches the comma before the travel order.
     if(crossing&&!/[.!;]/.test(m[0])&&/[.!;,] (?:if|once|when|after|as soon as) [^.!;,]+$/.test(first))continue;
-    if(/[.!:;] /.test(first)&&!/[.!;] /.test(m[0])&&!/^(?:i|we|if|once|when|after|as soon as)\b/.test(next))continue;
+    if(/[.!:;] /.test(first)&&!/[.!;] /.test(m[0])&&!/^(?:(?:but )?(?:i|we)|if|once|when|after|as soon as)\b/.test(next))continue;
     // "A story about mice who sing and cross the bridge" describes mice.
     if(m[0]===' and '&&/\b(?:about|of|how|who|that)\b/.test(first)&&!/^(?:i|we|if|when|once|after|as soon as)\b/.test(next))continue;
     if(actorUnclear.test(next)&&!/^(?:i|we)\b/.test(next)&&!/[.!;]/.test(m[0])&&/\b(?:who|that)\b/.test(first))continue;

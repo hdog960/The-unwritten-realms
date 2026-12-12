@@ -5,6 +5,11 @@ const bell=/\b(?:bells?|chimes?|tolls?|ring(?:s|ing)?|chiming|tolling|peal|notes
 const behind=/\b(?:back|behind|rear|shoulder|turn|spin|wheel|pivot|round|around|six|twig|branch|sticks?|crack(?:ed|ing)?|snap(?:ped|ping)?|noises?|sounds?|rustl\w*|racket|disturbance|commotion|source|footsteps?|steps?|approach\w*|follow\w*|pursu\w*|mov\w*|stalk\w*|creep\w*|sneak\w*|movement|ferns?|deer|animal|creature|whoever|whatever)\b/i;
 const tracks=/\b(?:\w*prints?|tracks?|boots?|heels?|toes?|hooves?|hoof\w*|marks?|traces?|impressions?|signs?|trail|earth|dirt|mud|ground|soil|fresh\w*|ages?|old|recent\w*)\b/i;
 const water=/\b(?:water\w*|current|flow\w*|foam|bubbles?|stream|ripples?|waves?|shallows?|surface|flood\w*|river|pool|edd(?:y|ies)|bank|drift\w*|undertow|liquid)\b/i;
+// A player can imitate a sound without naming its source. Keep these
+// cues on the listening choices only. They imply no visual discovery.
+const liquidSound=/\b(?:(?:gulp|slurp)(?:s|ing)?|glug(?:s|ging)?|(?:gurg|trick|bubb)l(?:e|es|ing)|(?:slosh|splash)(?:es|ing)?|(?:lap|drip)(?:s|ping)?)\b/i;
+const bellSound=/\b(?:peal|clang|ding|bong)(?:s|ing)?\b/i;
+const leafSound=/\b(?:swish(?:es|ing)?|rustl(?:e|es|ing))\b/i;
 const reeds=/\b(?:reeds?|reedbed|rushes|stalks?|stems?|grass\w*|gaps?|plants?|growth|vegetation|roots?|rustl\w*|movement|mov\w*|stirr?\w*|shak\w*|sway\w*|bulrushes|canes|fronds?|tufts?|blades?|thicket|shimmer\w*|glint\w*|waterline|creature|animal|lurking|hiding)\b/i;
 const smell=/\b(?:smell\w*|whiff|nostrils?|breathe?|inhale|air|wind|perfume|inhal\w*|bouquet|pong|scent\w*|aroma|fragrance|odou?r|sniff\w*|nose|waft\w*|breeze|reek\w*)\b/i;
 const caseOrContents=/\b(?:reliquary|case|chest|box|coffer|container|silver|relic|trinket|jewel\w*|locket|charm|amulet|pendant|talisman|treasure|inside|contents?)\b/i;
@@ -27,12 +32,12 @@ export function senseOptions(s,entities){
   add('survey','look','scene','Look around','general visual survey of surroundings',/\b(?:around|area|about|surround\w*|nearby|vicinity|scene|room|landscape|here|everything|see|sight|view|scan|survey|options?|exits?|where)\b/i);
   add('wait_watch','wait',scene==='crossroads'?'noise':'environment','Wait and watch','wait in place and watch for developments',/\b(?:wait\w*|patient\w*|pause|still|freeze|unfold\w*|emerge\w*|appears?|happen\w*|watch\w*|linger|hold|bide|hunker|stay|remain|quiet\w*|motionless|moment|minutes?|beats?)\b/i);
   if(scene!=='crossroads')
-    add('hear_area','listen','scene','Listen','general nearby sounds',/\b(?:hear\w*|listen\w*|ears?|sound\w*|noises?|audible|silence|quiet|around|nearby)\b/i);
+    add('hear_area','listen','scene','Listen','listen to the surroundings in general',/\b(?:hear\w*|listen\w*|ears?|sound\w*|noises?|audible|silence|quiet|around|nearby)\b/i);
   switch(scene){
     case 'crossroads':
-      add('hear_snap','listen','noise','Listen behind me','listen behind, without looking',anyOf(behind,/\b(?:hear|listen|ears?|breath|silent|still|freeze)\b/));
+      add('hear_snap','listen','noise','Listen behind me','listen for a snap or rustle behind me without looking',anyOf(behind,leafSound,/\b(?:hear|listen|ears?|breath|silent|still|freeze|crunch(?:es|ing)?)\b/));
       add('look_back','look','noise','Look over my shoulder','look behind for what made the snap',behind);
-      add('hear_bell','listen','bell','Listen for the bell','listen to distant bell',bell);
+      add('hear_bell','listen','bell','Listen for the bell','listen for distant bell chimes down the left path',anyOf(bell,bellSound));
       add('smell_road','smell','road','Smell the air','smell air at road fork',smell);
       add('study_fork','look','road','Inspect the road','inspect road and branches of path',/\b(?:road\w*|paths?|fork\w*|options?|routes?|turns?|trails?|directions?|ways?|junction|crossroads)\b/i);
       add('study_pines','look','pines','Inspect the trees','study woods ahead',/\b(?:pines?|trees?|forest|woods?|woodland|grove|trunks?|ahead|branches|woodline)\b/i);
@@ -47,17 +52,17 @@ export function senseOptions(s,entities){
       add('study_smoke','look','smoke','Inspect the smoke','trace smoke visually to its source',/\b(?:smoke|smoky|plume|camp\w*|fire|haze|wisps?|downhill)\b/i);
       add('smell_forest','smell','smoke','Smell the air','smell air and smoke',anyOf(smell,/\b(?:smoke|smoky|plume|fire|campfire)\b/));
       add('study_trees','look','pines','Inspect the pines','study trees without climbing',/\b(?:pines?|trees?|trunks?|wood\w*|branches|canopy|climb\w*)\b/i);
-      add('view_branch','look','branch','Inspect the branch','inspect fallen wood in place',/\b(?:branch|wood|stick|limb|bough|ash|pole|staff|fallen|log|timber)\b/i);
+      add('view_branch','look','branch','Inspect the branch','inspect fallen wood in place',/\b(?:branch|wood|stick|limb|bough|ash|pole|staff|fallen|log|timber|deadwood|deadfall|firewood)\b/i);
       break;
     case 'valley':
-      add('hear_water','listen','water','Listen to the current','listen to flowing water without looking or touching',water);
-      add('hear_reeds','listen','reeds','Listen to the reeds','listen for movement among reeds',reeds);
+      add('hear_water','listen','water','Listen to the current','listen for water flowing or splashing beside the path',anyOf(water,liquidSound));
+      add('hear_reeds','listen','reeds','Listen to the reeds','listen for rustling or movement among reed stems',anyOf(reeds,leafSound));
       add('glance_reeds','peek','reeds','Peek at the reeds','brief or distant glimpse of reeds',reeds);
       add('study_reeds','look','reeds','Inspect the reeds','look closely through reeds without contact',reeds);
       add('part_reeds','search','reeds','Part the reeds without taking anything','physically part or search reeds, take nothing',reeds);
       add('view_current','look','water','Watch the current','trace flow visually, no contact',anyOf(water,/\b(?:direction|bend\w*|lean\w*|way|drain\w*)\b/));
       add('view_water','look','water','Inspect the water','inspect shallows without touching',water);
-      add('hear_bell','listen','bell','Listen for the bell','listen for nearby bell',bell);
+      add('hear_bell','listen','bell','Listen for the bell','listen for the nearby chapel bell ringing',anyOf(bell,bellSound));
       add('view_chapel','look','chapel','Inspect the chapel','view chapel from outside',/\b(?:chapel|church|ruin\w*|building|temple|sunken|structure|sanctuary)\b/i);
       add('view_bowl','look','bowl','Inspect the bowl','inspect stationary bowl and contents',/\b(?:bowl|vessel|clay|pottery|dish|container|coins?|crowns?|money|treasure|contents?|inside)\b/i);
       break;
@@ -74,14 +79,14 @@ export function senseOptions(s,entities){
       add('view_slab','look','slab','Inspect the slab','inspect stone slab and its position',/\b(?:slab|block|stone|load|masonry|weight|overhead|above)\b/i);
       add('view_peg','look','peg','Inspect the peg','inspect retaining peg',/\b(?:pegs?|pin|retainer|retaining|wedge)\b/i);
       add('look_down','look','ravine','Inspect the ravine','look down through gap over bridge edge',below);
-      add('hear_river','listen','ravine','Listen to the water','listen to water under bridge',below);
+      add('hear_river','listen','ravine','Listen to the water','listen for rushing water in the ravine below the bridge',anyOf(below,liquidSound,/\b(?:roar(?:s|ing)?|rumbl(?:e|es|ing)|rush(?:ing)?|thunder(?:s|ing)?)\b/));
       add('view_wall','look','cover','Inspect the parapet','inspect remaining parapet for cover',/\b(?:parapet|cover|wall|railing|rail|shelter)\b/i);
       add('view_stair','look','stair','Inspect the stair','inspect abutment stair',stairs);
       add('view_ogre','look','ogre','Inspect Gorren','observe Gorren without interacting',/\b(?:gorren|ogre|tollkeeper|giant|keeper|guard|him|he|fellow|collector)\b/i);
       break;
     case 'chapel': {
       const altar=/\b(?:altar|stone|pews?|rubble|collapse\w*|under\w*|beneath|below|ruins?)\b/i;
-      add('hear_water','listen','water','Listen to the water','listen to water by pews or beneath altar',anyOf(water,altar,/\b(?:gulp|gurg\w*|hollow|drip\w*|laps?|lapping|splash\w*)\b/));
+      add('hear_water','listen','water','Listen to the water','locate lapping or gurgling water by ear near the pews',anyOf(water,altar,liquidSound,/\bhollow\b/));
       add('view_altar','look','altar','Inspect the altar','inspect collapsed altar',altar);
       add('view_case','look','reliquary','Inspect the reliquary','look inside open reliquary, take nothing',caseOrContents);
       add('peek_case','peek','reliquary','Peek at the reliquary','brief peek inside reliquary',caseOrContents);

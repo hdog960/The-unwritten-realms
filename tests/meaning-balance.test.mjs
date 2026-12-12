@@ -697,3 +697,98 @@ test('a described group needs an available source and a consistent, unconditiona
     for(const id of ['pocket_1','pocket_2'])assert.equal(resolveMeaning(held,text,[id]),null,text);
   }
 });
+
+test('short allocations can move the source around a personal destination and a protected remainder',()=>{
+  const s=play(seen,'Take the bowl');
+  for(const [text,count] of [
+    ["Two out of this little dish for my purse, please. Last one's staying right where it is.",2],
+    ['Out of my bowl, one for our coin pouch. The other two stay exactly where they are.',1],
+    ['A pair into my pocket from the bowl. The last one stays in place.',2],
+    ['Two for my purse out of this dish. Let the last one stay in there.',2],
+    ['One from the dish for my wallet. Leave the other two precisely where they are.',1],
+    ['Two for my wallet from the cracked clay bowl. Leave the other just where it is.',2]
+  ]){
+    const prior=structuredClone(s);
+    assert.equal(directAllocation(s,text),count,text);
+    assert.ok(mayInterpret(s,text,applyAction(s,text)),text);
+    assert.deepEqual(Object.keys(JSON.parse(meaningTask(s,text).messages.at(-1).content).choices),['pocket_'+count]);
+    const r=resolveMeaning(s,text,['pocket_'+count]);
+    assert.deepEqual(s,prior);
+    assert.equal(r.steps.length,1);
+    assert.equal(r.state.turn,s.turn+1);
+    assert.equal(r.state.gold,12+count);
+    assert.equal(r.state.flags.crownsTaken,count);
+    assert.equal(r.state.flags.bowlTaken,true);
+    assert.deepEqual(r.state.inventory,s.inventory);
+    assert.deepEqual(loadGame(JSON.stringify(r.state)),r.state);
+    assert.equal(directAllocation(r.state,text),null);
+    for(const n of [1,2,3])if(n!==count)assert.equal(resolveMeaning(s,text,['pocket_'+n]),null);
+  }
+});
+
+test('short allocations cannot guess an owner, override a protected amount or ignore a second order',()=>{
+  const s=play(seen,'Take the bowl');
+  for(const text of [
+    'Two out of this little dish for my purse. Last two staying right where they are.',
+    "Two out of this little dish for his purse, please. Last one's staying right where it is.",
+    'From my bowl, one or two for my purse, one stays put.',
+    'From her bowl, two crowns into my wallet. One stays inside.',
+    'One for my pouch from the bowl. Let the other one stay exactly where it is.',
+    'Not two from my bowl into my pocket. One stays in place.',
+    'From this bowl, two coins in my purse, if the coast is clear.',
+    'Two for my purse from the bowl. Leave all three untouched.',
+    'Would two from my bowl for my pocket work? Keep the last where it is.',
+    'Two for my purse from my dish. Leave the last where it is. Then inspect the dish.',
+    'Two for my purse from this dish. Give the last one to Mara.'
+  ]){
+    assert.equal(directAllocation(s,text),null,text);
+    for(const id of ['pocket_1','pocket_2','pocket_3'])assert.equal(resolveMeaning(s,text,[id]),null,text);
+  }
+});
+
+test('a precise choice can name the freshly revealed coins by their appearance or personal destination',()=>{
+  for(const [text,count] of [
+    ['One for luck! Into my purse.',1],
+    ['A single glint of gold is all I want to keep.',1],
+    ['One shiny coin is all I intend to pocket.',1],
+    ['Two glints of gold are all we want to take.',2],
+    ['One of them as a memento. Straight into my pouch.',1],
+    ['A pair for good luck. Into my pocket they go!',2]
+  ]){
+    const before=structuredClone(seen);
+    assert.equal(directAllocation(seen,text),count,text);
+    assert.ok(mayInterpret(seen,text,applyAction(seen,text)),text);
+    assert.deepEqual(Object.keys(JSON.parse(meaningTask(seen,text).messages.at(-1).content).choices),['pocket_'+count]);
+    const result=resolveMeaning(seen,text,['pocket_'+count]);
+    assert.deepEqual(seen,before);
+    assert.equal(result.steps.length,1);
+    assert.equal(result.state.turn,seen.turn+1);
+    assert.equal(result.state.gold,seen.gold+count);
+    assert.equal(result.state.flags.crownsTaken,count);
+    assert.equal(result.state.flags.bowlTaken,false);
+    assert.deepEqual(result.state.inventory,seen.inventory);
+    assert.deepEqual(loadGame(JSON.stringify(result.state)),result.state);
+    assert.equal(directAllocation(result.state,text),null);
+    for(const n of [1,2,3])if(n!==count)assert.equal(resolveMeaning(seen,text,['pocket_'+n]),null);
+  }
+});
+
+test('a distant glint, a wish, an unbound destination or a previously collected coin cannot imply another pickup',()=>{
+  for(const s of [one,play(seen,'Take the bowl'),play(seen,'Inspect the water'),play(newGame(),'Go to the valley')])
+    for(const text of ['One for luck! Into my purse.','A single glint of gold is all I want to keep.','One shiny coin is all I want to keep.']){
+      assert.equal(directAllocation(s,text),null,text);
+      assert.equal(resolveMeaning(s,text,['pocket_1']),null,text);
+    }
+  for(const text of [
+    'One for luck!', 'Into my purse.', 'One for luck! Into his wallet.', 'One for luck! Into my purse if I can.',
+    'Maybe one for luck. Into my purse.', 'Two for luck. Into my purse it goes.', 'One or two for luck. Into my purse.',
+    'One for luck! Into my purse, then leave.', 'A single glint of gold is all I want to see.',
+    'One glint of silver is all I want to keep.', 'A glint of gold might be worth keeping.',
+    'One golden coin is all she wants to keep.', 'A single glint of gold is all I want to keep if nobody sees me.',
+    "A single glint of gold isn't all I want to keep.", 'Is one glint of gold all I want to keep?',
+    'One of the charms for luck. Into my pouch.', 'A few glints of gold are all I intend to collect.'
+  ]){
+    assert.equal(directAllocation(seen,text),null,text);
+    for(const id of ['pocket_1','pocket_2','pocket_3'])assert.equal(resolveMeaning(seen,text,[id]),null,text);
+  }
+});

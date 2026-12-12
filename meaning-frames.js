@@ -72,3 +72,64 @@ export function unseenDescription(text,allowed,all){
   if(!targets.length)return allowed;
   return targets.map(o=>({...o,openSubject:true,sensoryOnly:true}));
 }
+
+// Reconstruct the participants of an observation. When the subject of
+// "sees" is the other person, the traveler presents an object. The PC
+// may have to choose among several possessions on descriptive evidence.
+const bystander=/\b(?:a (?:closer |good |clear |quick )?(?:view|look|peek|glimpse|close-up) for (?:her|him|mara|gorren) (?:of|at)|(?:mara|gorren|she|he|the (?:hunter|cook|woman|ogre|guard|man|keeper)) (?:now |finally |easily |clearly |gets? to |can |can now |can finally |can clearly )?(?:sees?|gets? a (?:look|close[- ]?up|peek|view|glimpse)|has a (?:look|view)|looks? (?:at|over)|inspects?|examines?|admires?|studies))\b/;
+const presenting=/\b(?:a (?:closer |good |clear |quick )?(?:view|look|peek|glimpse|close-up) for|lift|raise|extend|hold|turn|put|spread|stretch|flatten|place|dangle|rotate|unfold|unroll|flash|tilt|angle|wave|flip|spin|lay|in my hands?|in my grasp|in my grip|mine|for (?:her|him) to see)\b/;
+const wrongAudience={camp:/\b(?:he|him|gorren|ogre|guard)\b/,bridge:/\b(?:she|mara|huntress|woman|cook|hunter)\b/};
+export function witnessView(s,text,catalog){
+  if(!Object.hasOwn(wrongAudience,s.scene)||!bystander.test(text)||!presenting.test(text)||
+    wrongAudience[s.scene].test(text)||guarded.test(text)||text.includes('?')||
+    !/\b(?:i|we|our|my|me|us)\b/.test(text)||
+    /\b(?:his|hers|her own|their|yours?|offer\w*|trade|borrow|spare|away|hide|sight|pay|secret|out of|purse|money|pocket|behind|conceal|pass|lend|toss|tell|ask|handing|take|pick up|give|release|let go|then|while|also|next|again|myself|how|think|would|could|why|remember|earlier|was|were|told|had|apparently|i (?:look|inspect|read|study|examine))\b/.test(text))return null;
+  const options=catalog.filter(o=>o.kind==='show');
+  const named=options.filter(o=>o.anchor.test(text));
+  if(named.length===1)return named;
+  if(named.length||!options.length||/\b(?:map|rope|bowl|stick|cloak|rations|food|charm|sword|lantern|letter|document|knife|ring|book|branch|one of|both)\b/.test(text))return null;
+  return options.map(o=>({...o,openSubject:true}));
+}
+
+// A volunteered destination ("that's where I'm going") turns the
+// associated landmark into a bearing, even when its name is indirect.
+export function chooseBearing(text,routes){
+  if(guarded.test(text)||text.includes('?')||
+    /\b(?:already|thought|said|who said|used to|earlier|and|then|also|with me|first|stay|wait|nowhere|see|assess|look|eyes|check|age|inspect|listen|smell|ask|try to|planning|maybe|consider|think|might|would|was going|wish)\b/.test(text))return null;
+  if(!/\b(?:(?:i|we) (?:head|take|follow|choose|pick|want|go|travel|walk|trek) (?:that|this|the same) (?:way|route|direction|path|trail|road)|(?:my|our) (?:route|destination|direction|path|choice)|(?:there|that way|this way) (?:for me|for us|it is)|(?:i'm|we're|i am|we are) (?:heading|going|headed|walking|bound) (?:there|that way|the same way))\b/.test(text))return null;
+  const exits=routes.filter(o=>o.kind==='move');
+  const named=exits.filter(o=>o.anchor.test(text));
+  if(named.length===1)return named;
+  return null;
+}
+
+// Resolve the player's goal independently of the nouns used to describe
+// nearby scenery. Each role can have several live subjects. Their names
+// and methods go to the model, never their private answers. Stale or
+// unavailable roles remain unavailable.
+const stationary=/\b(?:stay|stationary|remain|stop|stand still|on the spot|from here|where i am|where we are|wait|behind cover|eyes|gaze|scan|watch|look|peer|check|peek|glimpse|study|examine|inspect|through my|how|tell me|where do|where can|which way|ask|map|directions?|hear|listen|read|raise|lower|reach down|hand|at arm's length)\b/;
+const journey=/\b(?:(?:i|we)(?:'ll| will)? (?:go|walk|trek|travel|head|hike|run|march|make for|follow|wander|venture|hurry|journey|seek out|stroll)|(?:i'm|we're|i am|we are) (?:going|walking|travelling|traveling|taking|heading|headed|off|on my way|bound)|take (?:me|us)|let's (?:go|take|follow|track|climb|find|make)|(?:to|toward|after) [a-z '-]{2,70} with (?:me|us)|follow that|off (?:down|up|after|along|towards?|in|with|to))\b/;
+const activity=/\b(?:take (?!me|us|a look|the path|the trail|the road|a stroll|the fork|the way|that way)|pick up|pack|carry|bring|lift|grab|pocket|collect|tuck|use|test|sound the|try the|dip|swipe|touch|stow|taste|drink|hold|show|display|tell|meet|greet|kneel|hide|crouch|stand|turn around|guard|cross|pay|open|light|spare|lend|shoot|pull|shove|push|force|throw|alter|talk|ask|trade|speak|signal|walk up to|attack|cast|locate|give)\b/;
+const hazards=/\b(?:off the|over the edge|right up to|gap|edge|precipice|brink|lip|into the water|behind|backward|away from|off with|through the water|inside my|into my|a look|a moment|then|next|while|also|and|instead|avoid|perhaps|decid\w* against|change my mind|hold on|previous|yesterday|last time|wanted|meant|later|earlier|consider\w*|which|who|think|mind|ready|which|already|he|she|you|village|town|inn|shop|lake|mountain|settlement|gate|sea|exit to|out of)\b/;
+export function contextualRoles(s,text,all,allowed,conflict){
+  if(guarded.test(text)||text.includes('?'))return allowed;
+  // Travel verbs also describe approaching a viewpoint. Looking down
+  // from an edge is a local observation, never permission to take an exit.
+  if(s.scene==='bridge'&&/\b(?:ledge|edge|lip|gulf|brink|drop|gap|ravine|chasm|abyss|precipice)\b/.test(text)&&
+     /\b(?:look|peer|take in|gaze|stare|examine|scan|study|survey|see|glance|squint|view|inspect)\b/.test(text)&&
+     /\b(?:below|down\w*|depths?|bottom|into|over|through|beneath|underneath)\b/.test(text)&&
+     !/\b(?:cross|jump|leap|down to|into it|step off|climb|vault|lower|touch|stick|toss|throw|test|stand|crouch|kneel|then|next|also|hear|listen|pay|return|turn back|go back|road|chains?|brake|platform|hoist|ogre|keeper|gorren|fortress|keep)\b/.test(text)){
+    const down=all.filter(o=>o.id==='look_down');
+    if(down.length)return down;
+  }
+  if(!conflict&&journey.test(text)&&!hazards.test(text)&&!activity.test(text)&&!stationary.test(text)&&
+      !allowed.some(o=>o.kind==='move')&&
+      !/\b(?:bridge|valley|keep|fortress|thornwood|tower|forest|camp|road|vault|chapel|sluice|gate|starwatch|hall|altar|room|cave|house|palace|fort|shrine|cellar|hidden|downstairs|upstairs)\b/.test(text)){
+    const exits=all.filter(o=>o.kind==='move');
+    const named=exits.filter(o=>o.anchor.test(text));
+    if(named.length===1)return named;
+    if(!named.length&&exits.length&&/\b(?:where|whoever|whatever|side|path|route|trail|way|direction|slope|source|noise|sound|place|one|that|those|there|after)\b/.test(text))
+      return exits.map(o=>({...o,openSubject:true}));
+  }
+  return allowed;
+}

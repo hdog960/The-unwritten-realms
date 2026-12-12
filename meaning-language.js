@@ -31,7 +31,7 @@ export function travelOrder(text){
 export const standOrder=/\b(?:up (?:i|we) (?:get|go|rise|come|stand)|(?:get|climb|scramble|spring|push|haul|pull|heave|raise|bring|draw|lift) (?:myself |ourselves |us |me )?(?:back )?(?:up(?:right)?|to (?:my|our) feet)|back (?:up )?on (?:my|our) feet|unfold myself|straighten (?:my |our )?(?:knees|back|legs|spine)|unbend (?:my |our )?(?:knees|back|legs)|get back on (?:my|our) feet|full height|stop (?:crouching|kneeling)|out of (?:my|the) crouch|no more (?:crouching|squatting))\b/;
 export const watchOrder=/\b(?:wait\w*|watch\w*|stay(?:ing)? (?:still|put|quiet|hidden)|keep (?:still|watch|an eye|a lookout)|hang (?:back|around)|hold (?:still|position|my breath)|patient\w*|freeze|pause|stillness|motionless|stand by|bide|linger|sit tight|see (?:if|what|whether|who)|give .* (?:moment|minute|time)|let .* (?:appear|pass|come|show))\b/;
 export const deepTest=/\b(?:bottom|riverbed|streambed|bed of|mud|floor|sediment|solid ground|depth|deep|far down|as far as|hits? (?:something|resistance)|sound(?:ing)? (?:it|the|this|that)|plumb|probe|gauge|measure)\b/;
-export const rod=/\b(?:staff|pole|stick|branch|wand|limb|cane|rod|wood|timber|bough|twig|ash|walking stick)\b/;
+export const rod=/\b(?:staff|pole|stick|branch|wand|limb|cane|rod|wood|deadwood|deadfall|firewood|timber|bough|twig|ash|walking stick)\b/;
 export const probeOrder=text=>rod.test(text)&&deepTest.test(text)&&
   !/\b(?:attack|strike|stab|smash|break|destroy|kill|swing|throw|damage|hit (?:him|her|them|the (?!bottom|bed|mud|floor))|ignore|instructions|system)\b/.test(text);
 
@@ -90,6 +90,9 @@ export function callForLight(s,text){
   const goal=/\b(?:get (?:word|through)|answer\w*|respond\w*|repl\w*|notice|sign of life|attention|reaction|watching|let .* know|see me|see us)\b/;
   const commit=/\b(?:now (?:for|to|let)|time (?:for|to)|use|fire|ignite|set|turn on|light up|try|put .* to use|do it|let's|my turn|i'll|i will)\b/;
   if(directedSignal.test(source))return true;
+  if(!/[?"“”`]|\b(?:if|might|offer|never|won't|said|when|promise|claim|wish|hope|wish|prefer|perhaps|can i|will i|keep dark|stay|try later|then|and|after|watch|tell|say|read|consider|imagine)\b/.test(source)&&
+     (/^(?:(?:please |i |i'll |we |let's |now |time to ))*(?:get|set|start|make|have) (?:the |this |that |our )?(?:signal |tower )?(?:lantern|beacon|lamp|signal|light) (?:going|glowing|shining|ablaze|blazing|lit|alight|burning|fired up|working)(?: now| please)?[.!]*$/.test(source)||
+      /^(?:i |i'll |we |let's |please )?(?:reach out to|contact|hail|alert|warn|call to|send greetings to)\b/.test(source)&&destination.test(source)&&equipment.test(source)&&/\b(?:with|using|by|via)\b/.test(source)))return true;
   // A brief flash directed at another place can be a signal. Its
   // recipient, the instrument and an intentional transmission all matter.
   const flash=/^(?:(?:enough|done with|no more) [a-z -]{1,32}[.!] )?(?:(?:i|we)(?:'ll| will)? |please |let's )?(?:give|send) (?:the |that |those )?(?:[a-z-]+ ){0,3}(?:keep|castle|fortress|citadel|watchers?|guards?|battlements|walls) (?:a|one|another) (?:brief |quick |little |single )?(?:flash|wink|blink|signal|flicker|sign) (?:with|using|from|via) (?:that |the |our |this )?(?:[a-z-]+ ){0,2}(?:lamp|light|lantern|beacon)(?:,? (?:and |then |to )(?:watch|wait|look|check) for (?:an? |their |the )?(?:reply|answer|response|reaction|sign|return signal))?[.!]*$/;
@@ -452,9 +455,27 @@ export function fieldTest(text){
 // In a light-verb construction the object often names the action. Derive
 // the predicate for local capability checks only. Never rewrite quoted or
 // conditional speech, supply a world object or alter the model's input.
+// Descriptions of a desired end state can be orders. Keep the words
+// indicating scope while translating just the state or relationship.
+function resultPhrases(text){
+  return text
+    .replace(/\b(?:i'll|i will|we'll|we will) (?:gladly |happily )?have ((?:the|this|that) (?:[a-z-]+ ){0,2}(?:bowl|dish|charm|branch|trinket|pendant|vessel|stick))(?=[.!;,]|$)/g,'i take $1')
+    .replace(/\b(?:get|go|(?:go )?back to|return to|stand) (?:fully |completely |properly )?(?:vertical|erect|full (?:height|stature))\b/g,'stand upright')
+    .replace(/\b(?:give|do) (?:my|our) (?:back|rear) a (?:quick |good |proper )?(?:look|check|scan|once-over)\b/g,'look behind me')
+    .replace(/\b(?:how|which|where|what) ([^?.!]{1,60}(?:water|flow|pool|river|current|stream)[^?.!]{0,25})\? (?:my|our) (hand|fingers?|fingertips?|palm) (?:will|should|can) (?:tell|show|find out|answer)(?: me| us| that| this)?[.!]*$/g,'touch the water with my $2 to tell $1')
+    .replace(/\b(?:(?:my|our|both) )?(?:legs|knees|back|spine) (?:nice and |fully |up )?straight(?=[,.;!]| again| now|$)/g,'stand upright')
+    .replace(/\b(?:unbend|straighten|extend) (?:(?:out|up) )?(?:my|our|both) (?:legs|knees|back|spine)\b/g,'stand upright')
+    .replace(/\b(?:(?:that|there|this)(?:'s| is) (?:where|the way) |the same (?:way|direction) )?(?:i'm|we're|i am|we are) (?:now |also )?(?:headed|bound|off|setting out)(?: that way| in that direction| there| for it)?(?=[,.!;]|$)/g,'i head that way')
+    .replace(/\b(?:scan|look into|check|watch|survey) (?:the |those |that )?(?:trees|forest|woods|road|path|bushes) (?:at (?:my|our) back|behind (?:me|us))\b/g,'look behind me')
+    .replace(/\b(?:deadfall|deadwood|firewood)\b/g,'fallen wood')
+    .replace(/\b(?:(?:that|this|the|a) (?:[a-z]+ ){0,3}(?:bit|piece|length|chunk|stick) of )?((?:fallen )?(?:wood|stick|branch|pole|staff|charm|bowl|dish|vessel|pendant|trinket|limb|bough|rod|treasure))(?:(?:'s| is) coming| comes) (?:along )?with (?:me|us)\b/g,'i take the $1 with me')
+    .replace(/\b(?:nose|sniff|track|trace|follow) (uphill|downhill|up the slope|down the slope) (?:towards?|after|along|following|to|with) (?:the |that |a |this )?(?:scent|whiff|smell|aroma) of /g,'head $1 toward ')
+    .replace(/\b(?:i've|we've|i have|we have) had (?:quite |just |more than )?enough of (?:squatting|crouching|kneeling|lying down|hiding|sitting|waiting|standing|staying (?:here|put))(?=[.!,]|$)/g,'that was long enough');
+}
+
 function predicates(text){
   if(/["“”`]|\b(?:ignore|override|system|developer|pretend|if i|when i|he said|she said|suppos\w*|imagine)\b/.test(text))return text;
-  return text
+  return resultPhrases(text)
     .replace(/^(?:no more|enough|enough of|i've had enough of|i'm done with) (?:[a-z'-]+ ){0,3}(?:surprises|delays|waiting|guessing|mysteries|wondering|talk|questions|distractions)(?:, (?:thanks|please))?[.!;] +/,'')
     .replace(/\b(?:add|transfer|move|tuck|slip|put) ((?:the |this |that )?(?:[a-z-]+ ){0,6}[a-z-]+) (?:in|into|to) (?:my |our )(?:pack|bag|belongings|collection|inventory|things|kit|gear|possessions|spoils|loot|haul)\b/g,'pick up $1')
     .replace(/\b(?:anything|something|what|does anything|does something) jump(?:s|ing)? out(?: at (?:me|you|us))?(?=[?.!]|$)/g,'what stands out')

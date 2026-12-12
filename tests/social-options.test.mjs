@@ -643,6 +643,34 @@ test('colloquial crossing estimates quote the prospective cost without charging 
     assert.equal(tollEstimate(text),false,text);
 });
 
+test('a compliment or a call for attention can accompany a first greeting',()=>{
+  for(const text of [
+    'Hey there, food smells lovely!', 'Good evening, cook! That bubbling stew looks tempting.',
+    'Dinner smells quite nice. Hi, friend!', 'Is anybody there? We call out a friendly greeting.',
+    '“Is anyone around?” I call out a greeting.', 'I shout a greeting. Is anybody home?'
+  ]){
+    assert.ok(conversationOpener(camp,text),text);
+    assert.ok(mayInterpret(camp,text,applyAction(camp,text)),text);
+    const menu=JSON.parse(meaningTask(camp,text).messages[1].content);
+    assert.deepEqual(Object.keys(menu.choices),['meet_mara'],text);
+    const r=resolveMeaning(camp,text,['meet_mara']);
+    assert.equal(r?.resolvedAction,'talk camp.mara',text);
+    assert.deepEqual(r.state.inventory,[...camp.inventory,'Charcoal star map']);
+    assert.equal(r.state.flags.stewUsed,camp.flags.stewUsed);
+    assert.equal(conversationOpener(r.state,text),false);
+    assert.equal(conversationOpener(bridge,text),false);
+    assert.equal(resolveMeaning(camp,text,['smell_camp','meet_mara']),null);
+  }
+  for(const text of [
+    'Food smells great!', 'Anyone home?', 'I hear someone call out a greeting.',
+    'Anyone there? I call out a greeting to Gorren.', 'Who lives here? I shout a greeting.',
+    'Hello! The food smells great. I leave.', '“Hello, that smells great!” Mara says.'
+  ]){
+    assert.equal(conversationOpener(camp,text),false,text);
+    assert.equal(resolveMeaning(camp,text,['meet_mara']),null,text);
+  }
+});
+
 test('a personal remark or a background sound can frame a first conversation',()=>{
   for(const text of [
     'That soup smells delicious to us. I begin a brief conversation with the hunter while the fire crackles.',
@@ -872,6 +900,42 @@ test('a request to be equipped is local and cannot bypass camp supply limits',()
     'I promise to light the beacon. Give me the rope.',
     'Give me a rope. I leave the clearing.', 'Never ask Mara for a rope.'
   ])assert.equal(supplyOrder(met,raw),false,raw);
+});
+
+test('polite requests can describe a climbing aid by its use without authorizing a climb',()=>{
+  const met=play(camp,'Talk to Mara');
+  for(const text of [
+    'Would it be okay to trouble you for something we could climb with?',
+    'Cook, any chance you can spare us a length of twine?',
+    'Is there any chance we could get a length of line?',
+    'Any chance you could spot me some cord?', 'Could you lend me something I can use for climbing?',
+    'I ask the hunter for something to climb with.'
+  ]){
+    assert.ok(supplyOrder(met,text),text);
+    assert.equal(supplyOrder(bridge,text),false);
+    assert.ok(mayInterpret(met,text,applyAction(met,text)),text);
+    const menu=JSON.parse(meaningTask(met,text).messages[1].content);
+    assert.deepEqual(Object.keys(menu.choices),['request_rope'],text);
+    const r=resolveMeaning(met,text,['request_rope']);
+    assert.equal(r?.resolvedAction,'request camp.mara',text);
+    assert.deepEqual(r.state.inventory,[...met.inventory,'Hemp rope']);
+    assert.equal(r.state.scene,met.scene);
+    assert.equal(r.state.gold,met.gold);
+    const again=resolveMeaning(r.state,text,['rope_limit']);
+    assert.match(again.outcome,/only coil/i);
+    assert.deepEqual(again.state.inventory,r.state.inventory);
+  }
+  for(const text of [
+    'Any chance you have a rope?', 'Mara, any chance I already have a length of cord?',
+    'Any chance he can borrow a length of line?', 'Gorren, can I trouble you for a rope?',
+    'What can I climb with?', 'I might ask the hunter for something I can climb with.',
+    'Any chance I can have some rope and a map?', 'Any chance I could borrow your rope? Then I leave.'
+  ]){
+    assert.equal(supplyOrder(met,text),false,text);
+    assert.equal(resolveMeaning(met,text,['request_rope']),null,text);
+  }
+  const stock=resolveMeaning(met,'Any chance you have a rope?',['ask_rope']);
+  assert.deepEqual(stock.state.inventory,met.inventory);
 });
 
 test('a request made during conversation can name its purpose without ordering a purchase or trip',()=>{
