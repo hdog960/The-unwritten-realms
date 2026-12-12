@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {applyAction,loadGame,newGame} from '../game.js';
 import {getSceneAffordances} from '../world-affordances.js';
 import {observationDetail,senseOptions} from '../sense-options.js';
+import {mayInterpret,meaningTask} from '../meaning-task.js';
+import {resolveMeaning} from '../meaning-runtime.js';
 
 const options=s=>senseOptions(s,getSceneAffordances(s).entities);
 const play=(s,...actions)=>actions.reduce((before,text)=>loadGame(JSON.stringify(applyAction(before,text).state)),s);
@@ -96,6 +98,35 @@ test('surface details stop short of hidden contents, readings and soundings',()=
   const sealed=play(vault,'Read the inscriptions','Seal the moon beacon');
   assert.equal(sealed.flags.ending,'sealed');
   assert.equal(observationDetail(sealed,run(sealed,'view_pool').state,select(sealed,'view_pool')),'');
+});
+
+test('surface contact at the chapel reveals the pull without completing a second sounding',()=>{
+  const afterValley=play(forest,'Take the branch','Go to the road','Go to the valley',
+    'Sound the water with my branch','Go to the chapel');
+  assert.ok(afterValley.flags.probeValley&&!afterValley.flags.probeChapel);
+  for(const [s,raw,id,method] of [
+    [chapel,'Dip just my fingertips beside the altar. Can I feel a pull there?','touch_water','hand'],
+    [afterValley,'I gently sweep my hand through the flooded steps.','touch_water','hand'],
+    [afterValley,'I trail the end of the stick in the shallows, barely breaking the surface.','skim_water','dip']
+  ]){
+    assert.ok(mayInterpret(s,raw,applyAction(s,raw)));
+    const acts=meaningTask(s,raw).decode({finishReason:'stop',text:JSON.stringify({acts:[id]})});
+    const r=resolveMeaning(s,raw,acts);
+    assert.deepEqual(r.steps.map(x=>[x.method,x.target]),[[method,'chapel.water']]);
+    assert.match(r.outcome,method==='hand'?/current tugs at your fingertips.*under the altar/i:/foam.*under the altar/i);
+    assert.doesNotMatch(r.outcome,/depth|bottom|feet|Bellrace|passage/i);
+    const saved=loadGame(JSON.stringify(r.state));
+    assert.equal(saved.scene,'chapel');
+    assert.equal(saved.history.at(-1).canonical,r.outcome);
+    assert.deepEqual(saved.inventory,s.inventory);
+    assert.deepEqual(saved.journal,s.journal);
+    for(const field of ['probeValley','probeChapel','sawUndertow','sluiceOpen'])
+      assert.equal(saved.flags[field],s.flags[field]);
+  }
+  const contact={kind:'touch',id:'touch_water',command:'Dip my fingers in the water'};
+  for(const action of ['Listen to the water','Inspect the water','Skim the water with my branch','Sound the water with my branch'])
+    assert.equal(observationDetail(afterValley,play(afterValley,action),contact),'');
+  assert.equal(observationDetail(valley,play(valley,contact.command),contact),'');
 });
 
 test('unknown contents stay off the menu, and methods reveal different amounts',()=>{

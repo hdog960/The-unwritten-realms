@@ -120,7 +120,12 @@ const addressed=new RegExp('^'+vocative.source+'[,!.—]+ *');
 const favour=/(?:it|this|that|everything|(?:your|her|the) (?:help|kindness|generosity|hospitality)|(?:the|that|this|your|her) (?:(?:coil of )?(?:hemp )?(?:rope|cord|line)|(?:charcoal )?(?:star )?(?:map|chart)))/;
 const thanks=/(?:(?:many )?thanks|thank you|(?:(?:i(?:'m| am)|we(?:'re| are)) )?(?:much obliged|(?:very |so )?grateful))/;
 const greeting=new RegExp('^(?:'+thanks.source+'(?:,? '+vocative.source+'(?:,(?= for ))?)?(?: for '+favour.source+')?|(?:i|we) appreciate '+favour.source+')[.,!;—]+ *(?:(?:and )?so |and )?');
-const speaking=new RegExp('^(?:(?:(?:i|we) (?:say|speak|declare) )?to '+witness.source+'|(?:i|we) (?:tell|address) '+witness.source+')[,:—]+ *(?=["“\'‘])');
+// A sequence marker can introduce this speech act. Match only a local
+// addressee and an optional present player voice, in either order.
+const speaker=/(?:i|we) (?:then )?/;
+const utterance=new RegExp(speaker.source+'(?:say|speak|declare)');
+const speaking=new RegExp('^(?:(?:and )?then,? )?(?:(?:'+utterance.source+' )?to '+witness.source+
+  '|to '+witness.source+',? '+utterance.source+'|'+speaker.source+'(?:tell|address) '+witness.source+')[,:—]+ *(?=["“\'‘])');
 // A possessive oath or an emphatic appeal can decorate a commitment.
 // It supplies neither a verifiable act nor a listener. Keep requiring
 // the pledge itself in the words that follow.

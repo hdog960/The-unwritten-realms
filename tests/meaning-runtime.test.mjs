@@ -1324,3 +1324,77 @@ test('the motion of an item into a purse never offers a journey as a substitute'
   for(const raw of ["The last crown in my bowl. Into my wallet they go!",'Into my backpack the coins go.'])
     assert.ok(!meaningOptions(s,raw).some(o=>o.kind==='move'),raw);
 });
+
+test('a display and a subsequent promise retain distinct actors, objects and speech boundaries',()=>{
+  const s=arrive('go to the valley','inspect the reeds','take one crown','take the bowl','go to the road','go to Thornwood','go to camp','talk to Mara');
+  const act='Angle my dish toward the hunter for a peek, keeping a firm grip.';
+  const vow='Then, to Mara, ‘Count on me to kindle Starwatch’s signal. That’s a promise.’';
+  const raw=act+' '+vow;
+  const r=pretend(s,raw,'show_bowl','pledge_signal');
+  assert.deepEqual(r.state.inventory,s.inventory);
+  assert.equal(r.state.gold,s.gold);
+  assert.equal(r.state.flags.crownsTaken,1);
+  assert.equal(r.steps.length,1);
+  assert.equal(r.steps[0].item,'inventory.clay_bowl');
+  assert.equal(r.steps[0].target,'camp.mara');
+  const [speech]=r.event.speech;
+  assert.equal(raw.slice(speech.start,speech.end),vow);
+  assert.equal(r.state.memory.commitments.at(-1).status,'open');
+  assert.equal(r.state.memory.commitments.at(-1).text,vow);
+  const lit=applyAction(applyAction(applyAction(loadGame(r.state),'go to Thornwood').state,'go to the tower').state,'light the signal lantern');
+  assert.equal(lit.state.memory.commitments.at(-1).status,'fulfilled');
+  for(const ids of [['show_bowl'],['pledge_signal'],['pledge_signal','show_bowl']])
+    assert.equal(resolveMeaning(s,raw,ids),null);
+  for(const bad of ["I might "+raw,"She said "+raw,raw.replace('to Mara','to Gorren'),raw.replace('Angle','Give')])
+    assert.equal(resolveMeaning(s,bad,['show_bowl','pledge_signal']),null);
+});
+
+test('a landmark guides travel, a look traces a route, a protected item stays behind',()=>{
+  const s=arrive('go to Thornwood','inspect the bootprints');
+  const r=pretend(s,'Whoever wore those boots has picked my route for me. Up after them! That chunk of fallen timber can stay put.','go_tower');
+  assert.equal(r.state.scene,'tower');
+  assert.deepEqual(r.state.inventory,s.inventory);
+  assert.equal(r.steps.length,1);
+  const a=pretend(wood,'Nose knows best. Head downslope after that whiff of woodsmoke.','go_camp');
+  assert.equal(a.steps.length,1);
+  assert.equal(a.state.scene,'camp');
+  const b=pretend(wood,'Trace those boot marks with my eyes. Which way was their owner headed?','age_tracks');
+  assert.equal(b.state.scene,'forest');
+  assert.match(b.outcome,/climb toward the watchtower/i);
+  assert.equal(b.steps[0].capability,'observe');
+  const c=arrive('go to the bridge');
+  const d=pretend(c,'Gorren can wait. Lean out a bit for a decent view down through the break in the span.','look_down');
+  assert.match(d.outcome,/below/i);
+  assert.equal(d.steps.length,1);
+  assert.equal(d.state.gold,12);
+});
+
+test('a flash directed at a distant recipient uses the lamp and includes the response',()=>{
+  for(const raw of ['Enough astronomy. Give the keep a wink with that signal lamp and watch for a reply.',
+    'Send the castle a flash with the beacon.']){
+    const r=pretend(high,raw,'light_lantern');
+    assert.equal(r.state.flags.towerSignal,true);
+    assert.equal(r.steps.length,1);
+    assert.match(r.outcome,/answers/i);
+  }
+  for(const raw of ['Could I give the keep a wink with that signal lamp?', 'Give the keep a wink but leave that beacon dark.', 'Give Mara a wink with my left eye.'])
+    assert.equal(resolveMeaning(high,raw,['light_lantern']),null,raw);
+});
+
+test('an indirect question about oneself offers only verified history with no new actions',()=>{
+  const s=arrive('go to Thornwood','go to camp','talk to Mara','I promise Mara I will light the signal at the tower.');
+  for(const raw of ["What exactly have we gotten ourselves mixed up in with her?", "What have I landed myself with this time?"]){
+    const options=meaningOptions(s,raw);
+    assert.ok(options.length>=3);
+    assert.ok(options.every(o=>!o.ops.length&&o.kind==='query'&&!o.command));
+    const r=pretend(s,raw,'recall_signal');
+    assert.match(r.outcome,/promised Mara/i);
+    assert.deepEqual(r.state.memory,s.memory);
+    assert.equal(r.steps.length,0);
+    assert.equal(resolveMeaning(s,raw,['request_rope']),null);
+    assert.equal(resolveMeaning(s,raw,['pledge_signal']),null);
+    assert.equal(resolveMeaning(camp,raw,['recall_signal']),null);
+  }
+  for(const raw of ['How much do I owe her?', 'What have I got to do if I want to leave?', 'What exactly did I arrange with Gorren?'])
+    assert.equal(resolveMeaning(s,raw,['recall_signal']),null,raw);
+});

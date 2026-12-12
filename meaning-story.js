@@ -76,7 +76,9 @@ function recountedPlot(speech,rest){
   if(!listener&&!entertained&&tale===words)return false;
   const title=named.exec(tale);
   const account=title?tale.slice(title[0].length).trim():tale;
-  if(!topic.test(account)&&!episode.test(account))return false;
+  return (topic.test(account)||episode.test(account))&&validEpisode(account,rest);
+}
+function validEpisode(account,rest){
   const plotLine=account.replace(/^(?:about |of |how |where |in which |from |when |the time )/,'');
   // A coordinated predicate can continue a past event but cannot silently
   // absorb a new instruction after the narrative.
@@ -215,6 +217,18 @@ function tellsStory(clause,usedForTravel=false){
   const [intro,...body]=clause.replace(fareIntro,'').replace(asFare,'').split(/[.!:;] /);
   if(body.length&&presentsTale(intro))return body.every(line=>plot(line));
   const match=telling.exec(intro);
+  // The exchange can sit between the title and the actual plot.
+  // Keep the listener and the whole past episode bound to the same
+  // speech. A character's return trip is no instruction to turn back.
+  if(match&&(match[1]||match[2])){
+    const title=named.exec(match[3])?.[0];
+    const rest=title&&match[3].slice(title.length).trim();
+    const fee=rest&&consideration.exec(rest);
+    if(fee&&fee.index===0){
+      const synopsis=rest.slice(fee[0].length).replace(/^,? /,'');
+      return topic.test(synopsis)&&!/\b(?:i|we|me|us|my|our)\b/.test(synopsis)&&validEpisode(synopsis,body);
+    }
+  }
   // A story can be the object of an offer when the traveler narrates
   // the episode inside the same sentence. A generic gift or memory
   // alone cannot be exchanged for passage.
@@ -289,7 +303,7 @@ function toldBeforeQuestion(text){
   const [,offer,question]=parts;
   return (asksVerdict.test(question)||asksPermission.test(question))&&hasEvent(offer)&&tellsStory(offer);
 }
-const stay=/^(?:but )?(?:i |we )?(?:(?:do not|don't|won't) cross(?: the bridge)?|(?:stay|wait|remain) (?:here|put|on this side))$/;
+const stay=/^(?:but )?(?:(?:(?:i|we) )?(?:do not|don't|won't) cross(?: the bridge)?|(?:(?:i|we)(?:'ll| will)? )?(?:stay|wait|remain|linger) (?:put|(?:right )?here(?: on this (?:side|bank))?|on this (?:side|bank)))(?: for now| for a (?:bit|moment|while))?$/;
 const verdictOwner=/(?:his|the|gorren's|the ogre's|the guard's)/;
 const pause=/(?:(?:wait|pause|stay|remain)(?: (?:right here|here|put|on this side))? for|await)/;
 const waitForAnswer=pause.source+' '+verdictOwner.source+' (?:answer|response|reaction|decision|verdict|reply|judgment|judgement)';

@@ -482,3 +482,52 @@ test('an ambiguous selection or motion to another pocket does not authorize a wi
     for(const id of ['pocket_1','pocket_2'])assert.equal(resolveMeaning(s,text,[id]),null,text);
   }
 });
+
+test('a find reserved for someone else constrains the withdrawal without gifting or dropping it',()=>{
+  const held=play(one,'Take the bowl');
+  for(const [s,text,count] of [
+    [held,"Fish one more out of that bowl for my purse. The last one's somebody else's luck.",1],
+    [held,"I pull another coin from my cracked clay bowl for my coin pouch. That remaining crown is the next traveller's lucky find.",1],
+    [held,"Scoop out a further piece for our pocket. The final one's someone else's fortune.",1],
+    [held,"The last one can be the next wanderer's good luck. I transfer one coin to my wallet.",1],
+    [seen,"A pair in my pocket. The last coin is somebody else's prize.",2]
+  ]){
+    const prior=structuredClone(s);
+    assert.equal(directAllocation(s,text)||additionalCoins(s,text),count,text);
+    assert.ok(mayInterpret(s,text,applyAction(s,text)),text);
+    assert.deepEqual(Object.keys(JSON.parse(meaningTask(s,text).messages.at(-1).content).choices),['pocket_'+count]);
+    const r=resolveMeaning(s,text,['pocket_'+count]);
+    assert.deepEqual(s,prior);
+    assert.equal(r.steps.length,1);
+    assert.equal(r.state.turn,s.turn+1);
+    assert.equal(r.state.gold,14);
+    assert.equal(r.state.flags.crownsTaken,2);
+    assert.equal(r.state.flags.bowlTaken,s.flags.bowlTaken);
+    assert.equal(r.state.scene,s.scene);
+    assert.deepEqual(r.state.inventory,s.inventory);
+    assert.deepEqual(loadGame(JSON.stringify(r.state)),r.state);
+    assert.equal(resolveMeaning(s,text,['pocket_'+(3-count)]),null);
+    for(const parse of [directAllocation,additionalCoins])assert.equal(parse(r.state,text),null);
+  }
+});
+
+test('inventory checks, conditional orders and inconsistent reservations do not authorize collecting coins',()=>{
+  const held=play(one,'Take the bowl');
+  const charm=play(held,'Go to the chapel','Take the silver moon charm');
+  for(const [s,text] of [
+    [charm,'Quick pocket check. Have I still got both the little moon and my find from the reeds?'],
+    [charm,'Pocket check. Do I have my silver charm and both coins in my dish?'],
+    [held,'Still got two crowns in the bowl?'],
+    [held,"The last one's someone else's luck."],
+    [held,"I pocket both. The other coin is somebody else's fortune."],
+    [held,"Fish another coin out of his bowl for my wallet. The last one's somebody else's luck."],
+    [held,"Fish one more from my dish for her purse. The remaining coin is the next visitor's share."],
+    [held,"I might take another coin. The last one's somebody else's prize."],
+    [held,"I pocket another coin. The last one's somebody else's luck if he finds it."],
+    [held,"I collect another. The last one's somebody else's fortune. Give it to Mara."],
+    [held,"The final one's somebody else's share. One for me and leave one in my bowl."],
+    [seen,"Fish one more out of the dish for my purse. The last one's somebody else's luck."]
+  ]){
+    for(const parse of [directAllocation,additionalCoins])assert.equal(parse(s,text),null,text);
+  }
+});

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {storyOption,asksStory} from '../meaning-story.js';
 import {applyAction,newGame,loadGame} from '../game.js';
 import {resolveMeaning} from '../meaning-runtime.js';
-import {meaningTask} from '../meaning-task.js';
+import {meaningTask,mayInterpret} from '../meaning-task.js';
 
 const bridge={scene:'bridge',flags:{ogre:'guarding',bridgeApproach:'west'}};
 
@@ -660,4 +660,38 @@ test('a penniless third party in a hypothetical crossing question is not testimo
     'He does not have a penny. I pay him. Can he pass?',
     'What if she has no money? How much is the toll?'
   ])assert.equal(asksStory(s,raw),false,raw);
+});
+
+test('a fare between the story title and its plot keeps the characters’ travel inside the tale',()=>{
+  const s=applyAction(newGame(),'go to the bridge').state;
+  for(const [raw,cross] of [
+    ["Tell Gorren a story for my fare, about a fellow who lost a race to a river and came back with a bucket to demand a rematch. I'll wait here on this side for now.",false],
+    ['I spin him a yarn in exchange for passage about a frog who crossed the sea and returned by air. We will remain on this bank for a while.',false],
+    ['I tell him a fable for my fare, about a baker who headed for the hills and went back to his kitchen.',false],
+    ['I tell the guard a fable instead of coins, about a king who ran away, then came back. Then I cross.',true]
+  ]){
+    assert.ok(mayInterpret(s,raw,applyAction(s,raw)),raw);
+    const task=meaningTask(s,raw);
+    assert.deepEqual(Object.keys(JSON.parse(task.messages[1].content).choices),['tell_story']);
+    const selected=task.decode({finishReason:'stop',text:'{"acts":["tell_story"]}'});
+    const turn=resolveMeaning(s,raw,selected);
+    assert.ok(turn,raw);
+    assert.equal(turn.state.scene,cross?'fortress':'bridge');
+    assert.equal(turn.state.flags.ogre,'charmed');
+    assert.equal(turn.state.gold,s.gold);
+    assert.deepEqual(turn.steps.map(step=>step.capability),cross?['tell_story','move']:['tell_story']);
+    assert.deepEqual(loadGame(turn.state),turn.state);
+    assert.equal(resolveMeaning(s,raw,['go_crossroads']),null);
+  }
+});
+
+test('a tale with a named fee still needs a real plot, the right listener and no stray instructions',()=>{
+  for(const raw of [
+    'I tell Gorren a story for my toll, about the sky. I wait here for now.',
+    'I tell Mara a fable for passage about a king who fled the city.',
+    'Tell Gorren a tale for my fare, about when I already paid him.',
+    'Tell the guard a tale as payment, about a duck who flew home and pay him three coins.',
+    'Tell the ogre a parable for my fee, about a cat who crossed the sea. I will wait here and inspect the hoist.',
+    'Tell him a yarn for my fare, about a cart that went over the bridge. Stay put until I can sneak across.'
+  ])assert.equal(storyOption(bridge,raw),null,raw);
 });

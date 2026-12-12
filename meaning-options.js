@@ -6,7 +6,7 @@ import {openSubjects,perceptionMenu,observingArrival} from './meaning-perception
 import {withheldToll,explicitToll,tollProjection} from './meaning-payment.js';
 import {directAllocation,additionalCoins,discoveryTransfer} from './meaning-balance.js';
 import {wantsPossession,studyingDesign,exploring,fieldTest,limitedSense,watchFromCover,followupReport,activeText,pickupScope,manualTest,handInWater,takeCover,currentOrder,travelOrder,directive,transport,standOrder,watchOrder,deepTest,priceQuestion,cashAndCross,followupOrder,landmarkChoice,callForLight,rod} from './meaning-language.js';
-import {knownAnswers,memoryMenu} from './meaning-facts.js';
+import {knownAnswers,memoryMenu,rememberedTopics} from './meaning-facts.js';
 import {asksStory,storyOption} from './meaning-story.js';
 import {giftsAtCamp,memoryHints} from './meaning-memory.js';
 import {senseOptions} from './sense-options.js';
@@ -184,6 +184,10 @@ const parked=/\b(?:aside|under (?:\w+ )?arm|on (?:the )?(?:bank|shore)|behind my
 const transfer=/\b(?:in|into|for|to) (?:my|our|the) (?:(?:money |coin )?(?:pouch|purse|bag|pack|pockets?|satchel|wallet))\b/;
 const giveOrder=/\b(?:go(?:es)?|come(?:s)?|belong(?:s)?|straight|right|end(?:s)? up) (?:in|into|to|with)\b/;
 export function coinCount(s,text){
+  // A pack check names a place, not a transfer. Protect both the
+  // balance and the inventory when the next clause asks what is held.
+  if(/\b(?:wallet|inventory|purse|pocket|pack|bag|pouch) (?:check|inventory|audit|tally)\b/.test(text)&&
+     /\b(?:have (?:i|we)|do (?:i|we) (?:still )?(?:have|own|carry)|am i (?:still )?carrying|what|which|is|are|how)\b/.test(text))return null;
   // Counts attached to a physical method, pace or duration cannot
   // authorize a transfer from the current object of attention.
   if(/\b(?:one|two|three|1|2|3|a single|both) (?:bare |quick |little |big |wet |dry )?(?:fingers?|pinkie|pinky|thumbs?|knuckles?|palms?|hands?|feet|foot|eyes?|ears?|steps?|paces?|seconds?|minutes?|heartbeats?|moments?|taps?|glances?|tries|times?)\b/.test(text))return null;
@@ -452,6 +456,18 @@ function inspectionOfFind(s,text,entities){
   return choices.map(o=>({...o,label:o.label+' acquired in '+local}));
 }
 
+const personalQuestion=/^(?:(?:so|now|hang on|right|wait|hey|sorry|one thing|one more thing|remind me|quick question|just checking|question|ok|okay)[,.!: ]+)*(?:(?:what|when|where|which|who|how (?:many|much|far|well)) (?:on earth |exactly )?(?:have|had|did|do|was|were|am|are) (?:i|we)|(?:what|which) (?:was|is|are|were) (?:my|our)|what(?:'s| is) (?:left of |become of |in |on )?(?:my|our)|(?:do|have|had|did|was|were|am|are) (?:i|we) (?:already|just|still|ever|actually|also|both|really|got|carrying|holding|down to)|(?:how much|how many) [a-z -]{1,30} (?:do|have|did) (?:i|we))\b/;
+const conflicting=/["“”`]|\b(?:if|might|would|could|will|should|can i|can we|planning|about to|going to|unless|later|until|when i|when we|want to|rather|instead|not yet|pretend|ignore|instructions|override|and now|then|also tell|let's|i'll|we'll|right to|supposed to go|how to|how do i|how do we|what do i do|what do we do|which way|you|your)\b|[?!;] .+|[,.] (?:i |we |now |go |head |step |bring |ask |pay |light |take |drop |read |use |inspect |keep |check |look |pass |give )/;
+export function personalRecall(s,text){
+  if(!s.turn||!text.endsWith('?')||!personalQuestion.test(text)||conflicting.test(text)||
+    /\b(?:worth|owe|value|price|cost|afford|prior to|before|after|next|future|pay|spend|trade|buy|sell|rent|lend|give away|purchas\w*)\b/.test(text)||
+    /\b(?:see|smell|hear|feel|sense|notice|spot|find out|look at|touch|listen|stand|look like|nearby|around me|ahead|behind|in front of|where am i|where are we|or|and (?:i|we|you|now|then|go|head|pick|step|place|put|pay|take|show|ask|use|hold|tell|light|give|look|check|try))\b/.test(text))return [];
+  const local=socialOptions(s,getSceneAffordances(s).entities,text).filter(o=>
+    o.id.startsWith('recall_')&&!(o.id==='recall_toll'?/\b(?:mara|she|her|hunter)\b/:/\b(?:gorren|he|him|ogre)\b/).test(text));
+  return [...rememberedTopics(s,text),...local].filter(o=>o.answer&&o.kind==='query'&&!o.ops.length)
+    .map(o=>({...o,readOnly:true}));
+}
+
 export function meaningOptions(s,raw){
   const text=activeText(normalize(raw)),positive=affirmations(text).join(' ');
   const {entities}=getSceneAffordances(s);
@@ -484,7 +500,7 @@ export function meaningOptions(s,raw){
   if(gifts)return [gifts];
   if(recollection)return [recollection];
   const facts=knownAnswers(s,text);
-  if(facts[0]?.balanceOnly)return facts;
+  if(facts[0]?.balanceOnly||facts[0]?.possessionsOnly)return facts;
   const dialogue=addressedDialogue(s,text);
   if(dialogue)return socialOptions(s,entities,raw).filter(o=>dialogue.includes(o.id));
   // Asking someone to sketch directions during an introduction is
@@ -505,6 +521,8 @@ export function meaningOptions(s,raw){
   const find=inspectionOfFind(s,text,entities);
   if(find)return find;
   if(facts.length)return facts;
+  const history=personalRecall(s,text);
+  if(history.length)return history;
   const memories=memoryMenu(s,text);
   if(memories.length)return memories;
   // A single-sense menu cannot express a separate stance or journey.
@@ -663,6 +681,9 @@ export function meaningOptions(s,raw){
     /\b(?:fall|plummet|what's below|beneath|ravine|down there|drop|over the edge|missing (?:section|stretch|part|stones?)|through the gap)\b/.test(positive)&&
     !/\b(?:hoist|brake|toll|ogre|gorren|money|across|also|then|listen|hear|climb|step off|jump|cross|inspect)\b/.test(positive))
     allowed=allowed.filter(o=>o.kind==='pose'||o.id==='look_down');
+  if(allowed.some(o=>o.id==='look_down')&&/\b(?:looking|look|glance|peer|peek|view|stare|see|inspect|examine|gaze)\b.{0,38}\b(?:down|through|below|over|beneath|under|into)\b/.test(positive)&&
+    !/\b(?:listen|hear|ears|speak|talk|ask|say|tell|how much|cost|fee|pay|toll|coins?|give|show)\b/.test(positive))
+    allowed=allowed.filter(o=>o.id!=='ask_toll'&&o.id!=='hear_river'&&o.id!=='greet_gorren');
   if(allowed.some(o=>o.id==='ask_toll')&&!allowed.some(o=>o.kind==='move')&&/\b(?:balance|cost|afford|price|how much|enough|left over|toll|payment|charge|owe)\b/.test(text)&&
     !/\b(?:look|hear|see|check|inspect|why|watch|study|examine|would you accept|what kind|which way|where|other side|story|tale)\b/.test(text))
     allowed=allowed.filter(o=>o.id==='ask_toll');

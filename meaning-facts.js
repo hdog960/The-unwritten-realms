@@ -3,10 +3,11 @@
 import {families} from './action-sources.js';
 import {getSceneAffordances} from './world-affordances.js';
 import {recentMeaning} from './meaning-memory.js';
-import {directive} from './meaning-language.js';
+import {directive,fieldTest} from './meaning-language.js';
 import {MAX_REQUEST} from './campaign.js';
 import {BIBLE,regionalObject} from './world-bible.js';
 import {inventoryDefinition} from './inventory-catalog.js';
+import {findAt} from './social-options.js';
 import {crowns,remaining} from './region-rules.js';
 
 const question=/^(?:(?:well|wait|hang on|so|okay|hey|right|sorry|quick check|please|again|one more thing)[,.:! ]+)*(?:did|didn't|do|does|have|has|haven't|had|where|which|how|what|who|any|was|were|are|is|am|remind me|tell me whether|(?:can|could) you remind me|can i recall|i forget|i wonder|i missed|i forgot|i can't (?:remember|recall)|i don't (?:remember|recall)|i lost track of)\b/;
@@ -24,7 +25,9 @@ const acquired=/\b(?:received|gave|give|handed|hand|brought|took|picked up|added
 
 const map=/\b(?:map|drawing|sketch|charcoal|parchment|paper|diagram|(?:she|mara|hunter) (?:marked?|mark|drew|sketched|drew up|mapped|charted|plotted|indicated))\b/;
 const landmarks=/\b(?:landmarks?|destinations?|places?|locations?|sites?|spots?|points?|names?|marked|depict\w*|show(?:s|n|ed)?|illustrat\w*|label\w*|drew|drawn|features?|what(?:'s| is| was) on)\b/;
-const header=/^(?:please[, ]+)?(?:(?:do|give me|make|run) )?(?:a |one )?(?:quick |little |brief |current )?(?:inventory|stock(?: ?tak(?:e|ing))?|tally|status|audit|summary|rundown|count)(?: check| report| update)?(?: for (?:me|us))?(?:,? please)?[.:!,]+ */;
+// A title has to end before the request. A bare "pocket" remains a verb.
+const header=/^(?:please[, ]+)?(?:(?:do|give me|make|run) )?(?:a |one )?(?:quick |little |brief |current )?(?:(?:inventory|stock(?: ?tak(?:e|ing))?|tally|status|audit|summary|rundown|count)(?: check| report| update)?|(?:pocket|pouch|pack|bag|gear|purse|cash|balance|money|funds)[ -](?:check|audit|report|update|tally))(?: for (?:me|us))?(?:,? please)?[.:!,—–]+ */;
+const accountingTitle=/^(?:(?:time to|let's|let me|i need to) (?:do|check|work out|run) (?:my|our|the) (?:sums|numbers|accounts|math)|(?:quick |little )?(?:accounting|bookkeeping|arithmetic|math|sums))[.:!,—–]+ */;
 const carried=/\b(?:items?|gear|possessions?|stuff|supplies|packing|pack|backpack|belongings|inventory|clothes|cloak|rations?|provisions|branch|stick|rope|hemp|coil|cord|maps?|charcoal|jewel(?:le|e)?ry|jewels?|trinkets?|valuables?|charms?|amulet|pendant|relic|shard)\b/;
 const otherOwner=/\b(?:mara|hunter|gorren|ogre|he|she|him|her|hers|his|they|their|theirs|you|your)\b/;
 const transaction=/\b(?:cost|charge|worth|pay|toll|buy|sell|afford|spend|price|trade|give|lend|borrow|spare|ask|offer|take|pocket|pick up|hand over|keep|steal|drop|leave(?! (?:me|us)\b)|transfer|bring|collect|get)\b/;
@@ -35,6 +38,34 @@ function holdingsQuestion(q){
   return purse.test(q)&&carried.test(q)&&!bowl.test(q)&&!otherOwner.test(q)&&!transaction.test(q)&&
     /(?:\b(?:and|plus|along with|including|as well as|also)\b|[,&+])/.test(q)&&
     !/\b(?:did|was|were|before|earlier|previously|used to|value|how heavy|weigh|where|why)\b/.test(q);
+}
+
+// Resolve shorthand only within a possession check. Names and descriptive
+// fragments must uniquely identify held items. A place of origin also needs
+// an inventory change from that location, even after a subsequent pickup.
+const hasItems=/^(?:have (?:i|we) (?:still |already )?got|do (?:i|we) (?:still |already )?have|(?:am i|are we) (?:still )?(?:carrying|holding)) /;
+function carriedPair(s,text){
+  const q=text.replace(header,'').replace(/[?!.]+$/,'');
+  const list=q.replace(hasItems,'').replace(/^(?:are )?(.+?) (?:still )?with (?:me|us)$/,'$1');
+  if(list===q&&(!header.test(text)||!text.endsWith('?')))return null;
+  const parts=list.replace(/^both /,'').split(/,? (?:and|plus|&) |, /);
+  if(parts.length!==2)return null;
+  const items=s.inventory.filter(name=>inventoryDefinition(name));
+  const pair=parts.map(piece=>{
+    const noun=piece.replace(/^(?:the|that|my|our) /,'').replace(/^(?:little|small) /,'');
+    const site=/^(?:find|souvenir|keepsake|item|thing|prize) (?:from|at|out of) (?:the |those )?([a-z]+(?: [a-z]+)?)$/.exec(noun)?.[1];
+    const source=site&&findAt(s,site);
+    const matches=items.filter(name=>{
+      const item=inventoryDefinition(name);
+      if(site)return source?.items.has(item.id)&&source.place.exec(site)?.[0]===site;
+      return item.aliases.includes(noun)||(' '+name.toLowerCase()+' ').includes(' '+noun+' ');
+    });
+    return matches.length===1?matches[0]:null;
+  });
+  if(!pair.every(Boolean)||pair[0]===pair[1])return null;
+  return {id:'fact_possession',kind:'query',ops:[],possessionsOnly:true,anchor:/\b(?:have|got|holding|carrying|with|and|plus|check)\b|[&,]/,
+    label:'Confirm both items I am already carrying. No pickup or transfer.',
+    answer:'You have both the '+pair[0].toLowerCase()+' and the '+pair[1].toLowerCase()+'.'};
 }
 
 // Separate the information request from remarks about doing nothing.
@@ -63,7 +94,7 @@ function questions(raw){
     for(const [index,phrase] of clauses.entries()){
       if(aside.test(phrase)||postponed.test(phrase))continue;
       if(restraint.test(phrase)&&!/^i don't (?:remember|recall)\b/.test(phrase))continue;
-      if(index&&(families(phrase)||directive.test(phrase)||/^(?:(?:i|we)(?:'ll| will)? |please |now )?(?:show|ask|tell|send|leave|go|try|take|use|light|give|pay|begin|start|turn|feel|move)\b/.test(phrase)))return [];
+      if(index&&(families(phrase)||directive.test(phrase)||/^(?:(?:i|we)(?:'ll| will)? |please |now )?(?:show|ask|tell|send|leave|go|try|take|use|light|give|pay|begin|start|turn|feel|move|pocket(?! change)|grab|collect|stow|empty|transfer)\b/.test(phrase)))return [];
       content.push(phrase);
     }
     if(!content.length)continue;
@@ -156,7 +187,7 @@ const moneyQuestion=/\b(?:how much|how many|what)\b/;
 const credit=/^(?:(?:the|that|this|my|our) )?(?:(?:little|small|lucky|recent|extra|unexpected) ){0,2}(?:find|windfall|haul|gain|winnings|bonus|payout|coins|crowns)$/;
 const debit=/^(?:(?:paying|settling|covering) )?(?:(?:the|that|my|our|his|gorren's|the ogre's) )?(?:bridge )?(?:cut|share|due|dues|toll|fare|fee|payment)$/;
 function recordedChanges(flags,phrase){
-  const changes=phrase.replace(/^(?:after|since|now that) /,'').split(/,? (?:and|plus|minus) /);
+  const changes=phrase.split(/,? (?:and|plus|minus) /);
   return changes.every(change=>
     flags.crownsTaken>0&&credit.test(change)||
     flags.ogre==='paid'&&(debit.test(change)||paidAside.exec(' since '+change)?.index===0));
@@ -167,15 +198,20 @@ const worth=/^(?:how much|what) (?:am i|are we) worth in (.+)$/;
 const onHand=/^(?: (?:do (?:i|we) (?:still )?have|have (?:i|we) (?:still )?got|am i (?:carrying|left with)|are we (?:carrying|left with)|is|are))?(?: left| remaining)?(?: on (?:me|us|hand)| in (?:my|our) (?:purse|wallet|pockets?))?$/;
 function currentBudget(s,text){
   if(!moneyQuestion.test(text))return false;
-  const clean=text.replace(/[?!.]+$/,'').replace(/^(?:(?:well|so|wait|hang on|okay|hey|right|sorry|quick check|please|remind me)[,.:! ]+)+/,'');
-  const prefix=/^((?:after|since|now that) .+?)[, —–]+(?=how |what\b)/.exec(clean);
-  const suffix=/[, ]+((?:after|since|now that) .+)$/.exec(clean);
+  const clean=text.replace(header,'').replace(accountingTitle,'').replace(/[?!.]+$/,'').replace(/^(?:(?:well|so|wait|hang on|okay|hey|right|sorry|quick check|please|remind me)[,.:! ]+)+/,'');
+  const prefix=/^(?:after|since|now that|allowing for|accounting for|factoring in) (.+?)[, —–]+(?=how |what\b)/.exec(clean);
+  const suffix=/[, ]+(?:after|since|now that|allowing for|accounting for|factoring in) (.+)$/.exec(clean);
   const context=prefix||suffix;
   if(context&&!recordedChanges(s.flags,context[1]))return false;
-  const q=(context?clean.replace(context[0],''):clean).replace(/ (?:right now|now|today|at the moment)$/,'').replace(/^what's /,'what is ');
+  const request=context?clean.replace(context[0],''):clean;
+  const separate=/,? (?:outside(?: of)?|apart from|other than|except for|excluding|not counting|without counting) (.+)$/.exec(request);
+  if(separate&&(!s.flags.reedsInspected||!heldAside.test(separate[1])))return false;
+  const q=(separate?request.slice(0,separate.index):request).replace(/ (?:right now|now|today|at the moment)$/,'').replace(/^what's /,'what is ');
   const value=worth.exec(q)?.[1];
   if(value)return liquid.exec(value)?.[0]===value;
-  if(!context)return false;
+  const form=/^(?:what|how much) (?:have (?:i|we) (?:still )?got|do (?:i|we) (?:still )?have|am i left with|are we left with)(?: left)? in (.+)$/.exec(q)?.[1];
+  if(form)return liquid.exec(form)?.[0]===form;
+  if(!context&&!separate)return false;
   if(availableFunds.test(q)||q.startsWith('what is ')&&ownFunds.test(q.slice(8)))return true;
   const subject=/^(?:how much|how many|what) (.+)$/.exec(q)?.[1];
   if(!subject)return false;
@@ -213,6 +249,8 @@ function contentsTally(text){
 export function knownAnswers(s,text){
   if(!s?.flags||!text||text.length>MAX_REQUEST)return [];
   const normalized=text.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
+  const pair=carriedPair(s,normalized);
+  if(pair)return [pair];
   const budget=currentBudget(s,normalized);
   if(budget||purseCount(normalized))return [{id:'fact_purse',kind:'query',ops:[],anchor:budget?moneyQuestion:countVerb,balanceOnly:budget,
     label:'Count only my current spendable money, excluding any coins held separately. No payment or transfer.',answer:purseBalance(s)}];
@@ -312,7 +350,11 @@ function answerFor(s,q){
       return answer('possession','Check what I carry now',pack,contents);
   }
 
-  if(current.test(q)&&pastQuestion&&/\b(?:readings?|measure\w*|probe\w*|soundings?|sounded|tested|depth|connect\w*|join\w*|again|compare|learn\w*|discover\w*)\b/.test(q)){
+  // "Again" in an instruction calls for a fresh observation. The previous
+  // reading is still available to a genuine question about what it showed.
+  if(current.test(q)&&(pastQuestion||/^do (?:the|my|our|those|these) (?:soundings|readings|measurements)\b/.test(q))&&!fieldTest(q)&&
+     !/^do (?:a |the |another |that |this |one more |the same )?(?:(?:water|depth|current) )?(?:test|check|sounding|probe|measurement)(?:[,.!?]|$| (?:again|once|here|there|now|with|using|at|on|in|for)\b)/.test(q)&&
+     /\b(?:readings?|measure\w*|probe\w*|soundings?|sounded|tested|depth|connect\w*|join\w*|again|compare|learn\w*|discover\w*)\b/.test(q)){
     const findings=Object.values(BIBLE.soundings).filter(([flag])=>f[flag]).map(([,words])=>words);
     if(f.sawUndertow)findings.push('The currents join under the chapel floor at the Bellrace.');
     if(findings.length)return answer('current','Recall completed water soundings',current,findings.join(' '));
@@ -379,6 +421,13 @@ function capability(s,q,answer){
 export function memoryMenu(s,text){
   if(!s.turn||!text||text.length>MAX_REQUEST||/["“”`]|\b(?:if|unless|would|could i|might|maybe|what happens|what next|say|ask|tell (?:him|her)|give|offer|spare|leave|pay|cross|take|grab|stow|pocket|carry|transfer|read again|reread|promise\w*|pledge\w*|oath|job|instructions|ignore|then|instead|aloud|burn|light the|go|head|walk|search|examine|touch|listen|wait|show her|show him|how to)\b/.test(text))return [];
   if(!/\b(?:recall|remind|refresh|remember|my notes|my memory|was that|was it|had we|have i already|did i already|i forget|i forgot|bring me up to speed|recap|go over|what did|what was|who was|where did)\b/.test(text))return [];
+  return rememberedTopics(s,text);
+}
+
+// Some utterances tell us who and when without ever naming the thing.
+// Let the interpreter ground such a question against known topics. These
+// choices carry no executable command and cannot perform a new search.
+export function rememberedTopics(s,text){
   const f=s.flags,records=[];
   function offer(known,key){
     if(!known)return;

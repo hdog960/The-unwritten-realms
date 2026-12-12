@@ -125,7 +125,7 @@ export function senseOptions(s,entities){
   return choices;
 }
 
-// Add visible detail only after a local observation has resolved. Keep the
+// Add sensory detail only after a local observation has resolved. Keep the
 // dedicated sensory outcomes intact so later questions can match them.
 export function observationDetail(before,after,choice){
   if(before.scene!==after.scene)return '';
@@ -134,6 +134,16 @@ export function observationDetail(before,after,choice){
      !prior.noiseInvestigated&&now.noiseInvestigated&&
      (choice.id==='look_back'&&choice.kind==='look'||choice.id==='wait_watch'&&choice.kind==='wait'))
     return 'The deer leaves split hoofprints in the wet road.';
+  // Surface contact can reveal the direction of the flow. Only the
+  // sounding rules establish depth or connect this water to another site.
+  if(before.scene==='chapel'&&now.focusId==='chapel.water'&&
+     prior.probeChapel===now.probeChapel&&prior.sawUndertow===now.sawUndertow&&
+     after.turn===before.turn+1&&after.history.at(-2)?.text===choice.command){
+    if(choice.id==='touch_water'&&choice.kind==='touch')
+      return 'Between waves, the current tugs at your fingertips and slips under the altar stone.';
+    if(choice.id==='skim_water'&&choice.kind==='skim')
+      return 'A thread of foam slips past the tip and under the altar stone.';
+  }
   if(choice.kind!=='look')return '';
   switch(now.focusId){
     case 'camp.pot':

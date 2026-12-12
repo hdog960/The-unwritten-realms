@@ -63,8 +63,8 @@ export function resolveMeaning(s,raw,acts){
   const steps=[],trail=[],lines=[];
   for(const choice of choices){
     const local=choice.speech?[]:meaningOptions(state,choice.clause||action);
-    const available=choice.speech?localPledge(state,action):local.find(c=>c.id===(choice.localId||choice.id));
-    if(choice.clause&&(!available||!covered(state,choice.clause,[available],local)))return null;
+    const available=choice.speech?localPledge(state,choice.pledgeClause||action):local.find(c=>c.id===(choice.localId||choice.id));
+    if(choice.clause&&(!available||!covered(state,normalize(choice.clause),[available],local)))return null;
     if(!available||available.command!==choice.command||available.kind!==choice.kind)return null;
     if(available.kind==='fare'||available.story)continue;
     if(available.answer){

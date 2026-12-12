@@ -23,6 +23,17 @@ function answer(s,text,id){
   return choice.answer;
 }
 
+function verifyReadOnly(s,q,id){
+  const words=answer(s,q,id),key='fact_'+id;
+  assert.ok(mayInterpret(s,q,applyAction(s,q)),q);
+  assert.deepEqual(Object.keys(JSON.parse(meaningTask(s,q).messages[1].content).choices),[key],q);
+  const turn=resolveMeaning(s,q,[key]);
+  assert.equal(turn?.outcome,words,q);
+  assert.deepEqual(turn.steps,[]);
+  for(const k of ['gold','inventory','flags','journal','scene'])assert.deepEqual(turn.state[k],s[k],q);
+  return words;
+}
+
 test('readings and responses are separate even if the player claims otherwise',()=>{
   const chart=play(tower,'Read the chart');
   assert.doesNotMatch(answer(tower,'Have I read the brass plate yet?','chart'),/moonlight|iron/i);
@@ -206,15 +217,8 @@ test('past gains and payments qualify a read-only question about current spendin
       'After paying the fare, what’s left in my wallet?',
       'How much money after the toll?'
     ]){
-      const words=answer(s,q,'purse');
+      const words=verifyReadOnly(s,q,'purse');
       assert.equal(words,'You have 11 spendable crowns in your purse.');
-      assert.ok(mayInterpret(s,q,applyAction(s,q)),q);
-      const menu=JSON.parse(meaningTask(s,q).messages[1].content).choices;
-      assert.deepEqual(Object.keys(menu),['fact_purse'],q);
-      const turn=resolveMeaning(s,q,['fact_purse']);
-      assert.equal(turn?.outcome,words,q);
-      assert.deepEqual(turn.steps,[]);
-      for(const k of ['gold','inventory','flags','journal','scene'])assert.deepEqual(turn.state[k],s[k],q);
       assert.equal(resolveMeaning(s,q,['pocket_1']),null);
     }
   }
@@ -234,6 +238,81 @@ test('past gains and payments qualify a read-only question about current spendin
     assert.ok(!knownAnswers(s,q).some(o=>o.id==='fact_purse'),q);
     assert.equal(resolveMeaning(s,q,['fact_purse']),null,q);
   }
+});
+
+test('accounting titles and a completed payment still ask for the purse alone',()=>{
+  const s=start('Go to the valley','Inspect the reeds','Take one crown','Take the bowl',
+    'Go to the road','Go to the bridge','Pay the ogre three crowns','Cross to the keep');
+  assert.equal(s.scene,'fortress');
+  assert.equal(s.gold,10);
+  for(const q of [
+    "Time to do my sums. Allowing for Gorren's cut, what have I got in cash outside of that bowl?",
+    'Money check: what have we got in cash apart from the dish?',
+    'Let’s check our numbers. Factoring in his share, how many loose crowns do we have outside the bowl?',
+    'What do I have in ready cash?'
+  ]){
+    assert.equal(verifyReadOnly(s,q,'purse'),'You have 10 spendable crowns in your purse.');
+    for(const id of ['hear_area','pocket_2','pay_cross'])assert.equal(resolveMeaning(s,q,[id]),null);
+  }
+  for(const q of [
+    'Time to do my sums. What would I have after paying him again?',
+    'Cash check. What have I got in cash outside her bowl?',
+    'Purse check. How much cash do I have outside the bowl? Pay him.',
+    'Time to do my sums. How many crowns do I have if I empty my bowl?'
+  ])assert.equal(resolveMeaning(s,q,['fact_purse']),null,q);
+});
+
+test('possession checks resolve a pair by description and recorded origin without taking anything',()=>{
+  const s=start('Go to the valley','Inspect the reeds','Take one crown','Take the bowl',
+    'Go to the chapel','Take the silver moon charm');
+  const query='Quick pocket check. Have I still got both the little moon and my find from the reeds?';
+  for(const q of [
+    query,query.replace('pocket','pack'),
+    'Brief gear check. The charm and the cracked bowl?',
+    'Are the moon and the bowl still with me?',
+    'Do we have my souvenir from the chapel and my find from the valley?'
+  ]){
+    assert.match(verifyReadOnly(s,q,'possession'),/both.*silver moon charm.*cracked clay bowl/i);
+    for(const id of ['pocket_2','study_bowl','inspect_charm'])assert.equal(resolveMeaning(s,q,[id]),null);
+  }
+  const missing=start('Go to the valley','Inspect the reeds','Go to the chapel','Take the silver moon charm');
+  assert.doesNotMatch(verifyReadOnly(missing,query,'possession'),/both|bowl/i);
+  assert.doesNotMatch(answer(s,query.replace('reeds','camp'),'possession'),/both/i);
+  for(const q of [
+    'Pocket check. Have I got my charm and pocket both coins?',
+    'Pocket check. Are we carrying the little moon? Take the bowl.',
+    'Quick pocket check. Are they carrying the charm and the bowl?',
+    'Pocket both coins in the bowl.'
+  ])assert.equal(resolveMeaning(s,q,['fact_possession']),null,q);
+});
+
+test('another depth test uses the current site while a question remembers only completed tests',()=>{
+  const s=start('Go to Thornwood','Take the branch','Go to the road','Go to the valley',
+    'Sound the water with my branch','Go to the chapel');
+  for(const q of [
+    'Do the depth test again with my branch, this time where the water gulps under the altar.',
+    'Do another sounding here with my branch.',
+    'Do a depth test again with the branch.'
+  ]){
+    assert.deepEqual(knownAnswers(s,q),[]);
+    assert.ok(mayInterpret(s,q,applyAction(s,q)),q);
+    assert.deepEqual(Object.keys(JSON.parse(meaningTask(s,q).messages[1].content).choices),['sound_water'],q);
+    assert.equal(resolveMeaning(s,q,['fact_current']),null);
+    const turn=resolveMeaning(s,q,['sound_water']);
+    assert.deepEqual(turn.steps.map(step=>[step.capability,step.target,step.item]),[['probe','chapel.water','inventory.sturdy_branch']]);
+    assert.match(turn.outcome,/Bellrace/);
+    assert.equal(turn.state.flags.probeChapel,true);
+    assert.equal(turn.state.flags.sawUndertow,true);
+    assert.equal(turn.state.scene,'chapel');
+    assert.deepEqual(turn.state.inventory,s.inventory);
+  }
+  for(const q of ['Do the soundings tell me how the currents join?', 'Did we test the water depth with the branch?', 'What did my earlier water test reveal again?']){
+    const words=verifyReadOnly(s,q,'current');
+    assert.match(words,/gravel/);
+    assert.doesNotMatch(words,/Bellrace/);
+    assert.equal(resolveMeaning(s,q,['sound_water']),null);
+  }
+  assert.equal(resolveMeaning(s,'Do not do the depth test again with my branch.',['sound_water']),null);
 });
 
 test('only earned discoveries can be recalled, including routes after two soundings',()=>{

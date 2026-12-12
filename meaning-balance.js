@@ -28,7 +28,7 @@ const past=/^(?:i|we)(?:'ve| have)? (?:already |previously )?(?:took|taken|pocke
 const shortfall=/^(?:my|our|the) (one|two|1|2) (?:loose |spare |old |collected )?(?:finds?|crowns?|coins?|pieces?) (?:(?:won't|will not|can't|cannot|don't|doesn't) (?:cover|satisfy|pay for) (?:that|it|him|the (?:fee|fare|toll|price|crossing))|(?:aren't|isn't|won't be|are not|will not be) enough)$/;
 const order=/^(?:please )?(?:(?:i|we)(?:'ll| will)? |let's )?(?:(?:now|just|only|also|finally|quietly|carefully) )?(pocket|take(?: out)?|grab|pull|pick up|pick out|extract|retrieve|tuck|slip|slide|put|pop|move|transfer|pluck|fish|scoop|collect|stash|stow|snag|claim|remove|lift out|dig) (?:just |only |exactly )?(.+)$/;
 const purse=/ (?:in|into|to) (?:my|our) (?:money |coin )?(?:pouch|wallet|purse|pocket|pockets|funds|spending money)$/;
-const source=/ (?:from|out of|from inside) (the|that|this|my|our) (?:clay |cracked |little |ceramic )?(bowl|dish|vessel|pottery|container|crock|cup|souvenir|keepsake|find)$/;
+const source=/ (?:from|out of|from inside) (the|that|this|my|our) (?:clay |cracked |little |small |old |ceramic |earthenware ){0,3}(bowl|dish|vessel|pottery|container|crock|cup|souvenir|keepsake|find)$/;
 const indefinite=/^((?:one|1|two|2) (?:more|extra|additional|further)|another(?: (?:one|two|1|2))?|an (?:extra|additional)|a further)(?: (?:old )?(coin|crown|piece|coins|crowns|pieces)| of (?:them|these|those)(?: (?:little |old |shiny |gold |gleaming )?(?:coins|crowns|pieces|ones|things|beauties|finds))?)?$/;
 const ordinal=/^(?:a |the |that |this )?(second|third|2nd|3rd|last|final|lone|remaining)(?: (?:old )?(?:coin|crown|piece|one))?$/;
 const rest=/^(?:the (?:rest|remainder)(?: of (?:them|the (?:coins|crowns)))?|both of them|(?:both(?: remaining)?|(?:the )?(?:other|last|remaining|final) (?:two|2|pair))(?: (?:old )?(?:coins|crowns|ones|pieces))?|(?:the )?remaining (?:coins|crowns|pieces|ones))$/;
@@ -57,7 +57,8 @@ export function additionalCoins(s,raw){
   const command=order.exec((parts.shift()||'').replace(/^(.*?\b(?:fish|pull|dig|scoop|pluck)) out /,'$1 '));
   if(!command||parts.length>1)return null;
   const [,verb,object]=command;
-  const personal=object.replace(/ for (?:me|myself|us|ourselves)$/,'');
+  const personal=object.replace(/ for (?:me|myself|us|ourselves)$/,'')
+    .replace(/ for (?=(?:my|our) (?:money |coin )?(?:pouch|purse|wallet|pockets?)$)/,' into ');
   const from=source.exec(personal.replace(purse,''));
   const to=purse.test(personal.replace(source,''));
   if(!to&&/^(?:put|slide|tuck|slip|pop|transfer|move)$/.test(verb))return null;
@@ -84,7 +85,7 @@ export function additionalCoins(s,raw){
     if(/\b(?:both|two|2|pair)\b/.test(amount)&&left!==2)return null;
     count=left;
   }else return null;
-  if(parts.length&&!deferred.test(parts[0])&&!(leaveOne.test(parts[0])&&left-count===1))return null;
+  if(parts.length&&!deferred.test(parts[0])&&!((leaveOne.test(parts[0])||reservedCoin.test(parts[0]))&&left-count===1))return null;
   if(total&&taken+count!==(/^(?:3|three)$/.test(total[1])?3:2))return null;
   return count<=left&&s.gold+count<=9999?count:null;
 }
@@ -117,6 +118,10 @@ const nested=new RegExp(' (?:(?:still |currently )?(?:left|remaining|sitting|lyi
 const passing='(?:by|along|this way|through(?: here)?|past(?: here)?)';
 const arrival='(?:(?:coming|going|passing|walking|wading|wandering)|(?:who |that )?(?:comes|goes|passes|walks|wades|wanders)|to (?:come|go|pass|walk|wade|wander)) '+passing;
 const visitor='the next (?:lucky |passing |weary |poor )?(?:travell?er|person|visitor|wanderer|passerby|soul|finder|adventurer|stranger|pilgrim|fool|explorer)';
+// Calling a remainder another person's good fortune reserves a single
+// coin. There is no instruction to hand it over or drop the container.
+const reservedCoin=new RegExp("^(?:the|that) (?:last|other|final|remaining) (?:one|coin|crown|piece)(?:'s| is| will be| can be) "+
+  "(?:(?:someone|somebody|anyone) else|"+visitor+")'s (?:luck|good luck|fortune|good fortune|windfall|lucky find|prize|share)$");
 const nextVisitor=new RegExp(' for (?:(?:someone|somebody|anyone) else|whoever (?:(?:comes|passes) next|'+arrival+'(?: next)?)|'+visitor+'(?: '+arrival+')?)$');
 const unmoved=/ (?:(?:can |will )?(?:stay|remain)s?|staying|remaining) (?:put|in place|inside|in there|inside it|where (?:it is|they are))$/;
 const stays=new RegExp(' (?:(?:can |will )?(?:stays?|remains?|sits?|staying|remaining|sitting) )?(?:there|behind|in place|untouched|where (?:it is|they are)|(?:in|inside|within) '+vessel+')$');
@@ -284,6 +289,12 @@ export function directAllocation(s,raw){
     if((f.bowlTaken?stillHeld:setAside).test(part)){
       if(container)return null;
       container=true;
+      adjacent=false;
+      continue;
+    }
+    if(reservedCoin.test(part)){
+      if(reserve!==null)return null;
+      reserve=1;
       adjacent=false;
       continue;
     }

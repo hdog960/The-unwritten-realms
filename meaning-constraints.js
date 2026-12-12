@@ -1,6 +1,6 @@
 import {displayFocus} from './social-options.js';
 import {observingArrival} from './meaning-perception.js';
-import {exploring,cargo,limitedSense,watchFromCover,activeText,takeCover,transport,standOrder,travelOrder,lookAround,followupOrder} from './meaning-language.js';
+import {callForLight,exploring,cargo,limitedSense,watchFromCover,activeText,takeCover,transport,standOrder,travelOrder,lookAround,followupOrder} from './meaning-language.js';
 import {normalize,addressedDialogue,affirmations,glimpse,hearing,contingent,inTransit} from './meaning-options.js';
 
 const explicitSense=/\b(?:listen\w*|hear\w*|ears?|audible)\b/;
@@ -71,7 +71,7 @@ export function covered(s,text,choices,catalog){
   const immediatePose=physical.every(c=>c.kind==='pose'&&c.anchor.test(positive.split(/\bif\b/)[0]))&&!/^if\b/.test(text);
   if(!positive||scopeDeny.test(text)&&!(renewed&&physical.every(c=>perceptual.has(c.kind)))||contingent(text)&&!immediatePose&&!(has('request')&&/\bask\b.*\bif\b/.test(text)))return false;
   if(/\b(?:show|give|hand|throw|bring|offer|pass|toss) (?:it|the |my |him|her|them|these|those)/.test(positive.replace(/\b(?:a|my|one|the|bare|open) hand\b/g,'palm'))&&
-     !has('show')&&!has('request')&&!has('take')&&!/\b(?:(?:closer?|careful|quick|good|proper|thorough|detailed|long) (?:look|inspection|examination)|look at|once.over)\b/.test(positive))return false;
+     !(has('light')&&callForLight(s,text))&&!has('show')&&!has('request')&&!has('take')&&!/\b(?:(?:closer?|careful|quick|good|proper|thorough|detailed|long) (?:look|inspection|examination)|look at|once.over)\b/.test(positive))return false;
   if(has('move')&&/\b(?:and|then|next|while|also) (?:i |we )?(?:talk|call(?! (?:a )?(?:halt|stop))|take(?! (?:the |that |this |a |my )?(?:[a-z-]+ ){0,2}(?:trail|route|path|way|fork|road|track|passage|pass|lane|turn|exit|turning|stairs?|crossing|bridge|span|steps?)\b)|pay|ask|greet|shout|tell|inspect|check|read|study|show|examine|search|pick|give|say|look|watch|listen|speak|use)\b/.test(text))return false;
   // Keep conjunctions between affirmative clauses for this test.
   // Flattening them made two destinations look like a single trip.

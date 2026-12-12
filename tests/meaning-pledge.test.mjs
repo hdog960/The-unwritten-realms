@@ -823,3 +823,44 @@ test('gratitude addressed around a past gift leaves only the explicit undertakin
     assert.equal(resolveMeaning(prior,raw,['pledge_signal']),null,raw);
   }
 });
+
+test('a transition introducing direct speech keeps the player and recipient in scope',()=>{
+  const speech='to Mara, ‘Count on me to kindle Starwatch’s signal. That’s a promise.’';
+  for(const raw of [
+    speech,'Then, '+speech,
+    'Then I say to Mara, "I swear to light the lamp."',
+    'To the hunter I say, “I swear to light the signal.”',
+    "I then tell her, 'We will ignite the beacon. I give you my word.'",
+    'And then, to the cook, we declare: “We will send the signal. That is our vow.”'
+  ]){
+    const option=localPledge(camp,raw);
+    assert.equal(option?.speech.text,raw,raw);
+    assert.equal(option.prefix,'');
+    assert.ok(mayInterpret(camp,raw,applyAction(camp,raw)),raw);
+    assert.deepEqual(Object.keys(JSON.parse(meaningTask(camp,raw).messages[1].content).choices),['pledge_signal'],raw);
+    const r=resolveMeaning(camp,raw,['pledge_signal']);
+    assert.ok(r,raw);
+    const saved=loadGame(JSON.stringify(r.state));
+    assert.deepEqual(saved.flags,camp.flags);
+    assert.deepEqual(saved.inventory,camp.inventory);
+    assert.equal(saved.memory.commitments.length,1);
+    assert.equal(saved.memory.commitments[0].text,raw);
+    assert.deepEqual(saved.memory.commitments[0].audience,['mara']);
+    assert.ok(pledged(saved,'signal'));
+    assert.ok(pledged(play(saved,'Return to forest','Go to tower','Light the lantern'),'signal','fulfilled'));
+  }
+  for(const raw of [
+    'Then, to the hunter, she says: “I promise to light the signal.”',
+    'Then I said to Mara, “I swear to light the lamp.”',
+    'Then, to him, “I shall send the signal. That is my vow.”',
+    'Then, Mara: “I swear to light the lamp.”',
+    'Then, to Mara, ‘I’ll light the signal.’',
+    'Then, to Mara, ‘I swear to light the tower lamp if it rains.’',
+    'Then I address the cook: “Gorren, you have my word I will light the beacon.”',
+    'To her I say, “I promise to send the signal.” She added that herself.',
+    'Then, to Mara, ‘I will light the signal. I swear.”',
+    'If she agrees, then '+speech,
+    'Hand me a rope. Then, '+speech,
+    speech+' I take the map.'
+  ])assert.equal(localPledge(camp,raw),null,raw);
+});

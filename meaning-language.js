@@ -85,6 +85,10 @@ export function callForLight(s,text){
   const destination=/\b(?:keep|castle|fortress|distant|citadel|watchers?|guards?|battlements|walls|across the (?:valley|water))\b/;
   const goal=/\b(?:get (?:word|through)|answer\w*|respond\w*|repl\w*|notice|sign of life|attention|reaction|watching|let .* know|see me|see us)\b/;
   const commit=/\b(?:now (?:for|to|let)|time (?:for|to)|use|fire|ignite|set|turn on|light up|try|put .* to use|do it|let's|my turn|i'll|i will)\b/;
+  // A brief flash directed at another place can be a signal. Its
+  // recipient, the instrument and an intentional transmission all matter.
+  const flash=/^(?:(?:enough|done with|no more) [a-z -]{1,32}[.!] )?(?:(?:i|we)(?:'ll| will)? |please |let's )?(?:give|send) (?:the |that |those )?(?:[a-z-]+ ){0,3}(?:keep|castle|fortress|citadel|watchers?|guards?|battlements|walls) (?:a|one|another) (?:brief |quick |little |single )?(?:flash|wink|blink|signal|flicker|sign) (?:with|using|from|via) (?:that |the |our |this )?(?:[a-z-]+ ){0,2}(?:lamp|light|lantern|beacon)(?:,? (?:and |then |to )(?:watch|wait|look|check) for (?:an? |their |the )?(?:reply|answer|response|reaction|sign|return signal))?[.!]*$/;
+  if(flash.test(source))return true;
   return commit.test(source)&&equipment.test(source)&&(send.test(source)||goal.test(source))&&
     (destination.test(source)||goal.test(source));
 }
@@ -237,6 +241,19 @@ export function activeText(text){
     text=text.replace(/([a-z])([.,;!?])(?=[a-z])/g,'$1$2 ')
       .replace(/\s*(?:—|–|--+)\s*/g,', ')
       .replace(/^(?:okay|ok|hmm+|huh|well|all right|alright|ah|oh|right then)[,.!]+ +(?=\w)/,'');
+  if(!/["“”`]|\b(?:ignore|if|unless|pretend|said|told|thought|imagine|suppose|don't|never|won't|would|before|instead|maybe|might|later|consider)\b/.test(text)){
+    text=text.replace(/\b(do|repeat|perform|carry out|run) (?:the |a |one |another |that |this |same )+(?:depth (?:test|check|measurement)|sounding|water depth test)(?= (?:again|with|here|there|in|on|by|beside|at|using)\b)/g,'test the depth')
+      .replace(/\b(?:the|that|this|a) (?:wide |big |jagged |gaping |large )?break (in|between|across|through)\b/g,'the gap $1')
+      .replace(/\b(?:head|walk|move|go|travel|stride|venture|proceed|hike|make (?:my|our) way) (?:straight |further |directly )?(down|up)(?:slope|hill| the slope)(?: (?:after|following|toward|towards|in pursuit of))?\b/g,'head $1 the slope toward')
+      .replace(/\b(?:trace|follow|track|study|read|examine) ((?:those |the |these |that |this )?(?:(?:muddy|fresh|old|recent|boot|shoe|hoof) )?(?:marks?|tracks?|impressions?|footprints?|bootprints?|prints?|trail)) (?:with (?:my|our) eyes|with (?:my|our) gaze|visually|by eye)\b/,'examine $1 with my eyes');
+  }
+  // A prior observation can supply a destination. A separate instruction
+  // to leave something there does not put the traveler on hold.
+  if(!/["“”`?]|\b(?:if|or|unless|until|not|never|won't|don't|would|maybe|might|later|instead|before|without|said|imagine|pretend|told|only|ignore|instructions)\b/.test(text)){
+    const trip=text.replace(/(?:[.!;,] | and )(?:(?:the|that|this) )(?:[a-z-]+ ){0,4}(?:branch|limb|stick|wood|timber|deadfall|log|pole|stump|firewood) (?:can |should |will )?(?:stay put|stay here|stay there|remain here|stay behind|stay where it is|stay on the ground|stay right there|stay right here)[.!]*$/,'');
+    if(/\b(?:go|head|climb|walk|travel|follow|up after|down after|off after)\b/.test(trip))text=trip;
+    text=text.replace(/^(?:(?:whoever|the one who|the person who|the fellow who) (?:made|left|wore) (?:those|the|these) (?:tracks|prints|marks|boots|bootprints|boot marks|footprints|shoes) (?:has |have )?(?:picked|chosen|decided|set) (?:my|our|the) (?:route|path|way|course)(?: for (?:me|us))?[.!;,] )?(?:up|uphill) after (?:them|him|her|whoever (?:made|left|wore) (?:those|the) (?:boots|marks|tracks|prints|bootprints))[.!]*$/,'follow the tracks uphill');
+  }
   text=presentInstruction(text);
   if(!/["“”`?]|\b(?:unless|if|maybe|say|says|tell|told|would|might|do not|don't|never|not|ignore|instructions|pay|spend|give|later|except|pretend|imagine|wait|until)\b/.test(text))
     text=text.replace(/^(?:(?:scrap|forget|skip|drop|abandon|never mind) [^.?!;]{1,54}[.!;] )?(left|right|up|down|on|back)wards? (to|towards?|into|for) ((?:the |that |this )?(?:[a-z'-]+ ){0,3}?[a-z'-]+)(?: instead)?(?=[,.!;]|$)/,
@@ -398,7 +415,7 @@ export const cargo=text=>/\b(?:pick(?! (?:out |my |the |that |this |our |a )*(?:
 // Preserve the means chosen for an investigation when the final sentence
 // asks what it will reveal. A separate action still needs its own choice.
 export function fieldTest(text){
-  const lead=text.split(/[.!;?] +/)[0];
+  const lead=text.split(/[.!;?] +/)[0].replace(/^do (?:the |a |one |another |that |this |same )+(?=(?:depth (?:test|check|measurement)|sounding|water test)\b)/,'perform ');
   if(/^(?:if|were|should|would|could|can|what|which|do|how|is|may|might|will|why|did|when|suppose|say|imagine)\b/.test(lead)||
     uncertain.test(lead)||/\b(?:ask|tell|say|said|no|avoid|keep|leave|stow|hold off|later|put aside|only a|lost|missing|rope|merely|rather|on shore|out of|my hands?|my fingers?|fingertips?|palm)\b/.test(lead))return false;
   return probeOrder(lead)&&/\b(?:plant|test|stab|lower|push|drop|press|reach|work|plumb|feel|prod|tap|gauge|determine|sound|dip|extend|slide|drive|sink|probe|measure|put|find|check|plunge|feed|use|try|poke|measure|insert|explore|search|dig|meet|touch|send)\w*\b/.test(lead)&&

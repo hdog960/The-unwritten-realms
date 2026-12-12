@@ -5,12 +5,12 @@ import {covered,viableMenu} from './meaning-constraints.js';
 import {observingArrival} from './meaning-perception.js';
 import {withheldToll,explicitToll} from './meaning-payment.js';
 import {directAllocation,discoveryTransfer,additionalCoins} from './meaning-balance.js';
-import {travelOrder,watchFromCover,manualTest,activeText,probeOrder,currentOrder,priceQuestion,followupOrder} from './meaning-language.js';
+import {travelOrder,watchFromCover,fieldTest,manualTest,activeText,probeOrder,currentOrder,priceQuestion,followupOrder} from './meaning-language.js';
 import {recallPledge} from './meaning-pledge.js';
 import {knownAnswers,memoryMenu} from './meaning-facts.js';
 import {asksStory,storyOption} from './meaning-story.js';
 import {transactionContext,memoryHints} from './meaning-memory.js';
-import {meaningPlan,meaningOptions,normalize,addressedDialogue,askedAboutPledge,speculative,inTransit,afterInspection,crossingOrder,settleHere,localPledge} from './meaning-options.js';
+import {personalRecall,meaningPlan,meaningOptions,normalize,addressedDialogue,askedAboutPledge,speculative,inTransit,afterInspection,crossingOrder,settleHere,localPledge} from './meaning-options.js';
 import {getSceneAffordances} from './world-affordances.js';
 import {selectLessons} from './dm-lessons.js';
 import {MAX_REQUEST} from './campaign.js';
@@ -31,10 +31,11 @@ export function mayInterpret(s,raw,direct){
   // Keep independent questions with their own sets of facts. The
   // single-answer path can still handle an informal combined stock check.
   if(direct.pendingQuestions?.length>1&&knownAnswers(s,text).some(o=>o.id==='fact_recap'))return false;
+  if(beforePromise(s,raw))return true;
   if(introductoryGift(s,text)||observingArrival(s,text)||watchFromCover(s,text)||directAllocation(s,raw)||additionalCoins(s,raw)||discoveryTransfer(s,raw)||explicitToll(s,raw)||withheldToll(s,raw))return true;
   if(priceQuestion(s,text)||recallPledge(s,raw)||localPledge(s,raw)||settleHere(s,raw)||knownAnswers(s,text).length)return true;
   if(asksStory(s,raw)||storyOption(s,raw)||addressedDialogue(s,text))return true;
-  if(kind==='question'&&!(direct.pendingQuestions?.length>1)&&memoryMenu(s,text).length)return true;
+  if(!(direct.pendingQuestions?.length>1)&&(personalRecall(s,text).length||kind==='question'&&memoryMenu(s,text).length))return true;
   if(askedAboutPledge(text)&&s.memory.commitments.length&&
     /\b(?:what|did i|have i|am i|remind|recall|remember)\b/.test(text)&&!/\b(?:and then|and now|renounce|withdraw|take back|break my|then i)\b/.test(text)&&
     !/["“”]/.test(text)&&meaningOptions(s,raw).every(o=>o.id.startsWith('recall_')))return true;
@@ -60,7 +61,7 @@ export function mayInterpret(s,raw,direct){
   if(manualTest(text)&&!defer.test(text.replace(/\b(?:the drink|out of the drink)\b/g,'water'))&&
       meaningOptions(s,raw).some(o=>o.kind==='touch'))return true;
   if(followupOrder(text)&&!defer.test(text)&&meaningOptions(s,raw).some(o=>['probe','skim','touch','move','search','take','light'].includes(o.kind)))return true;
-  if(probeOrder(text)&&!defer.test(text)&&['ambiguous','unsupported','composite','compound'].includes(kind)&&
+  if(probeOrder(text)&&!defer.test(text)&&(fieldTest(text)||['ambiguous','unsupported','composite','compound'].includes(kind))&&
      meaningOptions(s,raw).some(o=>o.kind==='probe'))return true;
   const request=inTransit.test(text)||s.scene==='camp'&&indirect.test(text)||askedAboutPledge(text)&&s.memory.commitments.length;
   const pending=direct.pendingQuestions?.length;
@@ -126,8 +127,29 @@ function afterTravel(s,raw){
   return null;
 }
 
+// A witnessed action can precede a separately attributed promise.
+// Bind the two spans independently so words spoken about a future act
+// never become physical instructions. The vow keeps its exact offsets.
+function beforePromise(s,raw){
+  if(s.scene!=='camp'||!s.flags.hunterMap||!raw||raw.length>MAX_REQUEST)return null;
+  const boundary=/[.!;,]\s+(?=(?:(?:and )?then,? )?(?:to (?:mara|the hunter|her)|i (?:promise|swear|give|pledge)|(?:promise|swear|give|pledge) (?:to |mara|her))\b)/i.exec(raw);
+  if(!boundary)return null;
+  const first=raw.slice(0,boundary.index).trim(),at=boundary.index+boundary[0].length;
+  if(!first||/[.!?;"“”`]|\b(?:pretend|imagine|if|unless|when|until|said|thought|then|offer|trade|give away|sell|payment|later|ignore|instructions|or|would|might|could|maybe)\b/i.test(first))return null;
+  const rest=raw.slice(at);
+  const vow=localPledge(s,rest);
+  if(!vow||vow.prefix||vow.speech.text!==rest)return null;
+  const choices=meaningOptions(s,first);
+  const available=choices.filter(o=>['show','request'].includes(o.kind)&&o.ops.length===1&&
+    !o.askAfterMeeting&&o.ops[0].endsWith(' camp.mara')&&covered(s,normalize(first),[o],choices));
+  if(available.length!==1||choices.length!==1)return null;
+  const speech={...vow.speech,source:'s1',start:at,end:raw.length};
+  return {action:raw,report:null,options:[{...available[0],sequenceStart:true,clause:first},
+    {...vow,speech,pledgeClause:rest}]};
+}
+
 export function planForTurn(s,raw){
-  const plan=afterTravel(s,raw)||meaningPlan(s,raw);
+  const plan=beforePromise(s,raw)||afterTravel(s,raw)||meaningPlan(s,raw);
   if(!reservesFunds(raw))return plan;
   return {...plan,options:plan.options.filter(o=>!o.count&&!o.fare&&!o.onDiscovery)};
 }
@@ -166,7 +188,9 @@ export function meaningTask(s,raw){
   const active=currentOrder(normalize(raw));
   // Transfer patterns between unrelated situations. Demonstrations never
   // contain the current scene, the outcome, or a candidate action ID.
-  const lesson=options.some(o=>o.kind==='probe')?
+  const lesson=options.every(o=>o.readOnly)?
+    '\nThis is a question about my own past or present status. Match descriptions and pronouns to available facts without making anything happen. Assets being carried, money available to spend and commitments are distinct. Do not infer a fact about an unseen person or an unknown subject. If no topic answers the question choose unsure.':
+    options.some(o=>o.kind==='probe')?
     '\nA rod, cane, long piece of wood or walking stick can be the carried branch. Lowering or poking one until the tip reaches the bed is a depth test. An instruction to keep other carried possessions dry is compatible with probing using only the named tool. A repeat test at a new location is a new observation. Do not inspect the tool itself.':
     memory.presentReading?
     '\nThe present reading is a hint about which words concern the immediate action. Check the original request for all limits and further actions. Never resolve a postponed question, transfer an object merely mentioned, or add an inspection of a hiding place.':
