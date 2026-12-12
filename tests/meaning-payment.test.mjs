@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,applyAction,loadGame} from '../game.js';
 import {BIBLE} from '../world-bible.js';
-import {explicitToll,tollProjection,withheldToll,settledCrossing,acknowledgedToll,paidJourney} from '../meaning-payment.js';
+import {explicitToll,priceInquiry,tollProjection,withheldToll,settledCrossing,acknowledgedToll,paidJourney} from '../meaning-payment.js';
 import {resolveMeaning} from '../meaning-runtime.js';
 import {meaningTask,mayInterpret} from '../meaning-task.js';
 
@@ -604,6 +604,78 @@ test('naming the proceeds does not establish their ownership, amount or consent 
     'Give Gorren my three coins from the camp.', 'Pass the hunter the coins from the valley.',
     'Do not give Gorren the coins I pocketed.', '“Toss him the coins from the bowl.”'
   ])assert.equal(explicitToll(full,raw),null,raw);
+});
+
+test('cash questions and disputed fees get a live quote without changing the account',()=>{
+  const before=structuredClone(bridge);
+  for(const raw of [
+    '“Gorren, humour me. If we went with cash, how much of a dent would it make in our purse?”',
+    'I ask the guard, “Indulge me. What would it set me back if I paid in crowns?”',
+    '"Tollkeeper, quick question. If I chose cash, how many coins would I spend?"',
+    'Suppose we paid your fee, how much would we have left?',
+    '“Three crowns? I’m pretty sure I settled up with you earlier, big guy.” I leave my wallet tightly shut.',
+    '"3 coins again? I thought I had already paid you, Gorren."',
+    '“What’s the toll, Gorren?”'
+  ]){
+    assert.equal(priceInquiry(bridge,raw),true,raw);
+    assert.equal(explicitToll(bridge,raw),null,raw);
+    assert.equal(mayInterpret(bridge,raw,applyAction(bridge,raw)),true,raw);
+    const task=meaningTask(bridge,raw);
+    assert.deepEqual(Object.keys(JSON.parse(task.messages[1].content).choices),['ask_toll'],raw);
+    const r=resolveMeaning(bridge,raw,['ask_toll']);
+    assert.match(r.outcome,/three crowns/i);
+    assert.equal(r.executedSteps,0);
+    assert.equal(r.state.gold,bridge.gold);
+    assert.equal(r.state.flags.ogre,'guarding');
+    assert.equal(r.state.scene,'bridge');
+    assert.deepEqual(r.state.memory,bridge.memory);
+    assert.equal(resolveMeaning(bridge,raw,['pay_cross']),null);
+  }
+  assert.deepEqual(bridge,before);
+});
+
+test('a price inquiry must be a complete question about the active monetary toll',()=>{
+  for(const raw of [
+    'I already paid.', '“Two crowns? I paid you earlier.”', 'I tell Gorren I paid you already.',
+    'Three crowns? I paid Mara earlier.', '“Three coins? I already paid you.” I cross.',
+    '“How much is the toll?” Pay the fare.', 'Pay the fare. How much have I left?',
+    'If I went with a story, what would it set me back?', '“How much would that cost?”',
+    '“Please pay the fare.”', '“How much is the toll?', null
+  ])assert.equal(priceInquiry(bridge,raw),false,raw);
+  for(const s of [null,newGame(),applyAction(bridge,'Pay the ogre three crowns').state])
+    assert.equal(priceInquiry(s,'How much is the toll?'),false);
+});
+
+test('assent can lead into a complete handover and one immediate trip in that order',()=>{
+  for(const raw of [
+    'Fine by us. Count out the three into the guard’s palm, then let’s get across to the fortress in a single trip.',
+    'That works for me. I slide the fare to Gorren and get straight across to the far bank without stopping.',
+    'Fine by me. I offer him three crowns and hand them over. Let us get across to the keep.'
+  ]){
+    assert.equal(priceInquiry(bridge,raw),false,raw);
+    assert.deepEqual(explicitToll(bridge,raw),{cross:true},raw);
+    assert.equal(mayInterpret(bridge,raw,applyAction(bridge,raw)),true,raw);
+    const task=meaningTask(bridge,raw);
+    assert.deepEqual(Object.keys(JSON.parse(task.messages[1].content).choices),['pay_cross'],raw);
+    const r=resolveMeaning(bridge,raw,['pay_cross']);
+    assert.deepEqual(r.steps.map(step=>step.capability),['pay','move']);
+    assert.equal(r.state.gold,bridge.gold-fee);
+    assert.equal(r.state.flags.ogre,'paid');
+    assert.equal(r.state.scene,'fortress');
+    assert.equal(resolveMeaning(bridge,raw,['pay_here']),null);
+  }
+  assert.deepEqual(explicitToll(bridge,'Fine by me. Count out the three into Gorren’s hand.'),{cross:false});
+  for(const raw of [
+    'Fine by us. Offer the guard three coins and get across.',
+    'Fine by me. Count out the three in Gorren’s palm and let’s get across.',
+    'Fine by me. Count out two coins into his palm and let’s get across.',
+    'Fine by me. Count out the three into Mara’s hand and cross.',
+    'Fine by me. Count out the three from her purse into his hand and cross.',
+    'Fine by me. Count out the three into his hand if he agrees and cross.',
+    '“Fine by me. Count out the three into his hand and cross.”',
+    'Fine by me. Pay the toll and let us get across tomorrow.',
+    'Fine by me. Pay the toll and let us get across in one go. Inspect the keep.'
+  ])assert.equal(explicitToll(bridge,raw),null,raw);
 });
 
 test('read-only toll projections link a price or crossing to a proposed balance',()=>{

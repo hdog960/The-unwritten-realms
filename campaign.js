@@ -113,8 +113,7 @@ const delivery=new RegExp('^(i|we) (?:will|shall) (?=(?:(?:give (?:you|'+witness
 const recipientFirst=new RegExp('^((?:(?:i|we) )?give) (my|our) word to ('+witness.source+')\\b');
 const deadline=/ (?:before (?:i'm|i am|we're|we are) (?:done|through|finished)|by the time (?:i|we) finish|for (?:you|her)|later|afterwards)$/;
 // A direct quotation can be followed by the speaker explicitly declaring
-// it a promise. Keep the tag in the saved evidence. An attribution, another
-// speaker, a second quote, or an unrelated follow-up is not such a tag.
+// it a promise. A speaker attribution alone does not make a promise.
 const marked=/^(?:(?:i|we) (?:mean|intend|offer|give|make) (?:it|this|that|these words|those words) as (?:a|my|our) (?:solemn )?(?:vow|promise|pledge)|(?:that(?:'s| is)|this is) (?:a|my|our) (?:solemn )?(?:vow|promise|pledge)|(?:i|we) (?:promise|pledge|swear)(?: it)?|(?:i|we) give (?:you|mara|her|the hunter) (?:my|our) word)[.!]?$/;
 // A player may describe what their words are doing as they speak.
 // Allow an incidental camp setting, never a second action or a future
@@ -160,6 +159,7 @@ const speaker=/(?:i|we) (?:then )?/;
 const utterance=new RegExp(speaker.source+'(?:say|speak|declare)');
 const speaking=new RegExp('^(?:(?:and )?then,? )?(?:(?:'+utterance.source+' )?to '+witness.source+
   '|to '+witness.source+',? '+utterance.source+'|'+speaker.source+'(?:tell|address) '+witness.source+')[,:—]+ *(?=["“\'‘])');
+const attributed=new RegExp('^(?:'+utterance.source+' to |'+speaker.source+'(?:tell|address|assure) )'+witness.source+'[.!]?$');
 // A possessive oath or an emphatic appeal can decorate a commitment.
 // It supplies neither a verifiable act nor a listener. Keep requiring
 // the pledge itself in the words that follow.
@@ -182,8 +182,9 @@ function declarationParts(text){
     const tail=text.slice(close+2).replace(/^[.,!]?\s*/,'').replace(/’/g,"'");
     if(/["“”‘]|(?:^|[^a-z])['’]|['’](?:[^a-z]|$)/.test(content))return null;
     const explicit=bindingTag(tail);
-    if(tail&&!explicit&&!emphasis.test(tail))return null;
-    return {content,explicit:explicit||speech!==intro,quoted:true};
+    const spoken=attributed.test(tail);
+    if(tail&&!explicit&&!spoken&&!emphasis.test(tail))return null;
+    return {content:spoken?content.replace(/,$/,''):content,explicit:explicit||speech!==intro,quoted:true};
   }
   // Equivalent unquoted first-person speech followed by the same tag.
   const tag=/[.,!;]+ ([^.,!;]+[.!]?)$/.exec(text.replace(/’/g,"'"));
@@ -232,11 +233,16 @@ const ownAgency=/,? (?:by (?:my|our) (?:own )?hands?|with (?:my|our) (?:own )?(?
 // that person, a future act, and an independently expressed assurance.
 const speakerFocus=/^(?:i(?:'m| am| will be| shall be) the one|we(?:'re| are| will be| shall be) the ones) (?:(?:who|that)(?:'ll| will| shall)|to) /;
 const personalEnd=new RegExp(' '+personal.source+'$');
+// Accept responsibility for a signal as a result. A bare light, a piece
+// of equipment or a place to visit does not identify that undertaking.
+const responsibleFor=/^(?:you can )?(?:count on|rely on) (?:me|us) for (.+)$/;
 export function signalAssurance(raw){
   if(typeof raw!=='string'||raw.length>MAX_REQUEST)return false;
   const parts=declarationParts(raw.trim().toLowerCase().replace(/\s+/g,' '));
   if(!parts)return false;
   const text=playerAssurance(parts.content,parts.quoted);
+  const duty=responsibleFor.exec(text);
+  if(duty)return /\b(?:light|signal|beacon)\b/.test(duty[1])&&signalLamp(duty[1]);
   if(!parts.explicit&&!vow.test(text)&&!assent.test(text)&&!ending.test(text)&&!accountable.test(text))return false;
   const core=text.replace(assent,'');
   const declaration=core.replace(vow,'').replace(assent,'').replace(ending,'')

@@ -4,11 +4,96 @@ import {applyAction,loadGame,newGame} from '../game.js';
 import {resolveMeaning} from '../meaning-runtime.js';
 import {mayInterpret,meaningTask} from '../meaning-task.js';
 import {objective,pledged} from '../campaign.js';
-import {localPledge,recallPledge} from '../meaning-pledge.js';
+import {localPledge,pledgeFirst,recallPledge} from '../meaning-pledge.js';
 
 const play=(s,...moves)=>moves.reduce((s,move)=>loadGame(JSON.stringify(applyAction(s,move).state)),s);
 const camp=play(newGame(),'Enter the forest','Follow the smoke','Talk to Mara');
 const assigned=play(camp,'I promise Mara to light the signal lantern','Ask Mara for rope');
+
+test('taking responsibility for a signal names both the player and a specific result',()=>{
+  for(const raw of [
+    '“Rely on us for the light up at the tower,” we say to Mara.',
+    'I tell the cook, "You can count on me for Starwatch’s beacon."',
+    '‘You can rely on me for the signal,’ I tell her.',
+    'Count on us for the tower light.',
+    '“I pledge to light the lantern,” I tell the hunter.'
+  ]){
+    const vow=localPledge(camp,raw);
+    assert.equal(vow?.speech.text,raw,raw);
+    assert.equal(objective(vow.speech),'signal');
+    assert.equal(objective({...vow.speech,audience:['ogre']}),null);
+  }
+  for(const raw of [
+    'Count on me for the light.', 'Rely on us for a lamp.', 'Count on me for Starwatch.',
+    'You can count on the hunter for the signal.', 'Can you count on me for the signal?',
+    '“Count on us for the tower light,” she tells Mara.',
+    '“Count on me for the tower light,” I told the hunter.',
+    '“Count on me for the tower light,” I tell the guard.',
+    'I tell the hunter, “Gorren, count on me for the tower light.”',
+    '“I will light the lamp,” I say to the cook.',
+    '“Count on me for the signal if you lend me a rope,” I tell the cook.',
+    '“Count on me for the signal and the toll,” I tell Mara.'
+  ])assert.equal(localPledge(camp,raw),null,raw);
+});
+
+test('a separate present request leaves the exact pledge and its speaker tag intact',()=>{
+  for(const [pledgeClause,join,request,requestClause] of [
+    ['‘Rely on us for the light up at Starwatch,’ we tell the cook.',' ',
+      '‘Could you spare some cordage for our climb?’','Could you spare some cordage for our climb?'],
+    ['I say to Mara, “Count on me for the tower signal.”',' ',
+      '“Any chance I could borrow your rope?”','Any chance I could borrow your rope?'],
+    ['"I swear to light the lamp," I tell the hunter.',' Then ',
+      '"Can you lend me a coil?"','Can you lend me a coil?'],
+    ['I promise Mara to send the signal','; then ','ask her for rope','ask her for rope']
+  ]){
+    const raw=pledgeClause+join+request;
+    assert.deepEqual(pledgeFirst(camp,raw),{pledgeClause,requestClause},raw);
+    assert.equal(localPledge(camp,raw),null);
+    const ids=['pledge_signal','request_rope'];
+    assert.deepEqual(Object.keys(JSON.parse(meaningTask(camp,raw).messages[1].content).choices),ids,raw);
+    for(const partial of [[ids[0]],[ids[1]],[ids[1],ids[0]]])
+      assert.equal(resolveMeaning(camp,raw,partial),null,raw);
+    const result=resolveMeaning(camp,raw,ids);
+    assert.ok(result,raw);
+    assert.deepEqual(result.steps.map(step=>step.capability),['request']);
+    const saved=loadGame(JSON.stringify(result.state));
+    assert.equal(saved.turn,camp.turn+1);
+    assert.deepEqual(saved.inventory,[...camp.inventory,'Hemp rope']);
+    assert.deepEqual(saved.flags,{...camp.flags,ropeGiven:true});
+    assert.equal(saved.memory.commitments.length,1);
+    assert.equal(saved.memory.commitments[0].text,pledgeClause);
+    const [speech]=saved.memory.events.at(-1).speech;
+    assert.equal(raw.slice(speech.start,speech.end),pledgeClause);
+    assert.equal(objective(speech),'signal');
+    assert.ok(pledged(saved,'signal'));
+    assert.ok(pledged(play(saved,'Return to forest','Go to tower','Light the lantern'),'signal','fulfilled'));
+  }
+});
+
+test('both the pledge and a separate request for available rope must be supported',()=>{
+  const vow='“You can rely on me for the signal,” I tell the hunter.';
+  const request='“Could I borrow a rope?”';
+  for(const raw of [
+    vow,request,'Mara said '+vow+' '+request,
+    '“I will light the lantern,” I tell her. '+request,
+    '“I swear to light the lamp. Could I borrow a rope?” I tell her.',
+    '“I swear to light the lamp,” I told Mara. '+request,
+    'I promise to light the beacon and borrow a rope.',
+    'Ask her for rope. '+vow+' '+request,
+    vow+' “Do you have any spare rope?”',
+    vow+' “Gorren, can you spare some rope?”',
+    vow+' “Could you give me a map?”',
+    vow+' “Do not give me rope.”',
+    vow+' She asks, '+request,vow+' '+request+' Mara asks.',
+    vow+' “Could I borrow a rope if I return?”',
+    vow+' “Could I borrow a rope?’',vow+' '+request+' Go to the tower.',
+    vow+' I plan to borrow a rope later.'
+  ])assert.equal(pledgeFirst(camp,raw),null,raw);
+  const pledgedAlready=play(camp,'I promise Mara to light the signal lantern');
+  for(const state of [newGame(),play(newGame(),'Enter the forest','Follow the smoke'),pledgedAlready,
+    play(pledgedAlready,'Withdraw my promise to Mara'),play(camp,'Ask Mara for rope')])
+    assert.equal(pledgeFirst(state,vow+' '+request),null);
+});
 
 test('a whole first-person assurance can precede or follow its measurable goal',()=>{
   for(const raw of ["You can rely on me, I'll ensure the signal lamp gets lit.",

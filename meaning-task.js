@@ -1,3 +1,4 @@
+import {localSequence} from './meaning-sequence.js';
 import {activeClause,scopedChoices} from './meaning-scope.js';
 import {initialCheck} from './meaning-confirmation.js';
 import {inquiry,revisiting} from './meaning-context.js';
@@ -6,7 +7,7 @@ import {localExchange,introductoryGift} from './social-options.js';
 import {applyAction,loadGame} from './game.js';
 import {covered,viableMenu} from './meaning-constraints.js';
 import {observingArrival} from './meaning-perception.js';
-import {paidJourney,settledCrossing,withheldToll,explicitToll} from './meaning-payment.js';
+import {priceInquiry,paidJourney,settledCrossing,withheldToll,explicitToll} from './meaning-payment.js';
 import {containerOrder,permittedWithdrawal,directAllocation,discoveryTransfer,additionalCoins} from './meaning-balance.js';
 import {travelOrder,watchFromCover,fieldTest,manualTest,activeText,probeOrder,currentOrder,priceQuestion,followupOrder} from './meaning-language.js';
 import {recallPledge} from './meaning-pledge.js';
@@ -33,11 +34,13 @@ export function mayInterpret(s,raw,direct){
   const text=activeText(normalize(raw)),kind=direct.intent?.kind;
   // A bounded invitation or request may look like testimony to the
   // generic statement parser. Resolve the actual audience before saving.
-  if(localExchange(s,raw))return true;
+  if(localExchange(s,raw)||priceInquiry(s,raw)||localSequence(s,raw))return true;
   if((direct.executedSteps||direct.steps?.length)&&!direct.freeform)return false;
   // Keep independent questions with their own sets of facts. The
   // single-answer path can still handle an informal combined stock check.
   if(direct.pendingQuestions?.length>1&&knownAnswers(s,text).some(o=>o.id==='fact_recap'))return false;
+  if((direct.freeform||direct.recordedClarification||kind==='ambiguous'||kind==='unsupported')&&
+     meaningOptions(s,raw).some(o=>o.retrieved))return true;
   if(activeClause(normalize(raw))&&direct.freeform)return true;
   if(containerOrder(s,raw)||initialCheck(s,raw)||paidJourney(s,raw)||afterQuestion(s,raw))return true;
   if((kind==='question'||direct.freeform)&&inquiry(s,raw)||revisiting(s,text))return true;
@@ -173,7 +176,7 @@ function afterTravel(s,raw){
   if(text.includes('?'))return null;
   for(const match of text.matchAll(arrival)){
     const first=text.slice(0,match.index).replace(/[.,;!]$/,'');
-    const last=text.slice(match.index+match[0].length);
+    const last=text.slice(match.index+match[0].length).replace(/^(?:i|we) (?:want|intend|plan|mean) to (?=read|inspect|check|look|study|listen|examine|decipher|sniff|smell)/,'');
     const greet=greeting.test(last);
     const collect=pickupOnArrival(last);
     const settled=paidJourney(s,first)||settledCrossing(s,first);
@@ -181,8 +184,9 @@ function afterTravel(s,raw){
     // observation only when it yields a bounded sensory action.
     const firstAct=first.replace(/^(?:(?:i've |i have |we have |we've )?seen enough of|done with|tired of) (?:that |this |the )?(?:drop|climb|sight|view|scene|place|spot|stretch|road|woods|bridge|water|mist|fog|tower|camp|valley|forest|ravine)(?: for (?:now|today|one day))?[.!;] /,'');
     const lastAct=activeText(last).replace(/^(?:quick|brief|cursory|careful|close|thorough) /,'');
+    const directed=/^(?:(?:right|straight) )?(?:onwards?|on|ahead|off|over) (?:through|toward|to|into|for) (?:the )?[a-z -]{2,40}$/.test(firstAct);
     if(!settled&&forbidden.test(firstAct)||!collect&&!greet&&(forbidden.test(lastAct)||!atSite.test(lastAct))||
-       !settled&&!travelOrder(activeText(first))||
+       !settled&&!directed&&!travelOrder(activeText(first))||
        /\b(?:look|read|listen|inspect|search|examine|check|study|take (?!the .*(?:fork|road|route|turn|path|trail|way)|the (?:fork|road|route|path|trail|turn|way)|that (?:fork|road|path|trail))|and then|then|speak|talk|ask|tell|signal|light|pick up|pack|take up|carry|bring|raise|followed by)\b/.test(first)||
        !greet&&!collect&&/\b(?:then|also|next|go|head for|travel|bring|take|find and|speak|tell|ask|leave|climb|cross|follow)\b/.test(last))continue;
     if(greet&&/\b(?:claim|report|say|said|shout|call|ask|hear|listen|tell|told|think|stop|wait|perhaps|probably)\b/.test(first))continue;
@@ -257,6 +261,8 @@ function afterQuestion(s,raw){
 }
 
 export function planForTurn(s,raw){
+  const pair=localSequence(s,raw);
+  if(pair)return pair;
   const allocation=containerOrder(s,raw);
   if(allocation){
     const options=meaningOptions(s,raw);
@@ -296,7 +302,7 @@ export function meaningTask(s,raw){
   const {options,requiredTogether,ordered,maxActions=3}=viableMenu(s,action,all);
   if(!options.length||options.length>60||new Set(options.map(o=>o.id)).size!==options.length)return null;
   if(/\b(?:go to|head for|walk|hasten|rush|sprint|travel|in the direction of)\b/i.test(activeText(normalize(raw)))&&
-      !options.some(o=>o.kind==='move'||o.kind==='query'||o.cross||o.kind==='fare'&&explicitToll(s,raw)||o.kind==='talk'||o.kind==='request')&&!/\b(?:look|inspect|examine|see|what|how|where|when)\b/i.test(raw))return null;
+      !options.some(o=>o.kind==='move'||o.kind==='query'||o.cross||o.story||o.kind==='fare'&&explicitToll(s,raw)||o.kind==='talk'||o.kind==='request')&&!/\b(?:look|inspect|examine|see|what|how|where|when)\b/i.test(raw))return null;
   const {entities}=getSceneAffordances(s);
   const focus=entities.find(e=>e.id===s.flags.focusId&&e.visible)?.label;
   const last=s.history.at(-1),prior=last?.canonical??last?.text;

@@ -119,7 +119,7 @@ export function covered(s,text,choices,catalog){
   if(choices.some(o=>o.kind==='show')&&choices.length>1&&
     !/\b(?:then|after|also|while)\b/.test(positive))return false;
   if(!has('move')&&catalog.some(o=>o.kind==='move')&&inTransit.test(positive)&&!questionLead.test(text))return false;
-  if(!has('move')&&motion.test(positive.replace(/\b(?:(?:my|our|your|his|her|their) head|head (?:held|kept)) (?:down|up|back|low)\b/g,'').replace(/\b(?:step|walk|go|move) (?:right )?(?:over |up )?to (?:her|him|mara|gorren|the (?:woman|hunter|cook|artist|man|ogre))\b/g,''))&&!questionLead.test(text)&&
+  if(!has('move')&&motion.test(positive.replace(/\bfollow (?:my|our) nose\b/g,'sniff').replace(/\b(?:(?:my|our|your|his|her|their) head|head (?:held|kept)) (?:down|up|back|low)\b/g,'').replace(/\b(?:step|walk|go|move) (?:right )?(?:over |up )?to (?:her|him|mara|gorren|the (?:woman|hunter|cook|artist|man|ogre))\b/g,''))&&!questionLead.test(text)&&
      !/\b(?:my eyes|with my gaze|listening|visually|follow (?:the )?(?:current|flow|line|water))\b/.test(positive))return false;
   if((has('look')||has('peek')||has('wait')||has('read'))&&limitSight.test(text))return false;
   if(choices.some(o=>o.id==='look_back'||o.id==='wait_watch')&&

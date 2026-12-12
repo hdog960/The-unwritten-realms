@@ -600,6 +600,54 @@ test('an announced trade needs a real performance, the right audience and a sepa
   ])assert.equal(storyOption(bridge,raw),null,raw);
 });
 
+test('a performed trade can imply the collector and finish with a gesture or a wait',()=>{
+  const before=['go to Thornwood','take the branch','go to the road','go to the bridge']
+    .reduce((s,cmd)=>applyAction(s,cmd).state,newGame());
+  for(const raw of [
+    'We swap an old tale for our crossing. A potter shaped a bowl out of mist, then sold it to a cloud. We conclude with a flourish and remain on this bank.',
+    'I will exchange a story for passage: “A tailor found a strange offer in a pocket. The velvet coat had written it.” I’ll stay put.',
+    'As my fare, I trade a short fable. "I carried a pearl in my shoe. It grew with every step." I wait here.',
+    'I’ll give the guard a parable for our toll. ‘A prince took a long look. He found an offer of shelter.’ I bow and wait for his answer.',
+    'I trade a story for my fare. “I once found a promise written on a leaf.” I will wait here for his verdict.',
+    'We exchange a yarn for passage. A mouse fell out of a hat. We take a bow and stay put.'
+  ]){
+    assert.ok(mayInterpret(before,raw,applyAction(before,raw)),raw);
+    const task=meaningTask(before,raw);
+    assert.ok(task,raw);
+    assert.deepEqual(Object.keys(JSON.parse(task.messages[1].content).choices),['tell_story'],raw);
+    const result=resolveMeaning(before,raw,['tell_story']);
+    assert.deepEqual(result.steps.map(s=>s.capability),['tell_story'],raw);
+    assert.equal(result.state.scene,'bridge');
+    assert.equal(result.state.flags.ogre,'charmed');
+    assert.equal(result.state.gold,before.gold);
+    assert.deepEqual(result.state.inventory,before.inventory);
+    assert.deepEqual(loadGame(result.state),result.state);
+    assert.equal(resolveMeaning(before,raw,['pay_here']),null);
+    assert.equal(resolveMeaning(before,raw,['go_fortress']),null);
+  }
+});
+
+test('a trade still needs a delivered episode and cannot swallow other instructions',()=>{
+  const before=applyAction(newGame(),'Go to the bridge').state;
+  const trade='I trade a fable for passage.';
+  const episode=' “A soldier received an offer from a sparrow.”';
+  const closing=' I finish with a bow and wait on this side.';
+  for(const raw of [
+    trade,trade+closing,trade+' I mentioned a story.'+closing,trade+' “I had a tale in mind.”',
+    'I promise to trade a story for my fare.'+episode, 'I mention trading a fable for passage.'+episode,
+    'I will trade a story for passage tomorrow.'+episode, 'I swap a story with Mara for passage.'+episode,
+    'I trade a story and my map for passage.'+episode, 'I exchange a tale for gold.'+episode,
+    trade+' A fox ran away and I search the bank.'+closing,trade+' A fox ran away, then trade the map.',
+    trade+' “A fox ran away and I offer him a coin.”',trade+' “A fox ran away. Cross the bridge.”',
+    trade+episode+' I inspect the chain and wait here.',trade+episode+' I bow and hand him three.',
+    trade+episode+closing+' Then I pay him.',trade+episode+' I wait here and take the map.'
+  ]){
+    assert.equal(storyOption(before,raw),null,raw);
+    assert.equal(resolveMeaning(before,raw,['tell_story']),null,raw);
+  }
+  assert.equal(storyOption(before,trade+episode+' Then I cross.')?.cross,true);
+});
+
 test('a personal episode offered directly or referenced as the means of crossing can earn passage',()=>{
   const before=applyAction(newGame(),'Go to the bridge').state;
   for(const [raw,cross] of [

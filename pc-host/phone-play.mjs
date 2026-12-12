@@ -1,4 +1,4 @@
-// Windows convenience entry point for the isolated v0.12.2 playtest.
+// Windows convenience entry point for the isolated v0.12.3 playtest.
 // All pairing, gameplay, concurrency and generation still use the stock host.
 import {execFile,spawn} from 'node:child_process';
 import {access} from 'node:fs/promises';
@@ -68,7 +68,7 @@ export async function prepareModel({request=fetch,open=startOllama,sleep=wait,lo
 const shortcutCommand=`
 $ErrorActionPreference = 'Stop'
 $desktop = [Environment]::GetFolderPath('DesktopDirectory')
-$file = Join-Path $desktop 'Unwritten Realms - Phone 0.12.2.lnk'
+$file = Join-Path $desktop 'Unwritten Realms - Phone 0.12.3.lnk'
 $shell = New-Object -ComObject WScript.Shell
 if (Test-Path -LiteralPath $file) {
   if ($shell.CreateShortcut($file).TargetPath -ne $env:REALMS_PLAY_FILE) { Write-Output 'different' }
@@ -87,7 +87,7 @@ async function desktopShortcut(){
     const powershell=path.join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe');
     const {stdout}=await promisify(execFile)(powershell,['-NoProfile','-NonInteractive','-Command',shortcutCommand],
       {windowsHide:true,timeout:8000,env:{...process.env,REALMS_PLAY_FILE:path.join(root,'Play on MSI.cmd')}});
-    if(stdout.trim()==='created')console.log('Desktop shortcut created: Unwritten Realms - Phone 0.12.2');
+    if(stdout.trim()==='created')console.log('Desktop shortcut created: Unwritten Realms - Phone 0.12.3');
     if(stdout.trim()==='different')console.log('An older desktop shortcut was left alone. Keep using Play on MSI in this folder.');
   }catch{
     console.log('Desktop shortcut unavailable. Next time, open Play on MSI in this folder.');

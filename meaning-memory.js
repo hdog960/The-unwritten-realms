@@ -10,7 +10,7 @@ import {currentFrame} from './current-investigation.js';
 const turns=4;
 const moved=e=>e.changes.some(c=>c.field==='scene'&&c.after!==c.before);
 
-function acquisition(s,event){
+export function acquisition(s,event){
   const pack=event.changes.find(c=>c.field==='inventory');
   if(!pack?.before)return;
   // The engine appends acquisitions. Reordering, removal and an unchanged
@@ -178,6 +178,8 @@ export function transactionContext(s,options){
 export function giftsAtCamp(s,text,commitment){
   // A specific possession check already includes the verified gift.
   if(commitment?.verifiedGift)return null;
+  if(/\b(?:places?|locations?|landmarks?|sites?|destinations?|symbols?)\b/.test(text)&&
+     /\b(?:sketch|map|drawing|paper|parchment|chart)\b/.test(text))return null;
   if(!s.visited.includes('camp')&&s.scene!=='camp')return null;
   // In "read what she gave me", the gift is the object of the action.
   if(/\b(?:read|inspect|examine|study|decipher|check|look at|look over|pore over|show(?: her| mara| the hunter)?|hold up) (?:closely |carefully )?what\b/.test(text))return null;

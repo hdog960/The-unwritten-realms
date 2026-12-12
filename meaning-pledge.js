@@ -1,7 +1,7 @@
 // A pledge records the player's exact words. Reuse the objective parser for
-// settlement after reload, and keep any preceding supply request separate.
-import {MAX_REQUEST,objective,pledged,signalAssurance,cordGift} from './campaign.js';
-import {gift,stock,socialOptions} from './social-options.js';
+// settlement after reload, and keep any supply request separate.
+import {MAX_REQUEST,objective,pledged,relationship,signalAssurance,cordGift} from './campaign.js';
+import {gift,stock,socialOptions,supplyOrder} from './social-options.js';
 import {BIBLE} from './world-bible.js';
 
 const normalize=raw=>raw.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
@@ -23,6 +23,28 @@ export function localPledge(s,raw){
   const speech={text,source:prefix?'s1':'s0',start,end:raw.length,kind:'promise',audience:['mara'],scene:'camp'};
   return {id:'pledge_signal',kind:'promise',speech,prefix,label:'Promise Mara to light the tower signal later',
     ops:[],audience:['mara'],answer:'Mara looks up at the tower. “Then I’ll be watching.” You gave your word to light its signal.'};
+}
+
+// Keep the exact pledge span, including a speaker tag on either side.
+// A sentence boundary or closed quotation can start another speech act.
+// Never split a coordinated future duty, or take a request out of a vow.
+const speechBreak=/(?<=[.!’”'"])\s+|;\s*|,\s+(?=[‘“'"])/g;
+const closingQuote={"'":"'","‘":"’",'"':'"','“':'”'};
+export function pledgeFirst(s,raw){
+  if(s.scene!=='camp'||!s.flags.hunterMap||s.flags.ropeGiven||s.inventory.includes(ropeName)||
+     typeof raw!=='string'||!raw||raw.length>MAX_REQUEST||/\x60/.test(raw))return null;
+  for(const split of raw.matchAll(speechBreak)){
+    const rest=raw.slice(split.index+split[0].length).trim().replace(/^(?:(?:and )?then,?|and|now,?)\s+/i,'');
+    const quote=closingQuote[rest[0]];
+    if(quote&&rest.at(-1)!==quote)continue;
+    const requestClause=quote?rest.slice(1,-1).trim():rest;
+    if(/["“”‘]|(?:^|[^a-z])['’]|['’](?:[^a-z]|$)/i.test(requestClause)||!supplyOrder(s,requestClause))continue;
+    const pledgeClause=raw.slice(0,split.index).trimEnd();
+    const vow=localPledge(s,pledgeClause);
+    if(vow&&!vow.prefix&&vow.speech.text===pledgeClause&&relationship(s,'mara')!=='distrustful')
+      return {pledgeClause,requestClause};
+  }
+  return null;
 }
 
 const recall=/\b(?:what|which|who|did i|did we|have i|have we|am i|are we|any|still|was i|were we|remind|forget|forgot|recall|remember|memory|already|yet|again)\b|\?/;

@@ -194,6 +194,10 @@ const beyondPile=new RegExp('\\b(?:'+balances.slice(4).join('|')+'|[4-9]|[0-9]{2
 // selection may not fall back to the amount available in our own bowl.
 const otherOwner=new RegExp("\\b(?:his|her|their|your|[a-z]+'s) "+vesselName+"\\b");
 export function unboundBalance(text){
+  // A rejected partitive contains two numbers. Do not let the legacy
+  // count fallback ignore a destination, agreement or denominator.
+  if(/\b(?:one|two|[12]|a pair) (?:out )?of (?:the |these |those )?(?:remaining )?(?:two|three|[23])\b/.test(text)&&
+     /\b(?:goes|go|joins?)\b/.test(text))return true;
   return otherOwner.test(text)||/\bof (?:the|those|these) (?:little |old |loose |shiny |gleaming )?ones\b/.test(text)||
     beyondPile.test(text)||/\b(?:(?:is|are) all (?:i|we|she|he|they|you|mara|gorren) (?:want|intend|mean)s? to|enough|the (?:difference|shortfall|balance)|top up|what (?:i|we) need|purse balance|wallet balance)\b/.test(text);
 }
@@ -290,6 +294,10 @@ function pocketAmount(s,part,left,reserve,checked,vesselKept){
     if(shares[1]&&credit/perPocket!==(cardinal[shares[1]]??Number(shares[1])))return null;
     return credit;
   }
+  if(!checked){
+    const selected=directedShare(s,part,left);
+    if(selected)return selected;
+  }
   const destination=toSelf.exec(part)?.[0];
   if(!destination&&!part.startsWith('pocket ')&&!collectFromPool(part))return null;
   const transfer=part.replace(toSelf,'');
@@ -320,6 +328,25 @@ function pocketAmount(s,part,left,reserve,checked,vesselKept){
 // A later instruction can refer to an exact selection. A bare pronoun
 // must agree with the count and cannot skip over a different subject.
 const withFunds=/ (?:in with|with|to) (?:the rest of )?(?:my|our) (?:other |own |spending |loose )?(?:money|cash|coins|crowns|change|funds|gold)$/;
+// In "one of the two", only the first count moves. The second
+// identifies the accessible pool. Check both before applying any reserve.
+const partitive=/^(one|two|[12]|a pair) (?:out )?of (?:the |those |these )?(?:remaining )?(two|three|[23])(?: (?:remaining |old )?(?:coins|crowns))?$/;
+function directedShare(s,part,left){
+  const order=part.replace(/ (join|joins) (?=(?:my|our) )/,(_,verb)=>verb==='joins'?' goes in with ':' go in with ');
+  const move=order.replace(withFunds.test(order)?withFunds:purse,'');
+  if(order===move)return null;
+  const motion=/ (go|goes)(?: straight| right)?$/.exec(move);
+  if(!motion)return null;
+  const source=move.replace(motion[0],'');
+  const split=partitive.exec(source.replace(fromVessel,''));
+  if(!split||!namedVessel.test(source)&&!focusedFind(s))return null;
+  const credit=cardinal[split[1]]??Number(split[1]);
+  const pool=cardinal[split[2]]??Number(split[2]);
+  if(pool!==left||credit>=pool||s.flags.crownsTaken&&!priorTransfers(s))return null;
+  if(split[1]!=='a pair'&&(motion[1]==='goes')!==(credit===1))return null;
+  return credit;
+}
+
 // The destination can come first. In either order an overt motion
 // verb and matching pronoun are required to act on a previous selection.
 const destination='(?:straight |right )?(?:in|into|to) (?:my|our) (?:coin |money )?(?:purse|wallet|pouch|pockets?)';
@@ -539,6 +566,26 @@ function insideCount(phrase,left,taken){
   return left>0&&allocationCount(amount,left)===left;
 }
 
+// "Have" expresses a new choice only with a first-person commitment.
+// A decision to take the vessel too refers to the already recorded
+// withdrawal. Preserving its contents cannot authorize a second transfer.
+const stillInside=/,? (?:(?:its |the )?(?:contents|coins|crowns) and all|with everything (?:still )?inside(?: it)?)$/;
+const keepFull=/[.!;,] (?:no (?:point|use) (?:in )?emptying it|no need to empty it|leave (?:its contents|the coins|the crowns) (?:inside|alone|untouched))$/;
+const asWell=/,? (?:too|as well|also)$/;
+function intactChoice(s,text,left){
+  const request=text.replace(/^(?:actually|on second thoughts?|come to think of it),? /,'');
+  const action=request.replace(keepFull,'').replace(stillInside,'');
+  const clarified=action!==request;
+  const additional=asWell.test(action);
+  if(!clarified&&!additional)return false;
+  if(!left||s.flags.bowlTaken||additional&&(!priorTransfers(s)||!focusedFind(s)))return false;
+  if(left<2&&/\b(?:coins|crowns)\b/.test(text))return false;
+  const order=action.replace(asWell,'').replace(/^(?:i|we)(?:'ll| will) have /,'take ')
+    .replace(/^(?:i|we)(?:'ll| will)? /,'');
+  const carry=carryVessel.exec(order);
+  return !!carry&&carry[1]!=='empty '&&!carry[2];
+}
+
 export function containerOrder(s,raw){
   if(typeof raw!=='string'||!raw||raw.length>MAX_REQUEST||/["“”\x60]/.test(raw))return null;
   const f=s?.flags;
@@ -550,7 +597,9 @@ export function containerOrder(s,raw){
   if(left<0||remaining({...f,reedsSearched:false})!==left)return null;
   const text=raw.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
   const balance=afterBalance.test(text);
-  const parts=text.replace(afterBalance,'').replace(/[.!]+$/,'').replace(/, with /,' with ').split(/[.!;:,] /);
+  const instruction=text.replace(afterBalance,'').replace(/[.!]+$/,'');
+  if(intactChoice(s,instruction,left))return {id:'take_bowl',balance};
+  const parts=instruction.replace(/, with /,' with ').split(/[.!;:,] /);
   if(parts.length===2&&containerContext(s,parts[0]))parts.shift();
   if(parts.length!==1||parts[0].includes('?'))return null;
   const act=parts[0].replace(/^(?:please )?(?:(?:i|we)(?:'ll| will)? |let me |let's )?(?:carefully |gently )?/,'');

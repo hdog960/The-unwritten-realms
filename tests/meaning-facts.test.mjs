@@ -544,6 +544,52 @@ test('past gains and payments qualify a read-only question about current spendin
   }
 });
 
+test('a pause before a balance check neither waits nor settles a second toll',()=>{
+  const before=start('Go to the bridge');
+  const paid=play(before,'Pay the toll');
+  const q='Hold on a tick. What have I got left in my purse after settling up with him?';
+  for(const text of [q,'Just a moment, after squaring up with Gorren what do we have left in our wallet?',
+    'Hold up a second. After I paid the toll, how much cash have I got?',
+    'What have I got left in my purse?']){
+    assert.equal(verifyReadOnly(paid,text,'purse'),'You have 9 spendable crowns in your purse.');
+    for(const id of ['wait_watch','pay_here','pay_cross','go_fortress','fact_possession'])
+      assert.equal(resolveMeaning(paid,text,[id]),null,text);
+  }
+  const unverified=structuredClone(paid);
+  unverified.memory.events.at(-1).changes=unverified.memory.events.at(-1).changes.filter(c=>c.field!=='gold');
+  for(const state of [before,play(before,'Tell Gorren a good story'),unverified])
+    assert.deepEqual(knownAnswers(state,q),[]);
+  assert.equal(resolveMeaning(before,'What have I got left in my purse after settling up with him?',['fact_purse']),null);
+  for(const text of [q+' Cross the bridge.',q+' Pay him again.',
+    'Hold on, what have I got left in his purse?',
+    'What have I got left in my purse after settling up with her?',
+    'How much cash will I have left if I settle up with him again?'])
+    assert.deepEqual(knownAnswers(paid,text),[],text);
+});
+
+test('a count can refer to both a pickup and a payment without replaying either',()=>{
+  const found=start('Go to the valley','Inspect the reeds','Take one crown');
+  const bridge=play(found,'Go to the road','Go to the bridge');
+  const paid=play(bridge,'Pay the toll');
+  const q='Hang on, counting the one I found and what I just shelled out, how much have I got left?';
+  for(const text of [q,'Counting what I picked up and what I just spent, how much money do we have?',
+    'How many coins do we have left, counting the one I found and what we paid?']){
+    assert.equal(verifyReadOnly(paid,text,'purse'),'You have 10 spendable crowns in your purse.');
+    for(const id of ['fact_toll','fact_bowl','pay_here','pocket_1','ask_toll'])
+      assert.equal(resolveMeaning(paid,text,[id]),null,text);
+  }
+  const carried=play(found,'Take one crown','Take the bowl','Go to the road','Go to the bridge','Pay the toll');
+  assert.equal(verifyReadOnly(carried,q.replace('one I found','two coins I pocketed'),'purse'),
+    'You have 11 spendable crowns in your purse.');
+  const unsupported=structuredClone(paid);
+  unsupported.memory.events=unsupported.memory.events.filter(e=>!e.changes.some(c=>c.field==='flags.crownsTaken'));
+  for(const state of [bridge,start('Go to the bridge','Pay the toll'),unsupported])
+    assert.deepEqual(knownAnswers(state,q),[]);
+  for(const text of [q+' Take another coin.',q.replace('one I found','three I found'),
+    q.replace('just shelled out','plan to spend'),q.replace('I found','she found')])
+    assert.deepEqual(knownAnswers(paid,text),[],text);
+});
+
 test('accounting titles and a completed payment still ask for the purse alone',()=>{
   const s=start('Go to the valley','Inspect the reeds','Take one crown','Take the bowl',
     'Go to the road','Go to the bridge','Pay the ogre three crowns','Cross to the keep');
@@ -681,6 +727,31 @@ test('a question about a named possession survives an intervening gift',()=>{
   assert.deepEqual(knownAnswers(absent,query),[]);
   assert.deepEqual(knownAnswers(equipped,'What does her own map show?'),[]);
   assert.deepEqual(knownAnswers(equipped,'What does my map show? Take me there.'),[]);
+});
+
+test('a handover can identify the sketch without changing a landmark question into a receipt',()=>{
+  const q="Which places did she put on this sketch she handed me? I'm staying for a bit.";
+  for(const state of [camp,play(camp,'Ask Mara for rope')]){
+    for(const text of [q,'We’re staying put for now. What did Mara put on this drawing she handed me?',
+      'Hold on a moment. Which locations are marked on the sketch she gave me?']){
+      const words=verifyReadOnly(state,text,'map');
+      assert.match(words,/Ashen Keep.*Sunken Chapel.*Starwatch Tower/);
+      assert.doesNotMatch(words,/Mara|rope|vault/i);
+      for(const id of ['fact_supplies','fact_map_origin','wait_watch','read_map','go_forest'])
+        assert.equal(resolveMeaning(state,text,[id]),null,text);
+    }
+    assert.match(verifyReadOnly(state,'Who handed me that sketch?','map_origin'),/Mara gave you.*camp/);
+  }
+  const noGift=structuredClone(camp);
+  noGift.memory.events=[];
+  assert.deepEqual(knownAnswers(noGift,q),[]);
+  for(const text of [q+' Ask Mara for rope.',q.replace("I'm staying",'Wait'),
+    q.replace('for a bit','to watch the fire'),q.replace('she handed me','he handed me'),
+    'Which places are on my map and who gave me the rope?', 'Which places are on her sketch?']){
+    assert.deepEqual(knownAnswers(camp,text),[],text);
+    assert.equal(resolveMeaning(camp,text,['fact_map']),null,text);
+    assert.equal(resolveMeaning(camp,text,['fact_supplies']),null,text);
+  }
 });
 
 test('an inventory check can cover purse and carried goods together without spending or collecting',()=>{

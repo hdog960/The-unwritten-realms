@@ -182,7 +182,7 @@ function fullAmount(s,pair){
 }
 // Accept a player's assent to the collector taking the fee. A bare account
 // of what the guard gets is a description, not an instruction to pay.
-const assent=/^(?:all right|alright|fine|okay|ok|fair enough|agreed|deal|so be it|very well|you win|sure|yes|(?:(?:let's )?call (?:it|that)|(?:you|we)(?:'ve got| have(?: got)?)|(?:it|that)(?:'s| is)) a deal)(?: then)?[,.!:]? /;
+const assent=/^(?:all right|alright|fine(?: by (?:me|us))?|(?:that )?(?:works for|sounds good to) (?:me|us)|okay|ok|fair enough|agreed|deal|so be it|very well|you win|sure|yes|(?:(?:let's )?call (?:it|that)|(?:you|we)(?:'ve got| have(?: got)?)|(?:it|that)(?:'s| is)) a deal)(?: then)?[,.!:]? /;
 const consent=new RegExp('^(?:'+subject+' can have '+funds+'|let '+collector+' have '+funds+'|'+
   '(?:my|our) '+exactCoins+' go to '+collector+')(?: now)?$');
 const agreed=new RegExp('^'+subject+' gets '+funds+'(?: now)?$');
@@ -291,7 +291,7 @@ function staying(s,part){
   if(/\brest\b/.test(pause)&&s.hp!==s.maxHp)return false;
   return remain.test(pause.replace(orientation,''))||breather.test(pause)||later.test(text)||scenicPause.test(text);
 }
-const move='(?:walk|head|stride|step|make (?:my|our) way|go|hike|travel|move|continue|march|stroll|proceed|run|carry on|get (?:me|us)|take (?:me|us))';
+const move='(?:walk|head|stride|step|make (?:my|our) way|go|hike|travel|move|continue|march|stroll|proceed|run|carry on|get(?: (?:me|us|myself|ourselves))?|take (?:me|us))';
 const inverted=course+' (?:i|we) (?:go|walk|head|stride|march|run|step)';
 const onward=new RegExp('^(?:'+traverse+'|'+inverted+'|'+move+' (?:straight |right |on )?(?:'+course+'|past (?:him|gorren|the ogre)))(?: (?:to|into|towards?|for) '+destination+')?$');
 const toKeep=new RegExp('^(?:'+move+'|set (?:off|out)|make tracks) (?:straight |right )?(?:to|into|towards?|for) '+destination+'$');
@@ -310,10 +310,10 @@ function carryingAcross(s,part){
 }
 // An announcement that it is time to leave still needs an actual
 // crossing verb or a direction to the far side.
-const timeToLeave=/^(?:(?:it's|it is) (?:now )?|now(?:'s| is) the |now )?time (?:for (?:me|us) )?to /;
+const travelLead=/^(?:let us |(?:(?:it's|it is) (?:now )?|now(?:'s| is) the |now )?time (?:for (?:me|us) )?to )/;
 function crossing(part){
-  const current=part.replace(/ (?:now|right away|immediately|while (?:we are|we\x27re) (?:even|square))$/,'');
-  const text=current.replace(timeToLeave.test(current)?timeToLeave:lead,'');
+  const current=part.replace(/ (?:now|right away|straight away|immediately|without stopping|in (?:one|a single) (?:go|trip)|while (?:we are|we\x27re) (?:even|square))$/,'');
+  const text=current.replace(travelLead.test(current)?travelLead:lead,'');
   return onward.test(text)||toKeep.test(text)||departure.test(current);
 }
 
@@ -364,6 +364,42 @@ function activeToll(s){
   return s?.scene==='bridge'&&s.flags?.ogre==='guarding'&&s.flags.bridgeApproach==='west'&&
     ['landing','clear'].includes(s.flags.ogrePosition)&&routeStatus(s,'bridge','fortress')==='guarded'&&
     Number.isSafeInteger(s.gold)&&s.gold>=0&&s.gold<=9999;
+}
+
+// A spoken question can ask about the monetary alternative, or dispute
+// a charge on the strength of an alleged earlier payment. Neither form
+// authorizes a transfer. Keep the quoted text local to this query.
+const askCollector=new RegExp('^(?:(?:i|we) ask '+collector+'|to '+named+')[,:] ');
+const listener=new RegExp('^'+addressee+'[,!.:] |, '+addressee+'(?=[?.!]?$)','g');
+const courtesy=/^(?:(?:please |just )?(?:humou?r (?:me|us)|indulge (?:me|us)|tell (?:me|us)|curious|checking|out of curiosity|one question|quick question|hypothetically|suppose for a moment)|please)[.!,:]? /;
+const closedPurse=/ (?:i|we)(?:'ll| will)? (?:keep|leave) (?:my|our) (?:purse|pouch|wallet) (?:firmly |tightly |securely )?(?:shut|closed)[.!]?$/;
+const cashChoice='(?:cash|coins?|crowns|money|the (?:cash|money|coin) option)';
+const hypothetical=new RegExp('(?:if|suppose|say) (?:i|we) (?:(?:go|went|opt|opted) (?:with|for) '+cashChoice+
+  '|(?:choose|chose|use|used) '+cashChoice+'|(?:pay|paid) (?:(?:in|with) '+cashChoice+'|'+fare+'))');
+const premise=new RegExp('^'+hypothetical.source+',? |,? '+hypothetical.source+'$');
+const costOfIt=/(?:how much|what) (?:would|will|does) (?:that|this|it) (?:cost(?: (?:me|us))?|set (?:me|us) back|run (?:me|us))/;
+const charge=/how (?:much|many (?:coins|crowns)) (?:would|will|do) (?:(?:i|we) (?:pay|owe|owe you|lose|spend|have left)|you charge(?: (?:me|us))?)/;
+const difference=/how much (?:lighter|poorer) (?:would|will) (?:i|we|my purse|our purse) be/;
+const impact=/(?:how (?:much of|big|large) a dent|what (?:sort of |kind of )?(?:a )?dent) (?:would|will|does) (?:that|this|it) (?:put|make|leave) in (?:my|our) (?:purse|pouch|wallet|funds)/;
+const projectedCost=new RegExp('^(?:'+[costOfIt,charge,difference,impact].map(part=>part.source).join('|')+')$');
+const directPrice=new RegExp("^(?:(?:how much|what) (?:is|would be) "+fare+"|what's "+fare+
+  '|(?:how much|what) (?:does|would|will) (?:the crossing|passage|it) cost(?: (?:me|us))? (?:in|with) '+cashChoice+')$');
+const challengedFee=new RegExp('^(?:'+amount+'(?: again| more)?|'+numeral+' again)\\? ');
+const confidence=/^(?:(?:i'm|i am|we are|we're) )?(?:(?:pretty |quite |fairly )?(?:sure|certain)|(?:i|we) (?:think|thought|believe|could swear))(?: that)? /;
+const priorPayment=new RegExp("^(?:i|we)(?:'ve| have| had)? (?:already |just )?(?:paid(?: you| him| gorren| "+fare+")?|settled(?: up(?: with (?:you|him|gorren))?| with (?:you|him|gorren)| "+fare+"))(?: already| earlier| before)?[.!?]?$");
+export function priceInquiry(s,raw){
+  if(!activeToll(s)||typeof raw!=='string'||raw.length>MAX_REQUEST||!raw.includes('?'))return false;
+  let text=raw.toLowerCase().replace(/’/g,"'").replace(/\s+/g,' ').trim().replace(closedPurse,'');
+  text=text.replace(askCollector,'');
+  const speech=/^(?:"([^"“”]+)"|“([^"“”]+)”|['‘](.+)')[.!]?$/.exec(text);
+  if(speech)text=speech[1]??speech[2]??speech[3];
+  text=text.replace(listener,'').replace(courtesy,'').replace(listener,'');
+  if(challengedFee.test(text))
+    return priorPayment.test(text.replace(challengedFee,'').replace(confidence,''));
+  if(!text.endsWith('?'))return false;
+  const question=text.slice(0,-1);
+  const cost=question.replace(premise,'');
+  return directPrice.test(question)||cost!==question&&projectedCost.test(cost);
 }
 
 // The price and the question about the resulting balance can be in

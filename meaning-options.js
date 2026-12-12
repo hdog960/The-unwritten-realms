@@ -1,3 +1,4 @@
+import {retrievedObservation} from './meaning-retrieval.js';
 // Candidate meanings come from the current world. Only their public names
 // and intent descriptions leave the browser. Commands and answers stay local.
 import {exhibitContents,contextualRoles,witnessView,chooseBearing,unseenDescription,examineAcquisition,pickupDeparture,routeFocus} from './meaning-frames.js';
@@ -8,7 +9,7 @@ import {interpretationSubjects} from './meaning-scope.js';
 import {conversationChoices} from './meaning-conversation.js';
 import {initialCheck} from './meaning-confirmation.js';
 import {instrumentMenu,revisiting,pastRoutes,inquiry,sensorySubjects} from './meaning-context.js';
-import {paidJourney,acknowledgedToll,settledCrossing,withheldToll,explicitToll,tollProjection} from './meaning-payment.js';
+import {priceInquiry,paidJourney,acknowledgedToll,settledCrossing,withheldToll,explicitToll,tollProjection} from './meaning-payment.js';
 import {containerOrder,permittedWithdrawal,unboundBalance,directAllocation,additionalCoins,discoveryTransfer} from './meaning-balance.js';
 import {wantsPossession,studyingDesign,exploring,fieldTest,limitedSense,watchFromCover,followupReport,activeText,pickupScope,manualTest,handInWater,takeCover,currentOrder,travelOrder,directive,transport,standOrder,watchOrder,deepTest,priceQuestion,cashAndCross,followupOrder,landmarkChoice,directedSignal,callForLight,rod} from './meaning-language.js';
 import {knownAnswers,memoryMenu,rememberedTopics} from './meaning-facts.js';
@@ -125,6 +126,7 @@ const flowCuriosity=/^(?:i'm curious|i am curious|we're curious|we are curious|i
 const departure=/^(?:(?:i|we)(?:'ll| will|'m| am|'re| are)? |let's |let us )?(?:now |just |carefully |slowly |straight |quickly )*(?:off (?:i|we) go|(?:go|walk|head|travel|hike|trek|move|set off|set out|carry on|march|stride|stroll|run|continue|wander|proceed|going|walking|heading|moving|running|travelling|traveling)(?: on| off| straight)?|make (?:my|our) way),? /;
 const alongFlow=/^(?:downstream|downriver|down (?:the |this |that )?(?:river|stream|brook)|(?:(?:in )?(?:the )?same (?:way|direction|course) as|with|along(?:side)?|beside|in the direction of) (?:the |this |that )?(?:water|stream|river|flow|current|brook)|(?:wherever|(?:in )?(?:the )?(?:way|direction)) (?:the |this |that )?(?:water|stream|river|current|brook) (?:goes|runs|flows|moves|heads))(?: on foot| along the bank)?[!.]*$/;
 function travellingWithFlow(text){
+  if(/^(?:i |we |let's )?(?:follow|walk along|head along|go along) (?:the |this |that )?(?:current|flow|water|stream|river) (?:on |down |all the way )?(?:to|into|towards?) (?:the |that )?(?:chapel|church|shrine)[.!]*$/.test(text))return true;
   const order=text.replace(flowCuriosity,'');
   return departure.test(order)&&alongFlow.test(order.replace(departure,'').replace(/^along the bank /,''));
 }
@@ -136,7 +138,7 @@ function localOptions(s,entities,text){
   }
   const cover=entities.find(e=>e.visible&&e.kind==='cover'&&e.capabilities.includes('conceal'));
   if(cover)options.push({id:'hide',kind:'pose',command:'Hide',ops:['conceal '+cover.id],
-    label:'hide behind '+cover.label,anchor:/\b(?:(?:duck|slip|crouch|tuck|press|squeeze|crawl|drop|creep|slink) (?:down |low |myself )*(?:under|beneath)|cover|conceal\w*|hide|hiding|between|shelter|behind|hidden|out of sight|unseen|tuck|vanish|screen|shadows?|cower)\b/});
+    label:'hide behind '+cover.label,anchor:/\b(?:(?:duck|slip|crouch|tuck|press|squeeze|crawl|drop|creep|slink) (?:down |low |myself )*(?:under|beneath)|cover|conceal\w*|hide|hiding|between|shelter|screened|out of view|amongst?|behind|hidden|out of sight|unseen|tuck|vanish|screen|shadows?|cower)\b/});
   const declared=/\b(?:heading|headed|head|bound|destination|my route|our route|which way|that way|this way)\b/.test(text);
   if(!declared&&!landmarkChoice(text)&&!directive.test(text)&&!transport.test(text)&&!travel.test(text)&&!question.test(text)&&!inTransit.test(text)&&!journey.test(text))return options;
   for(const e of entities){
@@ -340,7 +342,7 @@ function permission(s,o,text,positive,hints){
     if(o.id==='crouch'&&s.flags.posture==='crouched')return false;
     if(o.id==='hide'&&s.flags.coverId)return false;
     if(o.id==='crouch'&&!/\b(?:kne\w*|haunch\w*|duck\w*|squat\w*|crouch\w*|hunker\w*|stoop\w*|bending|bend (?:down|low)|getting low|get (?:down|low)|drop (?:down|low|onto|to)|sink\w* (?:down|low|to|onto)|down (?:on|to) (?:my |one |a )?(?:knee\w*|heel\w*|haunch\w*)|down low|lower (?:myself|my body|my stance)|sitting on my heels)\b/.test(positive))return false;
-    if(o.id==='hide'&&!takeCover(positive)&&!/\b(?:cover|shelter|between (?:me|myself|us)|out of view|(?:slip|duck|creep|step|get|shift|move|slide|squeeze|take shelter|tuck|hunker|crouch) (?:in |down |myself )?(?:behind|under)|conceal\w*|hide|hiding|hidden|tuck|shadows?|out of sight|unseen|duck behind|screen|cower)\b/.test(positive))return false;
+    if(o.id==='hide'&&!takeCover(positive)&&!/\b(?:cover|shelter|between (?:me|myself|us)|out of view|(?:slip|duck|creep|step|get|shift|move|slide|squeeze|take shelter|tuck|hunker|crouch) (?:in |down |myself )?(?:behind|under)|conceal\w*|hide|hiding|hidden|tuck|shadows?|out of sight|unseen|duck behind|screened|amongst?|screen|cower)\b/.test(positive))return false;
     if(o.id==='lie_down'&&(s.flags.posture==='prone'||!/\b(?:lie|lay|sprawl\w*|flat|prone|(?:onto|on|to) (?:my |the )?(?:belly|stomach)|(?:drop|hit|hug|flatten myself against) (?:to )?(?:the )?ground)\b/.test(positive)))return false;
     if(o.id==='stand'&&!standOrder.test(positive)&&/\b(?:up the|stand (?:still|guard|watch)|head up|up to|look up|it up|things up|pick up|light up|back up if)\b/.test(positive))return false;
     if((o.id==='crouch'||o.id==='lie_down')&&/\b(?:look|peer|head|gaze|go|way|right) down\b/.test(positive)&&!/\b(?:knee|lower myself|crouch|lie|squat|down low)\b/.test(positive))return false;
@@ -511,8 +513,23 @@ export function socialInquiry(s,raw){
 }
 
 export function meaningOptions(s,raw){
+  const menu=literalOptions(s,raw);
+  return retrievedObservation(s,normalize(raw),menu)||menu;
+}
+
+function literalOptions(s,raw){
   const text=activeText(normalize(raw)),positive=affirmations(text).join(' ');
   const {entities}=getSceneAffordances(s);
+  if(s.scene==='crossroads'&&/\b(?:duck|slip|tuck|nestle|blend|crawl|squeeze|crouch|fade|melt) (?:in |down |myself )*(?:into|amongst?|between|amid|under|within) (?:the |those |these |some |that |low |overhanging |thick |dark |green )*(?:branches|leaves|boughs|limbs|foliage|greenery|brush|undergrowth|shadows)\b/.test(positive)&&
+     !/[?;"“”]|\b(?:wait|if|avoid|only|just|keep|not|never|no|might|would|without|refuse|won't|don't|later|then|before|look|see|ask|tell|say|said|listen|hear|watch|peek|go|move|stand|leave|search|instead|or|and|guard|what|behind|imagine|ignore|attack)\b/.test(text))
+    return localOptions(s,entities,text).filter(o=>o.id==='hide');
+  // A question tag on the current place can precede a new, explicit
+  // direction. Only a continuing state of carriage may follow it.
+  if(s.scene==='crossroads'){
+    const direction=/^(?:(?:back |here |we're back |we are back |i'm back |i am back )?(?:at |on )?(?:the |this )?(?:fork|road|crossroads|junction)(?: again)?(?:,? (?:eh|huh|right))?[.?!]+ )?(?:(?:now|this time|next|today|right then)[, ]+)?(?:i |we |let's |i'll |we'll )?(?:bear|turn|veer|head|go|keep|hang|take a) (?:to the )?(left|right)(?:, (?:still )?(?:carrying|holding|lugging|wearing) (?:my|our) (?:gear|find|things|cloak|branch|stick|pack))?[.!]*$/.exec(text);
+    if(direction)return localOptions(s,entities,'walk to').filter(o=>o.kind==='move'&&o.anchor.test(direction[1]));
+  }
+  if(priceInquiry(s,raw))return socialOptions(s,entities,raw).filter(o=>o.id==='ask_toll');
   const exchange=localExchange(s,raw);
   if(exchange)return socialOptions(s,entities,raw).filter(o=>o.id===exchange).map(o=>({...o,singleContext:true}));
   if(directedSignal.test(currentOrder(text))&&callForLight(s,text))
@@ -550,10 +567,12 @@ export function meaningOptions(s,raw){
   if(display)return socialOptions(s,entities,raw).filter(o=>display.includes(o.id));
   if(viewInvite.test(raw)&&!exhibitContents(s,text,remaining(s.flags)))return [];
   const recollection=recallPledge(s,raw);
+  const mapped=knownAnswers(s,text);
+  if(mapped.some(o=>o.id==="fact_map"))return mapped;
   const gifts=giftsAtCamp(s,text,recollection);
   if(gifts)return [gifts];
   if(recollection)return [recollection];
-  const facts=knownAnswers(s,text);
+  const facts=mapped;
   if(facts[0]?.balanceOnly||facts[0]?.possessionsOnly)return facts;
   const dialogue=addressedDialogue(s,text);
   if(dialogue)return socialOptions(s,entities,raw).filter(o=>dialogue.includes(o.id));

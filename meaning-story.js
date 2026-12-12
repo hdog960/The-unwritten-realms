@@ -47,11 +47,14 @@ const narrated=new RegExp(subject.source+predicate);
 const continued=new RegExp('^'+predicate);
 const pastPerfect=/\b[a-z]+(?:'d| had) (?:already |once |finally )?(?:[a-z]{3,}en|[a-z]{2,}wn|become|begun|done|gone|run|sung|swum)\b/;
 const hasEvent=line=>narrated.test(line)||pastPerfect.test(line);
+// Some verbs double as nouns in a story. Exempt only the noun after a
+// determiner and optional modifier, retaining any surrounding instructions.
+const plotNoun=/\b((?:a|an|the|each|every|its|his|her|my|your|our|their) (?:(?!(?:and|but|then|or|to|i|we) )[a-z-]+ )?)(?:head|offer|look|promise|walk|run|step|jump)\b/g;
 // A player instruction needs its own parse, even if the surrounding
 // sentences describe the past.
 function plot(sentence,personal=false,reflection=false){
   if(!/^[a-z ,'-]+$/.test(sentence)||!reflection&&!hasEvent(sentence))return false;
-  const actions=sentence.replace(/\b(?:its|his|her|my|your|their) head\b/g,'');
+  const actions=sentence.replace(plotNoun,'$1');
   if(!personal&&/\b(?:i|we|me|us|my|our)\b/.test(sentence))return false;
   if(personal&&/\b(?:paid|promised|swore|debt|charge|fee|coins?|crowns?|crossed|already|will|i'll|we'll)\b/.test(sentence))return false;
   if(personal&&/\bmoney\b/.test(sentence)&&/\b(?:i|we|my|our|him|me|us)\b/.test(sentence))return false;
@@ -59,12 +62,27 @@ function plot(sentence,personal=false,reflection=false){
     !/\b(?:let|give|pay|offer|go|walk|cross|move|head|take|pick|use|step|run|jump|look|wait|stay|inspect|examine|ask|show|promise|tell|attack|drop|leave|open|steal)\b/.test(actions);
 }
 
+// Another predicate after a story event may be an independent order.
+// A first-person narrator must recount an event, not just describe
+// having, planning, or mentioning a story.
+const clauseBreak=/,? (?:and then|then|and|but|so) |, /;
+function pastNarration(line){
+  if(/\b(?:i|we)\b/.test(line)){
+    if(storyInquiry.test(line)||/\b(?:mentioned|offered|planned|claimed|promised|proposed)\b/.test(line))return false;
+    for(const actor of line.matchAll(/\b(?:i|we) /g)){
+      const verb=line.slice(actor.index+actor[0].length);
+      if(!pastAction.test(verb)||/^(?:read|set|put)\b/.test(verb))return false;
+    }
+  }
+  return line.split(clauseBreak).slice(1).every(part=>continued.test(part)||hasEvent(part)||
+    /^(?:a|an|the|his|her|its|their|our|my) /.test(part));
+}
 // A storyteller may finish a past episode with a present-day observation.
 // The observation cannot stand alone or introduce another operation.
 function spokenPlot(lines){
   return lines.every((line,i)=>{
     const reflection=i>0&&i===lines.length-1&&/^(?:(?:i )?(?:reckon|guess|bet|think)|apparently|turns out|to this day|ever since|these days)\b/.test(line);
-    return plot(line,false,reflection)||plot(line,true,reflection);
+    return (reflection||pastNarration(line))&&(plot(line,false,reflection)||plot(line,true,reflection));
   });
 }
 
@@ -83,7 +101,7 @@ function validEpisode(account,rest){
   const plotLine=account.replace(/^(?:about |of |how |where |in which |from |when |the time )/,'');
   // A coordinated predicate can continue a past event but cannot silently
   // absorb a new instruction after the narrative.
-  const parts=plotLine.split(/,? (?:and then|then|and|but|so) |, /);
+  const parts=plotLine.split(clauseBreak);
   if(!hasEvent(parts[0])||parts.slice(1).some(part=>!continued.test(part)&&
     !(/^(?:he|she|it|they|a|an|the|his|her|their)\b/.test(part)&&hasEvent(part))))return false;
   return spokenPlot([plotLine,...rest]);
@@ -160,7 +178,7 @@ function presentExchange(line){
   return !!title&&named.exec(title)?.[0]===title;
 }
 const toGuard=new RegExp('\\b(?:to|with|for) '+listener.source+'\\b');
-const performance=verbs=>new RegExp("^(?:please )?(?:(?:i|we)(?:'ll)? )?(?:"+verbs+") (?:("+listener.source+") )?(.+)$");
+const performance=verbs=>new RegExp("^(?:please )?(?:(?:i|we)(?:'ll| will)? )?(?:"+verbs+") (?:("+listener.source+") )?(.+)$");
 const perform=performance('give|offer|perform|present|deliver');
 const trade=performance('trade|exchange|swap');
 // Without an explicit story noun, a bare fee announcement is ambiguous.
@@ -184,10 +202,13 @@ function offeredNarrative(intro){
   // Giving a story is not a generic item transfer. Require the story to
   // be the entire object of the offer, plus the actual narrated body.
   const offer=spoken.replace(consideration,'').trim();
-  const delivered=perform.exec(offer)||trade.exec(offer);
+  const exchange=trade.exec(offer);
+  const delivered=exchange||perform.exec(offer);
   if(delivered){
     const [,target,object]=delivered,title=object.replace(recipient,'');
-    return !!(target||recipient.test(object)||address.test(intro))&&named.exec(title)?.[0]===title;
+    // An explicit trade for the crossing identifies the current collector.
+    // A different audience or second object would remain in the title.
+    return !!(exchange||target||recipient.test(object)||address.test(intro))&&named.exec(title)?.[0]===title;
   }
   const act=telling.exec(spoken);
   if(!act||!(act[1]||act[2]||address.test(intro)||toGuard.test(spoken)))return false;
@@ -197,6 +218,7 @@ function offeredNarrative(intro){
 
 const singleQuote=/‘|(?:^|\W)'|'(?:\W|$)/;
 const embellishment=/(?:[.!;] |, )(?:(?:i|we) (?:even |also )?(?:do|add|include|perform|supply)|(?:complete )?with) (?:all |some )?(?:the )?(?:(?:different |funny |character )?voices(?: and (?:the )?sound effects)?|sound effects)$/;
+const finale=/(?:[.!;]|(?<=['"”])) (?:then )?(?:i|we)(?:'ll| will)? (?:bow|take a bow|(?:finish|end|close|conclude)(?: (?:the|my|our) (?:story|tale|performance))? with a (?:bow|flourish))$/;
 const purpose=/ to (?:earn|buy|win|gain|secure|get) (?:(?:my|our) way (?:across|over|through|past)|(?:safe |free )?passage|a crossing)$/;
 function trailingQuote(clause){
   return /^(.+?)[.!:;,] ['‘](.+)'$/.exec(clause)||
@@ -209,7 +231,7 @@ function tellsStory(clause,usedForTravel=false){
   if(declared)clause=clause.replace(fareDeclaration,'');
   // A performance detail can decorate an actual episode, never supply it.
   if(declared||usedForTravel||consideration.test(clause)){
-    const story=clause.replace(embellishment,'');
+    const story=clause.replace(finale,'').replace(embellishment,'');
     if(story!==clause&&!hasEvent(story))return false;
     clause=story;
   }
@@ -347,7 +369,7 @@ export function storyOption(s,raw){
   // speech attached to the offer for validation.
   const frame=trailingQuote(text)?.[1]??text;
   const speech=text.slice(frame.length);
-  const split=/(?:[,.;!] (?:and then |and,? |then )?| (?:and then|and|then|afterwards?),? | (?=if |once |when |after |as soon as ))/g;
+  const split=/(?:(?:[,.;!]|(?<=['"”])) (?:and then |and,? |then )?| (?:and then|and|then|afterwards?),? | (?=if |once |when |after |as soon as ))/g;
   for(const m of frame.matchAll(split)){
     const next=frame.slice(m.index+m[0].length);
     const crossing=journey.test(next)||requestPassage.test(next);
@@ -356,9 +378,11 @@ export function storyOption(s,raw){
     // An unsupported condition must not become an extra sentence of the
     // tale when the scanner reaches the comma before the travel order.
     if(crossing&&!/[.!;]/.test(m[0])&&/[.!;,] (?:if|once|when|after|as soon as) [^.!;,]+$/.test(first))continue;
-    if(/[.!:;] /.test(first)&&!/[.!;] /.test(m[0])&&!/^(?:(?:but )?(?:i|we)|if|once|when|after|as soon as)\b/.test(next))continue;
+    // The subject of a closing gesture can also be the one waiting.
+    const performerStays=!crossing&&finale.test(first);
+    if(!performerStays&&/[.!:;] /.test(first)&&!/[.!;] /.test(m[0])&&!/^(?:(?:but )?(?:i|we)|if|once|when|after|as soon as)\b/.test(next))continue;
     // "A story about mice who sing and cross the bridge" describes mice.
-    if(m[0]===' and '&&/\b(?:about|of|how|who|that)\b/.test(first)&&!/^(?:i|we|if|when|once|after|as soon as)\b/.test(next))continue;
+    if(!performerStays&&m[0]===' and '&&/\b(?:about|of|how|who|that)\b/.test(first)&&!/^(?:i|we|if|when|once|after|as soon as)\b/.test(next))continue;
     if(actorUnclear.test(next)&&!/^(?:i|we)\b/.test(next)&&!/[.!;]/.test(m[0])&&/\b(?:who|that)\b/.test(first))continue;
     if(!tellsStory(first+speech,usesStory.test(next)))continue;
     if(crossing&&s.flags.bridgeApproach!=='west')return null;

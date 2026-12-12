@@ -4,7 +4,7 @@
 import {personalLedger,rememberedTopics} from './meaning-facts.js';
 import {senseOptions} from './sense-options.js';
 import {itemOptions} from './item-options.js';
-import {recentMeaning} from './meaning-memory.js';
+import {acquisition,recentMeaning} from './meaning-memory.js';
 import {activeText,limitedSense,dryHands,dryBranch,handInWater,rod} from './meaning-language.js';
 import {getSceneAffordances} from './world-affordances.js';
 
@@ -132,11 +132,18 @@ export function instrumentMenu(s,text,entities){
   const blocked=dryHands(text);
   if(!blocked&&handInWater.test(text))return null;
   const prior=repeatMethod.test(text)&&recentMeaning(s).method;
-  const explicit=rod.test(text);
+  // An indirectly named tool must be a unique witnessed acquisition at
+  // that site. A claim about a find or a mention of the woods cannot
+  // create a tool. itemOptions checks the branch is still usable here.
+  const origin=/\b(?:my (?:find|discovery|prize|souvenir)|what (?:i|we) (?:got|found|picked up|collected)|the (?:thing|item) (?:i|we) (?:got|found|collected|picked up)) (?:from|in|back in|at) (?:the )?(?:woods|forest|thornwood|woodland|trees|pines)\b/.test(text)&&
+    /\b(?:use|using|with|put|lower|probe|dip)\b/.test(text)&&!/(?:\b(?:other|second|her|his|their|lost|refuse|bought|borrowed|given)\b)/.test(text);
+  const items=origin?new Set(s.memory.events.filter(e=>e.scene==='forest'&&e.turn<=s.turn).map(e=>acquisition(s,e)).filter(Boolean)):null;
+  const instrument=items?.size===1&&items.has('inventory.sturdy_branch');
+  const explicit=instrument||rod.test(text);
   if(!explicit&&prior!=='sound')return null;
-  if(!blocked&&!prior)return null;
+  if(!instrument&&!blocked&&!prior)return null;
   if(prior&&prior!=='sound')return null;
   const pool=itemOptions(s,entities,text).filter(o=>o.id==='sound_water');
   if(!pool.length)return null;
-  return pool.map(o=>({...o,label:o.label+(prior?' (repeat the previously recorded method at this site)':''),repeatedTest:!!prior}));
+  return pool.map(o=>({...o,label:o.label+(prior?' (repeat the previously recorded method at this site)':''),instrument,repeatedTest:!!prior}));
 }

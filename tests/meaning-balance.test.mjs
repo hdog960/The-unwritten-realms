@@ -937,3 +937,95 @@ test('a vessel order requires the intended subject, consistent funds and no unre
     [play(seen,'Go to the road'),'Take the bowl.']
   ])assert.equal(containerOrder(s,text),null,text);
 });
+
+test('a partitive names the size of the current find separately from a personal transfer',()=>{
+  const packed=play(seen,'Take the bowl');
+  for(const [s,text,count] of [
+    [packed,"Two of the three go in with my spending money. The last one's staying in the dish.",2],
+    [packed,'One of the three coins joins my loose change. The other two stay inside.',1],
+    [one,'One out of those two goes in with my cash. Leave the other crown in the bowl.',1],
+    [packed,'Two of three crowns go into our coin pouch. Leave the other one in our dish.',2]
+  ]){
+    const prior=structuredClone(s);
+    assert.equal(permittedWithdrawal(s,text),count,text);
+    assert.ok(mayInterpret(s,text,applyAction(s,text)),text);
+    assert.deepEqual(Object.keys(JSON.parse(meaningTask(s,text).messages.at(-1).content).choices),['pocket_'+count]);
+    const r=resolveMeaning(s,text,['pocket_'+count]);
+    assert.deepEqual(s,prior);
+    assert.equal(r.steps.length,1);
+    assert.equal(r.state.gold,s.gold+count);
+    assert.equal(r.state.flags.crownsTaken,s.flags.crownsTaken+count);
+    assert.equal(r.state.flags.bowlTaken,s.flags.bowlTaken);
+    assert.deepEqual(r.state.inventory,s.inventory);
+    assert.deepEqual(loadGame(JSON.stringify(r.state)),r.state);
+    assert.equal(permittedWithdrawal(r.state,text),null);
+    for(const n of [1,2,3])if(n!==count)assert.equal(resolveMeaning(s,text,['pocket_'+n]),null);
+  }
+});
+
+test('a transfer cannot fall back to a number from a mismatched or unrelated group',()=>{
+  const packed=play(seen,'Take the bowl');
+  const request="Two of the three go in with my spending money. The last one's staying in the dish.";
+  const broken=structuredClone(one);
+  broken.memory.events.at(-1).changes.find(c=>c.field==='gold').after++;
+  for(const [s,text] of [
+    [one,request],[play(packed,'Go to the chapel','Take the silver moon charm'),request],
+    [broken,'One of the two goes in with my cash. Leave the other in the bowl.'],
+    [packed,'One of the three goes in with her spending money. The other two stay inside.'],
+    [packed,'Two of the three go in with my spending money. The last two stay in the bowl.'],
+    [packed,'Two of those three go in with my cash if she agrees.'],
+    [packed,'Maybe two of the three go in with my money.'],
+    [packed,'Two or three of those three go in with my spending money.'],
+    [packed,'One of the three goes in with my cash. Then I give the bowl to Gorren.'],
+    [packed,'Two of the three rings go in with my coins.'],
+    [packed,'Does one of the three go in with my cash?'],
+    [packed,'One of those three does not go in with my funds.']
+  ]){
+    assert.equal(permittedWithdrawal(s,text),null,text);
+    for(const id of ['pocket_1','pocket_2','pocket_3'])assert.equal(resolveMeaning(s,text,[id]),null,text);
+  }
+});
+
+test('an additional pickup with contents intact requires an earlier withdrawal and the same focus',()=>{
+  for(const text of [
+    "Actually I'll have the dish as well, contents and all. No point emptying it.",
+    "On second thought, we’ll take the whole vessel too, coins and all.",
+    "I'll carry that bowl as well. No need to empty it."
+  ]){
+    const prior=structuredClone(one);
+    assert.deepEqual(containerOrder(one,text),{id:'take_bowl',balance:false},text);
+    assert.ok(mayInterpret(one,text,applyAction(one,text)),text);
+    assert.deepEqual(Object.keys(JSON.parse(meaningTask(one,text).messages.at(-1).content).choices),['take_bowl']);
+    const r=resolveMeaning(one,text,['take_bowl']);
+    assert.deepEqual(one,prior);
+    assert.equal(r.state.flags.bowlTaken,true);
+    assert.equal(r.state.flags.crownsTaken,1);
+    assert.equal(r.state.gold,13);
+    assert.equal(r.steps.length,1);
+    assert.deepEqual(loadGame(JSON.stringify(r.state)),r.state);
+    assert.equal(containerOrder(r.state,text),null);
+    for(const id of ['pocket_1','pocket_2'])assert.equal(resolveMeaning(one,text,[id]),null,text);
+  }
+});
+
+test('a report, a change of subject or contradictory instructions cannot grant a whole pickup',()=>{
+  const ask="Actually I'll have the dish as well, contents and all. No point emptying it.";
+  const broken=structuredClone(one);
+  broken.memory.events.pop();
+  assert.equal(containerOrder(broken,ask),null);
+  assert.throws(()=>resolveMeaning(broken,ask,['take_bowl']),/Invalid game state/);
+  for(const [s,text] of [
+    [seen,ask],[play(one,'Inspect the water'),ask],[play(one,'Take the bowl'),ask],
+    [one,'Actually I have the dish as well, contents and all. No point emptying it.'],
+    [one,"Actually she'll have the dish as well, contents and all. No point emptying it."],
+    [one,"Actually I'll have her bowl as well, contents and all."],
+    [one,"Actually I'll have the dish as well, contents and all. Empty it now."],
+    [one,"Actually I won't have the dish too, contents and all."],
+    [one,"I'll take that bowl too, coins and all, if it's safe."],
+    [one,"Actually I'll have the dish as well, contents and all. Give it to Mara."],
+    [one,"I'll have the bowl as well, its contents and all. No need to empty it?"]
+  ]){
+    assert.equal(containerOrder(s,text),null,text);
+    assert.equal(resolveMeaning(s,text,['take_bowl']),null,text);
+  }
+});
