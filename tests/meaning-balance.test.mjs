@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {applyAction,newGame,loadGame} from '../game.js';
-import {additionalCoins,directAllocation,discoveryTransfer,unboundBalance} from '../meaning-balance.js';
+import {additionalCoins,directAllocation,discoveryTransfer,unboundBalance,permittedWithdrawal} from '../meaning-balance.js';
 import {resolveMeaning} from '../meaning-runtime.js';
 import {mayInterpret,meaningTask} from '../meaning-task.js';
 
@@ -791,4 +791,81 @@ test('a distant glint, a wish, an unbound destination or a previously collected 
     assert.equal(directAllocation(seen,text),null,text);
     for(const id of ['pocket_1','pocket_2','pocket_3'])assert.equal(resolveMeaning(seen,text,[id]),null,text);
   }
+});
+
+test('a remark about a known purse balance motivates a separate exact withdrawal',()=>{
+  const s=play(newGame(),'Look behind me','Go to Thornwood','Take the branch','Go to the road','Go to the valley','Inspect the reeds','Take one crown');
+  for(const text of [
+    'Lucky thirteen? Overrated. Pocket another shiny one. Leave its lonely companion sitting in that dish right here.',
+    'Lucky 13? Bad luck. Pocket one extra gleaming coin, leaving its mate in the clay bowl.',
+    'Thirteen crowns in my purse? Not enough. Pocket another bright one. Leave its only partner in the bowl.',
+    'Unlucky number thirteen! A bad omen. Pocket another crown and leave the last one in the dish.'
+  ]){
+    const before=structuredClone(s);
+    assert.equal(permittedWithdrawal(s,text),1,text);
+    assert.equal(directAllocation(s,text),1,text);
+    assert.ok(mayInterpret(s,text,applyAction(s,text)),text);
+    assert.deepEqual(Object.keys(JSON.parse(meaningTask(s,text).messages.at(-1).content).choices),['pocket_1']);
+    const result=resolveMeaning(s,text,['pocket_1']);
+    assert.deepEqual(s,before);
+    assert.equal(result.steps.length,1);
+    assert.equal(result.state.turn,s.turn+1);
+    assert.equal(result.state.gold,14);
+    assert.equal(result.state.flags.crownsTaken,2);
+    assert.equal(result.state.flags.bowlTaken,false);
+    assert.equal(result.state.scene,'valley');
+    assert.deepEqual(result.state.inventory,s.inventory);
+    assert.deepEqual(loadGame(JSON.stringify(result.state)),result.state);
+    assert.equal(permittedWithdrawal(result.state,text),null);
+    for(const id of ['pocket_2','take_bowl'])assert.equal(resolveMeaning(s,text,[id]),null);
+  }
+});
+
+test('a single withdrawal authorization binds verb, quantity, available source and any protected remainder',()=>{
+  const carried=play(one,'Take the bowl');
+  for(const [s,text,count] of [
+    [seen,'Take one crown.',1],
+    [seen,'I pick up two coins from the dish.',2],
+    [seen,'Take all but one old crown from that bowl.',2],
+    [seen,'Grab a pair of them.',2],
+    [seen,'Take the coins.',3],
+    [seen,'Pocket them.',3],
+    [seen,'One for luck! Into my purse.',1],
+    [seen,'Let me collect two crowns from the dish. Leave the last one.',2],
+    [one,'Take all except one.',1],
+    [one,'Take another shiny one. Leave its mate in the bowl.',1],
+    [one,'I collect both remaining coins.',2],
+    [carried,'Move one extra coin from my dish into my pocket.',1],
+    [carried,"I'd like fourteen in my purse. Take enough from the bowl.",1],
+    [away,'Retrieve the final crown from my bowl.',1]
+  ]){
+    const before=structuredClone(s);
+    assert.equal(permittedWithdrawal(s,text),count,text);
+    assert.deepEqual(s,before);
+  }
+});
+
+test('no amount is authorized by speculation, conflicting limits, wrong owners or stale references',()=>{
+  const carried=play(one,'Take the bowl');
+  for(const text of [
+    'Take a coin if the coast is clear.', 'Do not take the coins.', 'I might grab another coin.', 'Take one or two.',
+    'I could take two crowns.', 'I thought about taking another coin.', '“Pocket two coins.”', 'I took a single crown.',
+    'Two coins in my pocket.', 'Will there be enough if I take one?', 'Take a coin and then pay the toll.',
+    'I want 14 crowns in my purse.', 'Take one from my purse.', 'Take a coin from his dish.', 'Give one to Mara.',
+    'Put one in her wallet.', 'Pocket coins.', 'Take everything.', 'Take all but two crown.', 'Take a handful.',
+    'Take one and leave two inside.', 'Take two and leave the other inside.', 'Take all but three.',
+    'Lucky thirteen? Overrated. Pocket another shiny one. Leave two companions in that bowl.',
+    'Lucky twelve? Bad luck. Pocket one extra shiny crown.', 'Lucky thirteen? Overrated. Maybe take a crown.',
+    'Lucky thirteen? Overrated. Leave its companion in the bowl.', 'Lucky thirteen? Overrated. Take the bowl.',
+    'Unlucky 13? Too few. Take another coin, unless someone is watching.'
+  ])assert.equal(permittedWithdrawal(one,text),null,text);
+  const broken=structuredClone(one);
+  broken.memory.events.at(-1).changes.find(c=>c.field==='gold').after++;
+  for(const s of [newGame(),play(newGame(),'Go to the valley'),play(one,'Go to the road'),play(two,'Take one crown'),broken,
+    {...carried,inventory:[]},{...one,gold:9999},{...one,memory:null},null])
+    assert.equal(permittedWithdrawal(s,'Take one crown.'),null);
+  assert.equal(permittedWithdrawal(seen,'Pocket another shiny one.'),null);
+  assert.equal(permittedWithdrawal(play(one,'Inspect the water'),'Take another shiny one.'),null);
+  assert.equal(permittedWithdrawal(carried,'Take another shiny one. Leave its companion in that bowl right here.'),null);
+  assert.equal(permittedWithdrawal(one,'Take one from my dish.'),null);
 });

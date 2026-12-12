@@ -124,6 +124,8 @@ const arrival='(?:(?:coming|going|passing|walking|wading|wandering)|(?:who |that
 const visitor='the next (?:lucky |passing |weary |poor )?(?:travell?er|person|visitor|wanderer|passerby|soul|finder|adventurer|stranger|pilgrim|fool|explorer)';
 // Calling a remainder another person's good fortune reserves a single
 // coin. There is no instruction to hand it over or drop the container.
+const companion=new RegExp('^(?:leave|leaving) (?:its|the) (?:lone |lonely |last |only |remaining )?(?:companion|mate|partner) '+
+  '(?:(?:sitting|resting|lying) )?(?:in|inside|within) '+vessel+'( right here| here)?$');
 const reservedCoin=new RegExp("^(?:the|that) (?:last|other|final|remaining) (?:one|coin|crown|piece)(?:'s| is| will be| can be) "+
   "(?:(?:someone|somebody|anyone) else|"+visitor+")'s (?:luck|good luck|fortune|good fortune|windfall|lucky find|prize|share)$");
 const nextVisitor=new RegExp(' for (?:(?:someone|somebody|anyone) else|whoever (?:(?:comes|passes) next|'+arrival+'(?: next)?)|'+visitor+'(?: '+arrival+')?)$');
@@ -195,6 +197,20 @@ export function unboundBalance(text){
   return otherOwner.test(text)||/\bof (?:the|those|these) (?:little |old |loose |shiny |gleaming )?ones\b/.test(text)||
     beyondPile.test(text)||/\b(?:(?:is|are) all (?:i|we|she|he|they|you|mara|gorren) (?:want|intend|mean)s? to|enough|the (?:difference|shortfall|balance)|top up|what (?:i|we) need|purse balance|wallet balance)\b/.test(text);
 }
+// A remark about the purse can motivate a further withdrawal. Require a
+// verified current balance and a new imperative, never a speculative price.
+const aside=new RegExp('^(?:(?:un)?lucky (?:number )?'+totalCash+'|'+inPurse+')'+
+  '[?!.,] (?:overrated|bad luck|not enough|too few|too little|hardly enough|a bad omen|an unlucky number|not my lucky number)[.!,] ');
+function withdrawalText(s,raw){
+  const text=raw.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
+  const lead=aside.exec(text);
+  if(!lead)return text;
+  const current=lead[1]||lead[2];
+  const balance=/^[0-9]/.test(current)?Number(current):balances.indexOf(current);
+  const act=text.slice(lead[0].length);
+  return balance===s.gold&&order.test(act)&&!act.includes('?')?act:text;
+}
+
 function purseWithdrawal(s,parts){
   if(parts.length===1&&parts[0].includes(' so '))parts=parts[0].split(' so ');
   const desired=parts.length===2&&desiredPurse.exec(parts[0]);
@@ -292,7 +308,9 @@ function pocketAmount(s,part,left,reserve,checked,vesselKept){
   if(cashRemainder.test(selection))
     return !checked&&priorTransfers(s)&&(vesselKept||namedVessel.test(target)||focusedFind(s))?left:null;
   const amount=location?selection.replace(describedPool,' of them'):selection;
-  const relative=indefinite.exec(amount);
+  const described=amount.replace(/^(another|one more|one extra|an extra|a further) (?:shiny|gleaming|glinting|bright|golden) (one|coin|crown)$/,(_,n,item)=>n+(item==='one'?'':' '+item));
+  if(described!==amount&&!namedVessel.test(target)&&!focusedFind(s))return null;
+  const relative=indefinite.exec(described);
   if(relative)return (!pouring||/^(?:pour|tip) /.test(transfer))&&priorTransfers(s)?furtherCount(relative):null;
   if(checked&&!counted.test(amount))return null;
   const n=allocationCount(amount,left);
@@ -361,14 +379,21 @@ function declaredAmount(s,part,left){
   return counted.test(amount)?amount:null;
 }
 
-export function directAllocation(s,raw){
-  if(typeof raw!=='string'||!raw||raw.length>MAX_REQUEST||/["“”\x60]/.test(raw))return null;
+function availableCoins(s){
   const f=s?.flags;
-  if(!f?.reedsInspected||!Number.isInteger(s.gold)||s.gold<0||!Number.isInteger(f.crownsTaken)||f.crownsTaken<0||
+  if(!f?.reedsInspected||!Number.isInteger(s.gold)||s.gold<0||s.gold>=9999||!Array.isArray(s.inventory)||
+     !Number.isInteger(f.crownsTaken)||f.crownsTaken<0||!Array.isArray(s.memory?.events)||
      f.bowlTaken!==s.inventory.includes('Cracked clay bowl')||!f.bowlTaken&&s.scene!=='valley')return null;
   const left=remaining(f),coins=getSceneEntity(s,'valley.coins');
-  if(left<1||!coins?.visible||!coins.capabilities.includes('take'))return null;
-  const text=raw.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
+  return left>0&&coins?.visible&&coins.capabilities.includes('take')?left:null;
+}
+
+export function directAllocation(s,raw){
+  if(typeof raw!=='string'||!raw||raw.length>MAX_REQUEST||/["“”\x60]/.test(raw))return null;
+  const left=availableCoins(s);
+  if(!left)return null;
+  const f=s.flags;
+  const text=withdrawalText(s,raw);
   if(!f.bowlTaken&&personalVessel.test(text))return null;
   const [lead,tail,...extra]=text.split('?');
   const checked=tail!==undefined;
@@ -395,8 +420,9 @@ export function directAllocation(s,raw){
       adjacent=false;
       continue;
     }
-    if(reservedCoin.test(part)){
-      if(reserve!==null)return null;
+    const partner=companion.exec(part);
+    if(partner||reservedCoin.test(part)){
+      if(reserve!==null||partner&&(left!==2||partner[1]&&f.bowlTaken))return null;
       reserve=1;
       adjacent=false;
       continue;
@@ -439,6 +465,41 @@ export function directAllocation(s,raw){
   if(reserve==='rest'&&credit===left||typeof reserve==='number'&&reserve+credit!==left)return null;
   if(!namedVessel.test(text)&&!/\b(?:coins?|crowns?|money|cash|change)\b/.test(text)&&!focusedFind(s))return null;
   return credit;
+}
+
+// Authorize one immediate, local withdrawal without previewing or
+// changing state. A search with a contingent pickup is a different act.
+// Exact imperatives can use the same destination and remainder checks
+// as a pocket order. Do not project a verb across another clause.
+const exactPickup=/^(?:(?:please|let me|let's) )?(?:(?:i|we)(?:'ll| will)? )?(?:just |only |now )?(?:take|grab|collect|pick up|pick out|retrieve|extract|claim|stash|stow|snag) (?!(?:out|up) )/;
+const exceptCount=/^all (?:but|except) (?:the )?((?:one|two|1|2|a single|a)(?: (?:old )?(?:coins?|crowns?))?)$/;
+export function permittedWithdrawal(s,raw){
+  if(typeof raw!=='string'||!raw||raw.length>MAX_REQUEST||/["“”\x60]/.test(raw))return null;
+  const left=availableCoins(s);
+  if(!left||s.flags.crownsTaken&&!priorTransfers(s))return null;
+  const f=s.flags;
+  const text=withdrawalText(s,raw);
+  if(otherOwner.test(text)||!f.bowlTaken&&personalVessel.test(text))return null;
+  // An inventory statement, including a bare amount already in the
+  // purse, cannot authorize collecting that amount a second time.
+  if(/^(?:one|two|three|[123]|a|a single|a couple|a pair|both)(?: (?:old )?(?:coins?|crowns?))? in (?:my|our) (?:coin |money )?(?:purse|pouch|wallet|pockets?)[.!]*$/.test(text))return null;
+  const act=text.replace(exactPickup,'pocket ');
+  if(/^pocket (?:coins|crowns|change|money|cash|all|everything)[.!]*$/.test(act))return null;
+  if(/^pocket (?:one|two|three|[123]|both|a pair|a couple|a single)[.!]*$/.test(act)&&recentMeaning(s).reference!=='valley.coins')return null;
+  const explicit=directAllocation(s,text),extra=additionalCoins(s,text);
+  if(explicit&&extra&&explicit!==extra)return null;
+  let credit=explicit||extra;
+  if(!credit&&act.startsWith('pocket ')){
+    const target=act.slice(7).replace(/[.!]+$/,'');
+    const amount=target.replace(fromVessel,'');
+    const except=exceptCount.exec(amount);
+    if(except&&(namedVessel.test(target)||recentMeaning(s).reference==='valley.coins')){
+      const reserved=allocationCount(except[1],left);
+      if(reserved)credit=left-reserved;
+    }else if(target==='them'&&recentMeaning(s).reference==='valley.coins')credit=left;
+    else if(act!==text)credit=directAllocation(s,act);
+  }
+  return Number.isInteger(credit)&&credit>0&&credit<=left&&s.gold+credit<=9999?credit:null;
 }
 
 export function discoveryTransfer(s,raw){

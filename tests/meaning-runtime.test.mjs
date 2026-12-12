@@ -1688,3 +1688,57 @@ test('showing a find by its contents preserves ownership and suppresses no other
   for(const bad of [raw.replace('Mara','Gorren'),raw.replace('Get a load of this!','I paid the ogre.'),raw+' Then hand over the coins.'])
     assert.equal(resolveMeaning(s,bad,['show_bowl']),null);
 });
+
+test('other actors can be the subject of a question about motion',()=>{
+  for(const raw of [
+    'Hang on, before we go any farther, how long ago did somebody walk through here in boots, and which way did they go?',
+    'What signs are there that someone went through recently?',
+    'Which way did the last traveler go?'
+  ]){
+    const r=pretend(wood,raw,'age_tracks');
+    assert.equal(r.state.scene,'forest');
+    assert.match(r.outcome,/recent|fresh|hour/i);
+    assert.match(r.outcome,/uphill|tower/i);
+    assert.equal(resolveMeaning(wood,raw,['go_tower']),null);
+    assert.equal(resolveMeaning(wood,raw,['take_branch']),null);
+  }
+});
+
+test('returning to an encounter uses prior events and a real route',()=>{
+  const br=arrive('look behind me','go to the bridge');
+  const raw='This toll business can wait. Back to the spot where that animal startled me, please.';
+  const choices=JSON.parse(meaningTask(br,raw).messages[1].content).choices;
+  assert.deepEqual(Object.keys(choices),['go_crossroads']);
+  assert.match(choices.go_crossroads,/animal/);
+  const r=pretend(br,raw,'go_crossroads');
+  assert.equal(r.state.scene,'crossroads');
+  assert.equal(r.state.gold,br.gold);
+  assert.equal(r.state.flags.noiseInvestigated,true);
+  assert.equal(r.steps.length,1);
+  assert.equal(resolveMeaning(br,raw,['go_fortress']),null);
+  assert.equal(resolveMeaning(br,raw,['pay_cross']),null);
+  for(const t of ['How do I go back to where I started?', 'I won’t go back to that place.', 'Back to the spot where I started and give the hunter a hand.'])
+    assert.equal(resolveMeaning(br,t,['go_crossroads']),null,t);
+  const quiet=arrive('go to the bridge');
+  assert.doesNotMatch(JSON.stringify(meaningTask(quiet,raw).messages[1].content.split('request')[0]),/animal|deer/);
+});
+
+test('an indirect question about a gift draws only on confirmed personal history',()=>{
+  const here=arrive('go to Thornwood','take the branch','go to camp','talk to Mara','ask Mara for rope');
+  for(const raw of ['Where did I come by this length of hemp?','Who lent me that line again?']){
+    const ids=Object.keys(JSON.parse(meaningTask(here,raw).messages[1].content).choices);
+    assert.ok(ids.includes('fact_rope_origin')&&ids.includes('fact_branch_origin'));
+    assert.ok(ids.every(id=>id.startsWith('fact_')));
+    const r=pretend(here,raw,'fact_rope_origin');
+    assert.match(r.outcome,/Mara/);
+    assert.equal(r.steps.length,0);
+    assert.deepEqual(r.state.inventory,here.inventory);
+    assert.equal(resolveMeaning(here,raw,['request_rope']),null);
+    assert.equal(resolveMeaning(camp,raw,['fact_rope_origin']),null);
+  }
+});
+
+test('acknowledging a paid bill never licenses travel to an unsupported destination',()=>{
+  const paid=arrive('go to the bridge','pay the ogre three crowns');
+  assert.equal(resolveMeaning(paid,'I have paid. Over we go to the far bank and then on to camp.',['go_fortress']),null);
+});

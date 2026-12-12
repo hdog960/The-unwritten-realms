@@ -1,10 +1,11 @@
+import {inquiry,revisiting} from './meaning-context.js';
 import {reservesFunds} from './action-contracts.js';
 import {introductoryGift} from './social-options.js';
 import {applyAction,loadGame} from './game.js';
 import {covered,viableMenu} from './meaning-constraints.js';
 import {observingArrival} from './meaning-perception.js';
 import {settledCrossing,withheldToll,explicitToll} from './meaning-payment.js';
-import {directAllocation,discoveryTransfer,additionalCoins} from './meaning-balance.js';
+import {permittedWithdrawal,directAllocation,discoveryTransfer,additionalCoins} from './meaning-balance.js';
 import {travelOrder,watchFromCover,fieldTest,manualTest,activeText,probeOrder,currentOrder,priceQuestion,followupOrder} from './meaning-language.js';
 import {recallPledge} from './meaning-pledge.js';
 import {knownAnswers,memoryMenu} from './meaning-facts.js';
@@ -31,8 +32,9 @@ export function mayInterpret(s,raw,direct){
   // Keep independent questions with their own sets of facts. The
   // single-answer path can still handle an informal combined stock check.
   if(direct.pendingQuestions?.length>1&&knownAnswers(s,text).some(o=>o.id==='fact_recap'))return false;
+  if((kind==='question'||direct.freeform)&&inquiry(s,raw)||revisiting(s,text))return true;
   if(beforePromise(s,raw)||itinerary(s,raw)||afterTravel(s,raw))return true;
-  if(introductoryGift(s,text)||observingArrival(s,text)||watchFromCover(s,text)||directAllocation(s,raw)||additionalCoins(s,raw)||discoveryTransfer(s,raw)||explicitToll(s,raw)||withheldToll(s,raw)||settledCrossing(s,raw))return true;
+  if(introductoryGift(s,text)||observingArrival(s,text)||watchFromCover(s,text)||permittedWithdrawal(s,raw)||directAllocation(s,raw)||additionalCoins(s,raw)||discoveryTransfer(s,raw)||explicitToll(s,raw)||withheldToll(s,raw)||settledCrossing(s,raw))return true;
   if(priceQuestion(s,text)||recallPledge(s,raw)||localPledge(s,raw)||settleHere(s,raw)||knownAnswers(s,text).length)return true;
   if(asksStory(s,raw)||storyOption(s,raw)||addressedDialogue(s,text))return true;
   if(!(direct.pendingQuestions?.length>1)&&(personalRecall(s,text).length||kind==='question'&&memoryMenu(s,text).length))return true;
@@ -208,7 +210,7 @@ export function meaningTask(s,raw){
   const {options,requiredTogether,ordered,maxActions=3}=viableMenu(s,action,all);
   if(!options.length||options.length>60||new Set(options.map(o=>o.id)).size!==options.length)return null;
   if(/\b(?:go to|head for|walk|hasten|rush|sprint|travel|in the direction of)\b/i.test(activeText(normalize(raw)))&&
-      !options.some(o=>o.kind==='move'||o.kind==='query'||o.cross||o.kind==='talk'||o.kind==='request')&&!/\b(?:look|inspect|examine|see|what|how|where|when)\b/i.test(raw))return null;
+      !options.some(o=>o.kind==='move'||o.kind==='query'||o.cross||o.kind==='fare'&&explicitToll(s,raw)||o.kind==='talk'||o.kind==='request')&&!/\b(?:look|inspect|examine|see|what|how|where|when)\b/i.test(raw))return null;
   const {entities}=getSceneAffordances(s);
   const focus=entities.find(e=>e.id===s.flags.focusId&&e.visible)?.label;
   const last=s.history.at(-1),prior=last?.canonical??last?.text;
@@ -250,7 +252,11 @@ export function meaningTask(s,raw){
   const active=currentOrder(normalize(raw));
   // Transfer patterns between unrelated situations. Demonstrations never
   // contain the current scene, the outcome, or a candidate action ID.
-  const lesson=options.every(o=>o.openSubject&&o.kind==='move')?
+  const lesson=options.every(o=>o.singleContext&&o.kind==='move')?
+    '\nThe player wants to revisit a place linked to a past experience. Compare the landmarks and witnessed events with the description. Choose only one matching route. If the reference does not fit, decline.':
+    options.every(o=>o.singleContext&&o.kind==='look')?
+    '\nIdentify the visible evidence that can answer the question here. In “Which way did the rider turn?” it is the rider who travelled. The player is studying evidence. Decline if nothing matches.':
+    options.every(o=>o.openSubject&&o.kind==='move')?
     '\nChoose only the single destination implied by the requested landmark, activity or direction. Use earlier descriptions of the area. If the landmark is unknown or conflicts with a direction, choose unsure.':
     options.every(o=>o.openSubject&&o.sensoryOnly)?
     '\nUse the location, previous description, material, function and spatial relations to identify the object, even without its name. There is only one requested observation. Do not substitute a different object if there is no match.':

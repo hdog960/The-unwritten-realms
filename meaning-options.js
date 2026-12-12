@@ -4,15 +4,16 @@ import {exhibitContents,contextualRoles,witnessView,chooseBearing,unseenDescript
 import {localPledge,recallPledge} from './meaning-pledge.js';
 export {localPledge};
 import {openSubjects,perceptionMenu,observingArrival} from './meaning-perception.js';
-import {settledCrossing,withheldToll,explicitToll,tollProjection} from './meaning-payment.js';
-import {unboundBalance,directAllocation,additionalCoins,discoveryTransfer} from './meaning-balance.js';
+import {revisiting,pastRoutes,inquiry,sensorySubjects} from './meaning-context.js';
+import {acknowledgedToll,settledCrossing,withheldToll,explicitToll,tollProjection} from './meaning-payment.js';
+import {permittedWithdrawal,unboundBalance,directAllocation,additionalCoins,discoveryTransfer} from './meaning-balance.js';
 import {wantsPossession,studyingDesign,exploring,fieldTest,limitedSense,watchFromCover,followupReport,activeText,pickupScope,manualTest,handInWater,takeCover,currentOrder,travelOrder,directive,transport,standOrder,watchOrder,deepTest,priceQuestion,cashAndCross,followupOrder,landmarkChoice,directedSignal,callForLight,rod} from './meaning-language.js';
 import {knownAnswers,memoryMenu,rememberedTopics} from './meaning-facts.js';
 import {asksStory,storyOption} from './meaning-story.js';
 import {giftsAtCamp,memoryHints} from './meaning-memory.js';
 import {senseOptions} from './sense-options.js';
 import {wantsSurfaceStudy,itemOptions} from './item-options.js';
-import {introductoryGift,findAt,supplyOrder,displayToWitness,conversationOpener,repeatSupply,tollEstimate,wantsDirections,socialOptions,displayFocus,socialIntent,displayIntent,gift,stock,request} from './social-options.js';
+import {viewInvite,introductoryGift,findAt,supplyOrder,displayToWitness,conversationOpener,repeatSupply,tollEstimate,wantsDirections,socialOptions,displayFocus,socialIntent,displayIntent,gift,stock,request} from './social-options.js';
 import {getSceneAffordances} from './world-affordances.js';
 import {createSourceClauses,sourceClauseContent} from './action-sources.js';
 import {BIBLE,routeStatus} from './world-bible.js';
@@ -524,13 +525,14 @@ export function meaningOptions(s,raw){
   if(asksStory(s,raw))return socialOptions(s,entities,raw).filter(o=>o.id==='ask_story');
   const tale=storyOption(s,raw);
   if(tale)return [tale];
-  const more=directAllocation(s,raw)||additionalCoins(s,raw);
+  const more=permittedWithdrawal(s,raw)||directAllocation(s,raw)||additionalCoins(s,raw);
   if(more)return itemOptions(s,entities,raw).filter(o=>o.count===more).map(o=>({...o,additional:true}));
   if(introductoryGift(s,text))return socialOptions(s,entities,raw).filter(o=>o.id==='meet_mara').map(o=>({
     ...o,id:'meet_and_request',introduction:true,askAfterMeeting:true,
     label:'Introduce myself to the hunter first and then ask to borrow rope'}));
   const display=displayToWitness(s,normalize(raw));
   if(display)return socialOptions(s,entities,raw).filter(o=>display.includes(o.id));
+  if(viewInvite.test(raw)&&!exhibitContents(s,text,remaining(s.flags)))return [];
   const recollection=recallPledge(s,raw);
   const gifts=giftsAtCamp(s,text,recollection);
   if(gifts)return [gifts];
@@ -559,19 +561,29 @@ export function meaningOptions(s,raw){
   const acquired=examineAcquisition(s,text,entities);
   if(acquired)return acquired;
   if(facts.length)return facts;
+  const reading=inquiry(s,raw);
+  // A memory question about provenance may fit several supported
+  // topics. Do not shrink it to a general stock or balance check.
   const history=personalRecall(s,text);
-  if(history.length)return history;
+  if(history.length&&reading?.type!=='recall')return history;
+  const conflict=routeConflict(s,text,entities)||s.scene==='bridge'&&s.flags.ogre==='paid'&&acknowledgedToll(raw)&&/\b(?:and|then|next|also|afterwards) (?:then |on |go |head |walk |travel |move |straight )*(?:to|for|into|towards?)\b/.test(text);
+  if(!conflict&&revisiting(s,text))return pastRoutes(s,localOptions(s,entities,'walk to'));
   const memories=memoryMenu(s,text);
-  if(memories.length)return memories;
+  if(memories.length&&reading?.type!=='recall')return memories;
   // A single-sense menu cannot express a separate stance or journey.
   const bySense=travelOrder(text)||poses.some(([, , ,cue])=>cue.test(positive))?[]:
     perceptionMenu(text,senseOptions(s,entities));
   if(bySense.length)return bySense.map(o=>({...o,sensoryOnly:true}));
+  if(reading){
+    if(reading.type!=='recall')return reading.options;
+    const recalled=[...history,...memories,...reading.options];
+    return [...new Map(recalled.map(o=>[o.id,{...o,readOnly:true}])).values()];
+  }
   // A downstream destination is unambiguous here. Restrict the offer
   // to an already visible open exit and do not add a water observation.
   if(s.scene==='valley'&&travellingWithFlow(text))
     return localOptions(s,entities,'walk to the chapel').filter(o=>o.id==='go_chapel');
-  const conflict=routeConflict(s,text,entities),hints=memoryHints(s,text);
+  const hints=memoryHints(s,text);
   if(crossingOrder(s,raw))return [{id:'pay_cross',kind:'fare',fare:true,cross:true,ops:[],
     label:'Pay the full toll to Gorren now, then cross into the keep'}];
   const choices=[...localOptions(s,entities,text),...senseOptions(s,entities),...itemOptions(s,entities,manualTest(text)?text:raw,hints),...socialOptions(s,entities,raw)];
@@ -814,7 +826,8 @@ export function meaningOptions(s,raw){
   if(allowed.length>1&&!/\b(?:surroundings|everything|around me|survey|look around|nearby|all around|area|anything else)\b/.test(positive))
     allowed=allowed.filter(o=>o.id!=='survey');
   const focused=contextualRoles(s,text,choices,routeFocus(text,allowed),conflict);
-  return unseenDescription(text,focused,choices);
+  const menu=unseenDescription(text,focused,choices);
+  return menu.length||conflict?menu:sensorySubjects(s,text,entities);
 }
 
 // The suffix is part of every candidate in this turn. It cannot be

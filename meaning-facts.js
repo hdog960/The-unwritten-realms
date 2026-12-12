@@ -84,6 +84,7 @@ const exclusion=/\b(?:if (?:we|i|you) (?:exclude|discount|leave out)|excluding|w
 // A short follow-up can refine the source of a preceding observation.
 // It cannot turn a second independent request into a one-topic question.
 const origin=/^(?:from (?:where|whom|which (?:direction|side|place|landmark))|where (?:from|did (?:it|that) come from)|which (?:direction|place|side|landmark)|who (?:was it|sent it|sent that)|who exactly)[?!.]?$/;
+const missedMoment=/^(?:i was|we were) (?:looking (?:away|down|elsewhere|the other way)|distracted|not watching|not paying attention)(?: for (?:a |one )?(?:moment|second|bit))?(?: there)?$/;
 const engraving=/\b(?:engravings?|marks?|markings|etchings?|diagram|script|carving|inscribed|just read|deciphered|line (?:them|it|things|the rings) up)\b/;
 function questions(raw){
   const heading=header.test(raw);
@@ -95,7 +96,7 @@ function questions(raw){
     const clauses=part.split(/(?:,|[—–]|\b(?:but|and|while|also|plus)\b)\s*/).map(x=>x.trim()).filter(Boolean);
     const content=[];
     for(const [index,phrase] of clauses.entries()){
-      if(aside.test(phrase)||postponed.test(phrase)||index&&/^mind(?: you)?$/.test(phrase))continue;
+      if(aside.test(phrase)||missedMoment.test(phrase)||postponed.test(phrase)||index&&/^mind(?: you)?$/.test(phrase))continue;
       if(restraint.test(phrase)&&!/^i don't (?:remember|recall)\b/.test(phrase))continue;
       if(index&&(families(phrase)||directive.test(phrase)||/^(?:(?:i|we)(?:'ll| will)? |please |now )?(?:show|ask|tell|send|leave|go|try|take|use|light|give|pay|begin|start|turn|feel|move|pocket(?! change)|grab|collect|stow|empty|transfer)\b/.test(phrase)))return [];
       content.push(phrase);
@@ -208,6 +209,112 @@ export function packContents(s){
   if(!s.inventory.length)return 'Your pack is empty.';
   const held=s.flags.reedsInspected&&s.flags.bowlTaken&&s.inventory.includes('Cracked clay bowl');
   return 'You carry '+s.inventory.join(', ')+'.'+(held?' '+bowlContents(s):'');
+}
+
+// The selector sees only a subject and a question. Sources and materials
+// belong to the private answer. A visit or a mention alone proves neither.
+const findsByItem=[
+  ['hemp_rope','rope','ropeGiven',/\b(?:rope|cord|line|coil|hemp)\b/,
+    'Recall whether I received the rope or cord, its material and who gave it to me.',
+    'Mara gave you one coil of hemp rope at the hunter’s camp. You still carry it.'],
+  ['charcoal_star_map','map','hunterMap',/\b(?:map|drawing|sketch|diagram|charcoal)\b/,
+    'Recall whether I received the map or drawing, its material and who gave it to me.',
+    'Mara gave you a copy of her star map at the hunter’s camp. You carry the charcoal drawing on paper.'],
+  ['sturdy_branch','branch','branchFound',/\b(?:branch|stick|wood|bough|limb)\b/,
+    'Recall the type and origin of my branch or stick.',
+    'You picked up a fallen ash branch in the Thornwood. The sturdy branch is still in your pack.'],
+  ['clay_bowl','bowl','bowlTaken',bowl,
+    'Recall the material and origin of my bowl or dish.',
+    'You lifted the cracked clay bowl from the reeds in Bell-Mist Valley. You still carry it.'],
+  ['silver_moon_charm','charm','chapelRelic',/\b(?:charm|moon|amulet|pendant|trinket|relic)\b/,
+    'Recall the material and origin of my moon charm or pendant.',
+    'Your moon charm is made of silver. You took it from the open reliquary beneath the altar in the Sunken Chapel.'],
+  ['dark_moon_shard','shard','ending',/\b(?:shard|fragment|splinter)\b/,
+    'Recall the material and origin of my shard.',
+    'You took the dark moon shard from the heart of the beacon in the Moon Vault. It is a cold fragment of moonlight.']
+];
+
+function witnessed(s,site,flag,value,item){
+  return s.flags[flag]===value&&s.visited.includes(site)&&s.memory.events.some(event=>{
+    if(event.kind!=='world-change'||event.turn>s.turn)return false;
+    // A journey and pickup can share one event, recorded at departure.
+    if(event.scene!==site&&!event.changes.some(c=>c.field==='scene'&&c.after===site))return false;
+    if(!event.changes.some(c=>c.field==='flags.'+flag&&!c.before&&c.after===value))return false;
+    return !item||event.changes.some(c=>c.field==='inventory'&&c.before&&!c.before.includes(item)&&c.after.includes(item));
+  });
+}
+
+const journeyAnchor=/\b(?:journey|route|path|trip|travel\w*|visited|been|came|come|get here|got here|places|stops)\b/;
+function journeyTrace(s){
+  // Visited is a set, not an itinerary. Preserve repeat visits and each
+  // leg of a compound move. Never use the player's proposed destination.
+  const start=s.memory?.baseline?.scene;
+  if(!start||!s.visited?.includes(start))return null;
+  const trace=[start];
+  for(const event of s.memory.events){
+    const move=event.changes.find(c=>c.field==='scene');
+    if(!move)continue;
+    if(event.turn>s.turn||move.before!==trace.at(-1)||event.scene!==move.before)return null;
+    const legs=(event.resolvedAction||'').split('; ').map(step=>/^move route\.(\w+)$/.exec(step)?.[1]).filter(Boolean);
+    if(!legs.length)legs.push(move.after);
+    if(legs.at(-1)!==move.after)return null;
+    for(const leg of legs){
+      if(!s.visited.includes(leg)||!BIBLE.locations[trace.at(-1)]?.exits?.includes(leg))return null;
+      trace.push(leg);
+    }
+  }
+  if(trace.length<2||trace.at(-1)!==s.scene)return null;
+  const stops=trace.slice(-20).map(id=>BIBLE.locations[id].name.replace(/^The /,'the '));
+  return {id:'fact_journey',label:'Recall the route I followed here, including my previous stop.',kind:'query',ops:[],anchor:journeyAnchor,
+    answer:(trace.length>stops.length?'Most recently, you':'You')+' went from '+stops[0]+' to '+stops.slice(1).join(', then to ')+'.'};
+}
+
+export function personalLedger(s){
+  if(!s?.memory?.events?.length||!s.turn)return [];
+  const options=[];
+  for(const [id,key,flag,anchor,label,answer] of findsByItem){
+    const {name,provenance}=BIBLE.equipment['inventory.'+id];
+    if(!s.inventory.includes(name)||!witnessed(s,provenance.split('.')[0],flag,flag==='ending'?'claimed':true,name))continue;
+    options.push({id:'fact_'+key+'_origin',label,kind:'query',ops:[],anchor,answer});
+  }
+  if(witnessed(s,'tower','towerSignal',true))options.push(...answerFor(s,'who answered my tower signal earlier'));
+  const journey=journeyTrace(s);
+  if(journey)options.push(journey);
+  return options;
+}
+
+// An explicit request for provenance can pair a material question with a
+// second reference to the same item. Consume both clauses in full. Merely
+// asking someone for another item is never proof of the earlier handover.
+const traceQuestion=/^(?:where (?:have (?:i|we) been|did (?:i|we) (?:just )?come from)|how did (?:i|we) get here|(?:which|what) (?:places have (?:i|we) visited|route did (?:i|we) take(?: to get here)?))(?: so far)?$/;
+const giftQuestion=/^(?:(?:did (?:she|mara|the hunter) (?:actually |really |already )?(?:give|hand|lend|pass)|who (?:gave|handed|lent|passed)) (?:me|us)|did (?:i|we) (?:actually |really |already |ever )?(?:receive|obtain|get|pick up)) (.+?)(?:,? or (?:was i|were we) (?:only |just )?(?:asking|talking)(?: about it| for it)?)?$/;
+const sourceQuestion=/^(?:where|how) did (?:i|we) (?:actually |originally )?(?:get|find|pick up|acquire|receive|obtain) (.+?)(?: from)?$/;
+const materialQuestion=/^(?:what(?:'s| is) (.+?) made (?:out )?of|is (.+?) (?:really |actually )?(?:made (?:out )?of )?(?:gold|silver|clay|wood|ash|paper|hemp|brass|metal|stone|moonlight))$/;
+function ledgerQuestion(s,text){
+  const q=text.replace(/^(?:(?:hang on|wait|hold on|sorry|quick (?:question|check)(?: before i forget)?|before i forget)[,;:.!]+ *)+/,'')
+    .replace(/[?!.]+$/,'');
+  if(traceQuestion.test(q))return journeyTrace(s);
+  const parts=q.split(/[?!;.] +(?:and )?|,? and /);
+  if(parts.length>2)return null;
+  let name;
+  for(const part of parts){
+    const match=giftQuestion.exec(part)||sourceQuestion.exec(part.replace(/\bpick (it|that) up$/,'pick up $1'))||materialQuestion.exec(part);
+    if(!match)return null;
+    const noun=(match[1]||match[2]).replace(/ of (?:mine|ours)$/,'');
+    if(name&&/^(?:it|that|that one)$/.test(noun))continue;
+    const item=carriedItem(s,noun.replace(/^(?:a|an|one|the|that|this|my|our) /,'')
+      .replace(/^(?:climbing |hemp )?(?:cord|line|coil)$/,'rope')
+      .replace(/^(?:pendant|trinket)$/,'charm')
+      .replace(/^(?:dish|vessel|crock)$/,'bowl')
+      .replace(/^(?:sketch|drawing|diagram)$/,'map'));
+    if(!item||name&&item!==name)return null;
+    name=item;
+  }
+  const id=inventoryDefinition(name)?.id;
+  const key=findsByItem.find(entry=>entry[0]===id)?.[1];
+  if(!key)return null;
+  const result=personalLedger(s).find(o=>o.id==='fact_'+key+'_origin');
+  return result&&{...result,possessionsOnly:true};
 }
 
 // In a balance question, past credits and debits can qualify the time
@@ -369,6 +476,14 @@ export function knownAnswers(s,text){
   if(/\bpick(?:ing)? up\b/.test(normalized)&&/\b(?:nose|nostrils?|ears?|eyes?|scent|aroma|smells?|odou?r|sounds?|noises?|(?:on|in|from|through) (?:the |this |that )?(?:wind|breeze|air))\b/.test(normalized))return [];
   const access=accessibleItem(s,normalized);
   if(access)return [access];
+  // A flash directed our way does not identify its operator. Only a
+  // recorded exchange of signals supports a recollection of the source.
+  if(/^(?:that|the) (?:wink|flash|blink|glimmer|gleam|light) (?:back )?(?:at|towards?|to) (?:me|us)[,.!;]? (?:where did (?:that|it) (?:come from|originate)|who sent (?:it|that)|where was (?:it|that) from)\?(?: (?:resist the temptation to|no need to|don't) (?:signal|flash|send it|light it) again[.!]?)?$/.test(normalized)){
+    const reply=personalLedger(s).find(o=>o.id==='fact_signal');
+    if(reply)return [reply];
+  }
+  const history=ledgerQuestion(s,normalized);
+  if(history)return [history];
   const pair=carriedPair(s,normalized);
   if(pair)return [pair];
   const assets=inventoryTally(s,normalized);

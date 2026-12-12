@@ -4,7 +4,7 @@ import {applyAction,loadGame,newGame} from '../game.js';
 import {getSceneAffordances} from '../world-affordances.js';
 import {resolveMeaning} from '../meaning-runtime.js';
 import {mayInterpret,meaningTask} from '../meaning-task.js';
-import {socialOptions,socialIntent,displayIntent,displayFocus,displayToWitness,wantsDirections,conversationOpener,introductoryGift,supplyOrder,repeatSupply,tollEstimate,request,gift,stock} from '../social-options.js';
+import {socialOptions,socialIntent,displayIntent,displayFocus,displayToWitness,viewInvite,wantsDirections,conversationOpener,introductoryGift,supplyOrder,repeatSupply,tollEstimate,request,gift,stock} from '../social-options.js';
 
 const play=(s,...commands)=>commands.reduce((previous,command)=>loadGame(JSON.stringify(applyAction(previous,command).state)),s);
 const camp=play(newGame(),'Go to Thornwood','Go to camp');
@@ -359,6 +359,79 @@ test('a call for attention and a directed gesture show the carried object withou
   for(const text of ['I tilt my rope his way.', 'Gorren, I hold my sketch your way.',
     'Hunter, please show her my rope.', 'I lift my rope your way, letting go of it.'])
     assert.ok(!socialOptions(met,getSceneAffordances(met).entities,text).some(o=>o.kind==='show'),text);
+});
+
+test('an invitation to look names a local observer and one carried object',()=>{
+  const met=play(newGame(),'Go to Thornwood','Take the branch','Go to camp','Talk to Mara');
+  const crossing=play(met,'Return to the forest','Go to the road','Go to the bridge');
+  for(const [s,text] of [
+    [met,'Hunter, take a good look at this bit of timber. I hold onto my end.'],
+    [met,'Mara, please have a close look at my branch.'],
+    [met,'Here, cook, have a gander at this length of wood I picked up. I keep hold of it.'],
+    [crossing,'Guard, check out my walking stick from Thornwood! I keep hold of my end.']
+  ]){
+    assert.ok(viewInvite.test(text)&&displayIntent.test(text),text);
+    assert.deepEqual(displayToWitness(s,text),['show_branch'],text);
+    assert.ok(mayInterpret(s,text,applyAction(s,text)),text);
+    assert.deepEqual(Object.keys(JSON.parse(meaningTask(s,text).messages[1].content).choices),['show_branch']);
+    const r=resolveMeaning(s,text,['show_branch']);
+    assert.equal(r?.resolvedAction,'show '+(s===met?'camp.mara':'bridge.ogre'),text);
+    assert.deepEqual(r.state.inventory,s.inventory);
+    assert.equal(resolveMeaning(s,text,['inspect_branch']),null);
+    assert.equal(resolveMeaning(s,text,['request_rope']),null);
+  }
+  for(const text of [
+    'Gorren, take a look at my branch.', 'Mara, get a look at this stick from the reeds!',
+    'Mara, have a look at this branch and the map.', 'Mara, take a peek at your stick.',
+    'Mara, have a look at my branch. I let go of it.', 'Mara, have a look at this rope I picked up.'
+  ]){
+    assert.equal(displayToWitness(met,text),null,text);
+    assert.equal(resolveMeaning(met,text,['show_branch']),null,text);
+    assert.equal(resolveMeaning(met,text,['inspect_branch']),null,text);
+    assert.equal(resolveMeaning(met,text,['request_rope']),null,text);
+  }
+  for(const text of [
+    'I have a gander at my branch.', 'Mara, I take a look at my stick.',
+    'Take a look at my branch.', 'I ask Mara, take a look at this stick.'
+  ])assert.equal(viewInvite.test(text),false,text);
+  assert.ok(resolveMeaning(met,'I have a gander at my branch.',['inspect_branch']));
+  assert.ok(resolveMeaning(met,'Mara, I take a look at my stick.',['inspect_branch']));
+});
+
+test('a display pronoun can refer to a unique find even after later gifts and a promise',()=>{
+  const met=play(newGame(),'Go to the valley','Inspect the reeds','Take the bowl','Go to the road',
+    'Go to Thornwood','Go to camp','Talk to Mara','Ask Mara for rope','I promise Mara I will light the signal at the tower.');
+  assert.ok(met.memory.commitments.length);
+  for(const text of [
+    'Here, hunter, see what we hauled out of the reeds! We tilt it her way, our fingers curled around the rim.',
+    'Mara, see what I pulled from the rushes! I raise it for her to inspect.',
+    '“Look what I retrieved from the valley!” I show her it.'
+  ]){
+    assert.deepEqual(displayToWitness(met,text),['show_bowl'],text);
+    assert.ok(mayInterpret(met,text,applyAction(met,text)),text);
+    assert.deepEqual(Object.keys(JSON.parse(meaningTask(met,text).messages[1].content).choices),['show_bowl']);
+    const r=resolveMeaning(met,text,['show_bowl']);
+    assert.equal(r?.resolvedAction,'show camp.mara',text);
+    assert.ok(r.state.flags.maraSawBowl);
+    assert.equal(r.state.flags.bowlStudied,met.flags.bowlStudied);
+    assert.deepEqual(r.state.inventory,met.inventory);
+    assert.equal(r.state.flags.crownsTaken,0);
+    assert.equal(r.state.gold,met.gold);
+    assert.deepEqual(r.state.memory.commitments,met.memory.commitments);
+    assert.equal(resolveMeaning(met,text,['study_bowl']),null);
+  }
+  for(const text of [
+    'Gorren, see what I hauled out of the reeds! I hold it out for her to look at.',
+    'Mara, see what I fished out of the reeds! I hold it out for him to see.',
+    'Mara, see what I found in Thornwood! I hold it out for her to see, my thumbs hooked over the rim.',
+    'Mara, see what I brought back from the reeds. I hold my rope up for her to see.',
+    'Here, Mara, look what I found at camp! I hold it out for her to inspect.',
+    'I hold it up for her to see, my fingers hooked over the rim.',
+    'Mara, see what I brought back from the reeds! I hold it out for her to examine, then give it to her.'
+  ]){
+    assert.equal(displayToWitness(met,text),null,text);
+    for(const id of ['show_bowl','show_rope','show_map','study_bowl'])assert.equal(resolveMeaning(met,text,[id]),null,text);
+  }
 });
 
 test('a spoken invitation can frame a display while the player keeps the find and its contents',()=>{
@@ -840,6 +913,39 @@ test('a tentative motive and an actual greeting can lead to one request for loca
     'I say howdy to the cook and ask for directions, then I head for the tower.',
     'I say hello to the cook and ask about the local paths. I promise to help.'
   ])assert.equal(wantsDirections(text),false,text);
+});
+
+test('the listener can be named in a greeting, a reason for asking or the question itself',()=>{
+  for(const text of [
+    'Morning, hunter! We could use a little local guidance. What’s nearby?',
+    'Evening! We could use a bit of local information, cook. What lies around these parts?',
+    'Mara, we could use some local advice. What is there to see in these parts?',
+    'We could use some local advice. What lies nearby, Mara?'
+  ]){
+    assert.ok(wantsDirections(text),text);
+    assert.ok(mayInterpret(camp,text,applyAction(camp,text)),text);
+    assert.deepEqual(Object.keys(JSON.parse(meaningTask(camp,text).messages[1].content).choices),['meet_mara']);
+    const r=resolveMeaning(camp,text,['meet_mara']);
+    assert.equal(r?.resolvedAction,'talk camp.mara',text);
+    assert.equal(r.state.scene,'camp');
+    assert.deepEqual(r.state.memory.commitments,camp.memory.commitments);
+    assert.deepEqual(r.state.inventory,[...camp.inventory,'Charcoal star map']);
+    const repeat=resolveMeaning(r.state,text,['ask_map']);
+    assert.deepEqual(repeat.steps,[]);
+    assert.deepEqual(repeat.state.inventory,r.state.inventory);
+  }
+  for(const text of [
+    'Hi! I could use some local knowledge. What’s around here?', 'I could use some local advice, Mara.',
+    'Evening! I could use some local guidance, Gorren. What’s nearby?',
+    'I could use some local advice, Mara. What’s around my neck?', 'Mara, what’s around my neck?',
+    'Evening! I could use a little local advice, Mara. What’s around here? Then I leave.',
+    'Morning, hunter! What’s around these parts? Keep your map.',
+    'Hello, Mara! I could use some local knowledge. What’s nearby? Keep your map.'
+  ]){
+    assert.equal(wantsDirections(text),false,text);
+    assert.equal(resolveMeaning(camp,text,['meet_mara']),null,text);
+    assert.equal(resolveMeaning(camp,text,['request_map']),null,text);
+  }
 });
 
 test('a greeting and prior interest are context for an addressed conversation',()=>{

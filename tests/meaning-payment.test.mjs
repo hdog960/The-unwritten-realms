@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame,applyAction,loadGame} from '../game.js';
 import {BIBLE} from '../world-bible.js';
-import {explicitToll,tollProjection,withheldToll,settledCrossing} from '../meaning-payment.js';
+import {explicitToll,tollProjection,withheldToll,settledCrossing,acknowledgedToll} from '../meaning-payment.js';
 import {resolveMeaning} from '../meaning-runtime.js';
 import {meaningTask,mayInterpret} from '../meaning-task.js';
 
@@ -631,14 +631,74 @@ test('a direct allocation to the named collector spends once, and waiting stays 
   ])assert.equal(explicitToll(bridge,raw),null,raw);
 });
 
+test('a short allocation can name the fare through a separate crossing or a pause before it',()=>{
+  const before=structuredClone(bridge);
+  for(const [raw,cross] of [
+    ['3 for you, bridge guard. I’ll take a quick breather at the landing before I tackle the crossing.',false],
+    ['Gorren, three for you. We’ll catch our breath on this bank before we head across.',false],
+    ['Three to you, ogre. Let’s pause here before crossing the bridge.',false],
+    ['Three for you, Gorren. I’ll stay on the near side once we’re even.',false],
+    ['3 for you, tollkeeper. I’ll cross later.',false],
+    ['Three for you, Gorren. Over we go!',true],
+    ['Three for you, ogre. We cross to the other side and on into the fortress.',true]
+  ]){
+    assert.deepEqual(explicitToll(bridge,raw),{cross},raw);
+    assert.ok(mayInterpret(bridge,raw,applyAction(bridge,raw)),raw);
+    const id=cross?'pay_cross':'pay_here',task=meaningTask(bridge,raw);
+    assert.deepEqual(Object.keys(JSON.parse(task.messages[1].content).choices),[id],raw);
+    const r=resolveMeaning(bridge,raw,[id]);
+    assert.equal(r?.state.gold,bridge.gold-fee,raw);
+    assert.equal(r.state.scene,cross?'fortress':'bridge');
+    assert.equal(r.state.flags.ogre,'paid');
+    assert.equal(r.state.hp,bridge.hp);
+    assert.deepEqual(r.steps.map(z=>z.capability),cross?['pay','move']:['pay']);
+    assert.deepEqual(loadGame(r.state),r.state);
+    assert.equal(resolveMeaning(bridge,raw,[cross?'pay_here':'pay_cross']),null);
+    assert.equal(explicitToll(r.state,raw),null);
+    assert.equal(explicitToll({...bridge,gold:fee-1},raw),null);
+  }
+  assert.deepEqual(bridge,before);
+});
+
+test('agreement or a pause cannot supply a missing allocation or accelerate a later payment',()=>{
+  for(const raw of [
+    'Deal. I’ll catch my breath here before I cross.',
+    'Three for you, Gorren. We will take a break here.',
+    'Three for you, Gorren. We will be along later.',
+    'Two for you, Gorren. I wait here before crossing.',
+    'Three for you, Mara. I take a breather here before I cross.',
+    'Three for you. I pause here before I cross.',
+    'I say “Three for you, Gorren.” I pause here before crossing.',
+    'He said three for you, Gorren. We cross.',
+    'Three for you later, Gorren. We cross.',
+    'Three for you, Gorren. I’ll pay after I catch my breath.',
+    'Three for you, Gorren. I’ll take a break here before I pay.',
+    'Three for you, Gorren. We take a breather on the other bank before we cross.',
+    'Three for you, Gorren. I might wait here before crossing.',
+    'Three for you, Gorren. I’ll catch my breath before I cross if the way is clear.',
+    'Three for you, Gorren. I pause here before inspecting the hoist.',
+    'Three for you, Gorren? I will cross later.'
+  ]){
+    assert.equal(explicitToll(bridge,raw),null,raw);
+    assert.equal(resolveMeaning(bridge,raw,['pay_here']),null,raw);
+    assert.equal(resolveMeaning(bridge,raw,['pay_cross']),null,raw);
+  }
+});
+
 test('after a settled toll a destination can express the trip without buying it again',()=>{
   const paid=applyAction(bridge,'pay the ogre three crowns').state;
   for(const raw of [
     "My toll's settled. Far bank for me, thanks, and no tip.",
     'We’ve already paid. The other side it is!',
     'Since the fee is covered, the fortress please.',
-    "I've paid Gorren. Cross the bridge without paying again!"
+    "I've paid Gorren. Cross the bridge without paying again!",
+    'Well, Gorren’s had his cut. Across we go to the other side and onward to the castle.',
+    'Now that the guard has his money, we head over the span to the far end and on into the fortress.',
+    'The keeper got his three. Over the bridge I go to the opposite bank and then on to the keep.',
+    'The ogre has received his due. We cross the bridge to the other side, then straight on into the keep.',
+    'He’s had his share. Over I go.'
   ]){
+    assert.equal(acknowledgedToll(raw),true,raw);
     assert.equal(settledCrossing(paid,raw),true,raw);
     assert.equal(settledCrossing(bridge,raw),false);
     assert.equal(explicitToll(bridge,raw),null);
@@ -658,10 +718,21 @@ test('after a settled toll a destination can express the trip without buying it 
     'My toll is paid.', 'I have paid. Which way to the keep?', 'I paid. The far bank for me?',
     'I paid him. The far bank for me, and a tip.', 'If I paid, the other side for me.',
     'I have paid. The other side for me later.', 'I paid. The other side for my companion.',
-    'He told me the toll is settled. The keep please.', 'I paid. Far bank for me, then read the throne.'
+    'He told me the toll is settled. The keep please.', 'I paid. Far bank for me, then read the throne.',
+    'I said he has his money. Over we go to the keep.',
+    'He’s had his cut. We can cross to the keep later.',
+    'If the keeper has his cut, over we go to the far bank.',
+    'The guard had his three. Over we go to the far bank and back.',
+    'Gorren got his share. Over I go to the far bank and then on to camp.',
+    'The ogre has his money. Over I go, but first pay him again.'
   ])assert.equal(settledCrossing(paid,raw),false,raw);
   for(const state of [newGame(),null,...[{ogre:'charmed'},{bridgeApproach:'east'}].map(f=>({...paid,flags:{...paid.flags,...f}}))])
     assert.equal(settledCrossing(state,'My fare is settled. Far bank for me.'),false);
+  const conflict='The keeper has had his cut. Across we go to the far bank and on to camp.';
+  assert.equal(acknowledgedToll(conflict),true);
+  assert.equal(settledCrossing(paid,conflict),false);
+  for(const raw of [null,'If he has his cut, over we go.', 'I’ll pay him. Over I go.', 'I say “I paid. Go on.”'])
+    assert.equal(acknowledgedToll(raw),false,raw);
 });
 
 test('presenting the quoted sum to the guard grants passage even when the player stays on this bank',()=>{

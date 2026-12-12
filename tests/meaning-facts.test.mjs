@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {applyAction,loadGame,newGame} from '../game.js';
 import {resolveMeaning} from '../meaning-runtime.js';
 import {mayInterpret,meaningTask} from '../meaning-task.js';
-import {knownAnswers} from '../meaning-facts.js';
+import {knownAnswers,personalLedger} from '../meaning-facts.js';
 
 const play=(s,...commands)=>commands.reduce((state,cmd)=>loadGame(JSON.stringify(applyAction(state,cmd).state)),s);
 const start=(...commands)=>play(newGame(),...commands);
@@ -78,6 +78,102 @@ test('only a real acquisition changes the inventory answer, including immediatel
   assert.doesNotMatch(answer(claim,'What am I carrying now?','possession'),/hemp|rope/i);
   assert.deepEqual(knownAnswers(camp,'What is she carrying?'),[]);
   assert.deepEqual(knownAnswers(camp,'Could you lend me your rope?'),[]);
+});
+
+test('an uncertain memory of asking for an item is distinct from a new request',()=>{
+  const s=play(camp,'Ask Mara for rope');
+  const q='Hang on, did she actually give me that cord or was I just asking about it?';
+  for(const request of [q,'Who handed me this climbing line?','Did I actually receive the rope?']){
+    assert.match(verifyReadOnly(s,request,'rope_origin'),/Mara gave you one coil of hemp rope.*still carry/i);
+    for(const id of ['rope_limit','request_rope','ask_rope','inspect_rope','fact_map_origin'])
+      assert.equal(resolveMeaning(s,request,[id]),null,request);
+  }
+  const away=play(s,'Go to Thornwood','Go to the tower');
+  assert.match(verifyReadOnly(away,'Who gave me that drawing?','map_origin'),/Mara.*star map.*charcoal.*paper/i);
+  assert.match(verifyReadOnly(away,'Where did I get my rope?','rope_origin'),/Mara.*camp/);
+  assert.deepEqual(knownAnswers(camp,q),[]);
+  for(const other of ['Can she give me the cord?', 'Did Mara give you a rope?', 'I tell Mara she gave me the rope.',
+    'Did she actually give me that cord? Ask her for another.', 'Did she give me the rope or should I ask again?']){
+    assert.deepEqual(knownAnswers(s,other),[],other);
+    assert.equal(resolveMeaning(s,other,['fact_rope_origin']),null,other);
+  }
+});
+
+test('a material question and a request for its source share one witnessed pickup',()=>{
+  const s=start('Go to the valley','Inspect the reeds','Take the bowl','Take one crown','Go to the chapel');
+  const q='Quick check before I forget. Is that little moon of mine made of silver, and where did I get it?';
+  assert.deepEqual(knownAnswers(s,q),[]);
+  const held=play(s,'Take the silver moon charm');
+  for(const request of [q,'What is my charm made of? Where did I pick it up?',
+    'Where did I get this pendant?', 'Is the charm made of gold and where did I find it?']){
+    assert.match(verifyReadOnly(held,request,'charm_origin'),/made of silver.*reliquary.*Sunken Chapel/i);
+    for(const id of ['take_charm','inspect_charm','go_valley','fact_bowl_origin','pocket_1'])
+      assert.equal(resolveMeaning(held,request,[id]),null,request);
+  }
+  assert.match(verifyReadOnly(held,'Where did I get the dish? What is it made of?','bowl_origin'),/clay bowl.*reeds/i);
+  for(const other of [q+' Go to the valley.', 'Where did I find this charm? Take the coins.',
+    'Where did I get her charm?', 'Is that moon of mine silver and where did I get the bowl?'])
+    assert.equal(resolveMeaning(held,other,['fact_charm_origin']),null,other);
+});
+
+test('looking away earlier does not turn recall of a reply into a new observation',()=>{
+  const s=start('Look behind me','Go to Thornwood','Inspect the bootprints','Take the branch','Go to the tower',
+    'Read the chart','Light the signal lantern');
+  const q='I was looking down for a second there. Did anyone flash an answer when I lit up, and from where?';
+  assert.match(verifyReadOnly(s,q,'signal'),/answered from the Ashen Keep.*couldn’t see who/i);
+  for(const id of ['read_chart','view_chart','light_lantern','go_forest'])assert.equal(resolveMeaning(s,q,[id]),null,id);
+  for(const other of [q+' Read the chart.', 'Look away for a moment. Did anyone answer?',
+    'I was looking away. Did the keep answer? Try the lamp again.'])assert.deepEqual(knownAnswers(s,other),[],other);
+});
+
+test('personal history options use real changes, hide answer details and disappear when unsupported',()=>{
+  assert.deepEqual(personalLedger(newGame()),[]);
+  const s=start('Go to Thornwood','Take the branch','Go to camp','Talk to Mara','Ask Mara for rope',
+    'Go to Thornwood','Go to the tower','Light the signal lantern','Go to Thornwood','Go to the road',
+    'Go to the valley','Inspect the reeds','Take the bowl','Go to the chapel','Take the silver moon charm',
+    'Go to the valley','Go to the road','Go to the bridge','Pay the toll','Go to the keep',
+    'Force the hatch','Go to the vault','Claim the beacon');
+  const before=structuredClone(s),options=personalLedger(s);
+  assert.deepEqual(s,before);
+  const ids=options.map(o=>o.id);
+  assert.deepEqual(ids.sort(),['fact_rope_origin','fact_map_origin','fact_branch_origin','fact_bowl_origin',
+    'fact_charm_origin','fact_shard_origin','fact_signal','fact_journey'].sort());
+  for(const option of options){
+    assert.equal(option.kind,'query');
+    assert.deepEqual(option.ops,[]);
+    assert.equal(option.command,undefined);
+    assert.ok(option.answer&&option.anchor instanceof RegExp);
+    assert.doesNotMatch(option.label,/Mara|camp|paper|hemp|silver|reliquary|ash|clay|reeds|moonlight|vault|chapel|keep|Thornwood/i);
+  }
+  assert.match(options.find(o=>o.id==='fact_branch_origin').answer,/ash branch.*Thornwood/);
+  assert.match(options.find(o=>o.id==='fact_shard_origin').answer,/beacon.*Moon Vault.*moonlight/);
+  const gift=s.memory.events.find(e=>e.changes.some(c=>c.field==='flags.ropeGiven'));
+  const noRope=()=>assert.ok(!personalLedger(s).some(o=>o.id==='fact_rope_origin'));
+  s.inventory.splice(s.inventory.indexOf('Hemp rope'),1);
+  noRope();
+  s.inventory.push('Hemp rope');
+  gift.scene='tower';
+  noRope();
+  gift.scene='camp';
+  gift.changes=gift.changes.filter(c=>c.field!=='inventory');
+  noRope();
+  s.memory.events=[];
+  assert.deepEqual(personalLedger(s),[]);
+});
+
+test('the route preserves return visits and intermediate stops but excludes places only drawn on a map',()=>{
+  const line=verifyReadOnly(camp,'How did I get here?','journey');
+  assert.match(line,/Hollow Road.*Thornwood.*Camp/);
+  assert.doesNotMatch(line,/Keep|Chapel|Tower/);
+  const bridge=start('Go to the bridge');
+  const turn=resolveMeaning(bridge,'Go to the road, then walk into Thornwood, then head up to Starwatch.',
+    ['go_crossroads','go_forest','go_tower']);
+  const q='What route did we take to get here?';
+  assert.match(verifyReadOnly(turn.state,q,'journey'),/Hollow Road.*Broken Bridge.*Hollow Road.*Thornwood.*Starwatch Tower/);
+  assert.equal(resolveMeaning(turn.state,q+' Go back to the woods.',['fact_journey']),null);
+  const stale=structuredClone(camp);
+  stale.memory.events.find(e=>e.changes.some(c=>c.field==='scene')).changes[0].after='vault';
+  assert.ok(!personalLedger(stale).some(o=>o.id==='fact_journey'));
 });
 
 test('contents do not count as spending money and toll questions preserve the agreement',()=>{
