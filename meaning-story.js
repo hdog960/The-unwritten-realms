@@ -6,7 +6,7 @@ const listener=new RegExp('(?:him|'+guard.source+')');
 const receiver='(?:he|'+guard.source+')';
 const telling=new RegExp("^(?:please )?(?:(?:i|we)(?:'ll)? )?(?:(?:tell|recount|relate|narrate|share|recite|spin)(?: (?:to )?("+listener.source+"))?|(?:regale|entertain) ("+listener.source+") with) (.+)$");
 const recipient=new RegExp(' (?:to|with|for) '+listener.source+'$');
-const named=/^(?:(?:a|an|the|my|this|that) )?(?:(?:short|good|best|funny|funniest|silly|ridiculous|old|little|tall|tallest|long|wild|wildest|amusing|brief|favorite|favourite|true|fairy|comic|clever|absurd|hilarious) ){0,2}(?:story|tale|fable|yarn|anecdote|legend|parable|saga)\b/;
+const named=/^(?:(?:a|an|the|my|our|this|that) )?(?:(?:short|good|best|funny|funniest|silly|ridiculous|old|little|tall|tallest|long|wild|wildest|amusing|brief|favorite|favourite|true|fairy|comic|clever|absurd|hilarious) ){0,2}(?:story|tale|fable|yarn|anecdote|legend|parable|saga)\b/;
 const topic=/^(?:about|of|how|where|in which|from) [a-z]/;
 const described=/^(?:a|an|my|the|this|that) ([a-z-]{3,24}) (?:story|tale|fable|yarn|anecdote|legend|parable|saga) (?:about|of|how|where|in which) (.+)$/;
 // With no story noun, look for a third-person subject and a past event.
@@ -132,7 +132,7 @@ export function asksStory(s,raw){
   if(/^(?:(?:i|we) )?(?:offer|tell|spin|give|share|pay|cross|go|walk|hand|take|let)\b/.test(q))return false;
   return /\b(?:instead|rather than|in place of|enough|suffice|work|count|cover|buy|accept|acceptable|prefer|option|take|trade|swap|settle|allow|let|through|past|across|over|cross|pass|passage|toll|fare|payment|coins?|crowns?|money|what (?:kind|sort|about)|how about)\b|\bdo(?: for (?:you|him))?\??$/.test(q);
 }
-const consideration=/\b(?:(?:in|as|for|towards?) (?:the |my |our )?(?:payment|fare|fee|toll|passage|crossing)|(?:in (?:exchange|return) for|in (?:lieu|place) of|instead of) (?:the |my |our )?(?:passage|coins|crowns|gold|money|cash|toll|fare|fee))\b/;
+const consideration=/\b(?:(?:in|as|for|towards?|in (?:exchange|return) for) (?:the |my |our )?(?:payment|fare|fee|toll|passage|crossing)|(?:in (?:lieu|place) of|instead of) (?:the |my |our )?(?:coins|crowns|gold|money|cash|toll|fare|fee))\b/;
 // The guard can be the grammatical subject of an immediate offer. Require
 // an explicit exchange and exactly one story, with no other goods or acts.
 const receives=new RegExp('^'+receiver+' (?:gets|receives|hears|is given|is told) (.+)$');
@@ -144,7 +144,9 @@ function presentExchange(line){
   return !!title&&named.exec(title)?.[0]===title;
 }
 const toGuard=new RegExp('\\b(?:to|with|for) '+listener.source+'\\b');
-const perform=new RegExp("^(?:please )?(?:(?:i|we)(?:'ll)? )?(?:give|offer|perform|present|deliver) (?:("+listener.source+") )?(.+)$");
+const performance=verbs=>new RegExp("^(?:please )?(?:(?:i|we)(?:'ll)? )?(?:"+verbs+") (?:("+listener.source+") )?(.+)$");
+const perform=performance('give|offer|perform|present|deliver');
+const trade=performance('trade|exchange|swap');
 // Without an explicit story noun, a bare fee announcement is ambiguous.
 // Require an episode and a consequence, both told in the past, and no
 // claim to have paid or received passage.
@@ -165,9 +167,10 @@ function offeredNarrative(intro){
   const spoken=intro.replace(address,'').replace(fareIntro,'');
   // Giving a story is not a generic item transfer. Require the story to
   // be the entire object of the offer, plus the actual narrated body.
-  const performance=perform.exec(spoken.replace(consideration,'').trim());
-  if(performance){
-    const [,target,object]=performance,title=object.replace(recipient,'');
+  const offer=spoken.replace(consideration,'').trim();
+  const delivered=perform.exec(offer)||trade.exec(offer);
+  if(delivered){
+    const [,target,object]=delivered,title=object.replace(recipient,'');
     return !!(target||recipient.test(object)||address.test(intro))&&named.exec(title)?.[0]===title;
   }
   const act=telling.exec(spoken);
@@ -178,6 +181,10 @@ function offeredNarrative(intro){
 
 const singleQuote=/‘|(?:^|\W)'|'(?:\W|$)/;
 const purpose=/ to (?:earn|buy|win|gain|secure|get) (?:(?:my|our) way (?:across|over|through|past)|(?:safe |free )?passage|a crossing)$/;
+function trailingQuote(clause){
+  return /^(.+?)[.!:;,] ['‘](.+)'$/.exec(clause)||
+    /^([^"“”]+?)[.!:;,] “([^"“”]+)”$/.exec(clause)||/^([^"“”]+?)[.!:;,] "([^"“”]+)"$/.exec(clause);
+}
 function tellsStory(clause){
   // A closing declaration frames the whole narrative, even when the
   // traveler has just finished quoting it. It cannot supply the story.
@@ -186,8 +193,7 @@ function tellsStory(clause){
   // Only unwrap a whole story after an explicit introduction. The caller
   // has already separated any actual travel instruction outside the quote.
   if(singleQuote.test(clause)||/["“”]/.test(clause)){
-    const quoted=/^(.+?)[.!:;,] ['‘](.+)'$/.exec(clause)||
-      /^([^"“”]+?)[.!:;,] “([^"“”]+)”$/.exec(clause)||/^([^"“”]+?)[.!:;,] "([^"“”]+)"$/.exec(clause);
+    const quoted=trailingQuote(clause);
     if(!quoted||!storyNoun.test(quoted[1])||singleQuote.test(quoted[1])||singleQuote.test(quoted[2]))return false;
     const body=quoted[2].replace(/[.!]$/,'').replace(address,'');
     if(/\b(?:already|paid|owed|settled|accepted|allowed|passage|permission|toll|crossed|gave him|went across|let me through|(?:i|we) (?:once )?(?:told|shared|promised|claimed))\b/.test(body))return false;
@@ -284,12 +290,17 @@ export function storyOption(s,raw){
   if(text.includes('?'))return toldBeforeQuestion(text)?option(false):null;
   const offer=text.replace(awaitVerdict,'');
   if(offer!==text)return hasEvent(offer)&&tellsStory(offer)?option(false):null;
+  // A player can announce both actions before speaking the story. Search
+  // only the player's instructions for travel and keep the entire quoted
+  // speech attached to the offer for validation.
+  const frame=trailingQuote(text)?.[1]??text;
+  const speech=text.slice(frame.length);
   const split=/(?:[,.;!] (?:and then |and,? |then )?| (?:and then|and|then|afterwards?),? | (?=if |once |when |after |as soon as ))/g;
-  for(const m of text.matchAll(split)){
-    const next=text.slice(m.index+m[0].length);
+  for(const m of frame.matchAll(split)){
+    const next=frame.slice(m.index+m[0].length);
     const crossing=journey.test(next)||requestPassage.test(next);
     if(!crossing&&!stay.test(next))continue;
-    const first=text.slice(0,m.index);
+    const first=frame.slice(0,m.index);
     // An unsupported condition must not become an extra sentence of the
     // tale when the scanner reaches the comma before the travel order.
     if(crossing&&!/[.!;]/.test(m[0])&&/[.!;,] (?:if|once|when|after|as soon as) [^.!;,]+$/.test(first))continue;
@@ -297,7 +308,7 @@ export function storyOption(s,raw){
     // "A story about mice who sing and cross the bridge" describes mice.
     if(m[0]===' and '&&/\b(?:about|of|how|who|that)\b/.test(first)&&!/^(?:i|we|if|when|once|after|as soon as)\b/.test(next))continue;
     if(actorUnclear.test(next)&&!/^(?:i|we)\b/.test(next)&&!/[.!;]/.test(m[0])&&/\b(?:who|that)\b/.test(first))continue;
-    if(!tellsStory(first))continue;
+    if(!tellsStory(first+speech))continue;
     if(crossing&&s.flags.bridgeApproach!=='west')return null;
     return option(crossing);
   }

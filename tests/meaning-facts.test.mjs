@@ -106,6 +106,43 @@ test('the balance uses live funds, and only describes a bowl already discovered'
   ])assert.deepEqual(knownAnswers(seen,other),[],other);
 });
 
+test('a hypothetical sound stands for a separate count, not an action on the container',()=>{
+  const s=start('Go to the valley','Inspect the reeds','Take one crown','Take one crown','Take the bowl');
+  for(const q of [
+    'How many loose coins am I carrying, and how many would rattle if I shook that dish? Just the tally.',
+    'If we gently moved our bowl, how many crowns would jingle? How much is in our purse?',
+    'How much can I spend versus how many coins are still clinking in the vessel?',
+    'If I gave the dish a little shake, how many coins would I hear inside and how many are loose?',
+    'How many are in my purse and how many would still be inside if I lifted the cracked clay bowl?'
+  ]){
+    const words=answer(s,q,'bowl');
+    assert.match(words,/one old crown.*14 spendable crowns/i);
+    assert.ok(mayInterpret(s,q,applyAction(s,q)),q);
+    const menu=JSON.parse(meaningTask(s,q).messages[1].content).choices;
+    assert.deepEqual(Object.keys(menu),['fact_bowl'],q);
+    assert.match(menu.fact_bowl,/both counts.*loose.*purse.*how many coins.*inside the bowl/i);
+    const turn=resolveMeaning(s,q,['fact_bowl']);
+    assert.equal(turn.outcome,words);
+    assert.deepEqual(turn.steps,[]);
+    assert.deepEqual(turn.state.flags,s.flags);
+    assert.deepEqual(turn.state.inventory,s.inventory);
+    assert.equal(turn.state.gold,s.gold);
+    assert.equal(resolveMeaning(s,q,['pocket_1']),null);
+  }
+  const count='If I shook that dish, how many old crowns would rattle?';
+  assert.deepEqual(knownAnswers(start('Go to the valley'),count),[]);
+  assert.match(answer(play(s,'Take one crown'),count,'bowl'),/empty.*15 spendable/i);
+  for(const other of [
+    count+' Pocket the last one.',
+    count+' Pocket the coins.',
+    count+' Rattle the dish.',
+    'Shake the bowl. How many coins jingle?',
+    'How many crowns would spill if I moved the bowl?',
+    'How many coins would clink if I gave one to Mara?',
+    'If I shook the bowl, what would I hear?'
+  ])assert.deepEqual(knownAnswers(s,other),[],other);
+});
+
 test('a budget question without an item or transaction names the purse alone',()=>{
   const s=start('Go to the valley','Inspect the reeds','Take two crowns','Take the bowl');
   for(const q of ['How much can I spend right now?', 'How many crowns are mine to spend?',

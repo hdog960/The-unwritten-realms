@@ -11,7 +11,7 @@ import {asksStory,storyOption} from './meaning-story.js';
 import {giftsAtCamp,memoryHints} from './meaning-memory.js';
 import {senseOptions} from './sense-options.js';
 import {itemOptions} from './item-options.js';
-import {supplyOrder,displayToWitness,conversationOpener,repeatSupply,tollEstimate,wantsDirections,socialOptions,displayFocus,socialIntent,displayIntent,gift,stock,request} from './social-options.js';
+import {findAt,supplyOrder,displayToWitness,conversationOpener,repeatSupply,tollEstimate,wantsDirections,socialOptions,displayFocus,socialIntent,displayIntent,gift,stock,request} from './social-options.js';
 import {getSceneAffordances} from './world-affordances.js';
 import {createSourceClauses,sourceClauseContent} from './action-sources.js';
 import {BIBLE,routeStatus} from './world-bible.js';
@@ -321,6 +321,8 @@ function permission(s,o,text,positive,hints){
   if(o.kind==='take'&&!o.count&&/\b(?:one|two|three|[123]|a|single) (?:old )?(?:coins?|crowns?)\b/.test(positive)&&
     !/\b(?:with|containing|holds|holding|inside|still in)\b/.test(positive))return false;
   if(o.kind==='take'){
+    if(/\bpick out\b.*\b(?:design|pictures?|scratches|marks?|drawings?|pattern|details?|letters?|writing|symbols?|inscription|engrav\w*|etch\w*)\b/.test(positive)&&
+      !/\b(?:pocket|take|lift|grab|collect|transfer|pick up)\b/.test(positive))return false;
     const limits=pickupScope(text);
     if(o.id.includes('bowl')&&(limits.leaveVessel||limits.split&&!limits.whole||
        /\b(?:pocket|tip|pour|pluck|drop|slip|transfer|extract)\b[^.!?;,]*\b(?:one|two|three|[123]|couple|pair|both|them)\b/.test(positive)))return false;
@@ -413,6 +415,24 @@ export function introRequest(s,text){
     /\b(?:draw|sketch|directions|map|geography|orientation|find (?:my|our) way|show (?:me|us) (?:the|a) way)\b/.test(text)&&
     !/["“”'](?:said|asked|told)\b|["“”\x60]|\b(?:would i|might|should i|unless|later|when|instead|say i|where is|without|never|don't|not|won't|can't|pay|promise|offer|show her|give her|take|rope|coil|cord|stew|smell|light|beacon|leave|go to|walk|head for|return|if i|if we|if not)\b/.test(text);
 }
+function inspectionOfFind(s,text,entities){
+  if(!/\b(?:find|discovery|keepsake|one|thing|prize|treasure|souvenir|trinket|object|trophy|item|what i|what we)\b/.test(text)||
+    !/\b(?:look|peer|inspect|examine|study|identify|investigate|check|make out|scrutin\w*|pick out|pictures?|carving\w*|markings?|marks?|etch\w*|pattern\w*|engraving\w*|scratch\w*)\b/.test(text)||
+    /["“”\x60]|\b(?:say|tell|show|display|let her|let him|offer|hold out|don't|never|won't|ignore|instead|without looking|hands off|not|give|use|try|take (?!a look)|pocket|put in|buy|pay|empty|transfer|move|pick up|read|then|before|after|listen|smell|sniff|peek|glimpse|glance|tap|probe|dip|test|skim|if|maybe|suppose|would|later|how many|how much|count)\b/.test(text))return null;
+  const place=/\b(?:from|in|among|at|by|out of) (?:the |those |that |back |down |up )*(upstream|upriver|[a-z]+)\b/.exec(text)?.[1];
+  if(!place)return null;
+  const local=s.scene==='chapel'&&/^(?:upstream|upriver)$/.test(place)?'valley':place;
+  const found=findAt(s,local);
+  if(found?.items.size!==1)return null;
+  const [item]=found.items;
+  const id='inventory.'+item;
+  const choices=itemOptions(s,entities,'').filter(o=>o.kind==='look'&&o.ops[0]==='observe '+id);
+  if(choices.length!==1)return null;
+  const others=entities.filter(e=>e.visible&&e.id.startsWith('inventory.')&&e.id!==id);
+  if(others.some(e=>e.aliases?.some(a=>a.length>3&&(' '+text.replace(/[^a-z ]/g,' ')+' ').includes(' '+a.toLowerCase()+' '))))return [];
+  return choices.map(o=>({...o,label:o.label+' acquired in '+local}));
+}
+
 export function meaningOptions(s,raw){
   const text=activeText(normalize(raw)),positive=affirmations(text).join(' ');
   const {entities}=getSceneAffordances(s);
@@ -454,6 +474,10 @@ export function meaningOptions(s,raw){
   const paid=settleHere(s,raw);
   if(paid)return [paid];
   if(priceQuestion(s,text))return socialOptions(s,entities,raw).filter(o=>o.id==='ask_toll');
+  // Only an actual acquisition establishes the source of an older
+  // possession. A recently mentioned item cannot displace that origin.
+  const find=inspectionOfFind(s,text,entities);
+  if(find)return find;
   const facts=knownAnswers(s,text);
   if(facts.length)return facts;
   const memories=memoryMenu(s,text);
@@ -603,6 +627,11 @@ export function meaningOptions(s,raw){
     allowed=allowed.filter(o=>['probe','pose'].includes(o.kind));
   if(usesTool&&hints.method&&repeat.test(text)&&!/\b(?:after|first|also|before|then|inspect|examine|study|look at|compare)\b/.test(positive))
     allowed=allowed.filter(o=>['touch','skim','probe','pose'].includes(o.kind));
+  if(allowed.some(o=>o.id==='look_down')&&
+    /\b(?:peer\w*|glanc\w*|look\w*|gaze|peek\w*|see|stare)\b/.test(positive)&&
+    /\b(?:fall|plummet|what's below|beneath|ravine|down there|drop|over the edge|missing (?:section|stretch|part|stones?)|through the gap)\b/.test(positive)&&
+    !/\b(?:hoist|brake|toll|ogre|gorren|money|across|also|then|listen|hear|climb|step off|jump|cross|inspect)\b/.test(positive))
+    allowed=allowed.filter(o=>o.kind==='pose'||o.id==='look_down');
   if(allowed.some(o=>o.id==='ask_toll')&&!allowed.some(o=>o.kind==='move')&&/\b(?:balance|cost|afford|price|how much|enough|left over|toll|payment|charge|owe)\b/.test(text)&&
     !/\b(?:look|hear|see|check|inspect|why|watch|study|examine|would you accept|what kind|which way|where|other side|story|tale)\b/.test(text))
     allowed=allowed.filter(o=>o.id==='ask_toll');

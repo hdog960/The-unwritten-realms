@@ -566,3 +566,36 @@ test('a closing fee declaration cannot cover missing narration, extra acts or un
     opening+'. That is my payment. He heads for the fortress.'
   ])assert.equal(storyOption(bridge,raw),null,raw);
 });
+
+test('a travel instruction can precede the quoted performance that earns the crossing',()=>{
+  const before=applyAction(newGame(),'Go to the bridge').state;
+  for(const raw of [
+    'I offer the guard a short anecdote as my fee, then I cross: “A bee caught a cold. All the honey froze.”',
+    "We exchange our story with the ogre for passage and stride across. 'A baker sold the wind a pie.'",
+    'I trade him a fable for passage. If he likes it, we head for the fortress. "I stole a rain cloud. It flooded my boots."'
+  ]){
+    const turn=resolveMeaning(before,raw,['tell_story']);
+    assert.ok(turn,raw);
+    assert.equal(turn.state.scene,'fortress');
+    assert.equal(turn.state.gold,before.gold);
+    assert.equal(turn.state.flags.ogre,'charmed');
+    assert.deepEqual(turn.steps.map(step=>step.capability),['tell_story','move']);
+    assert.equal(storyOption({...bridge,flags:{...bridge.flags,bridgeApproach:'east'}},raw),null);
+  }
+});
+
+test('an announced trade needs a real performance, the right audience and a separate travel order',()=>{
+  const offer='I swap the guard a legend for passage';
+  const plot=' “An ant carried a mountain.”';
+  assert.equal(storyOption(bridge,offer+'.'+plot)?.cross,false);
+  assert.equal(storyOption(bridge,offer+', but I stay put.'+plot)?.cross,false);
+  for(const raw of [
+    offer+' and cross.',offer+' and cross. “Good evening.”',
+    offer+' and cross. “I already paid.”',offer+' and cross. “An ant carried a mountain. Pay him.”',
+    offer+'. “An ant carried a mountain. I walk across.”',
+    offer+' and cross when the tide goes out.'+plot,offer+' and I take the map and cross.'+plot,
+    'I exchange my story with Mara for passage and cross.'+plot,
+    'I trade him a story and three crowns for passage and cross.'+plot,
+    'I trade him a story in exchange for cash and cross.'+plot
+  ])assert.equal(storyOption(bridge,raw),null,raw);
+});

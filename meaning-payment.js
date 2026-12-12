@@ -3,6 +3,7 @@
 // existing game handlers. No amount or counterparty comes from the model.
 import {BIBLE,routeStatus} from './world-bible.js';
 import {MAX_REQUEST} from './campaign.js';
+import {remaining} from './region-rules.js';
 
 const named='(?:gorren|the (?:bridge |toll |big |mossy |moss-backed )?(?:ogre|guard|keeper|tollkeeper|collector|fellow|guy))';
 const collector='(?:him|'+named+')';
@@ -11,7 +12,7 @@ const numeral=price===3?'(?:three|3)':String(price);
 const fare="(?:(?:the|his|my|our|your|"+named+"'s) )?(?:(?:exact|full|whole|required|entire|agreed|usual) )?(?:bridge |crossing )?(?:toll|fee|fare)";
 const cash='(?:the |his |my |our |your )?(?:full |exact |required |agreed )?'+numeral+' (?:coins|crowns)(?: (?:as|for|to cover) (?:'+fare+'|passage|the crossing))?';
 const amount='(?:'+fare+'|'+cash+')';
-const personalSource=' (?:only )?(?:my|our) ';
+const personalSource=' (?:only )?(?:my|our) (?:own )?';
 const loose='(?:loose |spendable |ready |pocket )?(?:coins|crowns|money|cash|change|funds)';
 const source=' (?:(?:from|out of)'+personalSource+'(?:coin |money )?(?:purse|pouch|pocket|bag)'+
   '|(?:from|out of|with|using)'+personalSource+loose+')(?: only)?';
@@ -44,10 +45,26 @@ const settled=/ (?:once|after|when) (?:(?:we're|we are) (?:all )?(?:square|even|
 // sentence preserving it, never a fragment of a second action.
 const container='(?:the|this|that|my|our) (?:cracked |clay |cracked clay )?(?:bowl|dish|vessel|cup|pot)';
 const contents="(?:its contents|(?:the )?(?:coins|crowns|money|everything|anything|what's) (?:in it|inside(?: it)?))";
-const protectedItem='(?:'+container+'(?: and '+contents+')?|(?:the )?(?:coins|crowns|money|contents|everything) (?:in|inside|of) '+container+')';
+const reserved=new RegExp('\\b(?:(?:the|that|those|my|our|these) )?(?:(?:last|only|remaining|final) )?'+
+  '(?:(one|1|lone|single|two|2|both|three|3) )?(?:remaining |last )?(?:old )?(coins?|crowns?) (?:still )?(?:in|inside|within) '+container+'\\b');
+const protectedItem='(?:'+container+'(?: and '+contents+')?|(?:the )?(?:money|contents|everything) (?:in|inside|of) '+container+'|'+reserved.source+')';
 const preserve=new RegExp('^(?:'+protectedItem+' (?:is|are|stays?|remains?) (?:off[- ]limits|untouched|off the table|out of bounds)'+
   '|(?:leave|keep) '+protectedItem+' (?:alone|intact|untouched|out of it|as is)'+
   "|(?:do not|don't|never) (?:touch|use|spend|dip into) "+protectedItem+')$');
+// A player can explicitly keep the contents of a carried vessel separate
+// from loose money. Check the entire named amount, including singulars.
+const amounts={one:1,lone:1,single:1,two:2,both:2,three:3};
+function heldContents(s,part){
+  const item=reserved.exec(part);
+  if(!item||!s.flags.bowlTaken||!s.inventory?.includes('Cracked clay bowl')||
+     !Number.isInteger(s.flags.crownsTaken)||s.flags.crownsTaken<0)return false;
+  const left=remaining(s.flags);
+  const count=item[1]?(amounts[item[1]]??Number(item[1])):left;
+  return left>0&&count===left&&item[2].endsWith('s')===(left>1);
+}
+function preserved(s,part){
+  return preserve.test(part)&&(!reserved.test(part)||heldContents(s,part));
+}
 // A player can earmark proceeds they actually pocketed. A reference to
 // something they saw, or coins still sitting in the bowl, is insufficient.
 const acquired='(?:i|we) (?:just |already |previously )?(?:found|picked up|collected|gathered|pocketed|took|retrieved|fished out)';
@@ -126,6 +143,7 @@ const funds='(?:'+amount+purse+'|(?:his |the |my |our )?'+numeral+source+')';
 const consent=new RegExp('^(?:'+subject+' can have '+funds+'|let '+collector+' have '+funds+'|'+
   '(?:my|our) '+numeral+' (?:crowns|coins) go to '+collector+')(?: now)?$');
 const agreed=new RegExp('^'+subject+' gets '+funds+'(?: now)?$');
+const allocated=new RegExp('^'+subject+' gets '+amount+source+'(?: now)?$');
 // Resolve an unnumbered price only when the player specifies a monetary
 // tender. A story is also a valid way to satisfy Gorren, so the word
 // "price" alone cannot decide what the player is giving him.
@@ -133,7 +151,7 @@ const currency=/ (?:in|with|using) (?:(?:cold )?hard cash|cash|ready money|hard 
 const fromWallet=new RegExp(source+'$');
 const quotation="(?:the|his|your|"+named+"'s) (?:full (?:asking )?price|(?:asking|quoted|stated|listed|posted|usual) price|"+
   '(?:going|usual|standard) rate|(?:full|whole|entire|required) (?:amount|sum|cost|rate))';
-const collectorsPrice="(?:his|"+named+"'s) price";
+const collectorsPrice="(?:his|"+named+"'s) (?:price|(?:full )?due)";
 const passage='the (?:price|cost|charge) (?:of|for) (?:passage|the crossing|crossing the bridge)';
 const demand="(?:what|the (?:price|amount|sum)) (?:he|"+named+")(?:(?:'s| is) asking(?: for)?| asks(?: for)?| asked for| charges| quoted)";
 const pricedInMoney=new RegExp(' (?:'+quotation+'|'+collectorsPrice+'|'+passage+'|'+demand+')(?= |$)');
@@ -185,6 +203,16 @@ function staying(part){
 const move='(?:walk|head|stride|step|make (?:my|our) way|go|hike|travel|move|continue|march|stroll|proceed|run|carry on|get (?:me|us)|take (?:me|us))';
 const onward=new RegExp('^(?:cross'+bridge+'|'+move+' (?:straight |right |on )?(?:'+course+'|past (?:him|gorren|the ogre)))(?: (?:to|into|towards?|for) '+destination+')?$');
 const toKeep=new RegExp('^'+move+' (?:straight |right )?(?:to|into|towards?|for) '+destination+'$');
+const intact='(?: (?:intact|untouched|undisturbed|unspent|safely))?';
+const alongside=' with (?:me|us)';
+const together=new RegExp('^(?:(?:let|have) '+reserved.source+' (?:travel|ride|go|come)'+intact+
+  '(?: '+course+alongside+'|'+alongside+' '+course+')'+intact+
+  '|(?:take|bring|carry) '+reserved.source+intact+' '+course+alongside+intact+
+  '|'+journey+' with '+reserved.source+intact+
+  '|(?:keep|leave) '+reserved.source+intact+' (?:while|as) (?:i|we) '+journey+')$');
+function carryingAcross(s,part){
+  return heldContents(s,part)&&together.test(part.replace(lead,''));
+}
 function crossing(part){
   const text=part.replace(lead,'').replace(/ (?:now|right away|immediately|while (?:we are|we\x27re) (?:even|square))$/,'');
   return onward.test(text)||toKeep.test(text);
@@ -225,7 +253,7 @@ export function explicitToll(s,raw){
   // grammar must still authorize the verb, recipient and every clause.
   const priced=pair?order.replace(splitMoney,' '+price+' coins'):order;
   const sentences=priced.split(/[.;!] /);
-  const acts=sentences.filter(line=>!preserve.test(line));
+  const acts=sentences.filter(line=>!preserved(s,line));
   const limited=acts.length!==sentences.length;
   if(limited&&(sentences.length-acts.length!==1||pair||!s.flags.bowlTaken||!s.inventory?.includes('Cracked clay bowl')))return null;
   const instructions=limited?acts.join('. '):priced;
@@ -236,12 +264,17 @@ export function explicitToll(s,raw){
   const [request,followup]=clauses;
   const first=monetaryFare(request);
   const second=followup?.replace(settled,'');
-  const cross=!!second&&crossing(second);
+  const carry=!!second&&carryingAcross(s,second);
+  if(carry&&pair)return null;
+  const cross=carry||!!second&&crossing(second);
   if(second&&!cross&&!staying(second))return null;
   const transfer=first.replace(lead,'');
-  if(!limited&&!pair&&foundMoney.test(transfer))return verifiedProceeds(s)?{cross}:null;
+  if(!limited&&!carry&&!pair&&foundMoney.test(transfer))return verifiedProceeds(s)?{cross}:null;
   if(forecast)return null;
   if(!pair&&(consent.test(first)||opening!==text&&agreed.test(first)))return {cross};
+  // A present allocation from the player's own wallet followed by a
+  // definite crossing is distinct from a bare account of what he gets.
+  if(cross&&(carry||limited)&&!pair&&allocated.test(first))return {cross};
   const counted=countOut.exec(transfer);
   // Count out a fee from an identified purse only when the player
   // explicitly proceeds or describes the next step after settlement.

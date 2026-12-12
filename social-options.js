@@ -286,6 +286,8 @@ export function tollEstimate(raw){
   if(!raw||raw.length>800||!raw.includes('?')||/["“”\x60]/.test(raw))return false;
   const text=normalized(raw);
   const [q,...rest]=text.split('?');
+  if(/\b(?:lean\w*|glanc\w*|look\w*|gazing|peer\w*|peek\w*|squint\w*|star\w*|see|missing|parapet|below|fall|gap|inspect|watch)\b/.test(q)&&
+    !/\b(?:coins?|crowns?|ogre|gorren|toll|pay|cash|money|price|fee|afford|funds|purse|balance)\b/.test(q))return false;
   if(rest.length>1&&splitEstimate(text))return true;
   if(!route.test(q)||!amount.test(q)||!estimate.test(text)||separateOrder.test(text))return false;
   if(/\b(?:story|tale|already|did i|did we|ever paid|settled|hand|pass him|give|toss|i pay|we pay|i'll|we'll|i'm paying|i cross|we cross|take me|let's|tell (?:him|gorren)|i say|i said|i tell)\b/.test(q)||
@@ -350,7 +352,7 @@ function displaySource(s,raw){
   if(!phrase)return null;
   return findAt(s,phrase[1]);
 }
-function findAt(s,location){
+export function findAt(s,location){
   const matches=origins.filter(([,place])=>place.test(location));
   if(!matches.length)return null;
   const [site,place]=matches[0];

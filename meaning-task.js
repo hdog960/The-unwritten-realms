@@ -156,7 +156,9 @@ export function meaningTask(s,raw){
   const active=currentOrder(normalize(raw));
   // Transfer patterns between unrelated situations. Demonstrations never
   // contain the current scene, the outcome, or a candidate action ID.
-  const lesson=memory.presentReading?
+  const lesson=options.some(o=>o.kind==='probe')?
+    '\nA rod, cane, long piece of wood or walking stick can be the carried branch. Lowering one until the tip reaches the bed is a depth test. A repeat test at a new location is a new observation. Do not inspect the tool itself.':
+    memory.presentReading?
     '\nThe present reading is a hint about which words concern the immediate action. Check the original request for all limits and further actions. Never resolve a postponed question, transfer an object merely mentioned, or add an inspection of a hiding place.':
     options.some(o=>o.openSubject)?
     '\nSome targets were described indirectly. Compare each noun to objects available HERE. A fallen length of wood and a support for walking might be the same thing. If the subject does not match, answer unsure. Do not substitute an unrelated item. For a pickup on the way, include both pickup and travel.':

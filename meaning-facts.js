@@ -126,10 +126,36 @@ function separateBalance(text){
 
 const availableFunds=/^(?:how (?:much (?:money |cash |gold )?|many (?:coins|crowns) )|what )(?:(?:can|could) (?:i|we) (?:actually |still |safely |really )?spend|(?:is|are) (?:mine|ours|available|left) to spend|(?:do (?:i|we) have|have (?:i|we) got) (?:available |left )?to spend)(?: (?:right now|now|at the moment|today))?$/;
 
+// In a count question, the sound of a hypothetical shake can refer to
+// the contents. Never perform the gesture, infer a sound from a hidden
+// object, or answer a question about what would spill or be withdrawn.
+const coinNoise=/\b(?:(?:rattl|jingl|jangl|tinkl)(?:es?|ing)|(?:clink|chink|clatter)(?:s|ing)?)\b/;
+const exampleMotion=/\bif (?:i|we) (?:were to )?(?:gently |lightly |just )?(?:(?:shake|shook|move|moved|lift|lifted|jiggle|jiggled|rock|rocked) (?:it|(?:(?:my|our|this|the|that|cracked|clay|old) )*(?:bowl|dish|vessel|container))|(?:give|gave) (?:it|(?:my |our |this |the |that )?(?:bowl|dish|vessel|container)) a (?:little |gentle )?(?:shake|jiggle))\b/;
+const tallyWords=new Set((
+  "how many much what what's number tally count total counts figures numbers just only please separately "+
+  "i we me us my our i'm we're i've we've the that those this a in inside within there here it its on at to "+
+  'around about and versus vs compared with against right now do would could can am is are be still actually '+
+  'have got carry carrying hear left remain remaining loose spendable spending spend available free cash '+
+  'crown crowns coin coins gold money change purse wallet pocket pockets cracked old clay bowl dish vessel container'
+).split(' '));
+function contentsTally(text){
+  if(!bowl.test(text)||!/\bhow (?:many|much)\b/.test(text)||
+    !/\b(?:cash|crowns?|coins?|change|purse|pockets?|money|wallet|spendable|loose|spend)\b/.test(text))return false;
+  if(!exampleMotion.test(text)&&!coinNoise.test(text))return false;
+  // Allow a conditional verb only within the hypothetical. A direct
+  // order to shake, listen, move or collect is a different request.
+  const count=text.replace(header,'').replace(exampleMotion,'');
+  for(const part of count.split(/[.!?,;:—–]+| and /)){
+    const clause=part.trim().replace(/^(?:and |please |now |just |i |we )+/,'');
+    if(coinNoise.test(clause.split(' ')[0])||/^(?:spend|carry|pocket|hear)\b/.test(clause))return false;
+  }
+  return count.split(/[ .!?,;:—–-]+/).every(word=>!word||coinNoise.test(word)||tallyWords.has(word));
+}
+
 export function knownAnswers(s,text){
   if(!s?.flags||!text||text.length>MAX_REQUEST)return [];
   const normalized=text.toLowerCase().replace(/[’‘]/g,"'").replace(/\s+/g,' ').trim();
-  if(s.flags.reedsInspected&&separateBalance(normalized))
+  if(s.flags.reedsInspected&&(separateBalance(normalized)||contentsTally(normalized)))
     return answerFor(s,'how many crowns are left in the bowl');
   const stance=currentStance(s,normalized);
   if(stance)return [stance];
@@ -205,7 +231,7 @@ function answerFor(s,q){
       'You haven’t studied the surface of the bowl yet.');
   if(f.reedsInspected&&bowl.test(q)&&/\b(?:many|left|remain\w*|inside|contents|hold\w*|coins?|crowns?|money)\b/.test(q)){
     const n=remaining(f);
-    return answer('bowl','Report my spendable money now, excluding the separate bowl contents. Count both without moving anything.',bowl,
+    return answer('bowl','Report both counts. Give my loose spendable purse balance excluding the bowl, and how many coins remain inside the bowl. No movement or transfer.',bowl,
       (f.bowlTaken?'You carry the bowl. ':'The bowl stayed in the reeds. ')+(n?'It holds '+crowns(n)+'. ':'It is empty. ')+balance+
       (n?' The bowl’s contents are separate.':''));
   }

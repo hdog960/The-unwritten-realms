@@ -1089,3 +1089,45 @@ test('a choice followed by an order differs from preparation for a future trip',
   const c=pretend(s,"No hiking for now. Lean over those tracks and work out how old they are.",'age_tracks');
   assert.match(c.outcome,/recent/i);
 });
+
+test('where an older item was found takes precedence over the last pickup',()=>{
+  const s=arrive('Go to the valley','Inspect the reeds','Take the bowl','Go to the chapel','Take the silver moon charm');
+  for(const origin of ['the valley','upstream','the marsh']){
+    const raw='Inspect my find from '+origin+' for any pictures. Keep the money inside.';
+    const m=pretend(s,raw,'study_bowl');
+    assert.match(m.outcome,/figure/i);
+    assert.equal(m.state.gold,s.gold);
+    assert.equal(resolveMeaning(s,raw,['inspect_charm']),null);
+    assert.equal(resolveMeaning(s,raw,['pocket_3']),null);
+  }
+  const other='Examine my find from the chapel.';
+  assert.ok(pretend(s,other,'inspect_charm'));
+  assert.equal(resolveMeaning(s,other,['study_bowl']),null);
+});
+
+test('leaning far enough for a view is not a budget inquiry or a crossing',()=>{
+  const s=arrive('Go to the bridge');
+  const raw='Could I lean far enough to see through the gap and down into the ravine?';
+  const r=pretend(s,raw,'look_down');
+  assert.match(r.outcome,/ravine|drop|below/i);
+  assert.equal(r.state.scene,'bridge');
+  assert.equal(s.gold,r.state.gold);
+});
+
+test('going back out can request travel while backing out cancels a plan',()=>{
+  const raw='Bring the fallen branch on the way back out to the road.';
+  const r=pretend(wood,raw,'take_branch','go_crossroads');
+  assert.equal(r.state.scene,'crossroads');
+  assert.ok(r.state.inventory.includes('Sturdy branch'));
+  const cancel='I was going to take the branch but I back out.';
+  assert.equal(resolveMeaning(wood,cancel,['take_branch']),null);
+});
+
+test('attention from afar and opening a conversation are separate social goals',()=>{
+  const a=pretend(high,"Let's get that beacon noticed by the castle.",'light_lantern');
+  assert.ok(a.state.flags.towerSignal);
+  const s=arrive('Enter forest','Go to camp');
+  const b=pretend(s,"I'll break the ice with the woman at the fire with a friendly chat.",'meet_mara');
+  assert.equal(b.steps.length,1);
+  assert.ok(b.state.flags.hunterMap);
+});

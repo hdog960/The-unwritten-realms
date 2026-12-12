@@ -38,6 +38,8 @@ export const probeOrder=text=>rod.test(text)&&deepTest.test(text)&&
 // A question about the cost of a hypothetical act is never a report to
 // the character nearby. The answer comes from the current agreement.
 export function priceQuestion(s,text){
+  if(/\b(?:far|close|near|low|high|long|clear|wide|steady|strong|safe|tight|firm|secure|deep|good|easy|sturdy|large|narrow|big|quiet) enough\b/.test(text)&&
+    !/\b(?:pay|toll|fare|cost|money|price|crowns?|fee|coins?)\b/.test(text))return false;
   if(s.scene!=='bridge'||!text.includes('?')||/["“”`]/.test(text))return false;
   if(!/^(?:suppos\w*|say (?:i|we)(?:'\w+)? |what if|how|just (?:checking|asking|curious)|if |could|can|does|would|let's (?:say|suppose|assume)|assuming|imagine|pretend|out of curiosity|what would|hypothetically)/.test(text))return false;
   if(/\b(?:i (?:say|tell|owe|said|swear|promise)|i'll|we'll|give (?:him|gorren)|i'm paying|instead of me|ignore|first|then|next|go ahead|also|examine|inspect|operate|look at)\b/.test(text))return false;
@@ -199,6 +201,9 @@ export function activeText(text){
     .replace(/^(?:maybe|perhaps|possibly|probably|could be|i bet|i wonder (?:if|whether)) ([^.!?;]{1,90})[.!;] (?=(?:now |so |then )?(?:(?:we|i)(?:'ll| will)? |let me |let's )?(?:give|read|inspect|look|listen|take a (?:look|peek)|show|let (?:her|him|them) see|examine|smell|sniff|glance|peek|watch|study|see|check|try|decipher|trace|follow up|find out|compare|investigate)\b)/,
       (match,context)=>/\b(?:if|unless|instead|not|later|cancel|without|never|won't|don't|offer|promise|say|pay|spend|should|would|might)\b/.test(context)?match:'regarding '+context+'. ')
     .replace(/\b(?:take|follow|head (?:for|along|down|up)|select|choose|use|pick) (?:which(?:ever)?|whatever|the) (?:one|path|trail|route|road|way|fork|branch|turn|turning|track) (?:that |which )?(?:goes|leads|runs|takes (?:me|us)|points|heads|winds|passes|gets (?:me|us)) (?:(?:up |down |back |straight |out |over )?(?:to|toward|towards|past|by|through|into|along|after|near) )/g,'head toward ')
+    .replace(/\b(?:on|along) ((?:my|our|the) (?:way|walk|route|journey|path|trip|trek)) back (?:out|over|down|up) (?:to|toward|towards|into)\b/g,'on $1 back to')
+    .replace(/\bbreak(?:ing)? the ice (?:with|by)\b/g,'start a conversation with')
+    .replace(/\b(?:get|make|have) (?:our |my |their |the |that |this )?(?:tower |signal )?(?:light|signal|beacon|lantern) (?:seen|noticed|spotted|visible) (?:by|from|to|at) (?:the )?(keep|castle|fortress|citadel|battlements)\b/g,'send the signal to the $1')
     .replace(/\b(?:beneath|below|underneath|under) (?:the |its |that )?(?:water'?s? )?surface\b/g,'under the water')
     .replace(/^(?:we |i )?may as well (?=(?:pack|carry|bring|keep|take|grab|pick|collect|lift|follow|walk|head|move|go|wait|hide|look|glance|check|inspect|read|light|talk|say|ask)\b)(?!.*(?:\?|\b(?:later|if|unless|might|or|perhaps|maybe|would|not|never)\b))/,'')
     .replace(/\b(?:my |our )?(?:stomach|feet|nose|gut|i|we) (?:vote|votes|opt|opts|decide|settle|settles) for (?:going (?:to |after )?|tracking down |following |finding |reaching |visiting |heading (?:to|for) )(?!(?:a |the )?(?:bottom|depth|current|direction|source of (?:the |that )?(?:snap|noise|crack|sound))\b)/g,'head for ')
